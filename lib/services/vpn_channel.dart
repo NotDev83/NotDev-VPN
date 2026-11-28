@@ -199,7 +199,7 @@ class VpnChannel {
       throw StateError(result['error'] as String? ?? 'Could not read the SSH server host key.');
     }
     final fingerprint = result['fingerprint'] as String?;
-    if (fingerprint == null || !RegExp(r'^SHA256:[A-Za-z0-9+/]{43} in a temporary isolated Tor instance on Windows.
+    if (fingerprint == null || !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}
   static Future<void> testTorBridge(String bridge) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Tor bridge testing is available on Windows only.');
