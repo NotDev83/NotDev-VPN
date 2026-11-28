@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
@@ -23,11 +24,21 @@ class ConnectionCard extends StatefulWidget {
 class ConnectionCardState extends State<ConnectionCard> {
   final LayerLink _link = LayerLink();
   OverlayEntry? _panelEntry;
+  final GlobalKey _panelKey = GlobalKey();
+
+  void _handleGlobalPointer(PointerEvent event) {
+    if (event is! PointerDownEvent || _panelEntry == null) return;
+    final renderObject = _panelKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+    final rect = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    if (!rect.contains(event.position)) collapse();
+  }
 
   void collapse() {
     final entry = _panelEntry;
     if (entry == null) return;
     _panelEntry = null;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
     entry.remove();
     if (mounted) setState(() {});
   }
@@ -133,11 +144,13 @@ class ConnectionCardState extends State<ConnectionCard> {
       );
     });
     Overlay.of(context, rootOverlay: true).insert(_panelEntry!);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handleGlobalPointer);
     setState(() {});
   }
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
     _panelEntry?.remove();
     _panelEntry = null;
     super.dispose();
