@@ -239,7 +239,11 @@ func main() {
 		switch req.Command {
 		case "sshHostKey":
 			fingerprint, err := xray.FetchSSHHostKeyFingerprint(req.SSHConfig)
-			if err != nil { res = response{Error: err.Error()} } else { res = response{OK: true, Fingerprint: fingerprint} }
+			if err != nil {
+				res = response{Error: err.Error()}
+			} else {
+				res = response{OK: true, Fingerprint: fingerprint}
+			}
 		case "start":
 			startControlMu.Lock()
 			if activeStartDone != nil {
