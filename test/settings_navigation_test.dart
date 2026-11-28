@@ -85,7 +85,7 @@ void main() {
 
     // Connection is a root tab. Its landing page contains the five moved cards.
     await _tapText(tester, 'Connection');
-    for (final title in ['BPB Core', 'Aether Core', 'SSH', 'Tor', 'Serverless']) {
+    for (final title in ['Xray Core', 'Aether Core', 'SSH', 'Tor', 'Serverless']) {
       expect(find.text(title), findsOneWidget);
     }
     for (final title in [
@@ -105,8 +105,8 @@ void main() {
       expect(find.text(title), findsOneWidget, reason: '$title did not return home');
     }
 
-    // BPB Core has its own Worker VLESS, MASQUE and WARP cards.
-    await _tapText(tester, 'BPB Core');
+    // Xray Core has its own Worker VLESS, MASQUE and WARP cards.
+    await _tapText(tester, 'Xray Core');
     for (final title in ['Worker VLESS', 'MASQUE', 'WARP']) {
       expect(find.text(title), findsOneWidget);
     }
@@ -115,7 +115,7 @@ void main() {
 
     // Selecting the root Connection tab from a nested page resets to its home.
     await _tapText(tester, 'Connection');
-    expect(find.text('BPB Core'), findsOneWidget);
+    expect(find.text('Xray Core'), findsOneWidget);
     expect(find.text('Aether Core'), findsOneWidget);
 
     // Aether Core is a separate group with independent MASQUE and WARP cards.
@@ -132,7 +132,7 @@ void main() {
     await _tapText(tester, 'Browser Security');
     expect(find.text('WebRTC Leak Protection'), findsOneWidget);
     expect(find.text('Browser Privacy'), findsOneWidget);
-    expect(find.text('BPB Core'), findsNothing);
+    expect(find.text('Xray Core'), findsNothing);
     expect(find.text('SSH'), findsNothing);
   });
 }

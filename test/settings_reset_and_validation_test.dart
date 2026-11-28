@@ -152,15 +152,15 @@ void main() {
         'masque.endpoints' => 'MASQUE',
         _ => 'Global',
       };
-      // These three settings belong to BPB Core. Aether Core has its own
+      // These three settings belong to Xray Core. Aether Core has its own
       // independent WARP and MASQUE settings and must not be opened here.
-      const group = 'BPB Core';
-      // Enter the Connection landing page before opening the BPB Core group.
+      const group = 'Xray Core';
+      // Enter the Connection landing page before opening the Xray Core group.
       final connectionTab = find.text('Connection').first;
       await tester.tap(connectionTab);
       await tester.pumpAndSettle();
 
-      // BPB Core and its protocol pages are cards in the content pane.
+      // Xray Core and its protocol pages are cards in the content pane.
       final groupTile = find.text(group);
       await tester.ensureVisible(groupTile);
       await tester.tap(groupTile);

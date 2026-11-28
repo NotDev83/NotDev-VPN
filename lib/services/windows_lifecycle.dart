@@ -146,21 +146,25 @@ class WindowsLifecycle with WindowListener, TrayListener {
               children: [
                 const Text('Minimize BPB VPN to the system tray or close it completely?'),
                 const SizedBox(height: 6),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: alwaysUse,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('Always use this choice', style: TextStyle(fontSize: 12)),
-                  onChanged: (value) => setDialogState(() => alwaysUse = value ?? false),
+                ListTileTheme(
+                  data: const ListTileThemeData(horizontalTitleGap: 4, minLeadingWidth: 0),
+                  child: CheckboxListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                    value: alwaysUse,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Always use this choice', style: TextStyle(fontSize: 12)),
+                    onChanged: (value) => setDialogState(() => alwaysUse = value ?? false),
+                  ),
                 ),
               ],
             ),
             actions: [
-              FilledButton.tonalIcon(
+              FilledButton.tonal(
                 autofocus: true,
                 onPressed: () => Navigator.of(dialogContext).pop('minimize'),
-                icon: const Icon(Icons.minimize_rounded),
-                label: const Text('Minimize'),
+                child: const Text('Minimize'),
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(

@@ -363,7 +363,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
 
           const ConnectionGroupHeader(),
-          const CoreGroupHeader('BPB Core'),
+          const CoreGroupHeader('Xray Core'),
           const SectionHeader('Worker VLESS'),
           SettingsCard(
             children: [
@@ -1579,7 +1579,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   String _description(String title) => switch (title) {
-    'BPB Core' => 'VLESS, MASQUE and WARP connection settings',
+    'Xray Core' => 'VLESS, MASQUE and WARP connection settings',
     'Aether Core' => 'Alternative core and tunnel configurations',
     'SSH' => 'Configure SSH servers and exit-node tunneling',
     'Tor' => 'Tor routing and custom bridge settings',
@@ -1806,7 +1806,7 @@ Color _sectionColor(String title) => switch (title) {
   'Connection' => const Color(0xFF0EA5E9),
   'Browser Security' => const Color(0xFF10B981),
   'Worker VLESS' => const Color(0xFF22A6B3),
-  'BPB Core' => const Color(0xFF64748B),
+  'Xray Core' => const Color(0xFF64748B),
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
@@ -1842,7 +1842,7 @@ IconData _sectionIcon(String title) => switch (title) {
   'Connection' => Icons.hub_rounded,
   'Browser Security' => Icons.security_rounded,
   'Worker VLESS' => Icons.route_rounded,
-  'BPB Core' => Icons.memory_rounded,
+  'Xray Core' => Icons.memory_rounded,
   'Aether Core' => Icons.bubble_chart_rounded,
   'MASQUE' => Icons.shield_rounded,
   'WARP' => Icons.cloud_rounded,

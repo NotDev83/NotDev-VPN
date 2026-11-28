@@ -15,7 +15,7 @@ const _unsafeCipherSuites =
 
 /// Which implementation runs the selected WARP / MASQUE connection.
 enum CoreType {
-  bpb('BPB'),
+  bpb('Xray'),
   aether('Aether');
 
   final String label;
