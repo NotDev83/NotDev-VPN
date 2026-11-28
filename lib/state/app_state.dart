@@ -1140,10 +1140,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> toggle() =>
-      status == VpnStatus.disconnected ? connect() : disconnect();
+  Future<void> toggle({Future<bool> Function(String fingerprint)? onSshHostKey}) =>
+      status == VpnStatus.disconnected
+          ? connect(onSshHostKey: onSshHostKey)
+          : disconnect();
 
-  Future<void> connect() async {
+  Future<void> connect({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
     if (isBusy) return;
     error = null;
     status = VpnStatus.connecting;
@@ -1175,7 +1177,7 @@ class AppState extends ChangeNotifier {
           );
         }
       }
-      await _start();
+      await _start(onSshHostKey: onSshHostKey);
     } catch (e) {
       status = VpnStatus.disconnected;
       error = e is StateError ? e.message : '$e';
@@ -1347,7 +1349,7 @@ class AppState extends ChangeNotifier {
     return added.length;
   }
 
-  Future<void> _start() async {
+  Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
     final build = await buildConfig();
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the
     // config has their upstream inbound.
@@ -1392,6 +1394,22 @@ class AppState extends ChangeNotifier {
               ].where((name) => hasInbound('$name-in')).firstOrNull;
     // The Psiphon / Tor types are already named after their exit.
     final exitInRemark = exit != null && exitType == null && !aetherMode;
+    Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh ? profile.ssh.toJson() : null;
+    if (defaultTargetPlatform == TargetPlatform.windows &&
+        mode == ConnectionMode.ssh &&
+        profile.ssh.hostKey.trim().isEmpty) {
+      if (onSshHostKey == null) {
+        throw StateError('The SSH server must be verified on its first connection.');
+      }
+      final fingerprint = await VpnChannel.fetchSshHostKey(sshConfig!);
+      if (!await onSshHostKey(fingerprint)) {
+        throw StateError('SSH host key verification was canceled.');
+      }
+      // Persist only after explicit approval and before the tunnel starts.
+      write('ssh.hostKey', fingerprint);
+      await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
+      sshConfig = profile.ssh.toJson();
+    }
     await VpnChannel.start(
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
@@ -1421,7 +1439,7 @@ class AppState extends ChangeNotifier {
       psiphonConfig: exit == 'psiphon'
           ? XrayConfigBuilder.psiphonConfigFor(mode, device)
           : null,
-      sshConfig: mode == ConnectionMode.ssh ? profile.ssh.toJson() : null,
+      sshConfig: sshConfig,
       browserDialer:
           mode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,
