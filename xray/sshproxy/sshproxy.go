@@ -10,6 +10,8 @@ import (
 	"log"
 	"net"
 	"strconv"
+
+	"golang.org/x/crypto/ssh"
 	"strings"
 	"sync"
 	"time"
@@ -112,6 +114,42 @@ func Start(c Config) (*Server, error) {
 		}
 	}()
 	return proxy, nil
+}
+
+// FetchHostKeyFingerprintJSON performs the SSH key exchange without authenticating.
+// It captures the presented host key and deliberately aborts before user authentication.
+func FetchHostKeyFingerprintJSON(configJSON string) (string, error) {
+	var c Config
+	if err := json.Unmarshal([]byte(configJSON), &c); err != nil {
+		return "", fmt.Errorf("SSH settings: %w", err)
+	}
+	if strings.TrimSpace(c.Host) == "" || c.Port < 1 || c.Port > 65535 {
+		return "", errors.New("SSH host and valid port are required")
+	}
+	address := net.JoinHostPort(strings.TrimSpace(c.Host), strconv.Itoa(c.Port))
+	conn, err := net.DialTimeout("tcp", address, 15*time.Second)
+	if err != nil {
+		return "", fmt.Errorf("connect to SSH server: %w", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
+	var fingerprint string
+	abortAfterCapture := errors.New("host key captured")
+	clientConfig := &ssh.ClientConfig{
+		User: "bpb-host-key-check",
+		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			fingerprint = ssh.FingerprintSHA256(key)
+			return abortAfterCapture
+		},
+	}
+	_, _, _, handshakeErr := ssh.NewClientConn(conn, address, clientConfig)
+	if fingerprint != "" && errors.Is(handshakeErr, abortAfterCapture) {
+		return fingerprint, nil
+	}
+	if handshakeErr != nil {
+		return "", fmt.Errorf("read SSH server host key: %w", handshakeErr)
+	}
+	return "", errors.New("SSH server did not present a host key")
 }
 
 // StartJSON validates a JSON settings object and starts the SOCKS service.
