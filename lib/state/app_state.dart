@@ -613,6 +613,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Pins the first SSH host key after the user explicitly accepts it.
+  /// This is identity metadata for the just-starting session, not a tunnel setting change.
+  Future<void> saveSshHostKey(String fingerprint) async {
+    _stored = profile.updated('ssh.hostKey', fingerprint).updated('vless', null);
+    _profile = null;
+    await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
+    notifyListeners();
+  }
+
   /// Applies WebRTC protection and reports only a registry-verified result.
   Future<bool> setWebRtcLeakProtection(bool enabled) async {
     final updated = profile.updated('general.webRtcLeakProtection', enabled);
@@ -1405,9 +1414,8 @@ class AppState extends ChangeNotifier {
       if (!await onSshHostKey(fingerprint)) {
         throw StateError('SSH host key verification was canceled.');
       }
-      // Persist only after explicit approval and before the tunnel starts.
-      write('ssh.hostKey', fingerprint);
-      await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
+      // Save identity metadata without marking the tunnel configuration as changed.
+      await saveSshHostKey(fingerprint);
       sshConfig = profile.ssh.toJson();
     }
     await VpnChannel.start(

@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/my_ip.dart';
+import '../services/xray_config.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'format.dart';
@@ -21,12 +22,17 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 460),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
-      final width = MediaQuery.sizeOf(dialogContext).width * 0.5;
-      return Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width.clamp(320.0, 620.0).toDouble()),
-          child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      final size = MediaQuery.sizeOf(dialogContext);
+      final width = size.width * 0.8;
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 28),
+          child: SizedBox(
+            width: width,
+            child: Dialog(
+            constraints: BoxConstraints.tightFor(width: width),
+            insetPadding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
               child: Column(
@@ -54,13 +60,13 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FilledButton(
-                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9)),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A36A), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9)),
                         onPressed: () => Navigator.of(dialogContext).pop(true),
                         child: const Text('Accept & Save'),
                       ),
                       const SizedBox(width: 8),
                       TextButton(
-                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9)),
+                        style: TextButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9)),
                         onPressed: () => Navigator.of(dialogContext).pop(false),
                         child: const Text('Cancel'),
                       ),
@@ -69,6 +75,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
                 ],
               ),
             ),
+          ),
           ),
         ),
       );
@@ -321,7 +328,7 @@ class _Metrics extends StatelessWidget {
         Row(textDirection: TextDirection.ltr, children: [
           Expanded(child: _SpeedMetric(icon: Symbols.download_rounded, value: state.downSpeed, color: const Color(0xFF39FF75))),
           const SizedBox(width: 8),
-          const Expanded(child: SizedBox.shrink()),
+          Expanded(child: _ConnectionTypeMetric()),
           const SizedBox(width: 8),
           Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, value: state.upSpeed, color: const Color(0xFF8B7CFF))),
         ]),
@@ -340,7 +347,7 @@ class _SpeedMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 44,
+      height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
@@ -369,6 +376,131 @@ class _SpeedMetric extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionTypeMetric extends StatefulWidget {
+  @override
+  State<_ConnectionTypeMetric> createState() => _ConnectionTypeMetricState();
+}
+
+class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _blink = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+    lowerBound: 0.18,
+    upperBound: 1,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _blink.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final connected = state.isConnected;
+    final (type, badge) = switch (state.mode) {
+      ConnectionMode.worker => ('Worker', 'VLESS'),
+      ConnectionMode.warp => ('WARP', state.core.label),
+      ConnectionMode.masque => ('MASQUE', state.core.label),
+      ConnectionMode.ssh => ('SSH', 'TCP'),
+      ConnectionMode.psiphon => ('Psiphon', 'SSH'),
+      ConnectionMode.tor => ('Tor', 'Onion'),
+      ConnectionMode.serverless => ('Serverless', 'Direct'),
+      ConnectionMode.aether => ('Aether', 'Aether'),
+    };
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 17,
+                    height: 16,
+                    child: Stack(
+                      children: [
+                        Icon(Symbols.public_rounded, size: 15,
+                          color: connected ? const Color(0xFF45A5FF) : muted),
+                        Positioned(right: 0, bottom: 0,
+                          child: RotationTransition(
+                            turns: _blink,
+                            child: Icon(Symbols.sync_rounded, size: 8,
+                              color: connected ? const Color(0xFF39C98A) : muted)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text('Connection Type', maxLines: 1,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: muted, fontWeight: FontWeight.w600, fontSize: 10.5)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: connected ? theme.colorScheme.onSurface : muted,
+                      fontWeight: FontWeight.w700, fontSize: 11.5)),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: connected ? const Color(0xFF2563EB) : muted.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(badge, maxLines: 1,
+                      style: const TextStyle(color: Colors.white,
+                        fontSize: 9, height: 1.1, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (connected)
+            Positioned(
+              left: 2,
+              top: 20,
+              child: FadeTransition(
+                opacity: _blink,
+                child: Container(
+                  width: 7, height: 7,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF39FF75), shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Color(0x8039FF75), blurRadius: 5, spreadRadius: 1)],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
