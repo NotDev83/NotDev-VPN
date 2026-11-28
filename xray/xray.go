@@ -204,6 +204,11 @@ func SetBrowserDialer(address string) {
 	browser_dialer.Reload()
 }
 
+// FetchSSHHostKeyFingerprint discovers the SSH server identity without logging in.
+func FetchSSHHostKeyFingerprint(configJSON string) (string, error) {
+	return sshproxy.FetchHostKeyFingerprintJSON(configJSON)
+}
+
 // Controller runs one Xray instance at a time.
 type Controller struct {
 	mu        sync.Mutex
