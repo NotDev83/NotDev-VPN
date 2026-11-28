@@ -195,7 +195,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     controller: _hostKey,
                     decoration: const InputDecoration(
                       labelText: 'SSH host key fingerprint (SHA256)',
-                      helperText: 'Verify this value from your hosting provider or server console. Do not trust a fingerprint copied from an unverified connection.',
+                      helperText: 'Optional. Leave empty to verify and save the server key on the first connection.',
                     ),
                     autocorrect: false,
                     validator: _hostKeyValidator,
@@ -284,7 +284,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
 
   String? _hostKeyValidator(String? value) {
     final fingerprint = value?.trim() ?? '';
-    if (fingerprint.isEmpty) return 'Required to verify the SSH server identity';
+    if (fingerprint.isEmpty) return null;
     if (!RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
       return 'Enter a valid SHA256 fingerprint (SHA256: followed by 43 characters)';
     }
