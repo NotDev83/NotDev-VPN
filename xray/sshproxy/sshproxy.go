@@ -10,11 +10,11 @@ import (
 	"log"
 	"net"
 	"strconv"
-
-	"golang.org/x/crypto/ssh"
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 type config struct {
