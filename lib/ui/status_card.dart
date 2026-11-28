@@ -12,6 +12,81 @@ import 'format.dart';
 import 'theme.dart';
 import 'flag_text.dart';
 
+/// First-use SSH trust prompt. The card drops in from above and is centered over the app.
+Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) async {
+  final accepted = await showGeneralDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: 'SSH host key verification',
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 460),
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      final width = MediaQuery.sizeOf(dialogContext).width * 0.5;
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width.clamp(320.0, 620.0).toDouble()),
+          child: Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Verify SSH Server Host Key', style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Text('This is the first connection to this SSH server. Verify its fingerprint with your hosting provider before trusting it.', style: Theme.of(dialogContext).textTheme.bodyMedium),
+                  const SizedBox(height: 18),
+                  Text('SHA256 Fingerprint', style: Theme.of(dialogContext).textTheme.labelLarge),
+                  const SizedBox(height: 7),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: SelectableText(fingerprint, style: const TextStyle(fontFamily: 'Consolas')),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9)),
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: const Text('Accept & Save'),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9)),
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, -0.9), end: Offset.zero).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+  return accepted == true;
+}
+
 /// Connected colour; stays green whatever theme colour is picked.
 const _green = Color(0xFF39FF75);
 const _red = Color(0xFFFF4D5A);
@@ -557,7 +632,7 @@ class _PowerButtonState extends State<_PowerButton> {
                 child: InkWell(
                   mouseCursor: WidgetStateMouseCursor.clickable,
                   // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
-                  onTap: state.toggle,
+                  onTap: () => state.toggle(onSshHostKey: (fingerprint) => _showSshHostKeyDialog(context, fingerprint)),
                   onHighlightChanged: (v) => setState(() => _pressed = v),
                   child: Center(
                     child: AnimatedRotation(
