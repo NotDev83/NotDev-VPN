@@ -27,7 +27,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.only(top: 28),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(dialogContext).top + kToolbarHeight + 8),
           child: SizedBox(
             width: width,
             child: Dialog(
@@ -418,9 +418,26 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ConnectionMode.aether => ('Aether', 'Aether'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
+    final routeBadges = <String>[
+      if (state.exitNode == ExitNode.chain) 'Chain',
+      if (state.mode != ConnectionMode.tor && state.exitNode == ExitNode.tor) 'Tor',
+      if (state.mode != ConnectionMode.psiphon && state.exitNode == ExitNode.psiphon) 'Psiphon',
+    ];
+
+    Widget badgeChip(String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: connected ? color : muted.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(label, maxLines: 1,
+        style: const TextStyle(color: Colors.white,
+          fontSize: 9.5, height: 1.05, fontWeight: FontWeight.w700)),
+    );
+
     return Container(
       height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
@@ -429,79 +446,25 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
           width: 0.7,
         ),
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 17,
-                    height: 16,
-                    child: Stack(
-                      children: [
-                        Icon(Symbols.public_rounded, size: 15,
-                          color: connected ? const Color(0xFF45A5FF) : muted),
-                        Positioned(right: 0, bottom: 0,
-                          child: RotationTransition(
-                            turns: _blink,
-                            child: Icon(Symbols.sync_rounded, size: 8,
-                              color: connected ? const Color(0xFF39C98A) : muted)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text('Connection Type', maxLines: 1,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: muted, fontWeight: FontWeight.w600, fontSize: 10.5)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: connected ? theme.colorScheme.onSurface : muted,
-                      fontWeight: FontWeight.w700, fontSize: 11.5)),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: connected ? const Color(0xFF2563EB) : muted.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(badge, maxLines: 1,
-                      style: const TextStyle(color: Colors.white,
-                        fontSize: 9, height: 1.1, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: connected ? theme.colorScheme.onSurface : muted,
+                fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(width: 6),
+            badgeChip(badge, const Color(0xFF2563EB)),
+            for (final route in routeBadges) ...[
+              const SizedBox(width: 4),
+              badgeChip(route, const Color(0xFFDC3545)),
             ],
-          ),
-          if (connected)
-            Positioned(
-              left: 2,
-              top: 20,
-              child: FadeTransition(
-                opacity: _blink,
-                child: Container(
-                  width: 7, height: 7,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF39FF75), shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Color(0x8039FF75), blurRadius: 5, spreadRadius: 1)],
-                  ),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
