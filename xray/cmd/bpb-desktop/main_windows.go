@@ -53,6 +53,7 @@ type response struct {
 	Tor     string `json:"tor,omitempty"`
 	AetherEndpoints []string `json:"aetherEndpoints,omitempty"`
 	AetherResults   []aetherScanHit `json:"aetherResults,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 func startController(controller *xray.Controller, req request) error {
@@ -236,6 +237,9 @@ func main() {
 		}
 		res := response{OK: true}
 		switch req.Command {
+		case "sshHostKey":
+			fingerprint, err := xray.FetchSSHHostKeyFingerprint(req.SSHConfig)
+			if err != nil { res = response{Error: err.Error()} } else { res = response{OK: true, Fingerprint: fingerprint} }
 		case "start":
 			startControlMu.Lock()
 			if activeStartDone != nil {
