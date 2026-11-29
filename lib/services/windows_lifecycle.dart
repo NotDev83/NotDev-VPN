@@ -67,6 +67,11 @@ class WindowsLifecycle with WindowListener, TrayListener {
     }
     final lifecycle = WindowsLifecycle._(navigatorKey, appState);
     _instance = lifecycle;
+    try {
+      await VpnChannel.migrateWindowsMitmCaFiles();
+    } catch (_) {
+      // Certificate migration is best-effort; legacy files remain usable on failure.
+    }
     await windowManager.ensureInitialized();
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);

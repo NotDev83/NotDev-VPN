@@ -834,15 +834,58 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     }
   }
 
-  /// Domain Fronting's CA files (bpb-cert.crt / .key) are stored beside the Windows app,
-  /// or in Android's private app storage.
+  /// Windows Domain Fronting CA files use NotDev names. On the first launch
+  /// after the executable rename, migrate the old BPB files without losing trust.
   static String get _windowsMitmCaPath =>
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Cert';
+
+  static String get _legacyWindowsMitmCaPath =>
       '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}bpb-cert';
+
+  static Future<String> _ensureWindowsMitmCaPath() async {
+    final cert = File('$_windowsMitmCaPath.crt');
+    final key = File('$_windowsMitmCaPath.key');
+    final legacyCert = File('$_legacyWindowsMitmCaPath.crt');
+    final legacyKey = File('$_legacyWindowsMitmCaPath.key');
+
+    try {
+      if (!await cert.exists() && await legacyCert.exists()) {
+        await legacyCert.copy(cert.path);
+      }
+      if (!await key.exists() && await legacyKey.exists()) {
+        await legacyKey.copy(key.path);
+      }
+    } catch (_) {
+      // Keep using the original files if the install directory is not writable.
+    }
+
+    if (await cert.exists() && await key.exists()) {
+      // Remove legacy names only after both new files are safely present.
+      try {
+        if (await legacyCert.exists()) await legacyCert.delete();
+        if (await legacyKey.exists()) await legacyKey.delete();
+      } catch (_) {
+        // A duplicate legacy file is safer than interrupting certificate use.
+      }
+      return _windowsMitmCaPath;
+    }
+    if (await legacyCert.exists() && await legacyKey.exists()) {
+      return _legacyWindowsMitmCaPath;
+    }
+    return _windowsMitmCaPath;
+  }
+
+  /// Run once during Windows startup so old certificate filenames disappear
+  /// from the installation folder even before the user opens Browser Security.
+  static Future<void> migrateWindowsMitmCaFiles() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    await _ensureWindowsMitmCaPath();
+  }
 
   static Future<bool> mitmCaExists() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      return await File('$_windowsMitmCaPath.crt').exists() &&
-          await File('$_windowsMitmCaPath.key').exists();
+      final path = await _ensureWindowsMitmCaPath();
+      return await File('$path.crt').exists() && await File('$path.key').exists();
     }
     return await _methods.invokeMethod<bool>('mitmCaExists') ?? false;
   }
@@ -850,7 +893,8 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Whether this exact generated CA is trusted by the current Windows user.
   static Future<bool> mitmCaInstalled() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return false;
-    final certPath = '$_windowsMitmCaPath.crt';
+    final caPath = await _ensureWindowsMitmCaPath();
+    final certPath = '$caPath.crt';
     if (!await File(certPath).exists()) return false;
     final escapedPath = certPath.replaceAll("'", "''");
     final script = """
@@ -871,8 +915,9 @@ if (\$match) { 'true' } else { 'false' }
 
   static Future<void> saveMitmCa(MitmCa ca) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      final cert = File('$_windowsMitmCaPath.crt');
-      final key = File('$_windowsMitmCaPath.key');
+      final path = await _ensureWindowsMitmCaPath();
+      final cert = File('$path.crt');
+      final key = File('$path.key');
       await cert.writeAsString(ca.cert, flush: true);
       try {
         await key.writeAsString(ca.key, flush: true);
@@ -890,7 +935,8 @@ if (\$match) { 'true' } else { 'false' }
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
       throw StateError('Opening the certificate is supported on Windows only.');
     }
-    final path = '$_windowsMitmCaPath.crt';
+    final caPath = await _ensureWindowsMitmCaPath();
+    final path = '$caPath.crt';
     if (!await File(path).exists()) throw StateError('Create the certificate first.');
     await Process.start(
       'rundll32.exe', ['url.dll,FileProtocolHandler', path],
