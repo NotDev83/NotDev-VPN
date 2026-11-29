@@ -33,8 +33,8 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
             child: Dialog(
               alignment: Alignment.topCenter,
               constraints: BoxConstraints.tightFor(width: width),
-            insetPadding: EdgeInsets.zero,
-            child: Padding(
+              insetPadding: EdgeInsets.zero,
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

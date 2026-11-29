@@ -407,7 +407,6 @@ jobs:
           ArchitecturesInstallIn64BitMode=x64
           PrivilegesRequired=lowest
           CloseApplications=yes
-          CloseApplicationsFilter=NotDev-VPN.exe
           UninstallDisplayIcon={app}\NotDev-VPN.exe
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
