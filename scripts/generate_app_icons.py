@@ -4,8 +4,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-APP_PNG = ROOT / "images" / "icon" / "NotDev-Icon.png"
-TRAY_PNG = ROOT / "images" / "icon" / "tray.png"
+APP_PNG = ROOT / "images" / "icon" / "NotDev-VPN.png"
+TRAY_PNG = ROOT / "images" / "icon" / "Tray-Connected.png"
 ICO = ROOT / "windows" / "runner" / "resources" / "app_icon.ico"
 CONNECTED_ICO = ROOT / "windows" / "runner" / "resources" / "app_icon_connected.ico"
 SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]

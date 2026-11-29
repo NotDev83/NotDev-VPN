@@ -53,7 +53,7 @@ class AppState extends ChangeNotifier {
   late String _portableNamespace;
   String get _aetherConfigDir {
     final base = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
-    return '$base${Platform.pathSeparator}BPB VPN${Platform.pathSeparator}aether-$_portableNamespace';
+    return '$base${Platform.pathSeparator}NotDev VPN${Platform.pathSeparator}aether-$_portableNamespace';
   }
   String get _secretAccountsKey => '$_kSecretAccounts.$_portableNamespace';
   final _secrets = const FlutterSecureStorage();
@@ -1291,6 +1291,27 @@ class AppState extends ChangeNotifier {
           'AETHER_WG_PEER': device.aetherWgEndpoints.first,
       },
     };
+  }
+
+  /// Ensures both Aether identities exist before first-run setup can finish.
+  /// Startup provisioning is non-blocking; if it failed or left either file missing, retry here.
+  Future<void> ensureAetherIdentitiesRegistered() async {
+    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    final pending = _aetherProvisioning;
+    if (pending != null) {
+      try {
+        await pending;
+        if (await hasAetherMasqueIdentity && await hasAetherWgIdentity) return;
+      } catch (_) {
+        // Retry synchronously so Setup can report the failure.
+      }
+    }
+    await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+    _aetherMasqueIdentityCheck = Future.value(true);
+    _aetherWgIdentityCheck = Future.value(true);
+    _aetherProvisioning = Future<void>.value();
+    // Discover endpoints for both protocols after their identities are ready.
+    await _scanAetherEndpointsIfMissing();
   }
 
   Future<bool> get hasAetherMasqueIdentity {

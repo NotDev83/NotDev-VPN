@@ -447,7 +447,8 @@ enum _Item {
   workers('Workers deployment'),
   pages('Pages deployment'),
   warp('WARP registration'),
-  masque('MASQUE registration');
+  masque('MASQUE registration'),
+  aether('Aether identities');
 
   final String label;
   const _Item(this.label);
@@ -556,6 +557,8 @@ class _InstallStepState extends State<_InstallStep> {
           await state.renewWarpAccount();
         case _Item.masque:
           await state.renewMasqueAccount();
+        case _Item.aether:
+          await state.ensureAetherIdentitiesRegistered();
       }
       row.status = _Status.done;
     } catch (e) {
@@ -724,13 +727,15 @@ class _InstallStepState extends State<_InstallStep> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Center(
-                child: TextButton(
-                  onPressed: _skip,
-                  child: const Text('Skip for now'),
+              if (!failed.contains(_Item.aether)) ...[
+                Center(
+                  child: TextButton(
+                    onPressed: _skip,
+                    child: const Text('Skip for now'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: [
                   if (offerTor) ...[
@@ -767,7 +772,7 @@ class _InstallStepState extends State<_InstallStep> {
           widget.addingAccount
               ? 'Your proxy will be deployed to Cloudflare as a Worker and a Pages project.'
               : 'Your proxy will be deployed to Cloudflare as a Worker and a Pages project, '
-                    'then WARP and MASQUE accounts are registered.',
+                    'then WARP and MASQUE accounts and both Aether identities are registered.',
         ),
         const SizedBox(height: 16),
         if (accounts.length > 1 && !_started) ...[
