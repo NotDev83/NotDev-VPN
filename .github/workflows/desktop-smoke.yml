@@ -448,6 +448,8 @@ jobs:
           [UninstallDelete]
           ; Delete the user NotDev roaming data only during uninstall.
           Type: filesandordirs; Name: "{userappdata}\NotDev"
+          ; Also remove the app-owned LocalAppData tree, including Aether identities and logs.
+          Type: filesandordirs; Name: "{localappdata}\\NotDev VPN"
           '@
           New-Item -ItemType Directory -Force "installer-output" | Out-Null
           Set-Content -Path "NotDev-VPN.iss" -Value $script -Encoding utf8
