@@ -169,6 +169,8 @@ jobs:
           $rc = Get-Content "windows/runner/Runner.rc" -Raw
           if (!(Test-Path $app)) { throw "Built BPB executable not found: $app" }
           if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
+          $taskbarIcon = Join-Path $release "NotDev-Taskbar.ico"
+          if (!(Test-Path $taskbarIcon)) { throw "NotDev taskbar window icon not found: $taskbarIcon" }
           if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
 
           # Use Win32 version.dll directly. .NET FileVersionInfo retries language/code-page
@@ -345,6 +347,7 @@ jobs:
             cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
             cp ../windows/runner/resources/NotDev-Tray.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
             cp ../windows/runner/resources/NotDev-Tray-Connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
+            cp ../windows/runner/resources/app_icon.ico ../build/windows/x64/runner/Release/NotDev-Taskbar.ico
             cp ../scripts/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
           else
             GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
@@ -434,36 +437,14 @@ jobs:
               WizardForm.DirEdit.Text := AddBackslash(ExtractFileDir(RemoveBackslash(PreviousInstallDir))) + 'NotDev VPN';
           end;
 
-          procedure CurStepChanged(CurStep: TSetupStep);
-          var
-            IdentityFile: string;
-            IdentityPath: string;
-          begin
-            if CurStep = ssPostInstall then begin
-              IdentityFile := ExpandConstant('{app}\.notdev-install-identity');
-              if not FileExists(IdentityFile) then begin
-                if PreviousInstallDir <> '' then
-                  IdentityPath := AddBackslash(PreviousInstallDir) + 'BPB-VPN.exe'
-                else
-                  IdentityPath := ExpandConstant('{app}\NotDev-VPN.exe');
-                SaveStringToFile(IdentityFile, IdentityPath, False);
-              end;
-            end;
-          end;
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
           [Dirs]
           Name: "{app}\Fonts"; Permissions: users-modify
           [InstallDelete]
-          Type: files; Name: "{app}\BPB-VPN.exe"
-          Type: files; Name: "{app}\bpb_core.exe"
-          Type: files; Name: "{app}\bpb_scanner.exe"
-          Type: files; Name: "{app}\bpb_psiphon.exe"
           Type: files; Name: "{app}\NotDev-Tray.ico"
           Type: files; Name: "{app}\NotDev-Tray-Connected.ico"
-          Type: files; Name: "{app}\BPB-VPN-Clean-Start.bat"
-          Type: files; Name: "{autodesktop}\BPB VPN.lnk"
-          Type: files; Name: "{autoprograms}\BPB VPN\BPB VPN.lnk"
+          Type: files; Name: "{app}\NotDev-Taskbar.ico"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]

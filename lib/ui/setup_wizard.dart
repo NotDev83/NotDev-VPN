@@ -765,7 +765,7 @@ class _InstallStepState extends State<_InstallStep> {
     }
     return _StepLayout(
       icon: Symbols.rocket_launch_rounded,
-      title: widget.addingAccount ? 'Install your VPN worker' : 'Install BPB',
+      title: widget.addingAccount ? 'Install your VPN worker' : 'Install NotDev VPN',
       buttons: buttons,
       children: [
         Text(

@@ -459,28 +459,8 @@ class AppState extends ChangeNotifier {
   Future<void> init({bool cleanStart = false, bool startLanTimer = true}) async {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
-    var executablePath =
+    final executablePath =
         (executablePathForTesting ?? Platform.resolvedExecutable).toLowerCase();
-    // Setup creates this marker on the user's machine after installation. It is deliberately
-    // absent from the installer payload and from Portable packages. It preserves the original
-    // per-install storage identity when Setup moves BPB VPN into the NotDev VPN directory.
-    if (Platform.isWindows && executablePathForTesting == null) {
-      final marker = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}.notdev-install-identity');
-      // This tiny install marker is read synchronously so AppState.init also works
-      // inside Flutter's fake-async widget tests on Windows.
-      if (marker.existsSync()) {
-        final storedIdentity = marker.readAsStringSync().trim();
-        if (storedIdentity.isNotEmpty) executablePath = storedIdentity.toLowerCase();
-      } else {
-        // Compatibility with the first branded build before the install marker was introduced.
-        const legacyExecutableName = 'bpb-vpn.exe';
-        const renamedExecutableName = 'notdev-vpn.exe';
-        if (executablePath.endsWith('${Platform.pathSeparator}$renamedExecutableName')) {
-          executablePath =
-              '${executablePath.substring(0, executablePath.length - renamedExecutableName.length)}$legacyExecutableName';
-        }
-      }
-    }
     var hash = 0x811c9dc5;
     for (final unit in executablePath.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;

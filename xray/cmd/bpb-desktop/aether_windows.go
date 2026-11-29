@@ -145,6 +145,17 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream string) error {
 	aetherProvisionMu.Lock()
 	defer aetherProvisionMu.Unlock()
+	if strings.TrimSpace(configDir) == "" {
+		return errors.New("Aether data directory was not provided")
+	}
+	absoluteDir, err := filepath.Abs(configDir)
+	if err != nil {
+		return fmt.Errorf("resolve Aether data directory: %w", err)
+	}
+	if err := os.MkdirAll(absoluteDir, 0700); err != nil {
+		return fmt.Errorf("create Aether data directory: %w", err)
+	}
+	configDir = absoluteDir
 	identities := []struct{ name, file string }{
 		{name: "masque", file: "aether-masque.toml"},
 		{name: "wg", file: "aether-wg.toml"},
