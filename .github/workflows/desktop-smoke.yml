@@ -202,7 +202,7 @@ jobs:
               {
                   IntPtr value;
                   uint length;
-                  if (!VerQueryValue(block, "\", out value, out length) || value == IntPtr.Zero || length < 52)
+                  if (!VerQueryValue(block, "\\", out value, out length) || value == IntPtr.Zero || length < 52)
                       throw new Exception("VS_FIXEDFILEINFO is missing from the executable.");
                   return new uint[] {
                       unchecked((uint)Marshal.ReadInt32(value, 8)),
