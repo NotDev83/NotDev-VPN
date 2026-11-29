@@ -579,7 +579,11 @@ class _InstallStepState extends State<_InstallStep> {
       if (!widget.addingAccount) AppScope.read(context).setSetupInProgress(true);
     }
     setState(() => _busy = true);
-    await Future.wait([for (final item in items.toList()) _install(item)]);
+    final pending = items.toList();
+    // Aether reuses the WARP and MASQUE endpoints registered above, so it must run last.
+    final installAetherLast = pending.remove(_Item.aether);
+    await Future.wait([for (final item in pending) _install(item)]);
+    if (installAetherLast) await _install(_Item.aether);
     if (!mounted) return;
     // The account is added only with both its workers deployed.
     if (!_saved && _deployed.length == WorkerType.values.length) {
