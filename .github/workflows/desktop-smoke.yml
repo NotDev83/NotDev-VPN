@@ -162,9 +162,6 @@ jobs:
           $rc = Get-Content "windows/runner/Runner.rc" -Raw
           if (!(Test-Path $app)) { throw "Built NotDev executable not found: $app" }
           if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
-          $taskbarIcon = Join-Path $release "NotDev-Taskbar.ico"
-          Copy-Item -Path $icon -Destination $taskbarIcon -Force
-          if (!(Test-Path $taskbarIcon)) { throw "NotDev taskbar window icon not found: $taskbarIcon" }
           if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
 
           # Use Win32 version.dll directly. .NET FileVersionInfo retries language/code-page

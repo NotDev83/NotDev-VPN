@@ -74,17 +74,6 @@ class WindowsLifecycle with WindowListener, TrayListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
-    // Set the live window icon explicitly: Windows uses this icon for the running taskbar button.
-    // This does not change the desktop shortcut or the notification-area (tray) icon.
-    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    final taskbarIcon = File('$executableDirectory${Platform.pathSeparator}NotDev-Taskbar.ico');
-    if (await taskbarIcon.exists()) {
-      try {
-        await windowManager.setIcon(taskbarIcon.path);
-      } catch (_) {
-        // Keep startup working if Windows rejects a runtime window-icon update.
-      }
-    }
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
     trayManager.addListener(lifecycle);

@@ -29,6 +29,14 @@ class _HomePageState extends State<HomePage> {
     final state = AppScope.of(context);
     final gap = defaultTargetPlatform == TargetPlatform.windows ? 6.0 : 16.0;
 
+    Future<void> applyPendingChanges() async {
+      _connectionCardKey.currentState?.collapse();
+      await state.reconnect(
+        onSshHostKey: (fingerprint) =>
+            showSshHostKeyDialog(context, fingerprint),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -108,18 +116,22 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   if (state.needsReconnect)
                     _ReconnectBanner(
-                      onApply: () async {
-                        _connectionCardKey.currentState?.collapse();
-                        await state.reconnect(
-                          onSshHostKey: (fingerprint) =>
-                              showSshHostKeyDialog(context, fingerprint),
-                        );
-                      },
+                      onApply: applyPendingChanges,
                       showCancel: state.hasPendingConnectionSelectionChanges,
                       onCancel: state.cancelConnectionSelectionChanges,
                     ),
                   SizedBox(height: gap),
-                  ConnectionCard(key: _connectionCardKey),
+                  ConnectionCard(
+                    key: _connectionCardKey,
+                    overlayHeaderBuilder: (overlayContext) {
+                      if (!state.needsReconnect) return const SizedBox.shrink();
+                      return _ReconnectBanner(
+                        onApply: applyPendingChanges,
+                        showCancel: state.hasPendingConnectionSelectionChanges,
+                        onCancel: state.cancelConnectionSelectionChanges,
+                      );
+                    },
+                  ),
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
                   const StatusCard(),
                 ],

@@ -35,8 +35,14 @@ def save_png(source_path: Path, output_path: Path) -> None:
     image.save(output_path, format="PNG", optimize=True)
 
 
-def save_ico(source_path: Path, output_path: Path) -> None:
+def save_ico(source_path: Path, output_path: Path, zoom: float = 1.0) -> None:
     image = load_source(source_path)
+    if zoom > 1.0:
+        crop_width = max(1, round(image.width / zoom))
+        crop_height = max(1, round(image.height / zoom))
+        left = (image.width - crop_width) // 2
+        top = (image.height - crop_height) // 2
+        image = image.crop((left, top, left + crop_width, top + crop_height))
     fitted = ImageOps.contain(image, (256, 256), method=Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     canvas.alpha_composite(fitted, ((256 - fitted.width) // 2, (256 - fitted.height) // 2))
@@ -52,8 +58,8 @@ save_png(APP_SOURCE, LEGACY_FLUTTER_PNG)
 # Main app icon is used for EXE, installer, desktop shortcut, taskbar and
 # disconnected tray. The connected artwork is used only for connected tray.
 save_ico(APP_SOURCE, ICO)
-save_ico(APP_SOURCE, TRAY_ICO)
-save_ico(TRAY_CONNECTED_SOURCE, TRAY_CONNECTED_ICO)
+save_ico(APP_SOURCE, TRAY_ICO, zoom=1.25)
+save_ico(TRAY_CONNECTED_SOURCE, TRAY_CONNECTED_ICO, zoom=1.25)
 
 print(f"Generated Flutter app icon asset: {APP_PNG}")
 print(f"Generated Flutter tray icon asset: {TRAY_PNG}")

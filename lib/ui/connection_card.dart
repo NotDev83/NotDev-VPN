@@ -14,7 +14,9 @@ import 'theme.dart';
 /// leaves for the internet (the connection itself, the chain proxy, or Psiphon / Tor in a
 /// chosen region).
 class ConnectionCard extends StatefulWidget {
-  const ConnectionCard({super.key});
+  final Widget Function(BuildContext context)? overlayHeaderBuilder;
+
+  const ConnectionCard({super.key, this.overlayHeaderBuilder});
 
   @override
   State<ConnectionCard> createState() => ConnectionCardState();
@@ -70,6 +72,18 @@ class ConnectionCardState extends State<ConnectionCard> {
               child: const SizedBox.expand(),
             ),
           ),
+          if (widget.overlayHeaderBuilder != null)
+            CompositedTransformFollower(
+              link: _link,
+              showWhenUnlinked: false,
+              // Keep Apply above the dismiss barrier so its first click is delivered
+              // to the button instead of merely collapsing the Connections panel.
+              offset: const Offset(0, -86),
+              child: SizedBox(
+                width: media.size.width,
+                child: widget.overlayHeaderBuilder!(overlayContext),
+              ),
+            ),
           CompositedTransformFollower(
             link: _link,
             showWhenUnlinked: false,
