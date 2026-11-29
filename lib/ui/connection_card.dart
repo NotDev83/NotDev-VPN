@@ -26,6 +26,19 @@ class ConnectionCardState extends State<ConnectionCard> {
   OverlayEntry? _panelEntry;
   final GlobalKey _headerKey = GlobalKey();
   final GlobalKey _panelKey = GlobalKey();
+  bool _pointerRouteRegistered = false;
+
+  void _registerPointerRoute() {
+    if (_pointerRouteRegistered) return;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handleGlobalPointer);
+    _pointerRouteRegistered = true;
+  }
+
+  void _unregisterPointerRoute() {
+    if (!_pointerRouteRegistered) return;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
+    _pointerRouteRegistered = false;
+  }
 
   void _handleGlobalPointer(PointerEvent event) {
     if (event is! PointerDownEvent || _panelEntry == null) return;
@@ -45,7 +58,7 @@ class ConnectionCardState extends State<ConnectionCard> {
     final entry = _panelEntry;
     if (entry == null) return;
     _panelEntry = null;
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
+    _unregisterPointerRoute();
     entry.remove();
     if (mounted) setState(() {});
   }
@@ -168,13 +181,13 @@ class ConnectionCardState extends State<ConnectionCard> {
       );
     });
     Overlay.of(context, rootOverlay: true).insert(_panelEntry!);
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_handleGlobalPointer);
+    _registerPointerRoute();
     setState(() {});
   }
 
   @override
   void dispose() {
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
+    _unregisterPointerRoute();
     _panelEntry?.remove();
     _panelEntry = null;
     super.dispose();
