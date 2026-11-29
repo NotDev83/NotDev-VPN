@@ -228,6 +228,7 @@ class AppState extends ChangeNotifier {
   int _windowsVerificationToken = 0;
   Timer? _lanTimer;
   Future<void>? _aetherProvisioning;
+  Future<void>? _aetherEndpointScan;
   Future<bool>? _aetherMasqueIdentityCheck;
   Future<bool>? _aetherWgIdentityCheck;
   bool _disposed = false;
@@ -1307,10 +1308,13 @@ class AppState extends ChangeNotifier {
       }
     }
     await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
-    _aetherMasqueIdentityCheck = Future.value(true);
-    _aetherWgIdentityCheck = Future.value(true);
     _aetherProvisioning = Future<void>.value();
-    // Discover endpoints for both protocols after their identities are ready.
+    _aetherMasqueIdentityCheck = null;
+    _aetherWgIdentityCheck = null;
+    final identitiesReady = await hasAetherMasqueIdentity && await hasAetherWgIdentity;
+    if (!identitiesReady) {
+      throw StateError('Aether did not create both MASQUE and WARP identities.');
+    }
     await _scanAetherEndpointsIfMissing();
   }
 
@@ -1408,7 +1412,10 @@ class AppState extends ChangeNotifier {
 
   /// On a clean install, find Aether-native endpoints once both identities are provisioned.
   /// This runs in the background and never overwrites endpoints the user has already saved.
-  Future<void> _scanAetherEndpointsIfMissing() async {
+  Future<void> _scanAetherEndpointsIfMissing() =>
+      _aetherEndpointScan ??= _performAetherEndpointScan();
+
+  Future<void> _performAetherEndpointScan() async {
     for (final protocol in const ['masque', 'wg']) {
       final path =
           'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';

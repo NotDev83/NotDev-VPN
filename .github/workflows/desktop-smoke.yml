@@ -343,8 +343,8 @@ jobs:
             cp ../android/app/src/main/assets/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
             cp ../android/app/src/main/assets/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat
             cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
-            cp ../windows/runner/resources/app_icon.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
-            cp ../windows/runner/resources/app_icon_connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
+            cp ../windows/runner/resources/NotDev-Tray.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
+            cp ../windows/runner/resources/NotDev-Tray-Connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
             cp ../scripts/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
           else
             GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
@@ -459,8 +459,8 @@ jobs:
           Type: files; Name: "{app}\bpb_core.exe"
           Type: files; Name: "{app}\bpb_scanner.exe"
           Type: files; Name: "{app}\bpb_psiphon.exe"
-          Type: files; Name: "{app}\bpb_tray.ico"
-          Type: files; Name: "{app}\bpb_tray_connected.ico"
+          Type: files; Name: "{app}\NotDev-Tray.ico"
+          Type: files; Name: "{app}\NotDev-Tray-Connected.ico"
           Type: files; Name: "{app}\BPB-VPN-Clean-Start.bat"
           Type: files; Name: "{autodesktop}\BPB VPN.lnk"
           Type: files; Name: "{autoprograms}\BPB VPN\BPB VPN.lnk"
