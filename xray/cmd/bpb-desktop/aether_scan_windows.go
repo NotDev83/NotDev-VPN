@@ -19,7 +19,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var aetherCandidateLine = regexp.MustCompile(`(?:wg )?candidate ok\s+(\S+)\s+rtt=(\S+)`)
+var aetherCandidateLine = regexp.MustCompile(`(?:(?:wg|wireguard|masque)\s+)?candidate ok\s+(\S+)\s+rtt=(\S+)`)
 
 type aetherScanHit struct {
 	Endpoint string  `json:"endpoint"`
@@ -60,7 +60,13 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
 	outputCount := req.AetherOutputCount
 	if outputCount < 1 || outputCount > 10 {
-		outputCount = 10
+		outputCount = 3
+	}
+	// Collect a wider sample, then return only the fastest requested endpoints.
+	// Stopping at three candidates would merely return the first three responders.
+	candidateLimit := 10
+	if candidateLimit < outputCount {
+		candidateLimit = outputCount
 	}
 	if protocol != "masque" && protocol != "wg" {
 		return nil, fmt.Errorf("unsupported Aether scan protocol %q", protocol)
@@ -160,7 +166,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	var waitErr error
 	finished := false
 	paused := false
-	for !finished && len(found) < outputCount {
+	for !finished && len(found) < candidateLimit {
 		select {
 		case action := <-controls:
 			switch action {
@@ -204,7 +210,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		}
 	}
 
-	if len(found) >= outputCount && !finished {
+	if len(found) >= candidateLimit && !finished {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 		}

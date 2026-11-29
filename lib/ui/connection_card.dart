@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
@@ -24,41 +23,11 @@ class ConnectionCard extends StatefulWidget {
 class ConnectionCardState extends State<ConnectionCard> {
   final LayerLink _link = LayerLink();
   OverlayEntry? _panelEntry;
-  final GlobalKey _headerKey = GlobalKey();
-  final GlobalKey _panelKey = GlobalKey();
-  bool _pointerRouteRegistered = false;
-
-  void _registerPointerRoute() {
-    if (_pointerRouteRegistered) return;
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_handleGlobalPointer);
-    _pointerRouteRegistered = true;
-  }
-
-  void _unregisterPointerRoute() {
-    if (!_pointerRouteRegistered) return;
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleGlobalPointer);
-    _pointerRouteRegistered = false;
-  }
-
-  void _handleGlobalPointer(PointerEvent event) {
-    if (event is! PointerDownEvent || _panelEntry == null) return;
-    final headerObject = _headerKey.currentContext?.findRenderObject();
-    if (headerObject is RenderBox && headerObject.hasSize) {
-      final headerRect =
-          headerObject.localToGlobal(Offset.zero) & headerObject.size;
-      if (headerRect.contains(event.position)) return;
-    }
-    final renderObject = _panelKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderBox || !renderObject.hasSize) return;
-    final rect = renderObject.localToGlobal(Offset.zero) & renderObject.size;
-    if (!rect.contains(event.position)) collapse();
-  }
 
   void collapse() {
     final entry = _panelEntry;
     if (entry == null) return;
     _panelEntry = null;
-    _unregisterPointerRoute();
     entry.remove();
     if (mounted) setState(() {});
   }
@@ -92,12 +61,20 @@ class ConnectionCardState extends State<ConnectionCard> {
       final chain = state.exitChain;
       return Stack(
         children: [
+          // Keep the dismiss barrier below this panel and every MenuAnchor overlay
+          // opened by its selectors. Child menus can extend outside the panel safely.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: collapse,
+              child: const SizedBox.expand(),
+            ),
+          ),
           CompositedTransformFollower(
             link: _link,
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
             child: Material(
-              key: _panelKey,
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
               shape: roundedShape(kHeroRadius,
@@ -181,13 +158,11 @@ class ConnectionCardState extends State<ConnectionCard> {
       );
     });
     Overlay.of(context, rootOverlay: true).insert(_panelEntry!);
-    _registerPointerRoute();
     setState(() {});
   }
 
   @override
   void dispose() {
-    _unregisterPointerRoute();
     _panelEntry?.remove();
     _panelEntry = null;
     super.dispose();
@@ -219,7 +194,6 @@ class ConnectionCardState extends State<ConnectionCard> {
     return CompositedTransformTarget(
       link: _link,
       child: Card(
-        key: _headerKey,
         margin: const EdgeInsets.symmetric(horizontal: 12),
         shape: roundedShape(kHeroRadius,
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),

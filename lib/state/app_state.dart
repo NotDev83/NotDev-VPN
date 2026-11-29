@@ -1274,28 +1274,46 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  /// Ensures both Aether identities exist before first-run setup can finish.
-  /// Startup provisioning is non-blocking; if it failed or left either file missing, retry here.
+  /// Ensures both Aether identities exist and that each protocol has verified endpoints.
+  /// Startup provisioning is non-blocking; setup waits for any in-flight scan and retries it
+  /// when the startup attempt did not populate both endpoint lists.
   Future<void> ensureAetherIdentitiesRegistered() async {
     if (defaultTargetPlatform != TargetPlatform.windows) return;
+    var identitiesReady = false;
     final pending = _aetherProvisioning;
     if (pending != null) {
       try {
         await pending;
-        if (await hasAetherMasqueIdentity && await hasAetherWgIdentity) return;
+        identitiesReady =
+            await hasAetherMasqueIdentity && await hasAetherWgIdentity;
       } catch (_) {
-        // Retry synchronously so Setup can report the failure.
+        // Retry synchronously so Setup can report the provisioning failure.
       }
     }
-    await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
-    _aetherProvisioning = Future<void>.value();
-    _aetherMasqueIdentityCheck = null;
-    _aetherWgIdentityCheck = null;
-    final identitiesReady = await hasAetherMasqueIdentity && await hasAetherWgIdentity;
+    if (!identitiesReady) {
+      await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+      _aetherProvisioning = Future<void>.value();
+      _aetherMasqueIdentityCheck = null;
+      _aetherWgIdentityCheck = null;
+      identitiesReady =
+          await hasAetherMasqueIdentity && await hasAetherWgIdentity;
+    }
     if (!identitiesReady) {
       throw StateError('Aether did not create both MASQUE and WARP identities.');
     }
+
+    // Existing identity files do not mean the separate endpoint scan has completed.
     await _scanAetherEndpointsIfMissing();
+    final missing = <String>[
+      if (device.aetherMasqueEndpoints.isEmpty) 'MASQUE',
+      if (device.aetherWgEndpoints.isEmpty) 'WARP',
+    ];
+    if (missing.isNotEmpty) {
+      throw StateError(
+        'Aether identities are registered, but no healthy ${missing.join(' and ')} '
+        'endpoints were found. See the Aether log for scan details.',
+      );
+    }
   }
 
   Future<bool> get hasAetherMasqueIdentity {
@@ -1390,30 +1408,50 @@ class AppState extends ChangeNotifier {
     return results;
   }
 
-  /// On a clean install, find Aether-native endpoints once both identities are provisioned.
-  /// This runs in the background and never overwrites endpoints the user has already saved.
-  Future<void> _scanAetherEndpointsIfMissing() =>
-      _aetherEndpointScan ??= _performAetherEndpointScan();
+  /// Scan after provisioning and retain only the three fastest verified endpoints per protocol.
+  /// A completed startup attempt is not cached forever, so Setup can retry missing results.
+  Future<void> _scanAetherEndpointsIfMissing() async {
+    final active = _aetherEndpointScan;
+    if (active != null) {
+      try {
+        await active;
+      } catch (_) {
+        // A failed startup scan must not prevent a fresh Setup attempt.
+      }
+    }
+    if (device.aetherMasqueEndpoints.length >= 3 &&
+        device.aetherWgEndpoints.length >= 3) {
+      return;
+    }
+
+    final scan = _performAetherEndpointScan();
+    _aetherEndpointScan = scan;
+    try {
+      await scan;
+    } finally {
+      if (identical(_aetherEndpointScan, scan)) _aetherEndpointScan = null;
+    }
+  }
 
   Future<void> _performAetherEndpointScan() async {
     for (final protocol in const ['masque', 'wg']) {
       final path =
           'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
-      if (readList(path).isNotEmpty) continue;
+      if (readList(path).length >= 3) continue;
       if (isBusy || isConnected) return;
       try {
         final results = await scanAetherEndpoints(
           protocol,
-          outputCount: 10,
-          timeoutSeconds: 30,
+          outputCount: 3,
+          timeoutSeconds: 150,
         );
-        final added = installAetherScannedEndpoints(
+        final saved = installAetherScannedEndpoints(
           protocol,
           results.map((result) => result.endpoint).toList(),
         );
-        if (added > 0) {
+        if (saved > 0) {
           VpnChannel.appendLog(
-            '[Aether] Automatically saved $added healthy $protocol endpoint(s).',
+            '[Aether] Saved the $saved fastest verified $protocol endpoint(s).',
           );
         }
       } catch (error) {
@@ -1424,20 +1462,27 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Imports only the selected Aether scan results, preserving existing endpoints.
+  /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
     if (protocol != 'masque' && protocol != 'wg') {
       throw ArgumentError.value(protocol, 'protocol');
     }
-    final path = 'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
+    final path =
+        'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
     final current = readList(path);
-    final added = endpoints
+    final selected = endpoints
         .map((endpoint) => endpoint.trim())
-        .where((endpoint) => endpoint.isNotEmpty && !current.contains(endpoint))
+        .where((endpoint) => endpoint.isNotEmpty)
         .toSet()
+        .take(3)
         .toList();
-    if (added.isNotEmpty) write(path, [...current, ...added]);
-    return added.length;
+    if (selected.isEmpty) return 0;
+    if (current.length == selected.length &&
+        current.asMap().entries.every((entry) => entry.value == selected[entry.key])) {
+      return 0;
+    }
+    write(path, selected);
+    return selected.length;
   }
 
   Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {

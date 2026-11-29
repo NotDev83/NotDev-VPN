@@ -47,19 +47,11 @@ jobs:
       - name: Generate the missing Flutter desktop runner
         run: flutter create --platforms=${{ matrix.platform }} --project-name=bpb .
 
-      - name: Set up Node.js for SVG icon rendering
-        if: matrix.platform == 'windows'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Generate NotDev app icons
         if: matrix.platform == 'windows'
         shell: bash
         run: |
-          npm install --no-save --no-package-lock @resvg/resvg-js
           python -m pip install --disable-pip-version-check --quiet pillow
-          node scripts/render_app_icon.mjs
           python scripts/generate_app_icons.py
 
       - name: Set Windows executable metadata
