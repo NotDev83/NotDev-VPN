@@ -450,7 +450,16 @@ class AppState extends ChangeNotifier {
   Future<void> init({bool cleanStart = false, bool startLanTimer = true}) async {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
-    final executablePath = Platform.resolvedExecutable.toLowerCase();
+    var executablePath = Platform.resolvedExecutable.toLowerCase();
+    // Preserve the original install identity after BPB-VPN.exe becomes NotDev-VPN.exe.
+    // Existing preferences, secure-storage keys and Aether configuration paths depend on it.
+    const legacyExecutableName = 'bpb-vpn.exe';
+    const renamedExecutableName = 'notdev-vpn.exe';
+    if (Platform.isWindows &&
+        executablePath.endsWith('${Platform.pathSeparator}$renamedExecutableName')) {
+      executablePath =
+          '${executablePath.substring(0, executablePath.length - renamedExecutableName.length)}$legacyExecutableName';
+    }
     var hash = 0x811c9dc5;
     for (final unit in executablePath.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;

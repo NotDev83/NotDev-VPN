@@ -41,6 +41,8 @@ flutter:
     - LICENSE
     - images/icon/bg.jpg
     - images/icon/bgs.jpg
+    - images/icon/NotDev-Icon.png
+    - images/icon/tray.png
     - images/icon/Connected.png
     - images/icon/Connecting.png
     - images/icon/Disconnected.png

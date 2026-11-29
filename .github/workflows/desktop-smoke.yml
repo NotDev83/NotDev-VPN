@@ -53,7 +53,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Generate BPB app icons
+      - name: Generate NotDev app icons
         if: matrix.platform == 'windows'
         shell: bash
         run: |
@@ -67,7 +67,7 @@ jobs:
         shell: pwsh
         run: pwsh -File scripts/set_windows_metadata.ps1
 
-      - name: Set BPB VPN Windows identity and compact window
+      - name: Set NotDev VPN Windows identity and compact window
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
@@ -90,15 +90,15 @@ jobs:
           '@
           $source = [regex]::Replace($source, '(?m)^int APIENTRY',
             ($adminHelper + [Environment]::NewLine + 'int APIENTRY'), 1)
-          $source = $source.Replace('if (!window.Create(L"bpb", origin, size))',
-            'const wchar_t* window_title = IsBpbAdministrator() ? L"BPB VPN - v.1.3.2 - ADMIN" : L"BPB VPN - v.1.3.2";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))')
-          if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or $source -notmatch 'bool IsBpbAdministrator\(' -or $source -notmatch 'BPB VPN - v.1.3.2') {
-            throw "Could not apply BPB VPN window identity/size patch to $path"
+          $source = $source.Replace('if (!window.Create(L"NotDev VPN", origin, size))',
+            'const wchar_t* window_title = IsBpbAdministrator() ? L"NotDev VPN - v.1.3.2 - ADMIN" : L"NotDev VPN - v.1.3.2";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))')
+          if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or $source -notmatch 'bool IsBpbAdministrator\(' -or $source -notmatch 'NotDev VPN - v.1.3.2') {
+            throw "Could not apply NotDev VPN window identity/size patch to $path"
           }
           Set-Content -Path $path -Value $source -Encoding utf8
           $cmake = "windows/CMakeLists.txt"
           $cmakeSource = Get-Content $cmake -Raw
-          $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "bpb"\)', 'set(BINARY_NAME "BPB-VPN")'
+          $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "bpb"\)', 'set(BINARY_NAME "NotDev-VPN")'
           if ($cmakeUpdated -eq $cmakeSource) { throw "Could not rename the Windows executable in $cmake" }
           Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
 
@@ -156,11 +156,11 @@ jobs:
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          $app = "build/windows/x64/runner/Release/BPB-VPN.exe"
+          $app = "build/windows/x64/runner/Release/NotDev-VPN.exe"
           $icon = "windows/runner/resources/app_icon.ico"
           $rc = Get-Content "windows/runner/Runner.rc" -Raw
           if (!(Test-Path $app)) { throw "Built BPB executable not found: $app" }
-          if (!(Test-Path $icon)) { throw "BPB Windows icon not found: $icon" }
+          if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
           if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
 
           # Use Win32 version.dll directly. .NET FileVersionInfo retries language/code-page
@@ -249,7 +249,7 @@ jobs:
           $groupIconCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 14)
           $iconImageCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 3)
           if ($groupIconCount -lt 1 -or $iconImageCount -lt 1) {
-            throw "BPB icon is not embedded in the EXE (group icons=$groupIconCount, icon images=$iconImageCount)."
+            throw "NotDev icon is not embedded in the EXE (group icons=$groupIconCount, icon images=$iconImageCount)."
           }
 
           # Read VERSIONINFO using its declared Translation table, not FileVersionInfo's
@@ -283,7 +283,7 @@ jobs:
             }
 
             $expected = @{
-              ProductName = 'BPB VPN Desktop'
+              ProductName = 'NotDev VPN'
               ProductVersion = '1.3.2'
               CompanyName = 'NotDev'
             }
@@ -315,8 +315,8 @@ jobs:
             [Runtime.InteropServices.Marshal]::FreeHGlobal($data)
           }
 
-          Write-Host "Verified embedded BPB EXE resources: $groupIconCount icon group(s), $iconImageCount icon image(s)."
-          Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=BPB VPN Desktop; ProductVersion=1.3.2; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
+          Write-Host "Verified embedded NotDev EXE resources: $groupIconCount icon group(s), $iconImageCount icon image(s)."
+          Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=NotDev VPN; ProductVersion=1.3.2; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
 
       - name: Install Go
         uses: actions/setup-go@v5
@@ -329,15 +329,15 @@ jobs:
         run: |
           cd xray
           if [ "${{ matrix.platform }}" = "windows" ]; then
-            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/bpb_scanner.exe ./cmd/bpb-scanner
-            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/bpb_core.exe ./cmd/bpb-desktop
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Scanner.exe ./cmd/bpb-scanner
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Core.exe ./cmd/bpb-desktop
             mkdir -p ../build/windows/x64/runner/Release/assets
             cp ../android/app/src/main/assets/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
             cp ../android/app/src/main/assets/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat
             cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
-            cp ../windows/runner/resources/app_icon.ico ../build/windows/x64/runner/Release/bpb_tray.ico
-            cp ../windows/runner/resources/app_icon_connected.ico ../build/windows/x64/runner/Release/bpb_tray_connected.ico
-            cp ../scripts/BPB-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/BPB-VPN-Clean-Start.bat
+            cp ../windows/runner/resources/app_icon.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
+            cp ../windows/runner/resources/app_icon_connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
+            cp ../scripts/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
           else
             GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
           fi
@@ -357,11 +357,11 @@ jobs:
           go version
           Push-Location psiphon
           try {
-            go build -trimpath -buildvcs=false -ldflags="-s -w" -o ../build/windows/x64/runner/Release/bpb_psiphon.exe .
+            go build -trimpath -buildvcs=false -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Psiphon.exe .
           } finally {
             Pop-Location
           }
-          if (!(Test-Path "build/windows/x64/runner/Release/bpb_psiphon.exe")) { throw "Psiphon executable was not produced" }
+          if (!(Test-Path "build/windows/x64/runner/Release/NotDev-Psiphon.exe")) { throw "Psiphon executable was not produced" }
 
       - name: Resolve, download and validate Windows runtime dependencies
         if: matrix.platform == 'windows'
@@ -373,31 +373,32 @@ jobs:
         shell: pwsh
         run: |
           $release = (Resolve-Path "build/windows/x64/runner/Release").Path
-          $app = Join-Path $release "BPB-VPN.exe"
+          $app = Join-Path $release "NotDev-VPN.exe"
           if (!(Test-Path $app)) { throw "Expected Windows app executable not found: $app" }
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
             choco install innosetup --no-progress -y
           }
           $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
           $script = @'
-          #define MyAppName "BPB VPN"
+          #define MyAppName "NotDev VPN"
           #define MyAppVersion "1.3.2"
           #define SourceDir "build/windows/x64/runner/Release"
           [Setup]
           AppId={{D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121}
           AppName={#MyAppName}
           AppVersion={#MyAppVersion}
-          AppPublisher=BPB VPN
-          DefaultDirName={autopf}\BPB VPN
-          DefaultGroupName=BPB VPN
+          AppPublisher=NotDev
+          DefaultDirName={autopf}\NotDev VPN
+          UsePreviousAppDir=yes
+          DefaultGroupName=NotDev VPN
           OutputDir=installer-output
-          OutputBaseFilename=BPB-VPN-Setup-v{#MyAppVersion}
+          OutputBaseFilename=NotDev-VPN-Setup-v{#MyAppVersion}
           Compression=lzma2
           SolidCompression=yes
           WizardStyle=modern
           SetupIconFile=windows\runner\resources\app_icon.ico
           VersionInfoCompany=NotDev
-          VersionInfoProductName=BPB VPN Desktop
+          VersionInfoProductName=NotDev VPN
           VersionInfoProductVersion=1.3.2
           VersionInfoProductTextVersion=1.3.2
           VersionInfoVersion=1.3.2.0
@@ -405,24 +406,34 @@ jobs:
           ArchitecturesAllowed=x64
           ArchitecturesInstallIn64BitMode=x64
           PrivilegesRequired=lowest
-          UninstallDisplayIcon={app}\BPB-VPN.exe
+          CloseApplications=yes
+          CloseApplicationsFilter=NotDev-VPN.exe
+          UninstallDisplayIcon={app}\NotDev-VPN.exe
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
           [Dirs]
           Name: "{app}\Fonts"; Permissions: users-modify
+          [InstallDelete]
+          Type: files; Name: "{app}\BPB-VPN.exe"
+          Type: files; Name: "{app}\bpb_core.exe"
+          Type: files; Name: "{app}\bpb_scanner.exe"
+          Type: files; Name: "{app}\bpb_psiphon.exe"
+          Type: files; Name: "{app}\bpb_tray.ico"
+          Type: files; Name: "{app}\bpb_tray_connected.ico"
+          Type: files; Name: "{app}\BPB-VPN-Clean-Start.bat"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
-          Name: "{group}\BPB VPN"; Filename: "{app}\BPB-VPN.exe"
-          Name: "{autodesktop}\BPB VPN"; Filename: "{app}\BPB-VPN.exe"; Tasks: desktopicon
+          Name: "{group}\NotDev VPN"; Filename: "{app}\NotDev-VPN.exe"
+          Name: "{autodesktop}\NotDev VPN"; Filename: "{app}\NotDev-VPN.exe"; Tasks: desktopicon
           [Run]
-          Filename: "{app}\BPB-VPN.exe"; Description: "Launch BPB VPN"; Flags: postinstall nowait skipifsilent shellexec
+          Filename: "{app}\NotDev-VPN.exe"; Description: "Launch NotDev VPN"; Flags: postinstall nowait skipifsilent shellexec
           '@
           New-Item -ItemType Directory -Force "installer-output" | Out-Null
-          Set-Content -Path "BPB-VPN.iss" -Value $script -Encoding utf8
-          & $iscc "BPB-VPN.iss"
+          Set-Content -Path "NotDev-VPN.iss" -Value $script -Encoding utf8
+          & $iscc "NotDev-VPN.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          $setup = "installer-output/BPB-VPN-Setup-v1.3.2.exe"
+          $setup = "installer-output/NotDev-VPN-Setup-v1.3.2.exe"
           if (!(Test-Path $setup)) { throw "Installer output missing" }
           $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $setup).Path)
           $setupCompany = $setupInfo.CompanyName.Trim()
@@ -436,13 +447,13 @@ jobs:
             $setupInfo.FilePrivatePart
           )
           if ($setupCompany -ne "NotDev" -or
-              $setupProduct -ne "BPB VPN Desktop" -or
+              $setupProduct -ne "NotDev VPN" -or
               $setupProductVersion -ne "1.3.2" -or
               $setupFileVersion -ne "" -or
               $fileVersionParts -join "." -ne "1.3.2.0") {
             throw "Setup metadata mismatch: Company='$setupCompany', Product='$setupProduct', ProductVersion='$setupProductVersion', FileVersionText='$setupFileVersion', NumericFileVersion='$($fileVersionParts -join '.')'"
           }
-          Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=BPB VPN Desktop, ProductVersion=1.3.2; FileVersion text field is empty; numeric FileVersion=1.3.2.0."
+          Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=NotDev VPN, ProductVersion=1.3.2; FileVersion text field is empty; numeric FileVersion=1.3.2.0."
 
       - name: Package Windows portable application
         if: matrix.platform == 'windows'

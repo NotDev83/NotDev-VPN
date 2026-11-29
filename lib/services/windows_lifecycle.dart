@@ -41,7 +41,7 @@ class WindowsLifecycle with WindowListener, TrayListener {
 
   Future<void> _applyConnectionIcons(bool connected) async {
     final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    final fileName = connected ? 'bpb_tray_connected.ico' : 'bpb_tray.ico';
+    final fileName = connected ? 'NotDev-Tray-Connected.ico' : 'NotDev-Tray.ico';
     final icon = File('$executableDirectory${Platform.pathSeparator}$fileName');
     if (!await icon.exists()) return;
     try {
@@ -71,9 +71,9 @@ class WindowsLifecycle with WindowListener, TrayListener {
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
     trayManager.addListener(lifecycle);
-    final trayIcon = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}bpb_tray.ico');
+    final trayIcon = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Tray.ico');
     if (await trayIcon.exists()) await trayManager.setIcon(trayIcon.path);
-    await trayManager.setToolTip('BPB VPN');
+    await trayManager.setToolTip('NotDev VPN');
     appState.addListener(lifecycle._updateConnectionIcons);
     lifecycle._updateConnectionIcons();
     lifecycle._proxyMenuItem = MenuItem.checkbox(
@@ -95,7 +95,7 @@ class WindowsLifecycle with WindowListener, TrayListener {
     await trayManager.setContextMenu(
       Menu(
         items: [
-          MenuItem(key: 'show_window', label: 'Open'),
+          MenuItem(key: 'show_window', label: 'Open NotDev VPN'),
           MenuItem.separator(),
           lifecycle._proxyMenuItem,
           lifecycle._systemProxyMenuItem,
@@ -144,7 +144,7 @@ class WindowsLifecycle with WindowListener, TrayListener {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Minimize BPB VPN to the system tray or close it completely?'),
+                const Text('Minimize NotDev VPN to the system tray or close it completely?'),
                 const SizedBox(height: 6),
                 ListTileTheme(
                   data: const ListTileThemeData(horizontalTitleGap: 4, minLeadingWidth: 0),

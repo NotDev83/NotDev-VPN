@@ -105,7 +105,7 @@ class VpnChannel {
   static Future<void> _ensureWindowsProcess() async {
     if (_windowsProcess != null) return;
     final executable = File(Platform.resolvedExecutable).parent.uri
-        .resolve('bpb_core.exe').toFilePath();
+        .resolve('NotDev-Core.exe').toFilePath();
     if (!await File(executable).exists()) {
       throw StateError('BPB core executable was not found: $executable');
     }

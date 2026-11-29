@@ -390,7 +390,7 @@ func main() {
 		case "versions":
 			root := filepath.Dir(executable)
 			res.Xray = xray.Version()
-			res.Psiphon = binaryVersion(filepath.Join(root, "bpb_psiphon.exe"), "-version")
+			res.Psiphon = binaryVersion(filepath.Join(root, "NotDev-Psiphon.exe"), "-version")
 			res.Tor = binaryVersion(filepath.Join(root, "tor", "tor.exe"), "--version")
 		case "shutdown":
 			cancelActiveStart()
