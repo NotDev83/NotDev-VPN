@@ -451,14 +451,23 @@ class AppState extends ChangeNotifier {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
     var executablePath = Platform.resolvedExecutable.toLowerCase();
-    // Preserve the original install identity after BPB-VPN.exe becomes NotDev-VPN.exe.
-    // Existing preferences, secure-storage keys and Aether configuration paths depend on it.
-    const legacyExecutableName = 'bpb-vpn.exe';
-    const renamedExecutableName = 'notdev-vpn.exe';
-    if (Platform.isWindows &&
-        executablePath.endsWith('${Platform.pathSeparator}$renamedExecutableName')) {
-      executablePath =
-          '${executablePath.substring(0, executablePath.length - renamedExecutableName.length)}$legacyExecutableName';
+    // Setup creates this marker on the user's machine after installation. It is deliberately
+    // absent from the installer payload and from Portable packages. It preserves the original
+    // per-install storage identity when Setup moves BPB VPN into the NotDev VPN directory.
+    if (Platform.isWindows) {
+      final marker = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}.notdev-install-identity');
+      if (await marker.exists()) {
+        final storedIdentity = (await marker.readAsString()).trim();
+        if (storedIdentity.isNotEmpty) executablePath = storedIdentity.toLowerCase();
+      } else {
+        // Compatibility with the first branded build before the install marker was introduced.
+        const legacyExecutableName = 'bpb-vpn.exe';
+        const renamedExecutableName = 'notdev-vpn.exe';
+        if (executablePath.endsWith('${Platform.pathSeparator}$renamedExecutableName')) {
+          executablePath =
+              '${executablePath.substring(0, executablePath.length - renamedExecutableName.length)}$legacyExecutableName';
+        }
+      }
     }
     var hash = 0x811c9dc5;
     for (final unit in executablePath.codeUnits) {

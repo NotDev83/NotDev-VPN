@@ -149,6 +149,14 @@ jobs:
             echo "No project test files yet; skipping test suite."
           fi
 
+      - name: Clean Windows packaging outputs
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # Never let a previous local build or packaging run leak into public artifacts.
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build/windows, installer-output, portable-output
+          Remove-Item -Force -ErrorAction SilentlyContinue NotDev-VPN.iss
+
       - name: Compile desktop shell
         run: flutter build ${{ matrix.platform }} --release --no-pub --dart-define=BPB_APP_VERSION=1.3.2 --dart-define=BPB_BUILD_NUMBER=${{ github.run_number }}
 
@@ -389,7 +397,7 @@ jobs:
           AppVersion={#MyAppVersion}
           AppPublisher=NotDev
           DefaultDirName={autopf}\NotDev VPN
-          UsePreviousAppDir=yes
+          UsePreviousAppDir=no
           DefaultGroupName=NotDev VPN
           OutputDir=installer-output
           OutputBaseFilename=NotDev-VPN-Setup-v{#MyAppVersion}
@@ -408,6 +416,40 @@ jobs:
           PrivilegesRequired=lowest
           CloseApplications=yes
           UninstallDisplayIcon={app}\NotDev-VPN.exe
+          [Code]
+          var
+            PreviousInstallDir: string;
+
+          function InitializeSetup(): Boolean;
+          begin
+            Result := True;
+            RegQueryStringValue(HKCU,
+              'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121}_is1',
+              'InstallLocation', PreviousInstallDir);
+          end;
+
+          procedure InitializeWizard();
+          begin
+            if (PreviousInstallDir <> '') and DirExists(PreviousInstallDir) then
+              WizardForm.DirEdit.Text := AddBackslash(ExtractFileDir(RemoveBackslash(PreviousInstallDir))) + 'NotDev VPN';
+          end;
+
+          procedure CurStepChanged(CurStep: TSetupStep);
+          var
+            IdentityFile: string;
+            IdentityPath: string;
+          begin
+            if CurStep = ssPostInstall then begin
+              IdentityFile := ExpandConstant('{app}\\.notdev-install-identity');
+              if not FileExists(IdentityFile) then begin
+                if PreviousInstallDir <> '' then
+                  IdentityPath := AddBackslash(PreviousInstallDir) + 'BPB-VPN.exe'
+                else
+                  IdentityPath := ExpandConstant('{app}\\NotDev-VPN.exe');
+                SaveStringToFile(IdentityFile, IdentityPath, False);
+              end;
+            end;
+          end;
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
           [Dirs]
@@ -456,12 +498,28 @@ jobs:
           }
           Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=NotDev VPN, ProductVersion=1.3.2; FileVersion text field is empty; numeric FileVersion=1.3.2.0."
 
+      - name: Verify clean public Windows payloads
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          $forbiddenNames = @('.notdev-install-identity', 'shared_preferences.json', 'flutter_secure_storage.json', 'user-data.db', 'profile.json', '*.log', '*.tmp')
+          foreach ($pattern in $forbiddenNames) {
+            $matches = Get-ChildItem -LiteralPath $release -Recurse -Force -File -Filter $pattern -ErrorAction SilentlyContinue
+            if ($matches) { throw "Public payload contains forbidden user/runtime data: $($matches.FullName -join ', ')" }
+          }
+          $portable = Join-Path (Get-Location) 'portable-output/NotDev VPN'
+          New-Item -ItemType Directory -Force $portable | Out-Null
+          Copy-Item -Path (Join-Path $release '*') -Destination $portable -Recurse -Force
+          if (Test-Path (Join-Path $portable '.notdev-install-identity')) { throw "Portable package must not contain an installed-instance identity marker." }
+          Write-Host "Verified clean Setup source and Portable payload; instance identity markers and runtime/user data are absent."
+
       - name: Package Windows portable application
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v4
         with:
-          name: bpb-windows-portable
-          path: build/windows/x64/runner/Release/
+          name: notdev-vpn-windows-portable
+          path: portable-output/
           if-no-files-found: error
           compression-level: 0
 
@@ -469,7 +527,7 @@ jobs:
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v4
         with:
-          name: bpb-windows-installer
+          name: notdev-vpn-windows-installer
           path: installer-output/*.exe
           if-no-files-found: error
 
