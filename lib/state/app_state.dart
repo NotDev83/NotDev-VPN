@@ -528,7 +528,7 @@ class AppState extends ChangeNotifier {
       _aetherProvisioning = VpnChannel.provisionAetherIdentities(_aetherConfigDir);
       unawaited(
         _aetherProvisioning!
-            .then((_) => _scanAetherEndpointsIfMissing())
+            .then((_) => _syncAetherEndpointsFromXray())
             .catchError((_) {}),
       );
     }
@@ -1302,17 +1302,29 @@ class AppState extends ChangeNotifier {
       throw StateError('Aether did not create both MASQUE and WARP identities.');
     }
 
-    // Existing identity files do not mean the separate endpoint scan has completed.
-    await _scanAetherEndpointsIfMissing();
+    // Reuse the same WARP / MASQUE endpoint candidates already registered for Xray.
+    _syncAetherEndpointsFromXray();
     final missing = <String>[
-      if (device.aetherMasqueEndpoints.isEmpty) 'MASQUE',
-      if (device.aetherWgEndpoints.isEmpty) 'WARP',
+      if (profile.masque.endpoints.isEmpty) 'MASQUE',
+      if (profile.warp.endpoints.isEmpty) 'WARP',
     ];
     if (missing.isNotEmpty) {
       throw StateError(
-        'Aether identities are registered, but no healthy ${missing.join(' and ')} '
-        'endpoints were found. See the Aether log for scan details.',
+        'Aether identities are registered, but Xray has no registered ${missing.join(' and ')} '
+        'endpoints to reuse. Register WARP and MASQUE first.',
       );
+    }
+  }
+
+  /// Keeps Aether on the same registered endpoint candidates as Xray; no second scan is needed.
+  void _syncAetherEndpointsFromXray() {
+    final masque = profile.masque.endpoints.take(3).toList();
+    final warp = profile.warp.endpoints.take(3).toList();
+    if (masque.isNotEmpty && device.aetherMasqueEndpoints.join('|') != masque.join('|')) {
+      write('device.aether.masqueEndpoints', masque);
+    }
+    if (warp.isNotEmpty && device.aetherWgEndpoints.join('|') != warp.join('|')) {
+      write('device.aether.wgEndpoints', warp);
     }
   }
 
@@ -1605,6 +1617,7 @@ class AppState extends ChangeNotifier {
       write('warp.account', reg.account.toJson());
       // Its endpoints: the v4 / v6 addresses Cloudflare offered, on each port (Best Ping picks).
       write('warp.endpoints', reg.endpoints);
+      _syncAetherEndpointsFromXray();
     } on WarpException catch (e) {
       throw e.network ? NetworkStateError(e.message) : StateError(e.message);
     } finally {
@@ -1624,6 +1637,7 @@ class AppState extends ChangeNotifier {
       final reg = await const MasqueRegistrar().register();
       write('masque.account', reg.account.toJson());
       write('masque.endpoints', reg.endpoints);
+      _syncAetherEndpointsFromXray();
     } on MasqueException catch (e) {
       throw e.network ? NetworkStateError(e.message) : StateError(e.message);
     } finally {

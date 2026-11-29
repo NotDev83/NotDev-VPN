@@ -4,8 +4,8 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 ICON_DIR = ROOT / "images" / "icon"
-APP_SOURCE = ICON_DIR / "NotDev-Icon-all.jpg"
-TRAY_CONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Connect.jpg"
+APP_SOURCE = ICON_DIR / "NotDev-Icon-all.png"
+TRAY_CONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Connect.png"
 
 # Windows shell / executable resources.
 ICO = ROOT / "windows" / "runner" / "resources" / "app_icon.ico"
@@ -13,7 +13,7 @@ TRAY_ICO = ROOT / "windows" / "runner" / "resources" / "NotDev-Tray.ico"
 TRAY_CONNECTED_ICO = ROOT / "windows" / "runner" / "resources" / "NotDev-Tray-Connected.ico"
 
 # Flutter still references these raster asset paths. Generate them from the
-# renamed JPG sources before pub get/analyze/build, rather than expecting old PNGs.
+# replacement PNG sources before pub get/analyze/build, rather than expecting old PNGs.
 APP_PNG = ICON_DIR / "NotDev-Icon.png"
 TRAY_PNG = ICON_DIR / "tray.png"
 LEGACY_FLUTTER_PNG = ROOT / "assets" / "icons" / "ic_stat_vpn.png"
@@ -44,7 +44,7 @@ def save_ico(source_path: Path, output_path: Path) -> None:
     canvas.save(output_path, format="ICO", sizes=SIZES)
 
 
-# Generate every raster asset path consumed by Flutter from the renamed JPG.
+# Generate every raster asset path consumed by Flutter from the replacement PNG.
 save_png(APP_SOURCE, APP_PNG)
 save_png(APP_SOURCE, TRAY_PNG)
 save_png(APP_SOURCE, LEGACY_FLUTTER_PNG)
