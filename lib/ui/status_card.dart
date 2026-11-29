@@ -27,7 +27,7 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.only(top: kToolbarHeight + 8),
+          padding: const EdgeInsets.only(top: 28),
           child: SizedBox(
             width: width,
             child: Dialog(
