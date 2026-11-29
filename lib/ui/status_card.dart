@@ -27,11 +27,12 @@ Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) asy
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: EdgeInsets.only(top: MediaQuery.paddingOf(dialogContext).top + kToolbarHeight + 8),
+          padding: const EdgeInsets.only(top: kToolbarHeight + 8),
           child: SizedBox(
             width: width,
             child: Dialog(
-            constraints: BoxConstraints.tightFor(width: width),
+              alignment: Alignment.topCenter,
+              constraints: BoxConstraints.tightFor(width: width),
             insetPadding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
