@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/state/app_state.dart';
-import '../lib/ui/connection_card.dart';
+import 'package:bpb/state/app_state.dart';
+import 'package:bpb/ui/connection_card.dart';
 
 void main() {
   testWidgets(
