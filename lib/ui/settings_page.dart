@@ -1174,7 +1174,8 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
       return;
     }
     final added = state.installAetherScannedEndpoints(widget.protocol, selected);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.showSnackBar(
+      context,
       SnackBar(content: Text(
         added == 0
             ? 'These endpoints are already installed'
@@ -1839,7 +1840,7 @@ Widget _sectionIconWidget(String title, double size) {
 /// Consistent rounded icons for the Settings navigation.
 IconData _sectionIcon(String title) => switch (title) {
   'Global' => Icons.tune_rounded,
-  'Connection' => Icons.hub_rounded,
+  'Connection' => Symbols.wifi_tethering_rounded,
   'Browser Security' => Icons.security_rounded,
   'Worker VLESS' => Icons.route_rounded,
   'Xray Core' => Icons.memory_rounded,
@@ -2683,9 +2684,24 @@ class _AetherMasqueAccountTile extends StatelessWidget {
         return ListTile(
           leading: const Icon(Symbols.vpn_key_rounded),
           title: const Text('MASQUE account'),
-          subtitle: Text(snapshot.connectionState == ConnectionState.waiting
-              ? 'Checking…'
-              : registered ? 'Registered' : 'Not registered'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(snapshot.connectionState == ConnectionState.waiting
+                  ? 'Checking…'
+                  : registered ? 'Registered' : 'Not registered'),
+              if (state.isConnected || state.isBusy)
+                Text(
+                  registered
+                      ? 'Please disconnect before renewing.'
+                      : 'Please disconnect before registering.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
           trailing: state.renewingAetherMasque
               ? const SizedBox(width: 24, height: 24,
                   child: CircularProgressIndicator(strokeWidth: 2))
@@ -2748,9 +2764,24 @@ class _AetherWgAccountTile extends StatelessWidget {
         return ListTile(
           leading: const Icon(Symbols.vpn_key_rounded),
           title: const Text('WARP account'),
-          subtitle: Text(snapshot.connectionState == ConnectionState.waiting
-              ? 'Checking…'
-              : registered ? 'Registered' : 'Not registered'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(snapshot.connectionState == ConnectionState.waiting
+                  ? 'Checking…'
+                  : registered ? 'Registered' : 'Not registered'),
+              if (state.isConnected || state.isBusy)
+                Text(
+                  registered
+                      ? 'Please disconnect before renewing.'
+                      : 'Please disconnect before registering.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
           trailing: state.renewingAetherWg
               ? const SizedBox(width: 24, height: 24,
                   child: CircularProgressIndicator(strokeWidth: 2))

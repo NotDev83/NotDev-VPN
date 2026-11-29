@@ -77,6 +77,7 @@ class ConnectionCardState extends State<ConnectionCard> {
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
             child: Material(
+              key: _panelKey,
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
               shape: roundedShape(kHeroRadius,
@@ -126,6 +127,22 @@ class ConnectionCardState extends State<ConnectionCard> {
                             label: ConnectionCardState._regionLabel,
                             onSelected: state.setExitRegion,
                             enabled: !state.isBusy)),
+                      if (state.mode == ConnectionMode.ssh && state.usableChains.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 48, right: 4, bottom: 8),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              state.profile.chains.isEmpty
+                                  ? 'Add a TCP-based chain proxy in Settings → Chain proxies to use it with SSH.'
+                                  : 'SSH supports TCP chain proxies only. WireGuard and Hysteria2 use UDP and cannot be carried over SSH.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ),
                       if (exit == ExitNode.chain && chain != null)
                         _Row(icon: Symbols.link_rounded, color: const Color(0xFF36B7D8), label: 'Chain',
                           selector: ChipMenu(
@@ -197,9 +214,9 @@ class ConnectionCardState extends State<ConnectionCard> {
               children: [
                 Container(
                   width: 36, height: 36,
-                  decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.12),
+                  decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12)),
-                  child: Icon(Symbols.wifi_tethering_rounded, color: scheme.primary, size: 21),
+                  child: const Icon(Symbols.wifi_tethering_rounded, color: Color(0xFF0EA5E9), size: 21),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Column(

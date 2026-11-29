@@ -95,7 +95,11 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		scanMode = "balanced"
 	}
 	args := []string{protocolFlag, "--scan", scanMode, "--bind", "127.0.0.1:0"}
-	ctx, cancel := context.WithTimeout(parent, 150*time.Second)
+	timeoutSeconds := req.AetherScanTimeoutSeconds
+	if timeoutSeconds < 10 || timeoutSeconds > 150 {
+		timeoutSeconds = 150
+	}
+	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutSeconds)*time.Second)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, exe, args...)

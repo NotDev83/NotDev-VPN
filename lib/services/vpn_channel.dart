@@ -284,6 +284,7 @@ class VpnChannel {
     required String configDir,
     required Map<String, String> environment,
     required int outputCount,
+    int timeoutSeconds = 150,
   }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Aether endpoint scanning is available on Windows only.');
@@ -294,6 +295,7 @@ class VpnChannel {
       'aetherConfigDir': configDir,
       'aetherEnvironment': environment,
       'aetherOutputCount': outputCount,
+      'aetherScanTimeoutSeconds': timeoutSeconds,
     }, timeout: const Duration(minutes: 6));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Aether endpoint scan failed.');

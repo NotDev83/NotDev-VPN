@@ -228,6 +228,8 @@ class AppState extends ChangeNotifier {
   int _windowsVerificationToken = 0;
   Timer? _lanTimer;
   Future<void>? _aetherProvisioning;
+  Future<bool>? _aetherMasqueIdentityCheck;
+  Future<bool>? _aetherWgIdentityCheck;
   bool _disposed = false;
 
   bool get isConnected => status == VpnStatus.connected;
@@ -243,10 +245,10 @@ class AppState extends ChangeNotifier {
       ConnectionMode.worker,
       ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.ssh,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.serverless,
-      ConnectionMode.ssh,
     ])
       if (switch (m) {
         ConnectionMode.worker => deployments.isNotEmpty,
@@ -543,7 +545,11 @@ class AppState extends ChangeNotifier {
     if (Platform.isWindows) {
       // Register both Aether identities in the background on first launch; existing files are kept.
       _aetherProvisioning = VpnChannel.provisionAetherIdentities(_aetherConfigDir);
-      unawaited(_aetherProvisioning!.catchError((_) {}));
+      unawaited(
+        _aetherProvisioning!
+            .then((_) => _scanAetherEndpointsIfMissing())
+            .catchError((_) {}),
+      );
     }
     if (_prefs.containsKey('configOverrides')) {
       await _prefs.remove('configOverrides');
@@ -1224,8 +1230,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> disconnect() => VpnChannel.stop();
 
-  Future<void> reconnect() async {
-    if (status == VpnStatus.disconnected) return connect();
+  Future<void> reconnect({
+    Future<bool> Function(String fingerprint)? onSshHostKey,
+  }) async {
+    if (status == VpnStatus.disconnected) {
+      return connect(onSshHostKey: onSshHostKey);
+    }
     // Starting again replaces the running session in the service.
     // Switching from Proxy to VPN mode needs the VPN permission.
     // Dismiss the Apply banner immediately; the connection state below shows the
@@ -1239,7 +1249,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     try {
-      await _start();
+      await _start(onSshHostKey: onSshHostKey);
       notifyListeners();
     } catch (e) {
       error = e is StateError ? e.message : '$e';
@@ -1283,12 +1293,19 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  Future<bool> get hasAetherMasqueIdentity async {
-    if (defaultTargetPlatform != TargetPlatform.windows) return false;
+  Future<bool> get hasAetherMasqueIdentity {
+    if (defaultTargetPlatform != TargetPlatform.windows) {
+      return Future.value(false);
+    }
+    return _aetherMasqueIdentityCheck ??=
+        _readAetherIdentity('aether-masque.toml');
+  }
+
+  Future<bool> _readAetherIdentity(String fileName) async {
     try {
       final provisioning = _aetherProvisioning;
       if (provisioning != null) await provisioning;
-      final file = File('$_aetherConfigDir${Platform.pathSeparator}aether-masque.toml');
+      final file = File('$_aetherConfigDir${Platform.pathSeparator}$fileName');
       return await file.exists() && await file.length() > 0;
     } catch (_) {
       return false;
@@ -1306,22 +1323,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await VpnChannel.renewAetherMasqueIdentity(_aetherConfigDir);
+      _aetherMasqueIdentityCheck = Future.value(true);
     } finally {
       renewingAetherMasque = false;
       notifyListeners();
     }
   }
 
-  Future<bool> get hasAetherWgIdentity async {
-    if (defaultTargetPlatform != TargetPlatform.windows) return false;
-    try {
-      final provisioning = _aetherProvisioning;
-      if (provisioning != null) await provisioning;
-      final file = File('$_aetherConfigDir${Platform.pathSeparator}aether-wg.toml');
-      return await file.exists() && await file.length() > 0;
-    } catch (_) {
-      return false;
+  Future<bool> get hasAetherWgIdentity {
+    if (defaultTargetPlatform != TargetPlatform.windows) {
+      return Future.value(false);
     }
+    return _aetherWgIdentityCheck ??= _readAetherIdentity('aether-wg.toml');
   }
 
   bool renewingAetherWg = false;
@@ -1335,6 +1348,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await VpnChannel.renewAetherWgIdentity(_aetherConfigDir);
+      _aetherWgIdentityCheck = Future.value(true);
     } finally {
       renewingAetherWg = false;
       notifyListeners();
@@ -1349,6 +1363,7 @@ class AppState extends ChangeNotifier {
   Future<List<AetherScanResult>> scanAetherEndpoints(
     String protocol, {
     int outputCount = 10,
+    int timeoutSeconds = 150,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.windows) {
       throw UnsupportedError('Aether endpoint scanning is available on Windows only.');
@@ -1364,9 +1379,41 @@ class AppState extends ChangeNotifier {
       configDir: _aetherConfigDir,
       environment: _aetherEnvironmentFor(protocol, includeSavedEndpoint: false),
       outputCount: outputCount.clamp(1, 10).toInt(),
+      timeoutSeconds: timeoutSeconds.clamp(10, 150).toInt(),
     );
     if (results.isEmpty) throw StateError('Aether did not find any healthy endpoints.');
     return results;
+  }
+
+  /// On a clean install, find Aether-native endpoints once both identities are provisioned.
+  /// This runs in the background and never overwrites endpoints the user has already saved.
+  Future<void> _scanAetherEndpointsIfMissing() async {
+    for (final protocol in const ['masque', 'wg']) {
+      final path =
+          'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
+      if (readList(path).isNotEmpty) continue;
+      if (isBusy || isConnected) return;
+      try {
+        final results = await scanAetherEndpoints(
+          protocol,
+          outputCount: 10,
+          timeoutSeconds: 30,
+        );
+        final added = installAetherScannedEndpoints(
+          protocol,
+          results.map((result) => result.endpoint).toList(),
+        );
+        if (added > 0) {
+          VpnChannel.appendLog(
+            '[Aether] Automatically saved $added healthy $protocol endpoint(s).',
+          );
+        }
+      } catch (error) {
+        VpnChannel.appendLog(
+          '[Aether] Automatic $protocol endpoint scan failed: $error',
+        );
+      }
+    }
   }
 
   /// Imports only the selected Aether scan results, preserving existing endpoints.
@@ -1386,6 +1433,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      // A background first-run Aether scan must not hold up a user-initiated connection.
+      await VpnChannel.cancelAetherEndpointScan();
+    }
     final build = await buildConfig();
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the
     // config has their upstream inbound.

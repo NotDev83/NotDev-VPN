@@ -105,6 +105,34 @@ void main() {
     expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.sshPort);
   });
 
+  test('SSH can use a TCP Chain Proxy as its exit', () async {
+    const link = 'socks://user:pass@9.9.9.9:1080#chain';
+    final config = (await builder({
+      ...chains(link),
+      'ssh': {
+        'host': 'ssh.example.com',
+        'port': 22,
+        'user': 'vpn-user',
+        'password': 'secret',
+      },
+    }, chainExit).build(ConnectionMode.ssh)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final rules = (config['routing']['rules'] as List).cast<Map>();
+    final chain = outbounds.singleWhere((item) => item['tag'] == 'exit');
+    final ssh = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+
+    expect(chain['protocol'], 'socks');
+    expect(chain['streamSettings']['sockopt']['dialerProxy'], 'exit-dialer');
+    expect(outbounds.singleWhere((item) => item['tag'] == 'exit-dialer')['protocol'], 'loopback');
+    expect((ssh['settings'] as Map)['port'], XrayConfigBuilder.sshPort);
+    expect(
+      rules.firstWhere((rule) =>
+          (rule['inboundTag'] as List?)?.contains('chain-in') == true)['outboundTag'],
+      'proxy',
+    );
+    expect(rules.last['outboundTag'], 'exit');
+  });
+
   test('Aether uses its SOCKS5 exit and routes its upstream through Xray direct', () async {
     final config = (await builder({}).build(ConnectionMode.aether)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();

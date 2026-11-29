@@ -14,7 +14,7 @@ import 'theme.dart';
 import 'flag_text.dart';
 
 /// First-use SSH trust prompt. The card drops in from above and is centered over the app.
-Future<bool> _showSshHostKeyDialog(BuildContext context, String fingerprint) async {
+Future<bool> showSshHostKeyDialog(BuildContext context, String fingerprint) async {
   final accepted = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -728,7 +728,7 @@ class _PowerButtonState extends State<_PowerButton> {
                 child: InkWell(
                   mouseCursor: WidgetStateMouseCursor.clickable,
                   // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
-                  onTap: () => state.toggle(onSshHostKey: (fingerprint) => _showSshHostKeyDialog(context, fingerprint)),
+                  onTap: () => state.toggle(onSshHostKey: (fingerprint) => showSshHostKeyDialog(context, fingerprint)),
                   onHighlightChanged: (v) => setState(() => _pressed = v),
                   child: Center(
                     child: AnimatedRotation(

@@ -110,7 +110,10 @@ class _HomePageState extends State<HomePage> {
                     _ReconnectBanner(
                       onApply: () async {
                         _connectionCardKey.currentState?.collapse();
-                        await state.reconnect();
+                        await state.reconnect(
+                          onSshHostKey: (fingerprint) =>
+                              showSshHostKeyDialog(context, fingerprint),
+                        );
                       },
                       showCancel: state.hasPendingConnectionSelectionChanges,
                       onCancel: state.cancelConnectionSelectionChanges,

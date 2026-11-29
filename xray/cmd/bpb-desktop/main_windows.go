@@ -35,6 +35,7 @@ type request struct {
 	AetherConfigDir string `json:"aetherConfigDir,omitempty"`
 	AetherProtocol string `json:"aetherProtocol,omitempty"`
 	AetherOutputCount int `json:"aetherOutputCount,omitempty"`
+	AetherScanTimeoutSeconds int `json:"aetherScanTimeoutSeconds,omitempty"`
 	AetherEnvironment map[string]string `json:"aetherEnvironment,omitempty"`
 	SSHConfig string `json:"sshConfig,omitempty"`
 }
