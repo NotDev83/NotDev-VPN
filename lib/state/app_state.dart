@@ -456,8 +456,10 @@ class AppState extends ChangeNotifier {
     // per-install storage identity when Setup moves BPB VPN into the NotDev VPN directory.
     if (Platform.isWindows) {
       final marker = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}.notdev-install-identity');
-      if (await marker.exists()) {
-        final storedIdentity = (await marker.readAsString()).trim();
+      // This tiny install marker is read synchronously so AppState.init also works
+      // inside Flutter's fake-async widget tests on Windows.
+      if (marker.existsSync()) {
+        final storedIdentity = marker.readAsStringSync().trim();
         if (storedIdentity.isNotEmpty) executablePath = storedIdentity.toLowerCase();
       } else {
         // Compatibility with the first branded build before the install marker was introduced.
