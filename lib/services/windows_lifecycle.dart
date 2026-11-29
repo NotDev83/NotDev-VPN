@@ -45,8 +45,9 @@ class WindowsLifecycle with WindowListener, TrayListener {
     final icon = File('$executableDirectory${Platform.pathSeparator}$fileName');
     if (!await icon.exists()) return;
     try {
+      // The green variant is a tray-only connected indicator. Keep the window/taskbar
+      // icon unchanged; when disconnected, restore the original tray icon.
       await trayManager.setIcon(icon.path);
-      await windowManager.setIcon(icon.path);
     } catch (_) {
       // Keep the connection state functional even if Windows rejects an icon update.
     }

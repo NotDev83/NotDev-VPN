@@ -39,7 +39,7 @@ void main() {
       ),
     );
 
-    final state = AppState();
+    final state = AppState(executablePathForTesting: r'C:\\test\\NotDev-VPN.exe');
     await state.init(startLanTimer: false);
     state.cfAccounts = [
       const SavedCfAccount(

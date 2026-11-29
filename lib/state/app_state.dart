@@ -34,6 +34,12 @@ import '../services/xray_config.dart';
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
 class AppState extends ChangeNotifier {
+  /// Tests inject a stable executable identity and avoid reading the host install marker.
+  /// Production leaves this null and resolves the real executable path in [init].
+  final String? executablePathForTesting;
+
+  AppState({this.executablePathForTesting});
+
   static const _kProfile = 'profile';
   static const _kDevice = 'device';
   static const _kSecretAccounts = 'cloudflareAccounts';
@@ -450,11 +456,12 @@ class AppState extends ChangeNotifier {
   Future<void> init({bool cleanStart = false, bool startLanTimer = true}) async {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
-    var executablePath = Platform.resolvedExecutable.toLowerCase();
+    var executablePath =
+        (executablePathForTesting ?? Platform.resolvedExecutable).toLowerCase();
     // Setup creates this marker on the user's machine after installation. It is deliberately
     // absent from the installer payload and from Portable packages. It preserves the original
     // per-install storage identity when Setup moves BPB VPN into the NotDev VPN directory.
-    if (Platform.isWindows) {
+    if (Platform.isWindows && executablePathForTesting == null) {
       final marker = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}.notdev-install-identity');
       // This tiny install marker is read synchronously so AppState.init also works
       // inside Flutter's fake-async widget tests on Windows.

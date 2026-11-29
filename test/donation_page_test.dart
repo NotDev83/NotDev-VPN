@@ -22,7 +22,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(
       const MethodChannel('bpb/state'), null,
     ));
-    final state = AppState();
+    final state = AppState(executablePathForTesting: r'C:\\test\\NotDev-VPN.exe');
     await state.init(startLanTimer: false);
     addTearDown(state.dispose);
     await tester.pumpWidget(

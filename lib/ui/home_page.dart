@@ -41,7 +41,20 @@ class _HomePageState extends State<HomePage> {
               fit: BoxFit.contain,
             ),
             const SizedBox(width: 6),
-            const Text('NotDev VPN', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'NotDev VPN',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(
+                    text: ' (BPB)',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         actions: [
