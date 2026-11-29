@@ -420,6 +420,8 @@ jobs:
           Type: files; Name: "{app}\bpb_tray.ico"
           Type: files; Name: "{app}\bpb_tray_connected.ico"
           Type: files; Name: "{app}\BPB-VPN-Clean-Start.bat"
+          Type: files; Name: "{autodesktop}\BPB VPN.lnk"
+          Type: files; Name: "{autoprograms}\BPB VPN\BPB VPN.lnk"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
