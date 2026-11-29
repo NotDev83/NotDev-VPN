@@ -26,7 +26,7 @@ def load_source(path: Path) -> Image.Image:
         raise SystemExit(f"NotDev icon source is missing: {path}")
     with Image.open(path) as source:
         source.load()
-        return source.convert("RGB")
+        return source.convert("RGBA")
 
 
 def save_png(source_path: Path, output_path: Path) -> None:
@@ -36,7 +36,7 @@ def save_png(source_path: Path, output_path: Path) -> None:
 
 
 def save_ico(source_path: Path, output_path: Path) -> None:
-    image = load_source(source_path).convert("RGBA")
+    image = load_source(source_path)
     fitted = ImageOps.contain(image, (256, 256), method=Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     canvas.alpha_composite(fitted, ((256 - fitted.width) // 2, (256 - fitted.height) // 2))
