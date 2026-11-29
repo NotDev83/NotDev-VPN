@@ -1,26 +1,13 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+// Compatibility entry point for older local build commands.
+// All icon outputs are generated from the two current JPG sources by Pillow.
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { Resvg } from '@resvg/resvg-js';
 
 const root = resolve(import.meta.dirname, '..');
-const appSource = resolve(root, 'images/icon/NotDev-Icon.svg');
-const traySource = resolve(root, 'images/icon/tray.svg');
-const appOutput = resolve(root, 'images/icon/NotDev-Icon.png');
-const trayOutput = resolve(root, 'images/icon/tray.png');
-const legacyFlutterOutput = resolve(root, 'assets/icons/ic_stat_vpn.png');
-
-function render(source, output) {
-  const svg = readFileSync(source, 'utf8');
-  const rendered = new Resvg(svg, {
-    fitTo: { mode: 'width', value: 1024 },
-  }).render();
-  const png = rendered.asPng();
-  writeFileSync(output, png);
-  return png;
-}
-
-const appPng = render(appSource, appOutput);
-render(traySource, trayOutput);
-writeFileSync(legacyFlutterOutput, appPng);
-console.log(`Rendered transparent NotDev app icon: ${appOutput}`);
-console.log(`Rendered transparent NotDev tray icon: ${trayOutput}`);
+const result = spawnSync('python', [resolve(root, 'scripts/generate_app_icons.py')], {
+  cwd: root,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+});
+if (result.error) throw result.error;
+if (result.status !== 0) process.exit(result.status ?? 1);
