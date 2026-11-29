@@ -445,6 +445,9 @@ jobs:
           Name: "{autodesktop}\NotDev VPN"; Filename: "{app}\NotDev-VPN.exe"; Tasks: desktopicon
           [Run]
           Filename: "{app}\NotDev-VPN.exe"; Description: "Launch NotDev VPN"; Flags: postinstall nowait skipifsilent shellexec
+          [UninstallDelete]
+          ; Delete the user NotDev roaming data only during uninstall.
+          Type: filesandordirs; Name: "{userappdata}\NotDev"
           '@
           New-Item -ItemType Directory -Force "installer-output" | Out-Null
           Set-Content -Path "NotDev-VPN.iss" -Value $script -Encoding utf8
