@@ -90,7 +90,7 @@ jobs:
           '@
           $source = [regex]::Replace($source, '(?m)^int APIENTRY',
             ($adminHelper + [Environment]::NewLine + 'int APIENTRY'), 1)
-          $source = $source.Replace('if (!window.Create(L"NotDev VPN", origin, size))',
+          $source = $source.Replace('if (!window.Create(L"bpb", origin, size))',
             'const wchar_t* window_title = IsBpbAdministrator() ? L"NotDev VPN - v.1.3.2 - ADMIN" : L"NotDev VPN - v.1.3.2";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))')
           if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or $source -notmatch 'bool IsBpbAdministrator\(' -or $source -notmatch 'NotDev VPN - v.1.3.2') {
             throw "Could not apply NotDev VPN window identity/size patch to $path"
