@@ -1435,7 +1435,11 @@ class AppState extends ChangeNotifier {
   Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // A background first-run Aether scan must not hold up a user-initiated connection.
-      await VpnChannel.cancelAetherEndpointScan();
+      try {
+        await VpnChannel.cancelAetherEndpointScan();
+      } catch (_) {
+        // Cancellation is best-effort; the connection attempt must still proceed.
+      }
     }
     final build = await buildConfig();
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the

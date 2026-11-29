@@ -24,10 +24,17 @@ class ConnectionCard extends StatefulWidget {
 class ConnectionCardState extends State<ConnectionCard> {
   final LayerLink _link = LayerLink();
   OverlayEntry? _panelEntry;
+  final GlobalKey _headerKey = GlobalKey();
   final GlobalKey _panelKey = GlobalKey();
 
   void _handleGlobalPointer(PointerEvent event) {
     if (event is! PointerDownEvent || _panelEntry == null) return;
+    final headerObject = _headerKey.currentContext?.findRenderObject();
+    if (headerObject is RenderBox && headerObject.hasSize) {
+      final headerRect =
+          headerObject.localToGlobal(Offset.zero) & headerObject.size;
+      if (headerRect.contains(event.position)) return;
+    }
     final renderObject = _panelKey.currentContext?.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
     final rect = renderObject.localToGlobal(Offset.zero) & renderObject.size;
@@ -199,6 +206,7 @@ class ConnectionCardState extends State<ConnectionCard> {
     return CompositedTransformTarget(
       link: _link,
       child: Card(
+        key: _headerKey,
         margin: const EdgeInsets.symmetric(horizontal: 12),
         shape: roundedShape(kHeroRadius,
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),

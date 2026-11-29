@@ -137,10 +137,8 @@ class _ToastOverlayState extends State<_ToastOverlay>
               ).animate(motion),
               child: FadeTransition(
                 opacity: motion,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * (2 / 3),
-                  ),
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width * (2 / 3),
                   child: Material(
                     color: const Color(0xFF202329),
                     elevation: 10,
