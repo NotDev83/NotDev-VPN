@@ -228,7 +228,6 @@ class AppState extends ChangeNotifier {
   int _windowsVerificationToken = 0;
   Timer? _lanTimer;
   Future<void>? _aetherProvisioning;
-  Future<void>? _aetherEndpointScan;
   Future<bool>? _aetherMasqueIdentityCheck;
   Future<bool>? _aetherWgIdentityCheck;
   bool _disposed = false;
@@ -1274,9 +1273,7 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  /// Ensures both Aether identities exist and that each protocol has verified endpoints.
-  /// Startup provisioning is non-blocking; setup waits for any in-flight scan and retries it
-  /// when the startup attempt did not populate both endpoint lists.
+  /// Ensures both Aether identities exist and reuses the WARP / MASQUE endpoints registered for Xray.
   Future<void> ensureAetherIdentitiesRegistered() async {
     if (defaultTargetPlatform != TargetPlatform.windows) return;
     var identitiesReady = false;
@@ -1418,60 +1415,6 @@ class AppState extends ChangeNotifier {
     );
     if (results.isEmpty) throw StateError('Aether did not find any healthy endpoints.');
     return results;
-  }
-
-  /// Scan after provisioning and retain only the three fastest verified endpoints per protocol.
-  /// A completed startup attempt is not cached forever, so Setup can retry missing results.
-  Future<void> _scanAetherEndpointsIfMissing() async {
-    final active = _aetherEndpointScan;
-    if (active != null) {
-      try {
-        await active;
-      } catch (_) {
-        // A failed startup scan must not prevent a fresh Setup attempt.
-      }
-    }
-    if (device.aetherMasqueEndpoints.length >= 3 &&
-        device.aetherWgEndpoints.length >= 3) {
-      return;
-    }
-
-    final scan = _performAetherEndpointScan();
-    _aetherEndpointScan = scan;
-    try {
-      await scan;
-    } finally {
-      if (identical(_aetherEndpointScan, scan)) _aetherEndpointScan = null;
-    }
-  }
-
-  Future<void> _performAetherEndpointScan() async {
-    for (final protocol in const ['masque', 'wg']) {
-      final path =
-          'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
-      if (readList(path).length >= 3) continue;
-      if (isBusy || isConnected) return;
-      try {
-        final results = await scanAetherEndpoints(
-          protocol,
-          outputCount: 3,
-          timeoutSeconds: 150,
-        );
-        final saved = installAetherScannedEndpoints(
-          protocol,
-          results.map((result) => result.endpoint).toList(),
-        );
-        if (saved > 0) {
-          VpnChannel.appendLog(
-            '[Aether] Saved the $saved fastest verified $protocol endpoint(s).',
-          );
-        }
-      } catch (error) {
-        VpnChannel.appendLog(
-          '[Aether] Automatic $protocol endpoint scan failed: $error',
-        );
-      }
-    }
   }
 
   /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
