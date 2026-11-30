@@ -1,0 +1,547 @@
+//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	firefoxCoreName = "Firefox-VPN-Core.exe"
+	firefoxProxy    = "127.0.0.1:10810"
+	firefoxDashboard = "http://127.0.0.1:10820"
+	firefoxTokenFile = "local-api.token"
+)
+
+type firefoxProcessState struct {
+	mu          sync.Mutex
+	startMu     sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	done        chan struct{}
+	exitErr     error
+	token       string
+	dataDir     string
+	configured  bool
+}
+
+var firefoxCore firefoxProcessState
+
+var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}$`)
+
+func firefoxDataDirectory() (string, error) {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("locate the Windows user data folder: %w", err)
+	}
+	return filepath.Join(base, "NotDev VPN", "Firefox VPN"), nil
+}
+
+func firefoxProcessRunning(done chan struct{}) bool {
+	if done == nil {
+		return false
+	}
+	select {
+	case <-done:
+		return false
+	default:
+		return true
+	}
+}
+
+func ensureFirefoxCore(root string) error {
+	firefoxCore.startMu.Lock()
+	defer firefoxCore.startMu.Unlock()
+
+	firefoxCore.mu.Lock()
+	if firefoxProcessRunning(firefoxCore.done) && firefoxCore.token != "" {
+		firefoxCore.mu.Unlock()
+		return nil
+	}
+	if firefoxProcessRunning(firefoxCore.done) && firefoxCore.token == "" {
+		done := firefoxCore.done
+		firefoxCore.mu.Unlock()
+		return waitFirefoxCoreReady(done)
+	}
+	firefoxCore.mu.Unlock()
+
+	executable := filepath.Join(root, firefoxCoreName)
+	if info, err := os.Stat(executable); err != nil || info.IsDir() {
+		return fmt.Errorf("Firefox VPN core was not found: %s", executable)
+	}
+	dataDir, err := firefoxDataDirectory()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dataDir, 0700); err != nil {
+		return fmt.Errorf("create Firefox VPN private data folder: %w", err)
+	}
+
+	cmd := exec.Command(executable, "-app", "-data-dir", dataDir)
+	cmd.Dir = root
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return fmt.Errorf("open Firefox VPN core control pipe: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		return fmt.Errorf("start Firefox VPN core: %w", err)
+	}
+
+	done := make(chan struct{})
+	firefoxCore.mu.Lock()
+	firefoxCore.cmd = cmd
+	firefoxCore.stdin = stdin
+	firefoxCore.done = done
+	firefoxCore.exitErr = nil
+	firefoxCore.token = ""
+	firefoxCore.dataDir = dataDir
+	firefoxCore.configured = false
+	firefoxCore.mu.Unlock()
+
+	go func() {
+		waitErr := cmd.Wait()
+		firefoxCore.mu.Lock()
+		if firefoxCore.cmd == cmd {
+			firefoxCore.cmd = nil
+			firefoxCore.stdin = nil
+			firefoxCore.token = ""
+			firefoxCore.configured = false
+			firefoxCore.exitErr = waitErr
+		}
+		close(done)
+		firefoxCore.mu.Unlock()
+		if waitErr != nil {
+			fmt.Fprintln(os.Stderr, "Firefox VPN core exited:", waitErr)
+		}
+	}()
+
+	return waitFirefoxCoreReady(done)
+}
+
+func waitFirefoxCoreReady(done chan struct{}) error {
+	deadline := time.Now().Add(25 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case <-done:
+			firefoxCore.mu.Lock()
+			err := firefoxCore.exitErr
+			firefoxCore.mu.Unlock()
+			if err != nil {
+				return fmt.Errorf("Firefox VPN core exited during startup: %w", err)
+			}
+			return errors.New("Firefox VPN core stopped during startup")
+		default:
+		}
+
+		firefoxCore.mu.Lock()
+		dataDir := firefoxCore.dataDir
+		firefoxCore.mu.Unlock()
+		if dataDir != "" {
+			tokenPath := filepath.Join(dataDir, firefoxTokenFile)
+			if raw, err := os.ReadFile(tokenPath); err == nil {
+				token := strings.TrimSpace(string(raw))
+				if token != "" {
+					firefoxCore.mu.Lock()
+					firefoxCore.token = token
+					firefoxCore.mu.Unlock()
+					if _, err := firefoxAPI("GET", "/api/status", nil); err == nil {
+						return nil
+					}
+				}
+			}
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return errors.New("Firefox VPN core did not become ready within 25 seconds")
+}
+
+func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
+	firefoxCore.mu.Lock()
+	token := firefoxCore.token
+	firefoxCore.mu.Unlock()
+	if token == "" {
+		return nil, errors.New("Firefox VPN local API is not ready")
+	}
+	if !strings.HasPrefix(path, "/api/") || strings.Contains(path, "..") {
+		return nil, errors.New("invalid Firefox VPN API path")
+	}
+
+	ctx, cancel := contextWithTimeout(25 * time.Second)
+	defer cancel()
+	var body io.Reader
+	if len(payload) > 0 {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, firefoxDashboard+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Local-Token", token)
+	req.Header.Set("Accept", "application/json")
+	if len(payload) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	client := &http.Client{Timeout: 25 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("Firefox VPN local API request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var detail struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &detail)
+		if detail.Error == "" {
+			detail.Error = fmt.Sprintf("HTTP %d", resp.StatusCode)
+		}
+		return nil, fmt.Errorf("Firefox VPN: %s", detail.Error)
+	}
+	return raw, nil
+}
+
+// contextWithTimeout is kept local so this Windows-only helper does not alter
+// the shared context policy of the Xray host.
+func contextWithTimeout(timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), timeout)
+}
+
+func firefoxAccountsAvailable() (bool, error) {
+	raw, err := firefoxAPI("GET", "/api/accounts", nil)
+	if err != nil {
+		return false, err
+	}
+	var result struct {
+		Accounts []struct {
+			Enabled bool `json:"enabled"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return false, fmt.Errorf("read Firefox VPN accounts: %w", err)
+	}
+	for _, account := range result.Accounts {
+		if account.Enabled {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func setFirefoxPower(on bool) error {
+	payload, _ := json.Marshal(map[string]bool{"on": on})
+	_, err := firefoxAPI("POST", "/api/power", payload)
+	return err
+}
+
+func startFirefoxProxy(root string) error {
+	if err := ensureFirefoxCore(root); err != nil {
+		return err
+	}
+	if err := ensureFirefoxCoreSettings(); err != nil {
+		return err
+	}
+	available, err := firefoxAccountsAvailable()
+	if err != nil {
+		return err
+	}
+	if !available {
+		return errors.New("Add and enable a Mozilla account in Settings → Connection → Firefox VPN before connecting.")
+	}
+	if err := setFirefoxPower(true); err != nil {
+		return err
+	}
+
+	deadline := time.Now().Add(12 * time.Second)
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", firefoxProxy, 250*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	_ = setFirefoxPower(false)
+	return errors.New("Firefox VPN did not open its local SOCKS5 listener on 127.0.0.1:10810.")
+}
+
+func stopFirefoxProxy() error {
+	firefoxCore.mu.Lock()
+	running := firefoxProcessRunning(firefoxCore.done) && firefoxCore.token != ""
+	firefoxCore.mu.Unlock()
+	if !running {
+		return nil
+	}
+	return setFirefoxPower(false)
+}
+
+func stopFirefoxCore() {
+	firefoxCore.startMu.Lock()
+	defer firefoxCore.startMu.Unlock()
+
+	_ = stopFirefoxProxy()
+	firefoxCore.mu.Lock()
+	stdin, done := firefoxCore.stdin, firefoxCore.done
+	firefoxCore.mu.Unlock()
+	if stdin == nil || done == nil {
+		return
+	}
+	_ = stdin.Close()
+	select {
+	case <-done:
+	case <-time.After(4 * time.Second):
+		firefoxCore.mu.Lock()
+		cmd := firefoxCore.cmd
+		firefoxCore.mu.Unlock()
+		if cmd != nil && cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+func ensureFirefoxCoreSettings() error {
+	firefoxCore.mu.Lock()
+	if firefoxCore.configured {
+		firefoxCore.mu.Unlock()
+		return nil
+	}
+	firefoxCore.mu.Unlock()
+
+	raw, err := firefoxAPI("GET", "/api/settings", nil)
+	if err != nil {
+		return err
+	}
+	var view map[string]any
+	if err := json.Unmarshal(raw, &view); err != nil {
+		return fmt.Errorf("parse Firefox VPN settings: %w", err)
+	}
+	cfg, ok := view["config"].(map[string]any)
+	if !ok {
+		return errors.New("Firefox VPN core returned no settings config")
+	}
+
+	accountsRaw, err := firefoxAPI("GET", "/api/accounts", nil)
+	if err != nil {
+		return err
+	}
+	var accountView struct {
+		Accounts []struct {
+			ID       string `json:"id"`
+			Position int    `json:"position"`
+			Enabled  bool   `json:"enabled"`
+		} `json:"accounts"`
+	}
+	if err := json.Unmarshal(accountsRaw, &accountView); err != nil {
+		return fmt.Errorf("parse Firefox VPN accounts: %w", err)
+	}
+	sort.Slice(accountView.Accounts, func(i, j int) bool {
+		return accountView.Accounts[i].Position < accountView.Accounts[j].Position
+	})
+	order := make([]map[string]any, 0, len(accountView.Accounts))
+	for _, account := range accountView.Accounts {
+		order = append(order, map[string]any{"id": account.ID, "enabled": account.Enabled})
+	}
+	accounts, _ := cfg["accounts"].(map[string]any)
+	if accounts == nil {
+		accounts = map[string]any{}
+		cfg["accounts"] = accounts
+	}
+	accounts["order"] = order
+
+	proxy, _ := cfg["proxy"].(map[string]any)
+	if proxy == nil {
+		proxy = map[string]any{}
+		cfg["proxy"] = proxy
+	}
+	proxy["listen"] = firefoxProxy
+	proxy["username"] = ""
+	proxy["password"] = ""
+	if strings.TrimSpace(fmt.Sprint(proxy["country"])) == "" {
+		proxy["country"] = "fastest"
+	}
+
+	dashboard, _ := cfg["dashboard"].(map[string]any)
+	if dashboard == nil {
+		dashboard = map[string]any{}
+		cfg["dashboard"] = dashboard
+	}
+	dashboard["enabled"] = true
+	dashboard["listen"] = "127.0.0.1:10820"
+
+	systemProxy, _ := cfg["system_proxy"].(map[string]any)
+	if systemProxy == nil {
+		systemProxy = map[string]any{}
+		cfg["system_proxy"] = systemProxy
+	}
+	systemProxy["mode"] = "clear"
+
+	routing, _ := cfg["routing"].(map[string]any)
+	if routing == nil {
+		routing = map[string]any{}
+		cfg["routing"] = routing
+	}
+	routing["enabled"] = false
+
+	network, _ := cfg["network"].(map[string]any)
+	if network == nil {
+		network = map[string]any{}
+		cfg["network"] = network
+	}
+	network["shared_relay_enabled"] = false
+	network["upstream_proxy_enabled"] = false
+	network["upstream_proxy"] = ""
+	network["upstream_proxy_username"] = ""
+	network["upstream_proxy_password"] = ""
+
+	body, err := json.Marshal(map[string]any{"config": cfg})
+	if err != nil {
+		return err
+	}
+	if _, err := firefoxAPI("PUT", "/api/settings", body); err != nil {
+		return err
+	}
+
+	firefoxCore.mu.Lock()
+	firefoxCore.configured = true
+	firefoxCore.mu.Unlock()
+	return nil
+}
+
+func handleFirefoxCommand(root string, action, rawPayload string) (string, error) {
+	if err := ensureFirefoxCore(root); err != nil {
+		return "", err
+	}
+	if err := ensureFirefoxCoreSettings(); err != nil {
+		return "", err
+	}
+
+	var payload map[string]any
+	if strings.TrimSpace(rawPayload) != "" {
+		if err := json.Unmarshal([]byte(rawPayload), &payload); err != nil {
+			return "", fmt.Errorf("invalid Firefox VPN request data: %w", err)
+		}
+	}
+	jsonPayload := func() []byte {
+		if payload == nil {
+			return []byte("{}")
+		}
+		data, _ := json.Marshal(payload)
+		return data
+	}
+
+	switch action {
+	case "status":
+		raw, err := firefoxAPI("GET", "/api/status", nil)
+		return string(raw), err
+	case "locations":
+		raw, err := firefoxAPI("GET", "/api/locations", nil)
+		return string(raw), err
+	case "accounts":
+		raw, err := firefoxAPI("GET", "/api/accounts", nil)
+		return string(raw), err
+	case "settings":
+		raw, err := firefoxAPI("GET", "/api/settings", nil)
+		return string(raw), err
+	case "saveSettings":
+		if payload == nil {
+			return "", errors.New("Firefox VPN settings are required")
+		}
+		if relay, ok := payload["apiRelay"].(string); ok {
+			if relay != "" && (!strings.HasPrefix(strings.ToLower(relay), "https://") || !strings.Contains(relay, "://")) {
+				return "", errors.New("Firefox VPN relay URL must use HTTPS")
+			}
+			settingsRaw, err := firefoxAPI("GET", "/api/settings", nil)
+			if err != nil {
+				return "", err
+			}
+			var view map[string]any
+			if err := json.Unmarshal(settingsRaw, &view); err != nil {
+				return "", err
+			}
+			cfg, _ := view["config"].(map[string]any)
+			network, _ := cfg["network"].(map[string]any)
+			if network == nil {
+				network = map[string]any{}
+				cfg["network"] = network
+			}
+			network["api_relay"] = relay
+			network["api_relay_enabled"] = payload["apiRelayEnabled"] == true && relay != ""
+			network["shared_relay_enabled"] = false
+			if _, err := firefoxAPI("PUT", "/api/settings", mustJSON(map[string]any{"config": cfg})); err != nil {
+				return "", err
+			}
+		}
+		raw, err := firefoxAPI("GET", "/api/settings", nil)
+		return string(raw), err
+	case "setLocation":
+		country, _ := payload["country"].(string)
+		if country == "" {
+			return "", errors.New("a country code or fastest is required")
+		}
+		raw, err := firefoxAPI("POST", "/api/location", mustJSON(map[string]string{"country": country}))
+		return string(raw), err
+	case "signInStart":
+		raw, err := firefoxAPI("POST", "/api/signin", jsonPayload())
+		return string(raw), err
+	case "signInPoll", "signInAnswer", "signInCancel":
+		id, _ := payload["id"].(string)
+		if !firefoxSignInID.MatchString(id) {
+			return "", errors.New("invalid Firefox VPN sign-in session")
+		}
+		switch action {
+		case "signInPoll":
+			raw, err := firefoxAPI("GET", "/api/signin/"+id, nil)
+			return string(raw), err
+		case "signInAnswer":
+			value, _ := payload["value"].(string)
+			raw, err := firefoxAPI("POST", "/api/signin/"+id, mustJSON(map[string]string{"value": value}))
+			return string(raw), err
+		default:
+			raw, err := firefoxAPI("DELETE", "/api/signin/"+id, nil)
+			return string(raw), err
+		}
+	case "connect":
+		if err := startFirefoxProxy(root); err != nil {
+			return "", err
+		}
+		raw, err := firefoxAPI("GET", "/api/status", nil)
+		return string(raw), err
+	case "disconnect":
+		if err := stopFirefoxProxy(); err != nil {
+			return "", err
+		}
+		raw, err := firefoxAPI("GET", "/api/status", nil)
+		return string(raw), err
+	default:
+		return "", fmt.Errorf("unknown Firefox VPN action %q", action)
+	}
+}
+
+func mustJSON(value any) []byte {
+	data, _ := json.Marshal(value)
+	return data
+}
