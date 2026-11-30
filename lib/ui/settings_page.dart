@@ -852,7 +852,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const CoreGroupEnd(),
 
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
-            const SectionHeader('Firefox VPN'),
+            SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
 
