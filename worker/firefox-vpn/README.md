@@ -1,49 +1,61 @@
 # NotDev Firefox VPN — Cloudflare control-plane relay
 
-This Worker is separate from `worker/aether/worker.js`, which is the existing NotDev
-Aether Worker. Do not replace or merge the two: they serve different
-protocols and deployment settings.
+This Worker is dedicated to Mozilla Firefox VPN control-plane traffic. It is
+separate from `worker/aether/worker.js`, which is the existing NotDev Aether
+Worker. Do not replace or merge the two.
 
-## Scope
+## Scope and compatibility
 
-The Firefox relay forwards only Mozilla control-plane requests (account/API
-and server-list traffic). It is **not** a browsing proxy and must not be used
-as the VPN data path.
+The Worker supports two request formats:
+
+1. **Mozilla/Arman API relay** — compatible with the upstream Firefox VPN
+   core's `network.api_relay` setting:
+   - Health: `GET <worker-url>/?secret=<secret>&health=1`
+   - Relay: `GET|HEAD|POST <worker-url>/?secret=<secret>&url=<encoded-https-target>`
+   - The relay response includes `X-Arman-Relay: 1` and the health endpoint
+     returns the response shape expected by the upstream relay tester.
+
+2. **NotDev header relay** — `GET|HEAD|POST <worker-url>/v1/relay` with
+   `X-Relay-Secret` and `X-Relay-Target` headers.
+
+Neither format carries normal browsing or VPN user traffic.
 
 ## Deploy
 
 1. Create a dedicated Cloudflare Worker for Firefox VPN.
 2. Deploy `worker.js` from this directory.
-3. In Worker **Settings → Variables and Secrets**, add the secret
-   `RELAY_SECRET`. Generate at least 32 cryptographically random bytes; do
-   not put the value in source control or in the Worker URL.
-4. Use the Worker URL in NotDev's Firefox VPN → Relay settings.
-5. Test `GET <worker-url>/health`; it should return JSON with
-   `"status":"ok"`.
+3. In Worker **Settings → Variables and Secrets**, add the secret binding
+   `RELAY_SECRET`. Generate at least 32 random bytes. Do not put the secret
+   in source control.
+4. For the upstream Mozilla/Arman API-relay format, set the relay address in
+   the core to `https://<worker-host>/?secret=<same-secret>`. The core adds
+   `url` and `health` query parameters when it sends requests.
+5. Check `GET <worker-url>/health` for the NotDev health endpoint, or open
+   `GET <worker-url>/?secret=<secret>&health=1` to test the upstream-compatible
+   health response.
 
-## Relay request contract
+## Security controls
 
-Send the request to `POST <worker-url>/v1/relay` (or GET/HEAD when appropriate)
-with:
+- HTTPS targets only; exact hostname allowlist in the source.
+- Only GET, HEAD, and POST are forwarded.
+- Request bodies are limited to 1 MiB.
+- Hop-by-hop, Cloudflare, and client-IP headers are removed.
+- Redirects are returned to the client, not followed by the Worker.
+- Upstream requests have a 20-second timeout.
+- Relay-specific credentials and target headers are never forwarded upstream.
+- Responses are marked `Cache-Control: no-store`.
 
-- `X-Relay-Secret: <secret>`
-- `X-Relay-Target: https://<approved Mozilla host>/<path and query>`
-- The original request method and body.
+The upstream-compatible API relay format places the relay secret in the relay
+URL's query string because that is the contract supported by the upstream core.
+Treat the complete relay URL as sensitive: keep it in the app's private settings,
+never log it, and do not share diagnostic output containing it.
 
-The target URL is not put in the Worker URL/query string. The Worker accepts
-only HTTPS and the exact host allowlist in the source. It forwards only GET,
-HEAD, and POST, caps request bodies at 1 MiB, strips hop-by-hop and client-IP
-headers, does not follow redirects, and applies a 15-second upstream timeout.
-A 3xx response is returned to the client; the client must validate and relay
-any subsequent redirect itself.
+## Allowed Mozilla hosts
 
-## Important integration notes
+The initial allowlist is deliberately limited to the endpoints identified for
+Firefox Accounts, Guardian, Remote Settings, and Firefox version metadata:
+`accounts.firefox.com`, `api.accounts.firefox.com`, `vpn.mozilla.org`,
+`firefox.settings.services.mozilla.com`, and
+`product-details.mozilla.org`.
 
-- The desktop client must keep the relay secret in Windows-protected secure
-  storage and send it as `X-Relay-Secret`; never append it to a URL.
-- Do not log the secret or full target URLs (target query strings may contain
-  account/session data).
-- Add a Mozilla host to `ALLOWED_HOSTS` only after confirming that the
-  Firefox VPN control-plane actually needs it.
-- This is a dedicated Worker deployment. Do not reuse the existing Aether
-  Worker secret or overwrite the existing `worker/worker.js`.
+Add a host only after verifying that the Firefox VPN control plane needs it.
