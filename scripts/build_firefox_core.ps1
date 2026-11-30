@@ -75,6 +75,57 @@ $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(pat
 $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path, append(data,' 'securefile.WriteProtected(path, append(data,' "core config write"
 Set-Content -LiteralPath $configPath -Value $configContent -NoNewline -Encoding utf8
 
+# Add a dedicated DPAPI-protected relay secret and use header-only transport.
+$networkConfigPath = Join-Path $SourceDirectory "core/internal/config/config.go"
+$networkConfigContent = Get-Content -LiteralPath $networkConfigPath -Raw
+$newNetworkField = 'APIRelay string `json:"api_relay"`' + [Environment]::NewLine + [char]9 + 'APIRelaySecret string `json:"api_relay_secret,omitempty"`'
+$networkConfigContent = Replace-ExactlyOnce $networkConfigContent 'APIRelay string `json:"api_relay"`' $newNetworkField "dedicated relay secret config field"
+Set-Content -LiteralPath $networkConfigPath -Value $networkConfigContent -NoNewline -Encoding utf8
+
+$networkPath = Join-Path $SourceDirectory "core/internal/service/network.go"
+$networkContent = Get-Content -LiteralPath $networkPath -Raw
+$networkContent = Replace-ExactlyOnce $networkContent '&relayTransport{relay: relay, base: newRelayTLSFallback(base, n, relay.Hostname(), dialer.DialContext, nil)}' '&relayTransport{relay: relay, secret: n.APIRelaySecret, base: newRelayTLSFallback(base, n, relay.Hostname(), dialer.DialContext, nil)}' "relay secret transport configuration"
+$networkContent = Replace-ExactlyOnce $networkContent 'type relayTransport struct {' ("type relayTransport struct {" + [Environment]::NewLine + [char]9 + 'relay *url.URL' + [Environment]::NewLine + [char]9 + 'secret string' + [Environment]::NewLine + [char]9 + 'base  http.RoundTripper' + [Environment]::NewLine + '}')
+$oldRoundTrip = @'
+	target := *t.relay
+	query := target.Query()
+	query.Set("url", req.URL.String())
+	target.RawQuery = query.Encode()
+	out := req.Clone(req.Context())
+	out.URL = &target
+	out.Host = ""
+'@
+$newRoundTrip = @'
+	target := *t.relay
+	target.Path = strings.TrimRight(target.Path, "/") + "/v1/relay"
+	target.RawPath = ""
+	target.RawQuery = ""
+	target.Fragment = ""
+	out := req.Clone(req.Context())
+	out.URL = &target
+	out.Host = ""
+	out.Header.Set("X-Relay-Secret", t.secret)
+	out.Header.Set("X-Relay-Target", req.URL.String())
+'@
+$networkContent = Replace-ExactlyOnce $networkContent $oldRoundTrip $newRoundTrip "header-only relay request"
+Set-Content -LiteralPath $networkPath -Value $networkContent -NoNewline -Encoding utf8
+
+$relayTestPath = Join-Path $SourceDirectory "core/internal/service/relay_test.go"
+$relayTestContent = Get-Content -LiteralPath $relayTestPath -Raw
+$oldRelaySetting = 'APIRelay: "https://relay.example/?secret=k"'
+$relaySettingCount = ([regex]::Matches($relayTestContent, [regex]::Escape($oldRelaySetting))).Count
+if ($relaySettingCount -ne 2) { throw "Expected two relay config test settings, found $relaySettingCount." }
+$relayTestContent = $relayTestContent.Replace($oldRelaySetting, 'APIRelay: "https://relay.example", APIRelaySecret: "k"')
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'target, key, method, header, body string' 'path, target, key, method, header, body string' "relay test capture fields"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'got.target, got.key = r.URL.Query().Get("url"), r.URL.Query().Get("secret")' 'got.path, got.target, got.key = r.URL.Path, r.Header.Get("X-Relay-Target"), r.Header.Get("X-Relay-Secret")' "relay test header capture"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'base, _ := url.Parse(relay.URL + "/relay.php?secret=s3")' 'base, _ := url.Parse(relay.URL)' "relay test base URL"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'rt := &relayTransport{relay: base, base: relay.Client().Transport}' 'rt := &relayTransport{relay: base, secret: "s3", base: relay.Client().Transport}' "relay test secret"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'if got.target != "https://vpn.mozilla.org/api/v1/fpn/token?a=1&b=2" || got.key != "s3" {' 'if got.path != "/v1/relay" || got.target != "https://vpn.mozilla.org/api/v1/fpn/token?a=1&b=2" || got.key != "s3" {' "relay header assertion"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'io.WriteString(w, "relayed "+r.URL.Query().Get("url")+" "+string(body))' 'io.WriteString(w, "relayed "+r.Header.Get("X-Relay-Target")+" "+string(body))' "fallback target header"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'base, _ := url.Parse(relay.URL + "/?secret=k")' 'base, _ := url.Parse(relay.URL)' "fallback relay base URL"
+$relayTestContent = Replace-ExactlyOnce $relayTestContent 'relay: &relayTransport{relay: base, base: relay.Client().Transport}' 'relay: &relayTransport{relay: base, secret: "k", base: relay.Client().Transport}' "fallback relay secret"
+Set-Content -LiteralPath $relayTestPath -Value $relayTestContent -NoNewline -Encoding utf8
+
 $configTestPath = Join-Path $SourceDirectory "core/internal/config/config_test.go"
 $configTestContent = Get-Content -LiteralPath $configTestPath -Raw
 $oldImport = '"testing"'
@@ -107,7 +158,7 @@ $env:CGO_ENABLED = "0"
 Push-Location (Join-Path $SourceDirectory "core")
 try {
   go version
-  go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config
+  go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config ./internal/service
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN DPAPI storage tests failed." }
   go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=1.0.20" -o $Output ./cmd/arman-vpn-core
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN core build failed." }

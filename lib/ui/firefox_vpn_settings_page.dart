@@ -698,8 +698,9 @@ class _FirefoxRelayPage extends StatefulWidget {
 
 class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   final _relay = TextEditingController();
+  final _secret = TextEditingController();
   bool _enabled = false;
-  bool _showUrl = false;
+  bool _showSecret = false;
   bool _loading = true;
   bool _saving = false;
   bool _testing = false;
@@ -715,6 +716,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   @override
   void dispose() {
     _relay.dispose();
+    _secret.dispose();
     super.dispose();
   }
 
@@ -730,7 +732,8 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       if (!mounted) return;
       setState(() {
         _relay.text = network['api_relay']?.toString() ?? '';
-        _enabled = network['api_relay_enabled'] == true && _relay.text.isNotEmpty;
+        _secret.text = network['api_relay_secret']?.toString() ?? '';
+        _enabled = network['api_relay_enabled'] == true && _relay.text.isNotEmpty && _secret.text.isNotEmpty;
         _loading = false;
       });
     } catch (error) {
@@ -745,19 +748,24 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   Uri? _healthUri() {
     final uri = Uri.tryParse(_relay.text.trim());
-    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || (uri.path.isNotEmpty && uri.path != '/')) {
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        (uri.hasPort && uri.port != 443)) {
       return null;
     }
-    final query = Map<String, String>.from(uri.queryParameters);
-    query['health'] = '1';
-    return uri.replace(path: '/', queryParameters: query);
+    return uri.replace(path: '/health');
   }
 
   Future<void> _test() async {
     final uri = _healthUri();
     if (uri == null) {
       setState(() {
-        _message = 'Enter the Worker base URL with its secret query parameter. Use the root URL, not /v1/relay.';
+        _message = 'Enter a root HTTPS Worker URL without query parameters.';
         _messageError = true;
       });
       return;
@@ -768,7 +776,9 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     });
     final client = http.Client();
     try {
-      final request = http.Request('GET', uri)..followRedirects = false;
+      final request = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers['X-Relay-Secret'] = _secret.text.trim();
       final streamed = await client.send(request).timeout(const Duration(seconds: 12));
       final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 12));
       Map? body;
@@ -779,7 +789,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         } catch (_) {}
       }
       final ok = response.statusCode == 200 &&
-          body?['relay'] == 'arman-vpn' &&
+          body?['relay'] == 'notdev-firefox' &&
           body?['version'] == 1 &&
           body?['ready'] == true;
       if (!mounted) return;
@@ -814,6 +824,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         'saveSettings',
         data: {
           'apiRelay': _relay.text.trim(),
+          'apiRelaySecret': _secret.text.trim(),
           'apiRelayEnabled': _enabled,
         },
       );
@@ -855,18 +866,30 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
           else ...[
             TextField(
               controller: _relay,
-              obscureText: !_showUrl,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'Cloudflare Worker URL',
+                hintText: 'https://your-worker.workers.dev',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.link_rounded),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _secret,
+              obscureText: !_showSecret,
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: 'Cloudflare Worker URL + secret',
-                hintText: 'https://your-worker.workers.dev/?secret=…',
+                labelText: 'Worker Secret',
+                hintText: 'At least 32 random characters',
                 border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.link_rounded),
+                prefixIcon: const Icon(Icons.key_rounded),
                 suffixIcon: IconButton(
-                  tooltip: _showUrl ? 'Hide URL' : 'Show URL',
-                  icon: Icon(_showUrl ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showUrl = !_showUrl),
+                  tooltip: _showSecret ? 'Hide secret' : 'Show secret',
+                  icon: Icon(_showSecret ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _showSecret = !_showSecret),
                 ),
               ),
             ),
@@ -896,7 +919,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
             ),
             const SizedBox(height: 10),
             const _FirefoxMessage(
-              text: 'Treat this complete URL as a password: it contains the Worker secret. Keep it private and do not include it in logs or screenshots.',
+              text: 'The secret is stored in Firefox Core settings protected by Windows DPAPI and sent only in the X-Relay-Secret header. It is never included in the Worker URL or target URL. Use at least 32 random characters and never share it.',
             ),
           ],
         ],

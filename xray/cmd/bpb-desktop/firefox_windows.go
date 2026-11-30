@@ -413,6 +413,19 @@ func ensureFirefoxCoreSettings() error {
 		network = map[string]any{}
 		cfg["network"] = network
 	}
+	// Migrate legacy URL query credentials into the dedicated DPAPI-protected field.
+	if relay, ok := network["api_relay"].(string); ok && strings.TrimSpace(relay) != "" {
+		if parsed, parseErr := url.Parse(strings.TrimSpace(relay)); parseErr == nil {
+			query := parsed.Query()
+			if legacySecret := query.Get("secret"); legacySecret != "" {
+				if current, _ := network["api_relay_secret"].(string); strings.TrimSpace(current) == "" {
+					network["api_relay_secret"] = legacySecret
+				}
+				parsed.RawQuery = ""
+				network["api_relay"] = parsed.String()
+			}
+		}
+	}
 	network["shared_relay_enabled"] = false
 	network["upstream_proxy_enabled"] = false
 	network["upstream_proxy"] = ""
@@ -522,24 +535,27 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			relay = strings.TrimSpace(relay)
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
-				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-					return "", errors.New("Firefox VPN relay URL must be a root HTTPS URL without credentials or a fragment")
+				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || (u.Path != "" && u.Path != "/") || (u.Port() != "" && u.Port() != "443") {
+					return "", errors.New("Firefox VPN Worker URL must be a root HTTPS URL without query parameters, credentials, or a fragment")
 				}
+				relay = "https://" + u.Host
 			}
 			network["api_relay"] = relay
 			changed = true
 		}
+		if secret, ok := payload["apiRelaySecret"].(string); ok {
+			secret = strings.TrimSpace(secret)
+			if secret != "" && len(secret) < 32 {
+				return "", errors.New("Worker secret must contain at least 32 characters")
+			}
+			network["api_relay_secret"] = secret
+			changed = true
+		}
 		if enabled, ok := payload["apiRelayEnabled"].(bool); ok {
 			relay, _ := network["api_relay"].(string)
-			relay = strings.TrimSpace(relay)
-			if enabled {
-				if relay == "" {
-					return "", errors.New("Enter a Cloudflare Worker URL before enabling the relay")
-				}
-				u, parseErr := url.Parse(relay)
-				if parseErr != nil || u.Query().Get("secret") == "" {
-					return "", errors.New("Cloudflare Worker URL must include the secret query parameter")
-				}
+			secret, _ := network["api_relay_secret"].(string)
+			if enabled && (strings.TrimSpace(relay) == "" || len(strings.TrimSpace(secret)) < 32) {
+				return "", errors.New("Enter the Worker root URL and a secret of at least 32 characters before enabling the relay")
 			}
 			network["api_relay_enabled"] = enabled
 			changed = true
