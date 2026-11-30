@@ -20,8 +20,8 @@ void main() {
               body: SizedBox(
                 width: 900,
                 child: Column(
-                  children: const [
-                    ConnectionCard(),
+                  children: [
+                    const ConnectionCard(),
                     Expanded(
                       child: Center(
                         child: FilledButton(

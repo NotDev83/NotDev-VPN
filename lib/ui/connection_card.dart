@@ -373,7 +373,7 @@ class _ModeSelector extends StatelessWidget {
 }
 
 class _FirefoxRegionSelector extends StatefulWidget {
-  const _FirefoxRegionSelector({super.key});
+  const _FirefoxRegionSelector();
 
   @override
   State<_FirefoxRegionSelector> createState() => _FirefoxRegionSelectorState();
