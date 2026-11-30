@@ -852,7 +852,19 @@ class _SettingsPageState extends State<SettingsPage> {
           const CoreGroupEnd(),
 
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
-            SectionHeader('Firefox VPN'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.public_rounded, color: Color(0xFFFF7139), size: 19),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Firefox VPN',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
             FirefoxVpnSettingsPage(),
           ],
 
