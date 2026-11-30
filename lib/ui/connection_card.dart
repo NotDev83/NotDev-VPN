@@ -64,15 +64,6 @@ class ConnectionCardState extends State<ConnectionCard> {
       final chain = state.exitChain;
       return Stack(
         children: [
-          // Keep the dismiss barrier below this panel and every MenuAnchor overlay
-          // opened by its selectors. Child menus can extend outside the panel safely.
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: collapse,
-              child: const SizedBox.expand(),
-            ),
-          ),
           if (widget.overlayHeaderBuilder != null)
             CompositedTransformFollower(
               link: _link,

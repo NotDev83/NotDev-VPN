@@ -73,6 +73,10 @@ $configContent = Get-Content -LiteralPath $configPath -Raw
 $configContent = Replace-ExactlyOnce $configContent 'data, err := os.ReadFile(path)' 'data, err := securefile.ReadProtected(path)' "core config read"
 $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path+".corrupt", data)' 'securefile.WriteProtected(path+".corrupt", data)' "corrupt config backup"
 $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path, append(data,' 'securefile.WriteProtected(path, append(data,' "core config write"
+$configContent = Replace-ExactlyOnce $configContent 'DefaultDashboardListen        = "127.0.0.1:10820"' 'DefaultDashboardListen        = "127.0.0.1:11820"' "default dashboard port"
+$configContent = Replace-ExactlyOnce $configContent 'APIRelayEnabled:    true,' 'APIRelayEnabled:    false,' "relay disabled by default"
+$configContent = Replace-ExactlyOnce $configContent 'if cfg.Version > CurrentVersion {' 'if listen := strings.TrimSpace(os.Getenv("NOTDEV_FIREFOX_DASHBOARD_LISTEN")); listen != "" { cfg.Dashboard.Listen = listen; rewrite = true }
+	if cfg.Version > CurrentVersion {' "dashboard port override"
 Set-Content -LiteralPath $configPath -Value $configContent -NoNewline -Encoding utf8
 
 # Add a dedicated DPAPI-protected relay secret and use header-only transport.
