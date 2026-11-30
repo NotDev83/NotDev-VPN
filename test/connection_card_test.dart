@@ -70,7 +70,7 @@ void main() {
       expect(find.text('Type'), findsOneWidget);
 
       // An otherwise empty area is a genuine outside tap and dismisses it.
-      await tester.tapAt(const Offset(900, 900));
+      await tester.tapAt(const Offset(850, 900));
       await tester.pumpAndSettle();
       expect(blankTaps, 1);
       expect(find.text('Type'), findsNothing);
