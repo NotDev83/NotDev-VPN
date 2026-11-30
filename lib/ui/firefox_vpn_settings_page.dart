@@ -484,6 +484,8 @@ class _FirefoxAccountCard extends StatelessWidget {
     final email = account['email']?.toString() ?? 'Mozilla account';
     final status = account['status']?.toString() ?? 'unknown';
     final active = account['active'] == true;
+    final enabled = account['enabled'] != false;
+    final canActivate = enabled && status == 'ready';
     final usage = account['usage'] is Map
         ? Map<String, dynamic>.from(account['usage'] as Map)
         : <String, dynamic>{};
@@ -508,7 +510,7 @@ class _FirefoxAccountCard extends StatelessWidget {
         trailing: active
             ? const Chip(avatar: Icon(Icons.check_rounded, size: 16), label: Text('Active'), visualDensity: VisualDensity.compact)
             : TextButton.icon(
-                onPressed: busy ? null : onActivate,
+                onPressed: busy || !canActivate ? null : onActivate,
                 icon: const Icon(Icons.swap_horiz_rounded, size: 18),
                 label: const Text('Switch'),
               ),

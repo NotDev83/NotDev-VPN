@@ -48,7 +48,108 @@ type firefoxProcessState struct {
 
 var firefoxCore firefoxProcessState
 
-var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}$`)
+var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"encoding/binary"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	firefoxCoreName = "Firefox-VPN-Core.exe"
+	firefoxProxy    = "127.0.0.1:10810"
+	firefoxDashboardDefaultPort = 11820
+	firefoxDashboardPortFile = "dashboard-port"
+	firefoxTokenFile = "local-api.token"
+)
+
+type firefoxProcessState struct {
+	mu          sync.Mutex
+	startMu     sync.Mutex
+	configMu    sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	done        chan struct{}
+	exitErr     error
+	token       string
+	dataDir     string
+	configured  bool
+}
+
+var firefoxCore firefoxProcessState
+
+)
+var firefoxAccountID = regexp.MustCompile(`^[a-fA-F0-9]{12}//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"encoding/binary"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	firefoxCoreName = "Firefox-VPN-Core.exe"
+	firefoxProxy    = "127.0.0.1:10810"
+	firefoxDashboardDefaultPort = 11820
+	firefoxDashboardPortFile = "dashboard-port"
+	firefoxTokenFile = "local-api.token"
+)
+
+type firefoxProcessState struct {
+	mu          sync.Mutex
+	startMu     sync.Mutex
+	configMu    sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	done        chan struct{}
+	exitErr     error
+	token       string
+	dataDir     string
+	configured  bool
+}
+
+var firefoxCore firefoxProcessState
+
+)
 var firefoxRelayPath = regexp.MustCompile(`^/r/[a-f0-9]{64}$`)
 
 func firefoxDataDirectory() (string, error) {
@@ -610,11 +711,11 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 		raw, err := firefoxAPI("GET", "/api/accounts", nil)
 		return string(raw), err
 	case "activateAccount":
-		id, _ := payload["id"].(string); if !firefoxSignInID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
+		id, _ := payload["id"].(string); if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
 		raw, err := firefoxAPI("POST", "/api/accounts/"+id+"/activate", []byte("{}")); return string(raw), err
 	case "setAccountEnabled":
 		id, _ := payload["id"].(string); enabled, _ := payload["enabled"].(bool)
-		if !firefoxSignInID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
+		if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
 		raw, err := firefoxAPI("POST", "/api/accounts/"+id+"/enabled", mustJSON(map[string]bool{"enabled": enabled})); return string(raw), err
 	case "settings":
 		raw, err := firefoxAPI("GET", "/api/settings", nil)
