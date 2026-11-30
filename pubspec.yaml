@@ -35,8 +35,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # Minified worker uploaded to Cloudflare when the app deploys. Source: worker/worker.js
-    - worker/worker.min.js
+    # Minified worker uploaded to Cloudflare when the app deploys. Source: worker/aether/worker.js
+    - worker/aether/worker.min.js
     # Shown in Settings → About → License.
     - LICENSE
     - images/icon/bg.jpg
