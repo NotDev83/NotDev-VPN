@@ -1,7 +1,7 @@
 # NotDev Firefox VPN — Cloudflare control-plane relay
 
-This Worker is separate from `worker/worker.js`, which is the existing NotDev
-VPN/Aether Worker. Do not replace or merge the two: they serve different
+This Worker is separate from `worker/aether/worker.js`, which is the existing NotDev
+Aether Worker. Do not replace or merge the two: they serve different
 protocols and deployment settings.
 
 ## Scope
