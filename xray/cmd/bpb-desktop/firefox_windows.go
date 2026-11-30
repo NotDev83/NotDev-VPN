@@ -186,7 +186,7 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 		return nil, errors.New("invalid Firefox VPN API path")
 	}
 
-	ctx, cancel := contextWithTimeout(45 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	var body io.Reader
 	if len(payload) > 0 {
@@ -226,10 +226,6 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 
 // contextWithTimeout is kept local so this Windows-only helper does not alter
 // the shared context policy of the Xray host.
-func contextWithTimeout(timeout time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), timeout)
-}
-
 func firefoxAccountsAvailable() (bool, error) {
 	raw, err := firefoxAPI("GET", "/api/accounts", nil)
 	if err != nil {
