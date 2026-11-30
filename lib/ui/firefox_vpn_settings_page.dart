@@ -1,21 +1,17 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:math';
-
-import 'package:country_flags/country_flags.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
-
-import '../services/vpn_channel.dart';
-
-class FirefoxVpnSettingsPage extends StatelessWidget {
+class FirefoxVpnSettingsPage extends StatefulWidget {
   const FirefoxVpnSettingsPage({super.key});
+  @override
+  State<FirefoxVpnSettingsPage> createState() => _FirefoxVpnSettingsPageState();
+}
+
+class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
+  Widget? _activePage;
+  void _back() => setState(() => _activePage = null);
+  void _open(Widget page) => setState(() => _activePage = page);
 
   @override
   Widget build(BuildContext context) {
+    if (_activePage != null) return _activePage!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -24,8 +20,8 @@ class FirefoxVpnSettingsPage extends StatelessWidget {
           child: Text(
             'Firefox VPN runs as a separate local core. NotDev continues to manage TUN, Proxy mode, DNS policy, and routing.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         Card(
@@ -33,19 +29,27 @@ class FirefoxVpnSettingsPage extends StatelessWidget {
           child: Column(
             children: [
               _FirefoxNavigationTile(
+                icon: Icons.tune_rounded,
+                color: const Color(0xFF8B5CF6),
+                title: 'Connection & DNS',
+                subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
+                onTap: () => _open(_FirefoxDnsPage(onBack: _back)),
+              ),
+              const Divider(height: 1, indent: 62),
+              _FirefoxNavigationTile(
                 icon: Icons.person_outline_rounded,
                 color: const Color(0xFF4285D4),
                 title: 'Account',
-                subtitle: 'Mozilla account sign-in and account status',
-                onTap: () => _open(context, const _FirefoxAccountPage()),
+                subtitle: 'Mozilla accounts and account switching',
+                onTap: () => _open(_FirefoxAccountPage(onBack: _back)),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
                 icon: Icons.public_rounded,
-                color: const Color(0xFF0D9488),
+                color: const Color(0xFFFF7139),
                 title: 'Region',
                 subtitle: 'Fastest location and supported countries',
-                onTap: () => _open(context, const _FirefoxLocationPage()),
+                onTap: () => _open(_FirefoxLocationPage(onBack: _back)),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
@@ -53,26 +57,12 @@ class FirefoxVpnSettingsPage extends StatelessWidget {
                 color: const Color(0xFFF28C28),
                 title: 'Cloudflare Relay',
                 subtitle: 'Create, deploy, and test your private Mozilla relay',
-                onTap: () => _open(context, const _FirefoxRelayPage()),
-              ),
-              const Divider(height: 1, indent: 62),
-              _FirefoxNavigationTile(
-                icon: Icons.dns_rounded,
-                color: const Color(0xFF8B5CF6),
-                title: 'DNS',
-                subtitle: 'Resolvers used by the Firefox VPN core itself',
-                onTap: () => _open(context, const _FirefoxDnsPage()),
+                onTap: () => _open(_FirefoxRelayPage(onBack: _back)),
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => page),
     );
   }
 }
@@ -116,12 +106,14 @@ class _FirefoxNavigationTile extends StatelessWidget {
 
 class _FirefoxSubPage extends StatelessWidget {
   const _FirefoxSubPage({
+    required this.onBack,
     required this.title,
     required this.icon,
     required this.color,
     required this.child,
   });
 
+  final VoidCallback onBack;
   final String title;
   final IconData icon;
   final Color color;
@@ -130,39 +122,35 @@ class _FirefoxSubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: Row(
-          children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 12),
+          child: Row(children: [
+            IconButton(tooltip: 'Back to Firefox VPN', onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
             Icon(icon, color: color, size: 21),
             const SizedBox(width: 9),
-            Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
-          ],
+            Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+          ]),
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            Theme(
-              data: theme.copyWith(
-                listTileTheme: theme.listTileTheme.copyWith(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-              child: child,
+        Theme(
+          data: theme.copyWith(
+            listTileTheme: theme.listTileTheme.copyWith(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              visualDensity: VisualDensity.compact,
             ),
-          ],
+          ),
+          child: child,
         ),
-      ),
+      ],
     );
   }
 }
 
 class _FirefoxAccountPage extends StatefulWidget {
-  const _FirefoxAccountPage();
+  const _FirefoxAccountPage({required this.onBack});
+  final VoidCallback onBack;
 
   @override
   State<_FirefoxAccountPage> createState() => _FirefoxAccountPageState();
@@ -178,6 +166,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   bool _loading = true;
   bool _busy = false;
   bool _polling = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -216,6 +205,19 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
         _loading = false;
         _error = error.toString();
       });
+    }
+  }
+
+  Future<void> _activateAccount(String id) async {
+    if (id.isEmpty || _busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await VpnChannel.firefoxCommand("activateAccount", data: {"id": id});
+      await _loadAccounts();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -323,6 +325,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
     final captcha = _session?['captcha']?.toString();
 
     return _FirefoxSubPage(
+      onBack: widget.onBack,
       title: 'Firefox VPN Account',
       icon: Icons.person_outline_rounded,
       color: const Color(0xFF4285D4),
@@ -338,7 +341,8 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           else if (_accounts.isNotEmpty) ...[
             Text('Connected accounts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            for (final account in _accounts) _FirefoxAccountCard(account: account),
+            for (final account in _accounts)
+              _FirefoxAccountCard(account: account, busy: _busy, onActivate: () => _activateAccount(account["id"]?.toString() ?? "")),
             const SizedBox(height: 16),
           ] else ...[
             const _FirefoxMessage(text: 'No Mozilla account is connected yet. Sign in below to enable Firefox VPN.'),
@@ -359,12 +363,17 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           const SizedBox(height: 10),
           TextField(
             controller: _password,
-            obscureText: true,
+            obscureText: !_showPassword,
             autofillHints: const [AutofillHints.password],
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Password',
-              prefixIcon: Icon(Icons.lock_outline_rounded),
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                icon: Icon(_showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+              ),
+              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _busy ? null : _startSignIn(),
           ),
@@ -451,15 +460,17 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
 }
 
 class _FirefoxAccountCard extends StatelessWidget {
-  const _FirefoxAccountCard({required this.account});
-
+  const _FirefoxAccountCard({required this.account, required this.onActivate, required this.busy});
   final Map<String, dynamic> account;
+  final VoidCallback onActivate;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final email = account['email']?.toString() ?? 'Mozilla account';
     final status = account['status']?.toString() ?? 'unknown';
+    final active = account['active'] == true;
     final usage = account['usage'] is Map
         ? Map<String, dynamic>.from(account['usage'] as Map)
         : <String, dynamic>{};
@@ -480,7 +491,14 @@ class _FirefoxAccountCard extends StatelessWidget {
           color: status == 'ready' ? const Color(0xFF16A34A) : theme.colorScheme.secondary,
         ),
         title: Text(email, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${status.replaceAll('_', ' ')} · $usageText'),
+        subtitle: Text('${active ? 'Active · ' : ''}${status.replaceAll('_', ' ')} · $usageText'),
+        trailing: active
+            ? const Chip(avatar: Icon(Icons.check_rounded, size: 16), label: Text('Active'), visualDensity: VisualDensity.compact)
+            : TextButton.icon(
+                onPressed: busy ? null : onActivate,
+                icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                label: const Text('Switch'),
+              ),
       ),
     );
   }
@@ -498,7 +516,8 @@ String _formatBytes(num value) {
 }
 
 class _FirefoxLocationPage extends StatefulWidget {
-  const _FirefoxLocationPage();
+  const _FirefoxLocationPage({required this.onBack});
+  final VoidCallback onBack;
 
   @override
   State<_FirefoxLocationPage> createState() => _FirefoxLocationPageState();
@@ -630,6 +649,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     ];
 
     return _FirefoxSubPage(
+      onBack: widget.onBack,
       title: 'Firefox VPN Region',
       icon: Icons.public_rounded,
       color: const Color(0xFF0D9488),
@@ -694,7 +714,8 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
 }
 
 class _FirefoxRelayPage extends StatefulWidget {
-  const _FirefoxRelayPage();
+  const _FirefoxRelayPage({required this.onBack});
+  final VoidCallback onBack;
 
   @override
   State<_FirefoxRelayPage> createState() => _FirefoxRelayPageState();
@@ -708,6 +729,8 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   bool _deploying = false;
   bool _testing = false;
   bool _deployed = false;
+  bool _relayEnabled = false;
+  bool _showToken = false;
   String? _message;
   bool _messageError = false;
 
@@ -740,6 +763,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         _relay.text = relay;
         _relaySecret = secret;
         _deployed = _isGeneratedRelayUrl(relay) && secret.length >= 32;
+        _relayEnabled = network["api_relay_enabled"] == true;
         _loading = false;
       });
     } catch (error) {
@@ -1023,7 +1047,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       await VpnChannel.firefoxCommand('saveSettings', data: {
         'apiRelay': workerUrl,
         'apiRelaySecret': relaySecret,
-        'apiRelayEnabled': true,
+        'apiRelayEnabled': false,
       });
 
       if (!mounted) return;
@@ -1031,6 +1055,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         _relay.text = workerUrl;
         _relaySecret = relaySecret;
         _deployed = true;
+        _relayEnabled = false;
         _message = 'Worker deployed successfully in $accountName. The API Token was used only for deployment and is not saved.';
         _messageError = false;
       });
@@ -1059,6 +1084,17 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       if (mounted) _token.clear();
       client.close();
       if (mounted) setState(() => _deploying = false);
+    }
+  }
+
+  Future<void> _saveRelayEnabled(bool enabled) async {
+    try {
+      await VpnChannel.firefoxCommand("saveSettings", data: {"apiRelayEnabled": enabled});
+      if (!mounted) return;
+      setState(() { _relayEnabled = enabled; _message = enabled ? "Cloudflare Relay enabled." : "Cloudflare Relay disabled."; _messageError = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _message = error.toString(); _messageError = true; });
     }
   }
 
@@ -1131,20 +1167,20 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   @override
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
+      onBack: widget.onBack,
       title: 'Firefox VPN Cloudflare Relay',
       icon: Icons.cloud_outlined,
       color: const Color(0xFFF28C28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _FirefoxMessage(
-            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. NotDev automatically creates a random workers.dev subdomain in your Cloudflare account if one does not already exist. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+          Row(
+            children: [
+              const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.w800))),
+              Switch(value: _relayEnabled, onChanged: !_deployed || _loading ? null : _saveRelayEnabled),
+            ],
           ),
           const SizedBox(height: 8),
-          const _FirefoxMessage(
-            text: 'Required token permissions: Workers Scripts Write and Account Settings Read. If your Cloudflare account has multiple accounts, restrict the token resource scope to the one account you want to use.',
-          ),
-          const SizedBox(height: 12),
           if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
           if (_loading)
             const Center(
@@ -1156,15 +1192,20 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
           else ...[
             TextField(
               controller: _token,
-              obscureText: true,
+              obscureText: !_showToken,
               autocorrect: false,
               enableSuggestions: false,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'Cloudflare API Token',
                 hintText: 'Paste the token generated by Cloudflare',
-                prefixIcon: Icon(Icons.key_rounded),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.key_rounded),
+                suffixIcon: IconButton(
+                  tooltip: _showToken ? 'Hide token' : 'Show token',
+                  onPressed: () => setState(() => _showToken = !_showToken),
+                  icon: Icon(_showToken ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -1220,10 +1261,19 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
               ),
             ),
             const SizedBox(height: 8),
-            const _FirefoxMessage(
-              text: 'The random path and relay password are generated automatically and stored as Cloudflare Secret bindings. The app keeps the relay password in Firefox Core settings protected by Windows DPAPI. The Cloudflare API Token is never stored.',
-            ),
           ],
+          const SizedBox(height: 14),
+          const _FirefoxMessage(
+            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to deploy the Worker and install its secrets; it is not saved. After deployment, you may revoke it. NotDev automatically creates a workers.dev subdomain if needed. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+          ),
+          const SizedBox(height: 8),
+          const _FirefoxMessage(
+            text: 'Required token permissions: Workers Scripts Write and Account Settings Read. Restrict the token to the single Cloudflare account where you want to deploy.',
+          ),
+          const SizedBox(height: 8),
+          const _FirefoxMessage(
+            text: 'The random path and relay password are generated automatically and stored as Cloudflare Secret bindings. The app protects the relay password with Windows DPAPI. The Cloudflare API Token is never stored.',
+          ),
         ],
       ),
     );
@@ -1231,142 +1281,216 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 }
 
 class _FirefoxDnsPage extends StatefulWidget {
-  const _FirefoxDnsPage();
-
+  const _FirefoxDnsPage({required this.onBack});
+  final VoidCallback onBack;
   @override
   State<_FirefoxDnsPage> createState() => _FirefoxDnsPageState();
 }
 
 class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
+  static const _dnsPresets = <String, String>{
+    'Cloudflare · 1.1.1.1': '1.1.1.1',
+    'Google · 8.8.8.8': '8.8.8.8',
+    'Quad9 · 9.9.9.9': '9.9.9.9',
+    'AdGuard · 94.140.14.14': '94.140.14.14',
+  };
   final _servers = TextEditingController();
+  final _port = TextEditingController(text: '11820');
   bool _fallback = true;
   bool _loading = true;
   bool _saving = false;
+  bool _savingPort = false;
+  bool _testingDns = false;
+  String _helloSplit = 'auto';
   String? _message;
   bool _messageError = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  void initState() { super.initState(); _load(); }
 
   @override
-  void dispose() {
-    _servers.dispose();
-    super.dispose();
-  }
+  void dispose() { _servers.dispose(); _port.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     try {
-      final result = await VpnChannel.firefoxCommand('settings');
-      final config = result['config'] is Map
-          ? Map<String, dynamic>.from(result['config'] as Map)
-          : <String, dynamic>{};
+      final results = await Future.wait([
+        VpnChannel.firefoxCommand('settings'),
+        VpnChannel.firefoxCommand('dashboardPort'),
+      ]);
+      final config = results[0]['config'] is Map
+          ? Map<String, dynamic>.from(results[0]['config'] as Map) : <String, dynamic>{};
       final dns = config['dns'] is Map
-          ? Map<String, dynamic>.from(config['dns'] as Map)
-          : <String, dynamic>{};
+          ? Map<String, dynamic>.from(config['dns'] as Map) : <String, dynamic>{};
+      final network = config['network'] is Map
+          ? Map<String, dynamic>.from(config['network'] as Map) : <String, dynamic>{};
       final raw = dns['servers'];
+      final servers = raw is List ? raw.map((e) => e.toString()).toList() : <String>[];
+      if (servers.isEmpty) servers.addAll(['1.1.1.1', '8.8.8.8', '9.9.9.9']);
       if (!mounted) return;
       setState(() {
-        _servers.text = raw is List ? raw.map((e) => e.toString()).join('\n') : '';
+        _servers.text = servers.join('\n');
         _fallback = dns['fallback_to_system'] != false;
+        _helloSplit = network['hello_split']?.toString() ?? 'auto';
+        _port.text = results[1]['port']?.toString() ?? '11820';
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _message = error.toString();
-        _messageError = true;
-      });
+      setState(() { _loading = false; _message = error.toString(); _messageError = true; });
     }
   }
 
-  Future<void> _save() async {
-    final values = _servers.text
-        .split(RegExp(r'[\r\n,;]+'))
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-    setState(() {
-      _saving = true;
-      _message = null;
-    });
+  List<String> _serverValues() => _servers.text
+      .split(RegExp(r'[\r\n,;]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+  void _addPreset(String? value) {
+    if (value == null) return;
+    final values = _serverValues();
+    if (!values.contains(value)) values.add(value);
+    setState(() => _servers.text = values.join('\n'));
+  }
+
+  Future<void> _savePort() async {
+    final port = int.tryParse(_port.text.trim());
+    if (port == null || port < 1024 || port > 65535) {
+      setState(() { _message = 'Enter a port between 1024 and 65535.'; _messageError = true; });
+      return;
+    }
+    setState(() { _savingPort = true; _message = null; });
     try {
-      await VpnChannel.firefoxCommand(
-        'saveSettings',
-        data: {
-          'dnsServers': values,
-          'dnsFallback': _fallback,
-        },
-      );
+      await VpnChannel.firefoxCommand('setDashboardPort', data: {'port': port});
       if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _message = 'Firefox VPN DNS settings saved.';
-        _messageError = false;
-      });
+      setState(() { _port.text = '$port'; _message = 'Dashboard port saved. Firefox Core will restart on this port when next needed.'; _messageError = false; });
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _message = error.toString();
-        _messageError = true;
+      setState(() { _message = error.toString(); _messageError = true; });
+    } finally { if (mounted) setState(() => _savingPort = false); }
+  }
+
+  Future<void> _testDns() async {
+    final values = _serverValues();
+    if (values.isEmpty) {
+      setState(() { _message = 'Add at least one DNS server before testing.'; _messageError = true; });
+      return;
+    }
+    setState(() { _testingDns = true; _message = 'Testing configured DNS servers…'; _messageError = false; });
+    final passed = <String>[];
+    final failed = <String>[];
+    for (final server in values) {
+      try {
+        await VpnChannel.firefoxCommand('testDns', data: {'server': server});
+        passed.add(server);
+      } catch (_) { failed.add(server); }
+    }
+    if (!mounted) return;
+    setState(() {
+      _testingDns = false;
+      _message = [
+        if (passed.isNotEmpty) 'Working: ${passed.join(', ')}',
+        if (failed.isNotEmpty) 'Failed: ${failed.join(', ')}',
+      ].join(' · ');
+      _messageError = passed.isEmpty;
+    });
+  }
+
+  Future<void> _save() async {
+    final values = _serverValues();
+    setState(() { _saving = true; _message = null; });
+    try {
+      await VpnChannel.firefoxCommand('saveSettings', data: {
+        'dnsServers': values, 'dnsFallback': _fallback, 'helloSplit': _helloSplit,
       });
+      if (!mounted) return;
+      setState(() { _saving = false; _message = 'Connection & DNS settings saved.'; _messageError = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _saving = false; _message = error.toString(); _messageError = true; });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
-      title: 'Firefox VPN DNS',
-      icon: Icons.dns_rounded,
+      onBack: widget.onBack,
+      title: 'Connection & DNS',
+      icon: Icons.tune_rounded,
       color: const Color(0xFF8B5CF6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _FirefoxMessage(
-            text: 'These resolvers belong only to the Firefox VPN core and are separate from NotDev global DNS. Changing them does not alter NotDev DNS settings or other connection modes.',
-          ),
-          const SizedBox(height: 12),
           if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
           if (_loading)
-            const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            ))
+            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
           else ...[
+            Text('Local dashboard port', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: TextField(
+                controller: _port, keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(labelText: 'Dashboard port', hintText: '11820', border: OutlineInputBorder()),
+              )),
+              const SizedBox(width: 8),
+              FilledButton(onPressed: _savingPort ? null : _savePort, child: Text(_savingPort ? 'Saving…' : 'Save port')),
+            ]),
+            const SizedBox(height: 18),
+            Text('DNS resolvers', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: null, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Quick add a DNS provider', border: OutlineInputBorder()),
+              items: _dnsPresets.entries.map((entry) => DropdownMenuItem(value: entry.value, child: Text(entry.key))).toList(),
+              onChanged: _addPreset,
+            ),
+            const SizedBox(height: 10),
             TextField(
-              controller: _servers,
-              minLines: 3,
-              maxLines: 7,
-              autocorrect: false,
+              controller: _servers, minLines: 3, maxLines: 7, autocorrect: false,
               decoration: const InputDecoration(
-                labelText: 'DNS resolvers',
-                hintText: 'https://1.1.1.1/dns-query\ntls://1.1.1.1\n9.9.9.9',
-                helperText: 'One resolver per line. Supports HTTPS, TLS, or IP[:port]. Leave empty to use the system resolver.',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
+                labelText: 'DNS resolvers (manual or selected)',
+                hintText: '1.1.1.1\n8.8.8.8\nhttps://1.1.1.1/dns-query\ntls://1.1.1.1',
+                helperText: 'One resolver per line. Supports HTTPS, TLS, or IP[:port]. You can edit or remove any entry.',
+                border: OutlineInputBorder(), alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Fallback to system DNS'),
+              contentPadding: EdgeInsets.zero, title: const Text('Fallback to system DNS'),
               subtitle: const Text('Use Windows DNS only if every configured resolver fails'),
-              value: _fallback,
-              onChanged: (value) => setState(() => _fallback = value),
+              value: _fallback, onChanged: (value) => setState(() => _fallback = value),
+            ),
+            const SizedBox(height: 8),
+            Text('TLS Fragment', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              value: _helloSplit, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'TLS ClientHello fragmentation', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'off', child: Text('Off')),
+                DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                DropdownMenuItem(value: 'sni', child: Text('SNI')),
+                DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
+                DropdownMenuItem(value: 'record', child: Text('TLS record')),
+              ],
+              onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
             ),
             const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.save_rounded),
-              label: Text(_saving ? 'Saving…' : 'Save DNS settings'),
-            ),
+            Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _testingDns ? null : _testDns,
+                icon: _testingDns ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_check_rounded),
+                label: Text(_testingDns ? 'Testing DNS…' : 'Test DNS'),
+              ),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded),
+                label: Text(_saving ? 'Saving…' : 'Save settings'),
+              ),
+            ]),
           ],
+          const SizedBox(height: 10),
+          const _FirefoxMessage(
+            text: 'These DNS resolvers apply only to Firefox VPN Core and do not change NotDev global DNS. DNS-over-HTTPS and UDP DNS are testable here; DNS-over-TLS can be configured manually.',
+          ),
         ],
       ),
     );

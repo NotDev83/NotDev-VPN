@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/tls"
+	"encoding/binary"
 	"context"
 	"encoding/json"
 	"errors"
@@ -67,6 +69,39 @@ func firefoxDashboardAddress() (string, int, error) {
 	return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), port, nil
 }
 
+func ensureFirefoxDashboardPort() (string, int, error) {
+	_, preferred, err := firefoxDashboardAddress()
+	if err != nil { return "", 0, err }
+	dataDir, err := firefoxDataDirectory()
+	if err != nil { return "", 0, err }
+	for port := preferred; port <= 65535 && port < preferred+100; port++ {
+		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+		listener, listenErr := net.Listen("tcp", address)
+		if listenErr != nil { continue }
+		_ = listener.Close()
+		if port != preferred {
+			if err := os.WriteFile(filepath.Join(dataDir, firefoxDashboardPortFile), []byte(strconv.Itoa(port)), 0600); err != nil {
+				return "", 0, fmt.Errorf("save available Firefox VPN dashboard port: %w", err)
+			}
+		}
+		return address, port, nil
+	}
+	return "", 0, errors.New("no available Firefox VPN dashboard port was found in the next 100 ports")
+}
+
+func firefoxDNSQuery() []byte {
+	id := uint16(time.Now().UnixNano())
+	return []byte{byte(id >> 8), byte(id), 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0x07, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 0x03, 'c', 'o', 'm', 0, 0, 1, 0, 1}
+}
+
+func validateFirefoxDNSReply(reply []byte) error {
+	if len(reply) < 12 { return errors.New("DNS response was too short") }
+	if reply[2]&0x80 == 0 { return errors.New("DNS server returned a non-response packet") }
+	if reply[3]&0x0f != 0 { return fmt.Errorf("DNS server returned response code %d", reply[3]&0x0f) }
+	if binary.BigEndian.Uint16(reply[6:8]) == 0 { return errors.New("DNS server returned no answers") }
+	return nil
+}
+
 func testFirefoxDNS(server string) error {
 	server = strings.TrimSpace(server)
 	if server == "" { return errors.New("enter a DNS server to test") }
@@ -84,7 +119,24 @@ func testFirefoxDNS(server string) error {
 		return nil
 	}
 	if strings.HasPrefix(strings.ToLower(server), "tls://") {
-		return errors.New("DNS-over-TLS is supported for resolving, but this test currently checks UDP DNS and DNS-over-HTTPS only")
+		target := strings.TrimPrefix(server, "tls://")
+		host, port, err := net.SplitHostPort(target)
+		if err != nil { host = target; port = "853"; target = net.JoinHostPort(host, port) }
+		if host == "" { return errors.New("invalid DNS-over-TLS server") }
+		conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 5*time.Second}, "tcp", target, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+		if err != nil { return fmt.Errorf("DNS-over-TLS connection failed: %w", err) }
+		defer conn.Close()
+		query := firefoxDNSQuery()
+		frame := make([]byte, 2+len(query))
+		binary.BigEndian.PutUint16(frame[:2], uint16(len(query)))
+		copy(frame[2:], query)
+		_ = conn.SetDeadline(time.Now().Add(5*time.Second))
+		if _, err := conn.Write(frame); err != nil { return fmt.Errorf("send DNS-over-TLS query: %w", err) }
+		length := make([]byte, 2)
+		if _, err := io.ReadFull(conn, length); err != nil { return fmt.Errorf("read DNS-over-TLS response length: %w", err) }
+		reply := make([]byte, int(binary.BigEndian.Uint16(length)))
+		if _, err := io.ReadFull(conn, reply); err != nil { return fmt.Errorf("read DNS-over-TLS response: %w", err) }
+		return validateFirefoxDNSReply(reply)
 	}
 	if _, _, err := net.SplitHostPort(server); err != nil {
 		if net.ParseIP(server) == nil { return errors.New("enter an IP address with optional :port, or a DNS-over-HTTPS URL") }
@@ -142,7 +194,9 @@ func ensureFirefoxCore(root string) error {
 
 	cmd := exec.Command(executable, "-app", "-data-dir", dataDir)
 	cmd.Dir = root
-	if address, _, addressErr := firefoxDashboardAddress(); addressErr == nil { cmd.Env = append(os.Environ(), "NOTDEV_FIREFOX_DASHBOARD_LISTEN="+address) }
+	address, _, addressErr := ensureFirefoxDashboardPort()
+	if addressErr != nil { return addressErr }
+	cmd.Env = append(os.Environ(), "NOTDEV_FIREFOX_DASHBOARD_LISTEN="+address)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:country_flags/country_flags.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
 import '../services/my_ip.dart';
+import '../services/vpn_channel.dart';
 import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
@@ -100,6 +102,13 @@ class ConnectionCardState extends State<ConnectionCard> {
                     children: [
                       _Row(icon: Symbols.category_rounded, color: const Color(0xFF4F9BFF), label: 'Type',
                         selector: const _TypeSelector()),
+                      if (state.mode == ConnectionMode.firefox)
+                        const _Row(
+                          icon: Symbols.public_rounded,
+                          color: Color(0xFFFF7139),
+                          label: 'Region',
+                          selector: _FirefoxRegionSelector(),
+                        ),
                       if (state.showCoreSelector)
                         _Row(icon: Symbols.memory_rounded, color: const Color(0xFF9B7CFF), label: 'Core',
                           selector: ChipMenu(
@@ -360,6 +369,108 @@ class _ModeSelector extends StatelessWidget {
       label: (v) => v.label(state.mode),
       onSelected: state.setVariant,
       enabled: !state.isBusy,
+    );
+  }
+}
+
+class _FirefoxRegionSelector extends StatefulWidget {
+  const _FirefoxRegionSelector({super.key});
+
+  @override
+  State<_FirefoxRegionSelector> createState() => _FirefoxRegionSelectorState();
+}
+
+class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
+  List<Map<String, dynamic>> _locations = [];
+  String _selected = 'fastest';
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([
+        VpnChannel.firefoxCommand('locations'),
+        VpnChannel.firefoxCommand('settings'),
+      ]);
+      final raw = results.first['locations'];
+      final config = results.last['config'] is Map
+          ? Map<String, dynamic>.from(results.last['config'] as Map)
+          : <String, dynamic>{};
+      final proxy = config['proxy'] is Map
+          ? Map<String, dynamic>.from(config['proxy'] as Map)
+          : <String, dynamic>{};
+      final selected = (proxy['country']?.toString() ?? 'fastest').toLowerCase();
+      final locations = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+              .where((e) => (e['code']?.toString().length ?? 0) == 2)
+              .toList()
+          : <Map<String, dynamic>>[];
+      locations.sort((a, b) => (a['name']?.toString() ?? '').compareTo(b['name']?.toString() ?? ''));
+      if (!mounted) return;
+      setState(() {
+        _locations = locations;
+        _selected = selected == 'fastest' || locations.any((e) => e['code'].toString().toLowerCase() == selected)
+            ? selected : 'fastest';
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _select(String value) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await VpnChannel.firefoxCommand('setLocation', data: {
+        'country': value == 'fastest' ? 'fastest' : value.toUpperCase(),
+      });
+      if (mounted) setState(() => _selected = value);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final theme = Theme.of(context);
+    final items = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: 'fastest', child: Row(children: [
+        Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 19),
+        SizedBox(width: 8),
+        Text('Fastest'),
+      ])),
+      ..._locations.map((location) {
+        final code = location['code'].toString().toUpperCase();
+        final name = location['name']?.toString() ?? code;
+        return DropdownMenuItem(value: code.toLowerCase(), child: Row(children: [
+          CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 24, height: 16)),
+          const SizedBox(width: 8),
+          Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
+        ]));
+      }),
+    ];
+    return SizedBox(
+      width: 178,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _selected,
+          isExpanded: true,
+          menuMaxHeight: 360,
+          items: items,
+          onChanged: _loading || _saving || app.isBusy ? null : (value) {
+            if (value != null) _select(value);
+          },
+          hint: Text(_loading ? 'Loading…' : 'Fastest', style: theme.textTheme.bodyMedium),
+        ),
+      ),
     );
   }
 }
