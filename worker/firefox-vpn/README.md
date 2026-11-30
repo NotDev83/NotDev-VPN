@@ -25,7 +25,12 @@ Run these commands from the repository root in PowerShell:
 npx wrangler login
 
 # Generate 32 cryptographically random bytes (64 hex characters).
-$env:RELAY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+# Compatible with Windows PowerShell 5.1 and PowerShell 7.
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+$env:RELAY_SECRET = ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+$rng.Dispose()
 
 # Wrangler prompts for the secret. Paste the generated value at the prompt.
 npx wrangler secret put RELAY_SECRET --config worker/firefox-vpn/wrangler.toml
