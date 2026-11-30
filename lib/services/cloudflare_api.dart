@@ -28,7 +28,7 @@ class CloudflareApi {
   static const _base = 'https://api.cloudflare.com/client/v4';
   static const workerAsset = 'worker/aether/worker.min.js';
 
-  /// The bundled worker's version, bumped with every change to worker/worker.js; deployments
+  /// The bundled worker's version, bumped with every change to worker/aether/worker.js; deployments
   /// older than [minWorkerVersion] are redeployed automatically, the rest offer an update.
   static const workerVersion = 3;
   static const minWorkerVersion = 3;
