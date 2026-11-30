@@ -18,8 +18,7 @@ void main() {
         AppScope(
           state: state,
           child: MaterialApp(
-            home: TapRegionSurface(
-              child: Scaffold(
+            home: Scaffold(
                 body: SizedBox(
                   width: 900,
                   child: Column(
@@ -42,7 +41,6 @@ void main() {
                     ],
                   ),
                 ),
-              ),
             ),
           ),
         ),
