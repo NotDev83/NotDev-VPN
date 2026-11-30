@@ -417,6 +417,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ConnectionMode.tor => ('Tor', 'Onion'),
       ConnectionMode.serverless => ('Serverless', 'Direct'),
       ConnectionMode.aether => ('Aether', 'Aether'),
+      ConnectionMode.firefox => ('Firefox VPN', 'Mozilla'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
     final routeBadges = <String>[
