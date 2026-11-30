@@ -43,3 +43,7 @@ For local development only, configure both encrypted secrets with Wrangler befor
 ## Scope
 
 The Worker relays Firefox/Mozilla control-plane requests only. It is not a generic proxy and never carries normal VPN browsing traffic. VPN traffic remains on Firefox Core's local SOCKS listener and NotDev's Xray routing.
+
+### Automatic workers.dev provisioning
+
+During in-app setup, NotDev checks the selected account for an existing workers.dev subdomain. If none exists (Cloudflare returns 404), NotDev automatically creates a unique `notdev-<random>` subdomain through `PUT /accounts/{account_id}/workers/subdomain`, then enables the deployed Worker on that subdomain. The API token needs the `Workers Scripts Write` permission for both creating the account subdomain and deploying/enabling the Worker. This is automatic; the user is not asked to configure the subdomain manually.
