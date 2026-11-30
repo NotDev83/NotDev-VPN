@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/connection_card.dart';
+import 'package:bpb/ui/theme.dart';
 
 void main() {
   testWidgets(
