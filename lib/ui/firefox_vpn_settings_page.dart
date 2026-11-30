@@ -857,7 +857,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     final request = http.MultipartRequest('PUT', uri)
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
-    request.files.add(http.MultipartFile.fromString(
+    request.files.add(await http.MultipartFile.fromString(
       'metadata',
       jsonEncode({
         'main_module': 'worker.mjs',
@@ -866,7 +866,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       }),
       contentType: MediaType('application', 'json'),
     ));
-    request.files.add(http.MultipartFile.fromString(
+    request.files.add(await http.MultipartFile.fromString(
       'worker.mjs',
       source,
       filename: 'worker.mjs',
@@ -1048,7 +1048,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         _messageError = true;
       });
     } finally {
-      _token.clear();
+      if (mounted) _token.clear();
       client.close();
       if (mounted) setState(() => _deploying = false);
     }
