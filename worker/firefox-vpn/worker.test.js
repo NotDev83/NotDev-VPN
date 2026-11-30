@@ -3,18 +3,20 @@ import assert from "node:assert/strict";
 import worker from "./worker.js";
 
 const secret = "notdev-firefox-worker-test-secret-32chars";
-const env = { RELAY_SECRET: secret };
+const pathSecret = "a".repeat(64);
+const prefix = `/r/${pathSecret}`;
+const env = { RELAY_SECRET: secret, RELAY_PATH: pathSecret };
 
 function relayRequest(target, options = {}) {
-  return new Request("https://relay.example/v1/relay", {
+  return new Request(`https://relay.example${prefix}/v1/relay`, {
     ...options,
     headers: { ...(options.headers || {}), "X-Relay-Secret": secret, "X-Relay-Target": target },
   });
 }
 
 test("health endpoint requires header authentication", async () => {
-  assert.equal((await worker.fetch(new Request("https://relay.example/health"), env)).status, 401);
-  const response = await worker.fetch(new Request("https://relay.example/health", {
+  assert.equal((await worker.fetch(new Request(`https://relay.example${prefix}/health`), env)).status, 401);
+  const response = await worker.fetch(new Request(`https://relay.example${prefix}/health`, {
     headers: { "X-Relay-Secret": secret },
   }), env);
   assert.equal(response.status, 200);
@@ -27,6 +29,8 @@ test("rejects weak or missing Worker secrets", async () => {
     headers: { "X-Relay-Secret": "short" },
   }), { RELAY_SECRET: "short" });
   assert.equal(response.status, 503);
+  const missingPath = await worker.fetch(new Request(`https://relay.example${prefix}/health`, { headers: { "X-Relay-Secret": secret } }), { RELAY_SECRET: secret });
+  assert.equal(missingPath.status, 503);
 });
 
 test("rejects unapproved hosts and unsafe URL forms", async () => {
@@ -71,11 +75,17 @@ test("header relay forwards approved requests and strips relay/client-IP headers
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("rejects legacy query-string credentials and targets", async () => {
-  const url = new URL("https://relay.example/");
-  url.searchParams.set("secret", secret);
-  url.searchParams.set("url", "https://accounts.firefox.com/");
-  assert.equal((await worker.fetch(new Request(url), env)).status, 404);
+test("requires the per-installation random path and rejects query strings", async () => {
+  assert.equal((await worker.fetch(new Request("https://relay.example/health", {
+    headers: { "X-Relay-Secret": secret },
+  }), env)).status, 404);
+  assert.equal((await worker.fetch(new Request(`https://relay.example${prefix}/health?secret=${secret}`, {
+    headers: { "X-Relay-Secret": secret },
+  }), env)).status, 404);
+  const wrongPath = await worker.fetch(new Request(`https://relay.example/r/${"b".repeat(64)}/health`, {
+    headers: { "X-Relay-Secret": secret },
+  }), env);
+  assert.equal(wrongPath.status, 404);
 });
 
 test("rejects unsupported methods and oversized request bodies", async () => {

@@ -1,10 +1,11 @@
 /**
  * NotDev Firefox VPN control-plane relay.
  * Authentication and target URLs are header-only; neither appears in URL logs.
- * Required Cloudflare secret binding: RELAY_SECRET (32+ characters).
+ * Required Cloudflare secret bindings: RELAY_SECRET (32+ characters) and RELAY_PATH (64 hex characters).
  * Optional Cloudflare Rate Limiting binding: RELAY_RATE_LIMITER.
  */
 const MAX_REQUEST_BYTES = 1024 * 1024;
+const RELAY_PATH_PATTERN = /^[a-f0-9]{64}$/;
 const MAX_TARGET_LENGTH = 8192;
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST"]);
 const ALLOWED_HOSTS = new Set([
@@ -147,15 +148,23 @@ async function forward(request, target) {
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
-    if (incoming.pathname !== "/health" && incoming.pathname !== "/v1/relay") return textResponse("Not found", 404);
-    if (!env.RELAY_SECRET || env.RELAY_SECRET.length < 32) return textResponse("Relay is not configured securely", 503);
-    if (incoming.pathname === "/health" && request.method !== "GET" && request.method !== "HEAD") {
+    if (!env.RELAY_SECRET || env.RELAY_SECRET.length < 32 ||
+        !env.RELAY_PATH || !RELAY_PATH_PATTERN.test(env.RELAY_PATH)) {
+      return textResponse("Relay is not configured securely", 503);
+    }
+    const prefix = `/r/${env.RELAY_PATH}`;
+    const healthPath = `${prefix}/health`;
+    const relayPath = `${prefix}/v1/relay`;
+    if (incoming.search || (incoming.pathname !== healthPath && incoming.pathname !== relayPath)) {
+      return textResponse("Not found", 404);
+    }
+    if (incoming.pathname === healthPath && request.method !== "GET" && request.method !== "HEAD") {
       return textResponse("Method not allowed", 405, { Allow: "GET, HEAD" });
     }
     if (!constantTimeEqual(request.headers.get("x-relay-secret") || "", env.RELAY_SECRET)) {
       return textResponse("Unauthorized", 401);
     }
-    if (incoming.pathname === "/health") return healthResponse();
+    if (incoming.pathname === healthPath) return healthResponse();
 
     let allowed;
     try { allowed = await rateLimit(request, env); } catch { return textResponse("Rate limiter unavailable", 503); }

@@ -37,6 +37,8 @@ flutter:
   assets:
     # Minified worker uploaded to Cloudflare when the app deploys. Source: worker/aether/worker.js
     - worker/aether/worker.min.js
+    # Dedicated Firefox VPN Worker uploaded by the in-app Cloudflare Relay setup.
+    - worker/firefox-vpn/worker.js
     # Shown in Settings → About → License.
     - LICENSE
     - images/icon/bg.jpg

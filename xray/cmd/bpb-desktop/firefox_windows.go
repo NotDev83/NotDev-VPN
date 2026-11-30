@@ -44,7 +44,100 @@ type firefoxProcessState struct {
 
 var firefoxCore firefoxProcessState
 
-var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}$`)
+var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	firefoxCoreName = "Firefox-VPN-Core.exe"
+	firefoxProxy    = "127.0.0.1:10810"
+	firefoxDashboard = "http://127.0.0.1:10820"
+	firefoxTokenFile = "local-api.token"
+)
+
+type firefoxProcessState struct {
+	mu          sync.Mutex
+	startMu     sync.Mutex
+	configMu    sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	done        chan struct{}
+	exitErr     error
+	token       string
+	dataDir     string
+	configured  bool
+}
+
+var firefoxCore firefoxProcessState
+
+)
+var firefoxRelayPath = regexp.MustCompile(`^/r/[a-f0-9]{64}//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	firefoxCoreName = "Firefox-VPN-Core.exe"
+	firefoxProxy    = "127.0.0.1:10810"
+	firefoxDashboard = "http://127.0.0.1:10820"
+	firefoxTokenFile = "local-api.token"
+)
+
+type firefoxProcessState struct {
+	mu          sync.Mutex
+	startMu     sync.Mutex
+	configMu    sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	done        chan struct{}
+	exitErr     error
+	token       string
+	dataDir     string
+	configured  bool
+}
+
+var firefoxCore firefoxProcessState
+
+)
 
 func firefoxDataDirectory() (string, error) {
 	base, err := os.UserCacheDir()
@@ -535,10 +628,10 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			relay = strings.TrimSpace(relay)
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
-				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || (u.Path != "" && u.Path != "/") || (u.Port() != "" && u.Port() != "443") {
-					return "", errors.New("Firefox VPN Worker URL must be a root HTTPS URL without query parameters, credentials, or a fragment")
+				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !firefoxRelayPath.MatchString(u.EscapedPath()) || (u.Port() != "" && u.Port() != "443") {
+					return "", errors.New("Firefox VPN Worker URL must be HTTPS and include its generated /r/<64-character-path> route")
 				}
-				relay = "https://" + u.Host
+				relay = "https://" + u.Host + u.EscapedPath()
 			}
 			network["api_relay"] = relay
 			changed = true

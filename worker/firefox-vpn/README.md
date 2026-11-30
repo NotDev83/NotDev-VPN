@@ -1,83 +1,45 @@
 # NotDev Firefox VPN — Cloudflare control-plane relay
 
-This dedicated Worker is separate from `worker/aether/worker.js`. Never
-replace or combine the two.
+This dedicated Worker is separate from `worker/aether/worker.js`. Never replace or combine the two.
+
+## In-app setup
+
+The Windows app creates a Cloudflare API token template link with the permissions needed to enumerate one account and manage Workers Scripts. The user creates the token in Cloudflare and pastes it into NotDev.
+
+NotDev then:
+1. Verifies the token and requires exactly one accessible Cloudflare account.
+2. Generates a unique Worker script name, a 256-bit path secret, and a separate 256-bit relay authentication secret.
+3. Uploads this Worker and creates encrypted Cloudflare Secret bindings `RELAY_PATH` and `RELAY_SECRET`.
+4. Enables the Worker on the account's `workers.dev` subdomain.
+5. Saves the final URL and relay secret into Firefox Core settings, protected at rest by Windows DPAPI.
+6. Clears the API token from the UI after the deployment attempt. The token is never saved in NotDev configuration.
+
+If the account does not yet have a `workers.dev` subdomain, setup creates a random `notdev-...` account subdomain. This is an account-level Cloudflare setting.
+
+The final URL has this form:
+
+```
+https://<worker-name>.<account-subdomain>.workers.dev/r/<random-path>
+```
 
 ## Security model
 
-- Authentication is accepted **only** in `X-Relay-Secret`.
-- The Mozilla destination is accepted **only** in `X-Relay-Target`.
+- Both `RELAY_PATH` and `RELAY_SECRET` are Cloudflare Secret bindings; neither is embedded in Worker source.
+- The random path is checked before any handler runs. A request to the Worker root or any other path receives 404.
+- Authentication is accepted only in `X-Relay-Secret`.
+- The Mozilla destination is accepted only in `X-Relay-Target`.
 - Neither the secret nor target URL is placed in the Worker request URL.
-- Legacy query-string authentication (`?secret=...`) is intentionally rejected.
 - HTTPS only; exact Mozilla hostname allowlist; no URL credentials or non-443 ports.
 - Only GET, HEAD, and POST; request bodies are limited to 1 MiB.
 - Hop-by-hop, Cloudflare, client-IP, and relay-control headers are stripped before forwarding.
 - Redirects are not followed by the Worker; upstream timeout is 20 seconds.
 - Responses use `Cache-Control: no-store`.
-- Optional Cloudflare Rate Limiting binding: `RELAY_RATE_LIMITER`. It is **not active**
-  unless that binding is explicitly configured in Cloudflare.
+- Optional Cloudflare Rate Limiting binding: `RELAY_RATE_LIMITER`. It is not active unless explicitly configured.
 
-## Deploy with Wrangler
+## Manual development deployment
 
-Run these commands from the repository root in PowerShell:
-
-```powershell
-npx wrangler login
-
-# Generate 32 cryptographically random bytes (64 hex characters).
-# Compatible with Windows PowerShell 5.1 and PowerShell 7.
-$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-$bytes = New-Object byte[] 32
-$rng.GetBytes($bytes)
-$env:RELAY_SECRET = ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
-$rng.Dispose()
-
-# Wrangler prompts for the secret. Paste the generated value at the prompt.
-npx wrangler secret put RELAY_SECRET --config worker/firefox-vpn/wrangler.toml
-
-# Deploy only the dedicated Firefox relay Worker.
-npx wrangler deploy --config worker/firefox-vpn/wrangler.toml
-
-# Clear the local shell variable after deployment.
-Remove-Item Env:RELAY_SECRET
-```
-
-The Worker name and entry point are defined in `wrangler.toml`. Do not add the
-secret to `wrangler.toml`, source code, GitHub, or command-line arguments.
-Keep the generated value in a password manager until it has been entered into
-the NotDev app's separate Secret field.
-
-After deployment:
-
-1. Copy the assigned `https://<worker-name>.<account-subdomain>.workers.dev`
-   root URL from Wrangler's deployment output.
-2. In NotDev Firefox VPN settings, enter that root URL and the same secret in
-   the separate Secret field.
-3. Use **Test Worker**; the app authenticates `/health` using the secret header.
-4. Do not enable production use until Mozilla account login, country-list
-   retrieval, connect/disconnect, DNS, and IP checks pass.
-
-## Rate limiting
-
-The Worker supports an optional Cloudflare Rate Limiting binding named
-`RELAY_RATE_LIMITER`. Configure the binding in the Cloudflare dashboard (or
-Wrangler configuration) with a per-client-IP policy before claiming rate
-limiting is active. If it is not configured, requests are not rate-limited by
-this Worker.
+For local development only, configure both encrypted secrets with Wrangler before deploying. Never place either secret in `wrangler.toml`, source code, GitHub, or command-line arguments.
 
 ## Scope
 
-This Worker relays only Firefox Accounts, Guardian, Remote Settings, and Mozilla
-metadata control-plane requests. It is not a generic proxy and never carries
-normal VPN browsing traffic. VPN traffic remains on Firefox Core's local SOCKS
-listener and NotDev's Xray routing.
-
-## Allowed Mozilla hosts
-
-- `accounts.firefox.com`
-- `api.accounts.firefox.com`
-- `vpn.mozilla.org`
-- `firefox.settings.services.mozilla.com`
-- `product-details.mozilla.org`
-
-Add a host only after verifying that the pinned core requires it.
+The Worker relays Firefox/Mozilla control-plane requests only. It is not a generic proxy and never carries normal VPN browsing traffic. VPN traffic remains on Firefox Core's local SOCKS listener and NotDev's Xray routing.
