@@ -66,29 +66,35 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          IconButton(
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'Logs',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.bug_report_rounded, color: Color(0xFFEF5350), size: 22)),
             onPressed: () {
-              _connectionCardKey.currentState?.collapse();
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()));
             },
           ),
-          IconButton(
+          ),
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'View config',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.data_object_rounded, color: Color(0xFF26A69A), size: 22)),
             onPressed: () {
-              _connectionCardKey.currentState?.collapse();
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()));
             },
           ),
-          IconButton(
+          ),
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: IconButton(
             tooltip: 'Settings',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.settings_rounded, color: Color(0xFF4C8BF5), size: 22)),
             onPressed: () {
-              _connectionCardKey.currentState?.collapse();
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
             },
+          ),
           ),
         ],
       ),
@@ -113,19 +119,7 @@ class _HomePageState extends State<HomePage> {
           ),
           SafeArea(
             bottom: false,
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (event) {
-                final renderObject = _connectionCardKey.currentContext?.findRenderObject();
-                if (renderObject is RenderBox && renderObject.hasSize) {
-                  final origin = renderObject.localToGlobal(Offset.zero);
-                  final bounds = origin & renderObject.size;
-                  if (!bounds.contains(event.position)) {
-                    _connectionCardKey.currentState?.collapse();
-                  }
-                }
-              },
-              child: SingleChildScrollView(
+            child: SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,11 +143,13 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
-                  const StatusCard(),
+                  const TapRegion(
+                    groupId: kConnectionMenuTapRegionGroup,
+                    child: StatusCard(),
+                  ),
                 ],
                 ),
               ),
-            ),
           ),
         ],
       ),

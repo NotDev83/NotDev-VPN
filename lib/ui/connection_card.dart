@@ -12,6 +12,10 @@ import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'theme.dart';
 
+/// Shared TapRegion group for the connection selector and other home-screen controls
+/// that must remain usable without dismissing the selector.
+const Object kConnectionMenuTapRegionGroup = 'notdev-connection-menu-safe-controls';
+
 /// The connection's settings, above the status card: its type and mode, and where traffic
 /// leaves for the internet (the connection itself, the chain proxy, or Psiphon / Tor in a
 /// chosen region).
@@ -81,7 +85,9 @@ class ConnectionCardState extends State<ConnectionCard> {
             link: _link,
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
-            child: Material(
+            child: TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
               shape: roundedShape(kHeroRadius,
@@ -166,6 +172,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                   ),
                 ),
               ),
+              ),
             ),
           ),
         ],
@@ -206,7 +213,10 @@ class ConnectionCardState extends State<ConnectionCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return CompositedTransformTarget(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      onTapOutside: (_) => collapse(),
+      child: CompositedTransformTarget(
       link: _link,
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -247,6 +257,7 @@ class ConnectionCardState extends State<ConnectionCard> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
