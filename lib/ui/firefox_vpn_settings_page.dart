@@ -51,8 +51,8 @@ class FirefoxVpnSettingsPage extends StatelessWidget {
               _FirefoxNavigationTile(
                 icon: Icons.cloud_outlined,
                 color: const Color(0xFFF28C28),
-                title: 'Cloudflare Worker',
-                subtitle: 'Private relay for Mozilla control-plane requests',
+                title: 'Cloudflare Relay',
+                subtitle: 'Create, deploy, and test your private Mozilla relay',
                 onTap: () => _open(context, const _FirefoxRelayPage()),
               ),
               const Divider(height: 1, indent: 62),
@@ -1130,7 +1130,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
           ),
           const SizedBox(height: 8),
           const _FirefoxMessage(
