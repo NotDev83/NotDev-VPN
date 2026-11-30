@@ -107,6 +107,7 @@ jobs:
         working-directory: worker
         run: |
           npm install --no-audit --no-fund
+          npm run test:firefox
           npm run minify
 
       - name: Fetch and verify Xray routing geo assets

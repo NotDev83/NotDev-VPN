@@ -29,10 +29,12 @@ const ALLOWED_HOSTS = new Set([
 
 const HOP_BY_HOP = new Set([
   "connection", "content-length", "host", "keep-alive",
-  "proxy-authenticate", "proxy-authorization", "te", "trailer",
+  "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer",
   "transfer-encoding", "upgrade",
   "forwarded", "x-forwarded-for", "x-forwarded-host",
-  "x-forwarded-proto", "x-real-ip", "true-client-ip",
+  "x-forwarded-proto", "x-forwarded-port", "x-forwarded-server",
+  "x-real-ip", "x-client-ip", "x-cluster-client-ip", "x-originating-ip",
+  "x-remote-ip", "x-remote-addr", "true-client-ip",
   "cf-connecting-ip", "cf-ipcountry", "cf-ray", "cf-visitor",
   "x-relay-secret", "x-relay-target",
 ]);
@@ -122,7 +124,7 @@ function healthResponse() {
   // Arman's relay tester validates these exact fields.
   return Response.json(
     { relay: "arman-vpn", version: 1, ready: true },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
 }
 

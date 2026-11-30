@@ -59,3 +59,8 @@ Firefox Accounts, Guardian, Remote Settings, and Firefox version metadata:
 `product-details.mozilla.org`.
 
 Add a host only after verifying that the Firefox VPN control plane needs it.
+
+
+## NotDev Windows storage
+
+The NotDev Windows build protects the Firefox core's configuration file and Mozilla account credential store with Windows DPAPI (Current User scope). Existing plaintext config and credential files are migrated on first read. This also protects the saved Worker URL/secret at rest. The upstream API-relay contract still carries the shared secret in the Worker URL query string, so keep that full URL private and avoid copying it into logs or screenshots.

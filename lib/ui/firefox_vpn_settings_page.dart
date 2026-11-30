@@ -530,7 +530,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       final proxy = config['proxy'] is Map
           ? Map<String, dynamic>.from(config['proxy'] as Map)
           : <String, dynamic>{};
-      final selected = (proxy['country']?.toString() ?? '').trim();
+      final selected = (proxy['country']?.toString() ?? 'fastest').trim().toLowerCase();
       final locations = rawLocations is List
           ? rawLocations
               .whereType<Map>()
@@ -541,11 +541,14 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               })
               .toList()
           : <Map<String, dynamic>>[];
-      locations.sort((a, b) => (a['name']?.toString() ?? '').compareTo(b['name']?.toString() ?? ''));
+      locations.sort((a, b) =>
+          (a['name']?.toString() ?? '').compareTo(b['name']?.toString() ?? ''));
+      final selectionExists = selected == 'fastest' ||
+          locations.any((e) => e['code']?.toString().toLowerCase() == selected);
       if (!mounted) return;
       setState(() {
         _locations = locations;
-        _selected = selected.isEmpty ? 'fastest' : selected.toLowerCase();
+        _selected = selectionExists ? selected : 'fastest';
         _loading = false;
       });
     } catch (error) {
@@ -557,8 +560,11 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     }
   }
 
-  Future<void> _select(String country) async {
+  Future<void> _select(String selection) async {
     if (_saving) return;
+    final country = selection.toLowerCase() == 'fastest'
+        ? 'fastest'
+        : selection.toUpperCase();
     setState(() {
       _saving = true;
       _error = null;
@@ -567,7 +573,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       await VpnChannel.firefoxCommand('setLocation', data: {'country': country});
       if (!mounted) return;
       setState(() {
-        _selected = country.toLowerCase();
+        _selected = selection.toLowerCase();
         _saving = false;
       });
     } catch (error) {
@@ -581,6 +587,44 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = <DropdownMenuItem<String>>[
+      const DropdownMenuItem<String>(
+        value: 'fastest',
+        child: Row(
+          children: [
+            Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 21),
+            SizedBox(width: 10),
+            Text('Fastest'),
+          ],
+        ),
+      ),
+      ..._locations.map((location) {
+        final code = location['code'].toString().toUpperCase();
+        final name = location['name']?.toString() ?? code;
+        return DropdownMenuItem<String>(
+          value: code.toLowerCase(),
+          child: Row(
+            children: [
+              CountryFlag.fromCountryCode(
+                code,
+                theme: const ImageTheme(width: 28, height: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 8),
+              Text(
+                code,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    ];
+
     return _FirefoxSubPage(
       title: 'Firefox VPN Region',
       icon: Icons.public_rounded,
@@ -589,85 +633,58 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'Countries are loaded dynamically from Mozilla Remote Settings. Fastest selects the lowest-latency available location whenever Firefox VPN connects.',
+            text: 'Countries are loaded dynamically from Mozilla Remote Settings. Fastest chooses the lowest-latency available location when Firefox VPN connects.',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (_error != null) _FirefoxMessage(text: _error!, error: true),
           if (_loading)
-            const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            ))
-          else ...[
-            _FirefoxLocationTile(
-              name: 'Fastest',
-              subtitle: 'Automatically choose the lowest-latency country',
-              selected: _selected == 'fastest',
-              loading: _saving,
-              icon: Icons.speed_rounded,
-              onTap: () => _select('fastest'),
-            ),
-            const Divider(height: 20),
-            for (final location in _locations)
-              _FirefoxLocationTile(
-                name: location['name']?.toString() ?? location['code'].toString(),
-                subtitle: location['city']?.toString() ?? '',
-                code: location['code']?.toString(),
-                selected: _selected == location['code']?.toString().toLowerCase(),
-                loading: _saving,
-                onTap: () => _select(location['code'].toString()),
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
               ),
-            if (_locations.isEmpty)
-              const _FirefoxMessage(text: 'Mozilla did not return any available country locations. Check your relay or network and refresh.'),
+            )
+          else ...[
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Region',
+                prefixIcon: Icon(Icons.public_rounded),
+                border: OutlineInputBorder(),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selected,
+                  isExpanded: true,
+                  menuMaxHeight: 420,
+                  items: items,
+                  onChanged: _saving
+                      ? null
+                      : (value) {
+                          if (value != null) _select(value);
+                        },
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${_locations.length} countries currently available from Mozilla',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (_saving) ...[
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
+            ],
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: _loading || _saving ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Refresh countries'),
+            label: const Text('Reload locations'),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FirefoxLocationTile extends StatelessWidget {
-  const _FirefoxLocationTile({
-    required this.name,
-    required this.subtitle,
-    required this.selected,
-    required this.loading,
-    required this.onTap,
-    this.code,
-    this.icon,
-  });
-
-  final String name;
-  final String subtitle;
-  final bool selected;
-  final bool loading;
-  final VoidCallback onTap;
-  final String? code;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      dense: true,
-      enabled: !loading,
-      leading: icon != null
-          ? Icon(icon, color: const Color(0xFF0D9488), size: 22)
-          : CountryFlag.fromCountryCode(
-              code!,
-              theme: const ImageTheme(width: 28, height: 19),
-            ),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: subtitle.isEmpty ? null : Text(subtitle),
-      trailing: selected
-          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A))
-          : const Icon(Icons.circle_outlined, color: Colors.grey),
-      onTap: onTap,
     );
   }
 }
@@ -749,18 +766,30 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       _testing = true;
       _message = null;
     });
+    final client = http.Client();
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 12));
-      final body = jsonDecode(response.body);
+      final request = http.Request('GET', uri)..followRedirects = false;
+      final streamed = await client.send(request).timeout(const Duration(seconds: 12));
+      final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 12));
+      Map? body;
+      if (response.statusCode == 200) {
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map) body = decoded;
+        } catch (_) {}
+      }
       final ok = response.statusCode == 200 &&
-          body is Map &&
-          body['relay'] == 'arman-vpn' &&
-          body['version'] == 1 &&
-          body['ready'] == true;
+          body?['relay'] == 'arman-vpn' &&
+          body?['version'] == 1 &&
+          body?['ready'] == true;
       if (!mounted) return;
       setState(() {
         _testing = false;
-        _message = ok ? 'Cloudflare Worker is reachable and its relay health check passed.' : 'Worker health check failed (HTTP ${response.statusCode}). Check the URL and secret.';
+        _message = ok
+            ? 'Cloudflare Worker is reachable and its relay health check passed.'
+            : response.statusCode != 200
+                ? 'Worker returned HTTP ${response.statusCode}. Check the URL and secret.'
+                : 'Worker health response did not match the expected relay protocol.';
         _messageError = !ok;
       });
     } catch (error) {
@@ -770,6 +799,8 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         _message = 'Could not reach the Worker: $error';
         _messageError = true;
       });
+    } finally {
+      client.close();
     }
   }
 
@@ -971,7 +1002,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'These resolvers are used only by the Firefox VPN core for its own Mozilla and account-service lookups. They do not change NotDev global DNS. Website DNS requests from tunneled apps are resolved by Mozilla at the VPN exit.',
+            text: 'These resolvers belong only to the Firefox VPN core and are separate from NotDev global DNS. Changing them does not alter NotDev DNS settings or other connection modes.',
           ),
           const SizedBox(height: 12),
           if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),

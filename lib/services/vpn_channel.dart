@@ -388,7 +388,7 @@ class VpnChannel {
       'command': 'firefox',
       'firefoxAction': action,
       'firefoxData': data == null ? null : jsonEncode(data),
-    }, timeout: const Duration(seconds: 65));
+    }, timeout: const Duration(seconds: 90));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Firefox VPN request failed.');
     }

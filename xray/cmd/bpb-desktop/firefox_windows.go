@@ -519,18 +519,29 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			cfg["network"] = network
 		}
 		if relay, ok := payload["apiRelay"].(string); ok {
+			relay = strings.TrimSpace(relay)
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
 				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 					return "", errors.New("Firefox VPN relay URL must be a root HTTPS URL without credentials or a fragment")
 				}
 			}
-			network["api_relay"] = strings.TrimSpace(relay)
+			network["api_relay"] = relay
 			changed = true
 		}
 		if enabled, ok := payload["apiRelayEnabled"].(bool); ok {
 			relay, _ := network["api_relay"].(string)
-			network["api_relay_enabled"] = enabled && strings.TrimSpace(relay) != ""
+			relay = strings.TrimSpace(relay)
+			if enabled {
+				if relay == "" {
+					return "", errors.New("Enter a Cloudflare Worker URL before enabling the relay")
+				}
+				u, parseErr := url.Parse(relay)
+				if parseErr != nil || u.Query().Get("secret") == "" {
+					return "", errors.New("Cloudflare Worker URL must include the secret query parameter")
+				}
+			}
+			network["api_relay_enabled"] = enabled
 			changed = true
 		}
 		network["shared_relay_enabled"] = false

@@ -109,7 +109,7 @@ try {
   go version
   go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN DPAPI storage tests failed." }
-  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o $Output ./cmd/arman-vpn-core
+  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=1.0.20" -o $Output ./cmd/arman-vpn-core
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN core build failed." }
 } finally {
   Pop-Location
