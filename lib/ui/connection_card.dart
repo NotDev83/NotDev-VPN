@@ -12,10 +12,6 @@ import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'theme.dart';
 
-/// Shared TapRegion group for the connection selector and other home-screen controls
-/// that must remain usable without dismissing the selector.
-const Object kConnectionMenuTapRegionGroup = 'notdev-connection-menu-safe-controls';
-
 /// The connection's settings, above the status card: its type and mode, and where traffic
 /// leaves for the internet (the connection itself, the chain proxy, or Psiphon / Tor in a
 /// chosen region).
@@ -76,9 +72,12 @@ class ConnectionCardState extends State<ConnectionCard> {
               showWhenUnlinked: false,
               // Keep Apply above the selector panel so it remains directly clickable.
               offset: const Offset(0, -86),
-              child: SizedBox(
-                width: media.size.width,
-                child: widget.overlayHeaderBuilder!(overlayContext),
+              child: TapRegion(
+                groupId: kConnectionMenuTapRegionGroup,
+                child: SizedBox(
+                  width: media.size.width,
+                  child: widget.overlayHeaderBuilder!(overlayContext),
+                ),
               ),
             ),
           CompositedTransformFollower(
@@ -452,19 +451,23 @@ class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
     final app = AppScope.of(context);
     final theme = Theme.of(context);
     final items = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: 'fastest', child: Row(children: [
+      DropdownMenuItem(value: 'fastest', child: TapRegion(
+        groupId: kConnectionMenuTapRegionGroup,
+        child: Row(children: [
         Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 19),
         SizedBox(width: 8),
         Text('Fastest'),
-      ])),
+      ]))),
       ..._locations.map((location) {
         final code = location['code'].toString().toUpperCase();
         final name = location['name']?.toString() ?? code;
-        return DropdownMenuItem(value: code.toLowerCase(), child: Row(children: [
+        return DropdownMenuItem(value: code.toLowerCase(), child: TapRegion(
+          groupId: kConnectionMenuTapRegionGroup,
+          child: Row(children: [
           CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 24, height: 16)),
           const SizedBox(width: 8),
           Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
-        ]));
+        ])));
       }),
     ];
     return SizedBox(

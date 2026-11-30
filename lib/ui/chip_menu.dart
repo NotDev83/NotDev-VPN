@@ -83,7 +83,9 @@ class ChipMenu<T> extends StatelessWidget {
       style: MenuStyle(shape: WidgetStatePropertyAll(roundedShape(kMenuRadius))),
       menuChildren: [
         for (final v in values)
-          MenuItemButton(
+          TapRegion(
+            groupId: kConnectionMenuTapRegionGroup,
+            child: MenuItemButton(
             // The selected item gets a tinted background and bold text.
             style: ButtonStyle(
               mouseCursor: WidgetStateMouseCursor.clickable,
@@ -125,6 +127,7 @@ class ChipMenu<T> extends StatelessWidget {
                     for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
                 ],
               ),
+            ),
             ),
           ),
       ],

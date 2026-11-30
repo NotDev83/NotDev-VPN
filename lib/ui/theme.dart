@@ -7,6 +7,9 @@ import '../models/theme_color.dart';
 
 // region shapes
 
+/// Home controls that must not dismiss the open Connections selector.
+const Object kConnectionMenuTapRegionGroup = 'notdev-connection-menu-safe-controls';
+
 // Corner radii follow the card's role: the big status card is the hero and gets the
 // extra-large shape; the smaller cards around it share one radius so they read as a group.
 
