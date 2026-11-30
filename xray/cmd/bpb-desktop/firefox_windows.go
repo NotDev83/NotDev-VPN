@@ -184,7 +184,7 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 		return nil, errors.New("invalid Firefox VPN API path")
 	}
 
-	ctx, cancel := contextWithTimeout(25 * time.Second)
+	ctx, cancel := contextWithTimeout(45 * time.Second)
 	defer cancel()
 	var body io.Reader
 	if len(payload) > 0 {
@@ -199,7 +199,7 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 	if len(payload) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	client := &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("Firefox VPN local API request failed: %w", err)
@@ -381,7 +381,8 @@ func ensureFirefoxCoreSettings() error {
 	proxy["listen"] = firefoxProxy
 	proxy["username"] = ""
 	proxy["password"] = ""
-	if strings.TrimSpace(fmt.Sprint(proxy["country"])) == "" {
+	country, _ := proxy["country"].(string)
+	if strings.TrimSpace(country) == "" {
 		proxy["country"] = "fastest"
 	}
 
