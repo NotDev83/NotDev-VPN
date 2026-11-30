@@ -108,15 +108,17 @@ func testFirefoxDNS(server string) error {
 	if strings.HasPrefix(strings.ToLower(server), "https://") {
 		u, err := url.Parse(server)
 		if err != nil || u.Host == "" { return errors.New("invalid DNS-over-HTTPS URL") }
-		q := u.Query(); q.Set("name", "example.com"); q.Set("type", "A"); u.RawQuery = q.Encode()
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second); defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-		req.Header.Set("Accept", "application/dns-json")
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(firefoxDNSQuery()))
+		req.Header.Set("Content-Type", "application/dns-message")
+		req.Header.Set("Accept", "application/dns-message")
 		resp, err := (&http.Client{Timeout: 6*time.Second}).Do(req)
 		if err != nil { return fmt.Errorf("DNS-over-HTTPS test failed: %w", err) }
 		defer resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 { return fmt.Errorf("DNS-over-HTTPS returned HTTP %d", resp.StatusCode) }
-		return nil
+		reply, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if err != nil { return fmt.Errorf("read DNS-over-HTTPS response: %w", err) }
+		return validateFirefoxDNSReply(reply)
 	}
 	if strings.HasPrefix(strings.ToLower(server), "tls://") {
 		target := strings.TrimPrefix(server, "tls://")
