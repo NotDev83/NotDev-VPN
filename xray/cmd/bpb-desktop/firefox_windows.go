@@ -522,8 +522,8 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 		if relay, ok := payload["apiRelay"].(string); ok {
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
-				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" {
-					return "", errors.New("Firefox VPN relay URL must be a valid HTTPS URL without credentials or a fragment")
+				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+					return "", errors.New("Firefox VPN relay URL must be a root HTTPS URL without credentials or a fragment")
 				}
 			}
 			network["api_relay"] = strings.TrimSpace(relay)
