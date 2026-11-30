@@ -1500,7 +1500,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
           ],
           const SizedBox(height: 10),
           const _FirefoxMessage(
-            text: 'These DNS resolvers apply only to Firefox VPN Core and do not change NotDev global DNS. DNS-over-HTTPS and UDP DNS are testable here; DNS-over-TLS can be configured manually.',
+            text: 'These DNS resolvers apply only to Firefox VPN Core and do not change NotDev global DNS. DNS-over-HTTPS, DNS-over-TLS, and UDP DNS can all be tested here.',
           ),
         ],
       ),

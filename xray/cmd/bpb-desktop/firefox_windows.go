@@ -563,6 +563,9 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 	if action == "setDashboardPort" {
 		value, _ := earlyPayload["port"].(float64); port := int(value)
 		if port < 1024 || port > 65535 { return "", errors.New("dashboard port must be between 1024 and 65535") }
+		_, currentPort, currentErr := firefoxDashboardAddress()
+		if currentErr != nil { return "", currentErr }
+		if port == currentPort { return string(mustJSON(map[string]any{"port": port})), nil }
 		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 		if err != nil { return "", fmt.Errorf("dashboard port %d is unavailable: %w", port, err) }; _ = listener.Close()
 		stopFirefoxCore()
