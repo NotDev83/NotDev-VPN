@@ -14,18 +14,51 @@ replace or combine the two.
 - Hop-by-hop, Cloudflare, client-IP, and relay-control headers are stripped before forwarding.
 - Redirects are not followed by the Worker; upstream timeout is 20 seconds.
 - Responses use `Cache-Control: no-store`.
-- Optional Cloudflare Rate Limiting binding: `RELAY_RATE_LIMITER`.
+- Optional Cloudflare Rate Limiting binding: `RELAY_RATE_LIMITER`. It is **not active**
+  unless that binding is explicitly configured in Cloudflare.
 
-## Deploy
+## Deploy with Wrangler
 
-1. Create a dedicated Cloudflare Worker for Firefox VPN and deploy `worker.js`.
-2. Add a secret binding named `RELAY_SECRET` with at least 32 random characters
-   (prefer 32 random bytes encoded as hex/base64). Never commit it.
-3. Recommended: configure a Cloudflare Rate Limiting binding named
-   `RELAY_RATE_LIMITER` with a conservative per-client-IP limit.
-4. In NotDev Firefox VPN settings, enter the Worker root URL and the same secret
-   in the separate Secret field.
-5. Use **Test Worker**; the app authenticates `/health` using the secret header.
+Run these commands from the repository root in PowerShell:
+
+```powershell
+npx wrangler login
+
+# Generate 32 cryptographically random bytes (64 hex characters).
+$env:RELAY_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+
+# Wrangler prompts for the secret. Paste the generated value at the prompt.
+npx wrangler secret put RELAY_SECRET --config worker/firefox-vpn/wrangler.toml
+
+# Deploy only the dedicated Firefox relay Worker.
+npx wrangler deploy --config worker/firefox-vpn/wrangler.toml
+
+# Clear the local shell variable after deployment.
+Remove-Item Env:RELAY_SECRET
+```
+
+The Worker name and entry point are defined in `wrangler.toml`. Do not add the
+secret to `wrangler.toml`, source code, GitHub, or command-line arguments.
+Keep the generated value in a password manager until it has been entered into
+the NotDev app's separate Secret field.
+
+After deployment:
+
+1. Copy the assigned `https://<worker-name>.<account-subdomain>.workers.dev`
+   root URL from Wrangler's deployment output.
+2. In NotDev Firefox VPN settings, enter that root URL and the same secret in
+   the separate Secret field.
+3. Use **Test Worker**; the app authenticates `/health` using the secret header.
+4. Do not enable production use until Mozilla account login, country-list
+   retrieval, connect/disconnect, DNS, and IP checks pass.
+
+## Rate limiting
+
+The Worker supports an optional Cloudflare Rate Limiting binding named
+`RELAY_RATE_LIMITER`. Configure the binding in the Cloudflare dashboard (or
+Wrangler configuration) with a per-client-IP policy before claiming rate
+limiting is active. If it is not configured, requests are not rate-limited by
+this Worker.
 
 ## Scope
 
