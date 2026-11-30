@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 
 import 'package:country_flags/country_flags.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../services/vpn_channel.dart';
 
@@ -697,13 +701,13 @@ class _FirefoxRelayPage extends StatefulWidget {
 }
 
 class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
+  final _token = TextEditingController();
   final _relay = TextEditingController();
-  final _secret = TextEditingController();
-  bool _enabled = false;
-  bool _showSecret = false;
+  String _relaySecret = '';
   bool _loading = true;
-  bool _saving = false;
+  bool _deploying = false;
   bool _testing = false;
+  bool _deployed = false;
   String? _message;
   bool _messageError = false;
 
@@ -715,8 +719,8 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   @override
   void dispose() {
+    _token.dispose();
     _relay.dispose();
-    _secret.dispose();
     super.dispose();
   }
 
@@ -729,11 +733,13 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       final network = config['network'] is Map
           ? Map<String, dynamic>.from(config['network'] as Map)
           : <String, dynamic>{};
+      final relay = network['api_relay']?.toString() ?? '';
+      final secret = network['api_relay_secret']?.toString() ?? '';
       if (!mounted) return;
       setState(() {
-        _relay.text = network['api_relay']?.toString() ?? '';
-        _secret.text = network['api_relay_secret']?.toString() ?? '';
-        _enabled = network['api_relay_enabled'] == true && _relay.text.isNotEmpty && _secret.text.isNotEmpty;
+        _relay.text = relay;
+        _relaySecret = secret;
+        _deployed = _isGeneratedRelayUrl(relay) && secret.length >= 32;
         _loading = false;
       });
     } catch (error) {
@@ -746,180 +752,458 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     }
   }
 
-  Uri? _healthUri() {
-    final uri = Uri.tryParse(_relay.text.trim());
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.path.isNotEmpty && uri.path != '/') ||
-        (uri.hasPort && uri.port != 443)) {
-      return null;
+  bool _isGeneratedRelayUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment &&
+        (!uri.hasPort || uri.port == 443) &&
+        RegExp(r'^/r/[a-f0-9]{64}$').hasMatch(uri.path);
+  }
+
+  Uri _tokenTemplate() {
+    final permissions = jsonEncode([
+      {'key': 'workers_scripts', 'type': 'edit'},
+      {'key': 'account_settings', 'type': 'read'},
+    ]);
+    return Uri.https('dash.cloudflare.com', '/profile/api-tokens', {
+      'permissionGroupKeys': permissions,
+      'accountId': '*',
+      'zoneId': 'all',
+      'name': 'NotDev VPN Worker Deploy',
+    });
+  }
+
+  Future<void> _createToken() async {
+    try {
+      await Process.start(
+        'rundll32.exe',
+        ['url.dll,FileProtocolHandler', _tokenTemplate().toString()],
+        mode: ProcessStartMode.detached,
+      );
+      if (!mounted) return;
+      setState(() {
+        _message = 'Cloudflare token creation page opened. Create the token, copy it, and paste it below.';
+        _messageError = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _message = 'Could not open Cloudflare: $error';
+        _messageError = true;
+      });
     }
-    return uri.replace(path: '/health');
+  }
+
+  String _randomHex(int byteCount) {
+    final random = Random.secure();
+    return List<int>.generate(byteCount, (_) => random.nextInt(256))
+        .map((value) => value.toRadixString(16).padLeft(2, '0'))
+        .join();
+  }
+
+  Map<String, dynamic> _decodeCloudflareResponse(http.Response response) {
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (_) {
+      throw StateError('Cloudflare returned an unreadable response (HTTP \${response.statusCode}).');
+    }
+    if (decoded is! Map) {
+      throw StateError('Cloudflare returned an unexpected response (HTTP \${response.statusCode}).');
+    }
+    final result = Map<String, dynamic>.from(decoded);
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        result['success'] != true) {
+      var detail = 'HTTP \${response.statusCode}';
+      final errors = result['errors'];
+      if (errors is List && errors.isNotEmpty && errors.first is Map) {
+        detail = (errors.first as Map)['message']?.toString() ?? detail;
+      }
+      throw StateError('Cloudflare: $detail');
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> _cloudflareJson(
+    http.Client client,
+    String token,
+    String method,
+    Uri uri, {
+    Map<String, dynamic>? body,
+  }) async {
+    final request = http.Request(method, uri)
+      ..headers['Authorization'] = 'Bearer $token'
+      ..headers['Accept'] = 'application/json';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    final streamed = await client.send(request).timeout(const Duration(seconds: 35));
+    final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 35));
+    return _decodeCloudflareResponse(response);
+  }
+
+  Future<Map<String, dynamic>> _uploadWorker(
+    http.Client client,
+    String token,
+    Uri uri,
+    String source,
+  ) async {
+    final request = http.MultipartRequest('PUT', uri)
+      ..headers['Authorization'] = 'Bearer $token'
+      ..headers['Accept'] = 'application/json';
+    request.files.add(http.MultipartFile.fromString(
+      'metadata',
+      jsonEncode({
+        'main_module': 'worker.mjs',
+        'compatibility_date': DateTime.now().toUtc().toIso8601String().substring(0, 10),
+        'bindings': <Map<String, dynamic>>[],
+      }),
+      contentType: MediaType('application', 'json'),
+    ));
+    request.files.add(http.MultipartFile.fromString(
+      'worker.mjs',
+      source,
+      filename: 'worker.mjs',
+      contentType: MediaType('application', 'javascript+module'),
+    ));
+    final streamed = await client.send(request).timeout(const Duration(seconds: 60));
+    final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 60));
+    return _decodeCloudflareResponse(response);
+  }
+
+  Future<void> _deployWorker() async {
+    final token = _token.text.trim();
+    if (token.isEmpty) {
+      setState(() {
+        _message = 'First create an API Token in Cloudflare and paste it here.';
+        _messageError = true;
+      });
+      return;
+    }
+    setState(() {
+      _deploying = true;
+      _message = 'Checking token and preparing your private Worker…';
+      _messageError = false;
+      _relay.text = '';
+      _deployed = false;
+    });
+
+    final client = http.Client();
+    String? accountId;
+    String? scriptName;
+    var uploaded = false;
+    try {
+      final verify = await _cloudflareJson(
+        client,
+        token,
+        'GET',
+        Uri.https('api.cloudflare.com', '/client/v4/user/tokens/verify'),
+      );
+      final verifyResult = verify['result'] is Map
+          ? Map<String, dynamic>.from(verify['result'] as Map)
+          : <String, dynamic>{};
+      if (verifyResult['status'] != 'active') {
+        throw StateError('The Cloudflare API Token is not active.');
+      }
+
+      if (mounted) setState(() => _message = 'Finding the authorized Cloudflare account…');
+      final accountsResponse = await _cloudflareJson(
+        client,
+        token,
+        'GET',
+        Uri.https('api.cloudflare.com', '/client/v4/accounts', {'per_page': '50'}),
+      );
+      final accounts = accountsResponse['result'];
+      if (accounts is! List || accounts.isEmpty) {
+        throw StateError('No Cloudflare account is accessible with this token. Check its account scope and permissions.');
+      }
+      if (accounts.length != 1) {
+        throw StateError('More than one Cloudflare account is accessible. In the Cloudflare token form, restrict the token resource scope to the single account where you want NotDev to deploy, then retry.');
+      }
+      final account = Map<String, dynamic>.from(accounts.first as Map);
+      accountId = account['id']?.toString();
+      final accountName = account['name']?.toString() ?? 'Cloudflare account';
+      if (accountId == null || !RegExp(r'^[a-f0-9]{32}$').hasMatch(accountId)) {
+        throw StateError('Cloudflare returned an invalid account identifier.');
+      }
+
+      final suffix = _randomHex(6);
+      scriptName = 'notdev-firefox-$suffix';
+      final relayPath = _randomHex(32);
+      final relaySecret = _randomHex(32);
+
+      if (mounted) setState(() => _message = 'Preparing the workers.dev address…');
+      final accountSubdomainUri = Uri.https(
+        'api.cloudflare.com',
+        '/client/v4/accounts/$accountId/workers/subdomain',
+      );
+      String accountSubdomain;
+      try {
+        final subdomainResponse = await _cloudflareJson(
+          client, token, 'GET', accountSubdomainUri,
+        );
+        final subdomainResult = subdomainResponse['result'] is Map
+            ? Map<String, dynamic>.from(subdomainResponse['result'] as Map)
+            : <String, dynamic>{};
+        accountSubdomain = subdomainResult['subdomain']?.toString() ?? '';
+      } catch (_) {
+        accountSubdomain = 'notdev-$suffix';
+        await _cloudflareJson(
+          client,
+          token,
+          'PUT',
+          accountSubdomainUri,
+          body: {'subdomain': accountSubdomain},
+        );
+      }
+      if (accountSubdomain.isEmpty) {
+        accountSubdomain = 'notdev-$suffix';
+        await _cloudflareJson(
+          client,
+          token,
+          'PUT',
+          accountSubdomainUri,
+          body: {'subdomain': accountSubdomain},
+        );
+      }
+      if (!RegExp(r'^[a-z0-9-]{3,63}$').hasMatch(accountSubdomain)) {
+        throw StateError('Cloudflare did not return a valid workers.dev subdomain.');
+      }
+
+      if (mounted) setState(() => _message = 'Uploading the NotDev Worker…');
+      final workerSource = await rootBundle.loadString('worker/firefox-vpn/worker.js');
+      final scriptUri = Uri.https(
+        'api.cloudflare.com',
+        '/client/v4/accounts/$accountId/workers/scripts/$scriptName',
+      );
+      await _uploadWorker(client, token, scriptUri, workerSource);
+      uploaded = true;
+
+      final secretsUri = Uri.https(
+        'api.cloudflare.com',
+        '/client/v4/accounts/$accountId/workers/scripts/$scriptName/secrets',
+      );
+      if (mounted) setState(() => _message = 'Applying encrypted Worker secrets…');
+      await _cloudflareJson(client, token, 'PUT', secretsUri, body: {
+        'name': 'RELAY_PATH',
+        'text': relayPath,
+        'type': 'secret_text',
+      });
+      await _cloudflareJson(client, token, 'PUT', secretsUri, body: {
+        'name': 'RELAY_SECRET',
+        'text': relaySecret,
+        'type': 'secret_text',
+      });
+
+      if (mounted) setState(() => _message = 'Enabling the Worker endpoint…');
+      final scriptSubdomainUri = Uri.https(
+        'api.cloudflare.com',
+        '/client/v4/accounts/$accountId/workers/scripts/$scriptName/subdomain',
+      );
+      await _cloudflareJson(client, token, 'POST', scriptSubdomainUri, body: {
+        'enabled': true,
+        'previews_enabled': false,
+      });
+
+      final workerUrl = 'https://$scriptName.$accountSubdomain.workers.dev/r/$relayPath';
+      await VpnChannel.firefoxCommand('saveSettings', data: {
+        'apiRelay': workerUrl,
+        'apiRelaySecret': relaySecret,
+        'apiRelayEnabled': true,
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _relay.text = workerUrl;
+        _relaySecret = relaySecret;
+        _deployed = true;
+        _message = 'Worker deployed successfully in $accountName. The API Token was used only for deployment and is not saved.';
+        _messageError = false;
+      });
+    } catch (error) {
+      if (uploaded && accountId != null && scriptName != null) {
+        try {
+          await _cloudflareJson(
+            client,
+            token,
+            'DELETE',
+            Uri.https(
+              'api.cloudflare.com',
+              '/client/v4/accounts/$accountId/workers/scripts/$scriptName',
+              {'force': 'true'},
+            ),
+          );
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _deployed = false;
+        _message = error.toString();
+        _messageError = true;
+      });
+    } finally {
+      _token.clear();
+      client.close();
+      if (mounted) setState(() => _deploying = false);
+    }
   }
 
   Future<void> _test() async {
-    final uri = _healthUri();
-    if (uri == null) {
+    if (!_isGeneratedRelayUrl(_relay.text) || _relaySecret.length < 32) {
       setState(() {
-        _message = 'Enter a root HTTPS Worker URL without query parameters.';
+        _message = 'Deploy the Worker first. Its generated URL and credentials are not configured.';
         _messageError = true;
       });
       return;
     }
     setState(() {
       _testing = true;
-      _message = null;
+      _message = 'Testing the private path, authentication, and Mozilla upstream…';
+      _messageError = false;
     });
     final client = http.Client();
     try {
-      final request = http.Request('GET', uri)
+      final base = Uri.parse(_relay.text);
+      final healthUri = base.replace(path: '\${base.path}/health');
+      final healthRequest = http.Request('GET', healthUri)
         ..followRedirects = false
-        ..headers['X-Relay-Secret'] = _secret.text.trim();
-      final streamed = await client.send(request).timeout(const Duration(seconds: 12));
-      final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 12));
-      Map? body;
-      if (response.statusCode == 200) {
+        ..headers['X-Relay-Secret'] = _relaySecret;
+      final healthStream = await client.send(healthRequest).timeout(const Duration(seconds: 12));
+      final healthResponse = await http.Response.fromStream(healthStream).timeout(const Duration(seconds: 12));
+      Map? health;
+      if (healthResponse.statusCode == 200) {
         try {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map) body = decoded;
+          final decoded = jsonDecode(healthResponse.body);
+          if (decoded is Map) health = decoded;
         } catch (_) {}
       }
-      final ok = response.statusCode == 200 &&
-          body?['relay'] == 'notdev-firefox' &&
-          body?['version'] == 1 &&
-          body?['ready'] == true;
-      if (!mounted) return;
-      setState(() {
-        _testing = false;
-        _message = ok
-            ? 'Cloudflare Worker is reachable and its relay health check passed.'
-            : response.statusCode != 200
-                ? 'Worker returned HTTP ${response.statusCode}. Check the URL and secret.'
-                : 'Worker health response did not match the expected relay protocol.';
-        _messageError = !ok;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _testing = false;
-        _message = 'Could not reach the Worker: $error';
-        _messageError = true;
-      });
-    } finally {
-      client.close();
-    }
-  }
+      final healthOk = healthResponse.statusCode == 200 &&
+          health?['relay'] == 'notdev-firefox' &&
+          health?['version'] == 1 &&
+          health?['ready'] == true;
+      if (!healthOk) {
+        throw StateError('Worker health check failed (HTTP \${healthResponse.statusCode}). Check the deployed Worker and its Secret bindings.');
+      }
 
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _message = null;
-    });
-    try {
-      await VpnChannel.firefoxCommand(
-        'saveSettings',
-        data: {
-          'apiRelay': _relay.text.trim(),
-          'apiRelaySecret': _secret.text.trim(),
-          'apiRelayEnabled': _enabled,
-        },
-      );
+      final relayUri = base.replace(path: '\${base.path}/v1/relay');
+      final relayRequest = http.Request('GET', relayUri)
+        ..followRedirects = false
+        ..headers['X-Relay-Secret'] = _relaySecret
+        ..headers['X-Relay-Target'] = 'https://accounts.firefox.com/';
+      final relayStream = await client.send(relayRequest).timeout(const Duration(seconds: 15));
+      final relayResponse = await http.Response.fromStream(relayStream).timeout(const Duration(seconds: 15));
+      final upstreamOk = relayResponse.headers['x-notdev-relay'] == '1' &&
+          relayResponse.statusCode < 500;
+      if (!upstreamOk) {
+        throw StateError('Worker authentication passed, but the Mozilla upstream check failed (HTTP \${relayResponse.statusCode}).');
+      }
       if (!mounted) return;
       setState(() {
-        _saving = false;
-        _message = 'Cloudflare Worker settings saved.';
+        _message = 'Connection test passed: private path, Secret authentication, Cloudflare Worker, and Mozilla upstream are reachable.';
         _messageError = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _saving = false;
         _message = error.toString();
         _messageError = true;
       });
+    } finally {
+      client.close();
+      if (mounted) setState(() => _testing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
-      title: 'Firefox VPN Cloudflare Worker',
+      title: 'Firefox VPN Cloudflare Relay',
       icon: Icons.cloud_outlined,
       color: const Color(0xFFF28C28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'The Worker relays only Mozilla account, Guardian, and server-list control-plane requests. VPN browsing traffic never passes through this Worker. The shared relay pool is disabled.',
+            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+          ),
+          const SizedBox(height: 8),
+          const _FirefoxMessage(
+            text: 'Required token permissions: Workers Scripts Write and Account Settings Read. If your Cloudflare account has multiple accounts, restrict the token resource scope to the one account you want to use.',
           ),
           const SizedBox(height: 12),
           if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
           if (_loading)
-            const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            ))
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
+              ),
+            )
           else ...[
+            FilledButton.icon(
+              onPressed: _deploying ? null : _createToken,
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Create Token'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _token,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Cloudflare API Token',
+                hintText: 'Paste the token generated by Cloudflare',
+                prefixIcon: Icon(Icons.key_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _deploying || _token.text.trim().isEmpty ? null : _deployWorker,
+              icon: _deploying
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.rocket_launch_rounded),
+              label: Text(_deploying ? 'Deploying…' : 'Deploy Worker'),
+            ),
+            const SizedBox(height: 14),
             TextField(
               controller: _relay,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Cloudflare Worker URL',
-                hintText: 'https://your-worker.workers.dev',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.link_rounded),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _secret,
-              obscureText: !_showSecret,
-              autocorrect: false,
-              enableSuggestions: false,
+              readOnly: true,
+              enableInteractiveSelection: true,
               decoration: InputDecoration(
-                labelText: 'Worker Secret',
-                hintText: 'At least 32 random characters',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.key_rounded),
+                labelText: 'Your NotDev Worker URL',
+                hintText: 'After deployment, the link will appear here. Please wait…',
+                helperText: 'Generated automatically. This address cannot be edited.',
+                prefixIcon: const Icon(Icons.link_rounded),
                 suffixIcon: IconButton(
-                  tooltip: _showSecret ? 'Hide secret' : 'Show secret',
-                  icon: Icon(_showSecret ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showSecret = !_showSecret),
+                  tooltip: 'Copy Worker URL',
+                  onPressed: _relay.text.isEmpty
+                      ? null
+                      : () => Clipboard.setData(ClipboardData(text: _relay.text)),
+                  icon: const Icon(Icons.copy_rounded),
                 ),
+                border: const OutlineInputBorder(),
               ),
-            ),
-            const SizedBox(height: 10),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Use Cloudflare Worker'),
-              subtitle: const Text('Use the personal Worker for Firefox VPN control-plane requests'),
-              value: _enabled,
-              onChanged: (value) => setState(() => _enabled = value),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _testing ? null : _test,
+              onPressed: _testing || !_deployed ? null : _test,
               icon: _testing
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.health_and_safety_rounded),
-              label: Text(_testing ? 'Testing…' : 'Test Worker'),
+              label: Text(_testing ? 'Testing…' : 'Test Connection'),
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.save_rounded),
-              label: Text(_saving ? 'Saving…' : 'Save Worker settings'),
-            ),
-            const SizedBox(height: 10),
             const _FirefoxMessage(
-              text: 'The secret is stored in Firefox Core settings protected by Windows DPAPI and sent only in the X-Relay-Secret header. It is never included in the Worker URL or target URL. Use at least 32 random characters and never share it.',
+              text: 'The random path and relay password are generated automatically and stored as Cloudflare Secret bindings. The app keeps the relay password in Firefox Core settings protected by Windows DPAPI. The Cloudflare API Token is never stored.',
             ),
           ],
         ],
