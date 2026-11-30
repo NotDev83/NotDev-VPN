@@ -50,6 +50,7 @@ class ConnectionCardState extends State<ConnectionCard> {
       final hasExitNode = state.mode != ConnectionMode.psiphon &&
           state.mode != ConnectionMode.tor &&
           state.mode != ConnectionMode.aether &&
+          state.mode != ConnectionMode.firefox &&
           !isServerlessDns;
       final nodes = switch (state.mode) {
         ConnectionMode.serverless => state.serverlessMode == ServerlessMode.domainFronting
@@ -189,6 +190,7 @@ class ConnectionCardState extends State<ConnectionCard> {
   }) => switch (node) {
     ExitNode.worker => switch (mode) {
       ConnectionMode.worker || ConnectionMode.ssh => const ['TCP'],
+      ConnectionMode.firefox => const ['TCP', 'UDP'],
       ConnectionMode.warp || ConnectionMode.masque => const ['TCP', 'UDP'],
       _ => const [],
     },
@@ -284,6 +286,7 @@ class _TypeSelector extends StatelessWidget {
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
     ConnectionMode.aether => 'MASQUE',
+    ConnectionMode.firefox => 'Mozilla VPN',
     ConnectionMode.serverless => 'Direct',
     ConnectionMode.ssh => 'SSH',
     // Psiphon's tunnels are all SSH based, under various obfuscation layers.
