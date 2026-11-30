@@ -38,7 +38,7 @@ if ($actualCommit -ne $UpstreamCommit) {
 
 # Patch the upstream account store so OAuth tokens and stored passwords are
 # encrypted with the current Windows user's DPAPI key at rest.
-$patchDirectory = Join-Path $PSScriptRoot "..\\patches\\firefox-core"
+$patchDirectory = Join-Path $PSScriptRoot "..\patches\firefox-core"
 $securefileDirectory = Join-Path $SourceDirectory "core/internal/securefile"
 Copy-Item -Path (Join-Path $patchDirectory "protected.go") -Destination $securefileDirectory -Force
 Copy-Item -Path (Join-Path $patchDirectory "dpapi_windows.go") -Destination $securefileDirectory -Force
@@ -61,12 +61,9 @@ Set-Content -LiteralPath $storePath -Value $storeContent -NoNewline -Encoding ut
 $passwordPath = Join-Path $SourceDirectory "core/internal/accounts/password.go"
 $passwordContent = Get-Content -LiteralPath $passwordPath -Raw
 $passwordContent = Replace-ExactlyOnce $passwordContent $oldRead $newRead "stored-password read"
-$oldWrite = @'
-return securefile.WritePrivate(filepath.Join(s.dir, id, credentialsFileName), append(data, '\\n'))
-'@
-$newWrite = @'
-return securefile.WriteProtected(filepath.Join(s.dir, id, credentialsFileName), append(data, '\\n'))
-'@
+$oldWrite = 'securefile.WritePrivate(filepath.Join(s.dir, id, credentialsFileName),'
+$newWrite = 'securefile.WriteProtected(filepath.Join(s.dir, id, credentialsFileName),'
+$passwordContent = Replace-ExactlyOnce $passwordContent $oldWrite $newWrite "credentials write"
 $passwordContent = Replace-ExactlyOnce $passwordContent $oldWrite $newWrite "credentials write"
 Set-Content -LiteralPath $passwordPath -Value $passwordContent -NoNewline -Encoding utf8
 
@@ -111,7 +108,7 @@ Copy-Item -LiteralPath $licenseSource -Destination (Join-Path $ReleaseDirectory 
 Firefox VPN core source: https://github.com/armanlife/arman-vpn-client
 Pinned upstream commit: $UpstreamCommit
 NotDev modification: Windows DPAPI encryption for credentials.json
-Build and DPAPI patch sources: https://github.com/NottDevv/BPB-VPN-Desktop-Dev/tree/$branch/patches/firefox-core
+DPAPI patch sources: patches/firefox-core in the NotDev source repository
 "@ | Set-Content -LiteralPath (Join-Path $ReleaseDirectory "FIREFOX-VPN-CORE-SOURCE.txt") -Encoding utf8
 
 Write-Host "Built Firefox VPN core $versionOutput from pinned commit $UpstreamCommit."
