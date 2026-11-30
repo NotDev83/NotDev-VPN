@@ -75,6 +75,10 @@ $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(pat
 $configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path, append(data,' 'securefile.WriteProtected(path, append(data,' "core config write"
 $configContent = Replace-ExactlyOnce $configContent 'DefaultDashboardListen        = "127.0.0.1:10820"' 'DefaultDashboardListen        = "127.0.0.1:11820"' "default dashboard port"
 $configContent = Replace-ExactlyOnce $configContent 'APIRelayEnabled:    true,' 'APIRelayEnabled:    false,' "relay disabled by default"
+$configContent = Replace-ExactlyOnce $configContent 'func Default() Config {' 'func Default() Config {
+	dashboardListen := DefaultDashboardListen
+	if listen := strings.TrimSpace(os.Getenv("NOTDEV_FIREFOX_DASHBOARD_LISTEN")); listen != "" { dashboardListen = listen }' "default dashboard environment override"
+$configContent = Replace-ExactlyOnce $configContent 'Listen:  DefaultDashboardListen,' 'Listen:  dashboardListen,' "default dashboard listen field"
 $configContent = Replace-ExactlyOnce $configContent 'if cfg.Version > CurrentVersion {' 'if listen := strings.TrimSpace(os.Getenv("NOTDEV_FIREFOX_DASHBOARD_LISTEN")); listen != "" { cfg.Dashboard.Listen = listen; rewrite = true }
 	if cfg.Version > CurrentVersion {' "dashboard port override"
 Set-Content -LiteralPath $configPath -Value $configContent -NoNewline -Encoding utf8
