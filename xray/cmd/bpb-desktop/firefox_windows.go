@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -472,57 +473,100 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 		if payload == nil {
 			return "", errors.New("Firefox VPN settings are required")
 		}
+		settingsRaw, err := firefoxAPI("GET", "/api/settings", nil)
+		if err != nil {
+			return "", err
+		}
+		var view map[string]any
+		if err := json.Unmarshal(settingsRaw, &view); err != nil {
+			return "", err
+		}
+		cfg, _ := view["config"].(map[string]any)
+		if cfg == nil {
+			return "", errors.New("Firefox VPN core returned no settings config")
+		}
+		accountsRaw, err := firefoxAPI("GET", "/api/accounts", nil)
+		if err != nil {
+			return "", err
+		}
+		var accountView struct {
+			Accounts []struct {
+				ID       string `json:"id"`
+				Position int    `json:"position"`
+				Enabled  bool   `json:"enabled"`
+			} `json:"accounts"`
+		}
+		if err := json.Unmarshal(accountsRaw, &accountView); err != nil {
+			return "", fmt.Errorf("parse Firefox VPN accounts: %w", err)
+		}
+		sort.Slice(accountView.Accounts, func(i, j int) bool {
+			return accountView.Accounts[i].Position < accountView.Accounts[j].Position
+		})
+		order := make([]map[string]any, 0, len(accountView.Accounts))
+		for _, account := range accountView.Accounts {
+			order = append(order, map[string]any{"id": account.ID, "enabled": account.Enabled})
+		}
+		accounts, _ := cfg["accounts"].(map[string]any)
+		if accounts == nil {
+			accounts = map[string]any{}
+			cfg["accounts"] = accounts
+		}
+		accounts["order"] = order
+
+		changed := false
+		network, _ := cfg["network"].(map[string]any)
+		if network == nil {
+			network = map[string]any{}
+			cfg["network"] = network
+		}
 		if relay, ok := payload["apiRelay"].(string); ok {
-			if relay != "" && (!strings.HasPrefix(strings.ToLower(relay), "https://") || !strings.Contains(relay, "://")) {
-				return "", errors.New("Firefox VPN relay URL must use HTTPS")
+			if relay != "" {
+				u, parseErr := url.Parse(relay)
+				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" {
+					return "", errors.New("Firefox VPN relay URL must be a valid HTTPS URL without credentials or a fragment")
+				}
 			}
-			settingsRaw, err := firefoxAPI("GET", "/api/settings", nil)
-			if err != nil {
-				return "", err
+			network["api_relay"] = strings.TrimSpace(relay)
+			changed = true
+		}
+		if enabled, ok := payload["apiRelayEnabled"].(bool); ok {
+			relay, _ := network["api_relay"].(string)
+			network["api_relay_enabled"] = enabled && strings.TrimSpace(relay) != ""
+			changed = true
+		}
+		network["shared_relay_enabled"] = false
+		network["upstream_proxy_enabled"] = false
+		network["upstream_proxy"] = ""
+		network["upstream_proxy_username"] = ""
+		network["upstream_proxy_password"] = ""
+
+		if rawServers, ok := payload["dnsServers"].([]any); ok {
+			servers := make([]string, 0, len(rawServers))
+			for _, raw := range rawServers {
+				server, ok := raw.(string)
+				if !ok || strings.TrimSpace(server) == "" || len(server) > 512 {
+					return "", errors.New("Firefox VPN DNS servers must be non-empty strings no longer than 512 characters")
+				}
+				servers = append(servers, strings.TrimSpace(server))
 			}
-			var view map[string]any
-			if err := json.Unmarshal(settingsRaw, &view); err != nil {
-				return "", err
+			dns, _ := cfg["dns"].(map[string]any)
+			if dns == nil {
+				dns = map[string]any{}
+				cfg["dns"] = dns
 			}
-			cfg, _ := view["config"].(map[string]any)
-			if cfg == nil {
-				return "", errors.New("Firefox VPN core returned no settings config")
+			dns["servers"] = servers
+			changed = true
+		}
+		if fallback, ok := payload["dnsFallback"].(bool); ok {
+			dns, _ := cfg["dns"].(map[string]any)
+			if dns == nil {
+				dns = map[string]any{}
+				cfg["dns"] = dns
 			}
-			accountsRaw, err := firefoxAPI("GET", "/api/accounts", nil)
-			if err != nil {
-				return "", err
-			}
-			var accountView struct {
-				Accounts []struct {
-					ID       string `json:"id"`
-					Position int    `json:"position"`
-					Enabled  bool   `json:"enabled"`
-				} `json:"accounts"`
-			}
-			if err := json.Unmarshal(accountsRaw, &accountView); err != nil {
-				return "", fmt.Errorf("parse Firefox VPN accounts: %w", err)
-			}
-			sort.Slice(accountView.Accounts, func(i, j int) bool {
-				return accountView.Accounts[i].Position < accountView.Accounts[j].Position
-			})
-			order := make([]map[string]any, 0, len(accountView.Accounts))
-			for _, account := range accountView.Accounts {
-				order = append(order, map[string]any{"id": account.ID, "enabled": account.Enabled})
-			}
-			accounts, _ := cfg["accounts"].(map[string]any)
-			if accounts == nil {
-				accounts = map[string]any{}
-				cfg["accounts"] = accounts
-			}
-			accounts["order"] = order
-			network, _ := cfg["network"].(map[string]any)
-			if network == nil {
-				network = map[string]any{}
-				cfg["network"] = network
-			}
-			network["api_relay"] = relay
-			network["api_relay_enabled"] = payload["apiRelayEnabled"] == true && relay != ""
-			network["shared_relay_enabled"] = false
+			dns["fallback_to_system"] = fallback
+			changed = true
+		}
+		if changed {
 			if _, err := firefoxAPI("PUT", "/api/settings", mustJSON(map[string]any{"config": cfg})); err != nil {
 				return "", err
 			}
