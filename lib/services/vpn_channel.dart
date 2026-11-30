@@ -352,13 +352,15 @@ class VpnChannel {
         'aetherConfigDir': aetherConfigDir,
         'aetherProtocol': aetherProtocol,
         'aetherEnvironment': aetherEnvironment,
-'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
+        'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
         'firefoxVpn': firefoxVpn,
         // Do not report CONNECTED until Xray can complete a request through its outbound.
         'verifyConnection': verifyConnection,
-      }, timeout: exit == null && aetherProtocol == null
-          ? const Duration(seconds: 30)
-          : const Duration(minutes: 16));
+      }, timeout: firefoxVpn
+          ? const Duration(seconds: 65)
+          : exit == null && aetherProtocol == null
+              ? const Duration(seconds: 30)
+              : const Duration(minutes: 16));
       if (result['ok'] != true) {
         throw StateError(result['error'] as String? ?? 'BPB core failed to start.');
       }
@@ -386,7 +388,7 @@ class VpnChannel {
       'command': 'firefox',
       'firefoxAction': action,
       'firefoxData': data == null ? null : jsonEncode(data),
-    }, timeout: const Duration(seconds: 50));
+    }, timeout: const Duration(seconds: 65));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Firefox VPN request failed.');
     }
