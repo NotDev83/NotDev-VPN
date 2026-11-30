@@ -160,6 +160,16 @@ $rawReadCount = ([regex]::Matches($configTestContent, [regex]::Escape($rawRead))
 if ($rawReadCount -ne 2) { throw "Expected two config test raw reads, found $rawReadCount." }
 $configTestContent = $configTestContent.Replace($rawRead, 'data, _ := securefile.ReadProtected(path)')
 $configTestContent = Replace-ExactlyOnce $configTestContent 'kept, err := os.ReadFile(path + ".corrupt")' 'kept, err := securefile.ReadProtected(path + ".corrupt")' "corrupt config test read"
+// NotDev keeps a configured relay address but does not use it until the
+// user explicitly enables the personal relay.
+$configTestContent = Replace-ExactlyOnce $configTestContent 'func TestRelayEnabledByDefault(t *testing.T) {' 'func TestRelayDisabledByDefault(t *testing.T) {' "NotDev relay default test name"
+$configTestContent = Replace-ExactlyOnce $configTestContent 'if cfg.Network.APIRelayInUse() != "https://relay.example/" {' 'if cfg.Network.APIRelayEnabled || cfg.Network.APIRelayInUse() != "" || cfg.Network.APIRelay != "https://relay.example/" {' "relay disabled-by-default assertion"
+$configTestContent = Replace-ExactlyOnce $configTestContent 'a relay without the switch must stay in use: %+v' 'a configured relay must remain saved but disabled by default: %+v' "relay default assertion message"
+$configTestContent = Replace-ExactlyOnce $configTestContent 'cfg.Network.APIRelayEnabled = false' 'cfg.Network.APIRelayEnabled = true
+	if cfg.Network.APIRelayInUse() != "https://relay.example/" {
+		t.Fatalf("an explicitly enabled relay must be in use: %+v", cfg.Network)
+	}
+	cfg.Network.APIRelayEnabled = false' "explicit relay enable assertion"
 Set-Content -LiteralPath $configTestPath -Value $configTestContent -NoNewline -Encoding utf8
 
 $passwordTestPath = Join-Path $SourceDirectory "core/internal/accounts/password_test.go"
