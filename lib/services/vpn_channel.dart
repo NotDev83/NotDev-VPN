@@ -334,6 +334,7 @@ class VpnChannel {
     String? aetherProtocol,
     Map<String, String>? aetherEnvironment,
     Map<String, dynamic>? sshConfig,
+    bool firefoxVpn = false,
   }) async {
     _emitWindowsState(VpnStatus.connecting);
     try {
@@ -351,7 +352,8 @@ class VpnChannel {
         'aetherConfigDir': aetherConfigDir,
         'aetherProtocol': aetherProtocol,
         'aetherEnvironment': aetherEnvironment,
-        'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
+'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
+        'firefoxVpn': firefoxVpn,
         // Do not report CONNECTED until Xray can complete a request through its outbound.
         'verifyConnection': verifyConnection,
       }, timeout: exit == null && aetherProtocol == null
@@ -369,6 +371,28 @@ class VpnChannel {
       _emitWindowsState(VpnStatus.disconnected, '$error');
       rethrow;
     }
+  }
+
+  /// Calls the bundled Firefox VPN core's local API through the Windows Go host.
+  /// The core is always bound to loopback; its local token never enters Dart logs.
+  static Future<Map<String, dynamic>> firefoxCommand(
+    String action, {
+    Map<String, dynamic>? data,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
+      throw UnsupportedError('Firefox VPN is available only in the Windows desktop app.');
+    }
+    final result = await _sendWindowsCommand({
+      'command': 'firefox',
+      'firefoxAction': action,
+      'firefoxData': data == null ? null : jsonEncode(data),
+    }, timeout: const Duration(seconds: 50));
+    if (result['ok'] != true) {
+      throw StateError(result['error'] as String? ?? 'Firefox VPN request failed.');
+    }
+    final raw = result['firefox'] as String?;
+    if (raw == null || raw.isEmpty) return <String, dynamic>{};
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
   }
 
   static Future<void> _cancelWindowsStart(Process process) async {
@@ -458,6 +482,7 @@ class VpnChannel {
     Map<String, dynamic>? sshConfig,
     bool browserDialer = false,
     bool verifyConnection = false,
+    bool firefoxVpn = false,
   }) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       if (browserDialer && appMode == 'vpn') {
@@ -502,6 +527,7 @@ class VpnChannel {
         aetherProtocol: aetherProtocol,
         aetherEnvironment: aetherEnvironment,
         sshConfig: sshConfig,
+        firefoxVpn: firefoxVpn,
       );
       return;
     }
