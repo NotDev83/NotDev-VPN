@@ -85,7 +85,20 @@ Set-Content -LiteralPath $networkConfigPath -Value $networkConfigContent -NoNewl
 $networkPath = Join-Path $SourceDirectory "core/internal/service/network.go"
 $networkContent = Get-Content -LiteralPath $networkPath -Raw
 $networkContent = Replace-ExactlyOnce $networkContent '&relayTransport{relay: relay, base: newRelayTLSFallback(base, n, relay.Hostname(), dialer.DialContext, nil)}' '&relayTransport{relay: relay, secret: n.APIRelaySecret, base: newRelayTLSFallback(base, n, relay.Hostname(), dialer.DialContext, nil)}' "relay secret transport configuration"
-$networkContent = Replace-ExactlyOnce $networkContent 'type relayTransport struct {' ("type relayTransport struct {" + [Environment]::NewLine + [char]9 + 'relay *url.URL' + [Environment]::NewLine + [char]9 + 'secret string' + [Environment]::NewLine + [char]9 + 'base  http.RoundTripper' + [Environment]::NewLine + '}')
+$oldRelayStruct = @'
+type relayTransport struct {
+	relay *url.URL
+	base  http.RoundTripper
+}
+'@
+$newRelayStruct = @'
+type relayTransport struct {
+	relay  *url.URL
+	secret string
+	base   http.RoundTripper
+}
+'@
+$networkContent = Replace-ExactlyOnce $networkContent $oldRelayStruct $newRelayStruct "relay transport secret field"
 $oldRoundTrip = @'
 	target := *t.relay
 	query := target.Query()
