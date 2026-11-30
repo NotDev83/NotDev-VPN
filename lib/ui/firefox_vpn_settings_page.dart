@@ -858,7 +858,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     final request = http.MultipartRequest('PUT', uri)
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
-    request.files.add(await http.MultipartFile.fromString(
+    request.files.add(http.MultipartFile.fromString(
       'metadata',
       jsonEncode({
         'main_module': 'worker.mjs',
@@ -867,7 +867,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       }),
       contentType: MediaType('application', 'json'),
     ));
-    request.files.add(await http.MultipartFile.fromString(
+    request.files.add(http.MultipartFile.fromString(
       'worker.mjs',
       source,
       filename: 'worker.mjs',
@@ -953,25 +953,32 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
             ? Map<String, dynamic>.from(subdomainResponse['result'] as Map)
             : <String, dynamic>{};
         accountSubdomain = subdomainResult['subdomain']?.toString() ?? '';
-      } catch (_) {
-        accountSubdomain = 'notdev-$suffix';
-        await _cloudflareJson(
-          client,
-          token,
-          'PUT',
-          accountSubdomainUri,
-          body: {'subdomain': accountSubdomain},
-        );
+      } catch (error) {
+        // A 404 means this account has no workers.dev subdomain yet.
+        // Other failures (permissions, network, invalid token) must not be
+        // hidden by trying a second API call.
+        if (!error.toString().contains('HTTP 404')) rethrow;
+        accountSubdomain = '';
       }
       if (accountSubdomain.isEmpty) {
+        if (mounted) {
+          setState(() => _message = 'Creating your workers.dev subdomain automatically…');
+        }
         accountSubdomain = 'notdev-$suffix';
-        await _cloudflareJson(
+        final createdSubdomain = await _cloudflareJson(
           client,
           token,
           'PUT',
           accountSubdomainUri,
           body: {'subdomain': accountSubdomain},
         );
+        final createdResult = createdSubdomain['result'] is Map
+            ? Map<String, dynamic>.from(createdSubdomain['result'] as Map)
+            : <String, dynamic>{};
+        accountSubdomain = createdResult['subdomain']?.toString() ?? '';
+        if (accountSubdomain.isEmpty) {
+          throw StateError('Cloudflare did not confirm creation of the workers.dev subdomain.');
+        }
       }
       if (!RegExp(r'^[a-z0-9-]{3,63}$').hasMatch(accountSubdomain)) {
         throw StateError('Cloudflare did not return a valid workers.dev subdomain.');
@@ -1131,7 +1138,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. If your account has no workers.dev subdomain, NotDev will create a random account subdomain for this Worker. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. NotDev automatically creates a random workers.dev subdomain in your Cloudflare account if one does not already exist. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
           ),
           const SizedBox(height: 8),
           const _FirefoxMessage(
@@ -1147,12 +1154,6 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
               ),
             )
           else ...[
-            FilledButton.icon(
-              onPressed: _deploying ? null : _createToken,
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('Create Token'),
-            ),
-            const SizedBox(height: 10),
             TextField(
               controller: _token,
               obscureText: true,
@@ -1166,13 +1167,27 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: _deploying || _token.text.trim().isEmpty ? null : _deployWorker,
-              icon: _deploying
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.rocket_launch_rounded),
-              label: Text(_deploying ? 'Deploying…' : 'Deploy Worker'),
+            const SizedBox(height: 12),
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _deploying ? null : _createToken,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Create Token'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _deploying || _token.text.trim().isEmpty ? null : _deployWorker,
+                    icon: _deploying
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.rocket_launch_rounded),
+                    label: Text(_deploying ? 'Deploying…' : 'Deploy Worker'),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1195,12 +1210,14 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
               ),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _testing || !_deployed ? null : _test,
-              icon: _testing
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.health_and_safety_rounded),
-              label: Text(_testing ? 'Testing…' : 'Test Connection'),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: _testing || !_deployed ? null : _test,
+                icon: _testing
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.health_and_safety_rounded),
+                label: Text(_testing ? 'Testing…' : 'Test Connection'),
+              ),
             ),
             const SizedBox(height: 8),
             const _FirefoxMessage(
