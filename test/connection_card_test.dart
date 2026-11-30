@@ -6,9 +6,10 @@ import 'package:bpb/ui/connection_card.dart';
 
 void main() {
   testWidgets(
-    'Connections menu closes on outside click and toggles from its header',
+    'Connections menu does not intercept outside controls and toggles from its header',
     (tester) async {
       final state = AppState();
+      var outsideTaps = 0;
       addTearDown(state.dispose);
 
       await tester.pumpWidget(
@@ -22,7 +23,12 @@ void main() {
                   children: const [
                     ConnectionCard(),
                     Expanded(
-                      child: Center(child: Text('Outside target')),
+                      child: Center(
+                        child: FilledButton(
+                          onPressed: () => outsideTaps++,
+                          child: const Text('Outside target'),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -38,10 +44,7 @@ void main() {
 
       await tester.tap(find.text('Outside target'));
       await tester.pumpAndSettle();
-      expect(find.text('Type'), findsNothing);
-
-      await tester.tap(find.text('Connections'));
-      await tester.pumpAndSettle();
+      expect(outsideTaps, 1);
       expect(find.text('Type'), findsOneWidget);
 
       await tester.tap(find.text('Connections'));
