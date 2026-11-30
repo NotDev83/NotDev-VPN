@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -69,22 +70,26 @@ class _HomePageState extends State<HomePage> {
           IconButton(
             tooltip: 'Logs',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.bug_report_rounded, color: Color(0xFFEF5350), size: 22)),
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const LogPage())),
+            onPressed: () {
+              _connectionCardKey.currentState?.collapse();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()));
+            },
           ),
           IconButton(
             tooltip: 'View config',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.data_object_rounded, color: Color(0xFF26A69A), size: 22)),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ConfigViewPage())),
+            onPressed: () {
+              _connectionCardKey.currentState?.collapse();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()));
+            },
           ),
           IconButton(
             tooltip: 'Settings',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.settings_rounded, color: Color(0xFF4C8BF5), size: 22)),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+            onPressed: () {
+              _connectionCardKey.currentState?.collapse();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
+            },
           ),
         ],
       ),
@@ -109,9 +114,21 @@ class _HomePageState extends State<HomePage> {
           ),
           SafeArea(
             bottom: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                final renderObject = _connectionCardKey.currentContext?.findRenderObject();
+                if (renderObject is RenderBox && renderObject.hasSize) {
+                  final origin = renderObject.localToGlobal(Offset.zero);
+                  final bounds = origin & renderObject.size;
+                  if (!bounds.contains(event.position)) {
+                    _connectionCardKey.currentState?.collapse();
+                  }
+                }
+              },
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (state.needsReconnect)
@@ -135,6 +152,7 @@ class _HomePageState extends State<HomePage> {
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
                   const StatusCard(),
                 ],
+                ),
               ),
             ),
           ),

@@ -9,6 +9,7 @@ void main() {
     'Connections menu does not intercept outside controls and toggles from its header',
     (tester) async {
       final state = AppState();
+      final cardKey = GlobalKey<ConnectionCardState>();
       var outsideTaps = 0;
       addTearDown(state.dispose);
 
@@ -19,18 +20,30 @@ void main() {
             home: Scaffold(
               body: SizedBox(
                 width: 900,
-                child: Column(
-                  children: [
-                    const ConnectionCard(),
-                    Expanded(
-                      child: Center(
-                        child: FilledButton(
-                          onPressed: () => outsideTaps++,
-                          child: const Text('Outside target'),
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (event) {
+                    final renderObject = cardKey.currentContext?.findRenderObject();
+                    if (renderObject is RenderBox && renderObject.hasSize) {
+                      final origin = renderObject.localToGlobal(Offset.zero);
+                      if (!(origin & renderObject.size).contains(event.position)) {
+                        cardKey.currentState?.collapse();
+                      }
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      ConnectionCard(key: cardKey),
+                      Expanded(
+                        child: Center(
+                          child: FilledButton(
+                            onPressed: () => outsideTaps++,
+                            child: const Text('Outside target'),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -45,7 +58,7 @@ void main() {
       await tester.tap(find.text('Outside target'));
       await tester.pumpAndSettle();
       expect(outsideTaps, 1);
-      expect(find.text('Type'), findsOneWidget);
+      expect(find.text('Type'), findsNothing);
 
       await tester.tap(find.text('Connections'));
       await tester.pumpAndSettle();
