@@ -4,7 +4,6 @@ package securefile
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"runtime"
 	"syscall"
@@ -62,7 +61,7 @@ func unprotectData(encoded []byte) ([]byte, bool, error) {
 	}
 	ciphertext := encoded[len(prefix):]
 	if len(ciphertext) == 0 {
-		return nil, true, errors.New("empty DPAPI payload")
+		return []byte{}, true, nil
 	}
 	input := dataBlob{size: uint32(len(ciphertext)), data: &ciphertext[0]}
 	var output dataBlob

@@ -87,13 +87,18 @@ $configTestContent = $configTestContent.Replace($rawRead, 'data, _ := securefile
 $configTestContent = Replace-ExactlyOnce $configTestContent 'kept, err := os.ReadFile(path + ".corrupt")' 'kept, err := securefile.ReadProtected(path + ".corrupt")' "corrupt config test read"
 Set-Content -LiteralPath $configTestPath -Value $configTestContent -NoNewline -Encoding utf8
 
+$passwordTestPath = Join-Path $SourceDirectory "core/internal/accounts/password_test.go"
+$passwordTestContent = Get-Content -LiteralPath $passwordTestPath -Raw
+$passwordTestContent = Replace-ExactlyOnce $passwordTestContent $oldImport $newImport "account test securefile import"
+$passwordTestContent = Replace-ExactlyOnce $passwordTestContent 'raw, err := os.ReadFile(filepath.Join(dir, "accounts", acc.ID, "credentials.json"))' 'raw, err := securefile.ReadProtected(filepath.Join(dir, "accounts", acc.ID, "credentials.json"))' "account credentials test read"
+Set-Content -LiteralPath $passwordTestPath -Value $passwordTestContent -NoNewline -Encoding utf8
+
 $goModPath = Join-Path $SourceDirectory "core/go.mod"
 $goMod = Get-Content -LiteralPath $goModPath -Raw
 $goVersion = [regex]::Match($goMod, '(?m)^go\s+(\d+\.\d+(?:\.\d+)?)\s*$')
 if (!$goVersion.Success) { throw "Could not read the Go version from the pinned Firefox VPN core go.mod." }
 
 # Let Go select/download the exact toolchain required by the pinned module.
-# that exact toolchain rather than silently compiling with the app's older one.
 $env:GOTOOLCHAIN = "go$($goVersion.Groups[1].Value)"
 $env:GOOS = "windows"
 $env:GOARCH = "amd64"

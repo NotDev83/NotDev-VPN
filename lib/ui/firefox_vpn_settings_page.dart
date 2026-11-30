@@ -581,7 +581,6 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return _FirefoxSubPage(
       title: 'Firefox VPN Region',
       icon: Icons.public_rounded,
@@ -654,7 +653,6 @@ class _FirefoxLocationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ListTile(
       dense: true,
       enabled: !loading,

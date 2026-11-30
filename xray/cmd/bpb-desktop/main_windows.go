@@ -139,8 +139,8 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	}
 	if req.Config == "" { return response{Error: "Xray config is required"} }
 	stopExitProcesses()
-	if err := stopFirefoxProxy(); err != nil { return response{Error: "stop previous Firefox VPN session: " + err.Error()} }
 	if err := controller.Stop(); err != nil { return response{Error: "stop previous Xray session: " + err.Error()} }
+	if err := stopFirefoxProxy(); err != nil { return response{Error: "stop previous Firefox VPN session: " + err.Error()} }
 	if err := restoreSystemProxy(); err != nil { return response{Error: "restore previous Windows proxy settings: " + err.Error()} }
 	if isStartCanceled(cancel) { return response{Error: "Connection attempt canceled."} }
 	if req.FirefoxVPN {
@@ -424,9 +424,8 @@ func main() {
 			waitForActiveStart()
 			cancelAetherScanAndWait()
 			stopExitProcesses()
-			_ = stopFirefoxProxy()
-			stopFirefoxCore()
 			_ = controller.Stop()
+			stopFirefoxCore()
 			_ = restoreSystemProxy()
 			writeResponse(res)
 			return

@@ -32,6 +32,7 @@ const (
 type firefoxProcessState struct {
 	mu          sync.Mutex
 	startMu     sync.Mutex
+	configMu    sync.Mutex
 	cmd         *exec.Cmd
 	stdin       io.WriteCloser
 	done        chan struct{}
@@ -326,6 +327,8 @@ func stopFirefoxCore() {
 }
 
 func ensureFirefoxCoreSettings() error {
+	firefoxCore.configMu.Lock()
+	defer firefoxCore.configMu.Unlock()
 	firefoxCore.mu.Lock()
 	if firefoxCore.configured {
 		firefoxCore.mu.Unlock()
