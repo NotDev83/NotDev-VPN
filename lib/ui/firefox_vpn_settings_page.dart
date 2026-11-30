@@ -810,16 +810,16 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     try {
       decoded = jsonDecode(response.body);
     } catch (_) {
-      throw StateError('Cloudflare returned an unreadable response (HTTP \${response.statusCode}).');
+      throw StateError('Cloudflare returned an unreadable response (HTTP ${response.statusCode}).');
     }
     if (decoded is! Map) {
-      throw StateError('Cloudflare returned an unexpected response (HTTP \${response.statusCode}).');
+      throw StateError('Cloudflare returned an unexpected response (HTTP ${response.statusCode}).');
     }
     final result = Map<String, dynamic>.from(decoded);
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         result['success'] != true) {
-      var detail = 'HTTP \${response.statusCode}';
+      var detail = 'HTTP ${response.statusCode}';
       final errors = result['errors'];
       if (errors is List && errors.isNotEmpty && errors.first is Map) {
         detail = (errors.first as Map)['message']?.toString() ?? detail;
@@ -1070,7 +1070,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     final client = http.Client();
     try {
       final base = Uri.parse(_relay.text);
-      final healthUri = base.replace(path: '\${base.path}/health');
+      final healthUri = base.replace(path: '${base.path}/health');
       final healthRequest = http.Request('GET', healthUri)
         ..followRedirects = false
         ..headers['X-Relay-Secret'] = _relaySecret;
@@ -1088,10 +1088,10 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
           health?['version'] == 1 &&
           health?['ready'] == true;
       if (!healthOk) {
-        throw StateError('Worker health check failed (HTTP \${healthResponse.statusCode}). Check the deployed Worker and its Secret bindings.');
+        throw StateError('Worker health check failed (HTTP ${healthResponse.statusCode}). Check the deployed Worker and its Secret bindings.');
       }
 
-      final relayUri = base.replace(path: '\${base.path}/v1/relay');
+      final relayUri = base.replace(path: '${base.path}/v1/relay');
       final relayRequest = http.Request('GET', relayUri)
         ..followRedirects = false
         ..headers['X-Relay-Secret'] = _relaySecret
@@ -1101,7 +1101,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       final upstreamOk = relayResponse.headers['x-notdev-relay'] == '1' &&
           relayResponse.statusCode < 500;
       if (!upstreamOk) {
-        throw StateError('Worker authentication passed, but the Mozilla upstream check failed (HTTP \${relayResponse.statusCode}).');
+        throw StateError('Worker authentication passed, but the Mozilla upstream check failed (HTTP ${relayResponse.statusCode}).');
       }
       if (!mounted) return;
       setState(() {
