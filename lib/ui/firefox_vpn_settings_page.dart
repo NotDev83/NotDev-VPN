@@ -757,6 +757,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     return uri != null &&
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&
+        uri.host.toLowerCase().endsWith('.workers.dev') &&
         uri.userInfo.isEmpty &&
         !uri.hasQuery &&
         !uri.hasFragment &&

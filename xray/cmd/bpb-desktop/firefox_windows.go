@@ -536,7 +536,7 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			relay = strings.TrimSpace(relay)
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
-				if parseErr != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !firefoxRelayPath.MatchString(u.EscapedPath()) || (u.Port() != "" && u.Port() != "443") {
+				if parseErr != nil || u.Scheme != "https" || u.Host == "" || !strings.HasSuffix(strings.ToLower(u.Hostname()), ".workers.dev") || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !firefoxRelayPath.MatchString(u.EscapedPath()) || (u.Port() != "" && u.Port() != "443") {
 					return "", errors.New("Firefox VPN Worker URL must be HTTPS and include its generated /r/<64-character-path> route")
 				}
 				relay = "https://" + u.Host + u.EscapedPath()
