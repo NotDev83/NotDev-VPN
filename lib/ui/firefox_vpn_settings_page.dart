@@ -97,7 +97,7 @@ class _FirefoxNavigationTile extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: color.withOpacity(0.13),
+          color: color.withValues(alpha: 0.13),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, color: color, size: 21),
@@ -658,7 +658,10 @@ class _FirefoxLocationTile extends StatelessWidget {
       enabled: !loading,
       leading: icon != null
           ? Icon(icon, color: const Color(0xFF0D9488), size: 22)
-          : CountryFlag.fromCountryCode(code!, height: 19, width: 28),
+          : CountryFlag.fromCountryCode(
+              code!,
+              theme: const ImageTheme(width: 28, height: 19),
+            ),
       title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: selected
@@ -1029,8 +1032,8 @@ class _FirefoxMessage extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: error
-            ? theme.colorScheme.errorContainer.withOpacity(0.42)
-            : theme.colorScheme.surfaceContainerHighest.withOpacity(0.55),
+            ? theme.colorScheme.errorContainer.withValues(alpha: 0.42)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
