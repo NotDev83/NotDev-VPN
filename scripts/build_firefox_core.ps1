@@ -66,12 +66,33 @@ $newWrite = 'securefile.WriteProtected(filepath.Join(s.dir, id, credentialsFileN
 $passwordContent = Replace-ExactlyOnce $passwordContent $oldWrite $newWrite "credentials write"
 Set-Content -LiteralPath $passwordPath -Value $passwordContent -NoNewline -Encoding utf8
 
+# Encrypt the complete core config as well: it contains the Cloudflare Worker
+# URL and secret. The DPAPI wrapper transparently migrates existing plaintext.
+$configPath = Join-Path $SourceDirectory "core/internal/config/config.go"
+$configContent = Get-Content -LiteralPath $configPath -Raw
+$configContent = Replace-ExactlyOnce $configContent 'data, err := os.ReadFile(path)' 'data, err := securefile.ReadProtected(path)' "core config read"
+$configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path+".corrupt", data)' 'securefile.WriteProtected(path+".corrupt", data)' "corrupt config backup"
+$configContent = Replace-ExactlyOnce $configContent 'securefile.WritePrivate(path, append(data,' 'securefile.WriteProtected(path, append(data,' "core config write"
+Set-Content -LiteralPath $configPath -Value $configContent -NoNewline -Encoding utf8
+
+$configTestPath = Join-Path $SourceDirectory "core/internal/config/config_test.go"
+$configTestContent = Get-Content -LiteralPath $configTestPath -Raw
+$oldImport = '"testing"'
+$newImport = '"testing"' + [Environment]::NewLine + [Environment]::NewLine + '"github.com/armanlife/arman-vpn-client/core/internal/securefile"'
+$configTestContent = Replace-ExactlyOnce $configTestContent $oldImport $newImport "config test securefile import"
+$rawRead = 'data, _ := os.ReadFile(path)'
+$rawReadCount = ([regex]::Matches($configTestContent, [regex]::Escape($rawRead))).Count
+if ($rawReadCount -ne 2) { throw "Expected two config test raw reads, found $rawReadCount." }
+$configTestContent = $configTestContent.Replace($rawRead, 'data, _ := securefile.ReadProtected(path)')
+$configTestContent = Replace-ExactlyOnce $configTestContent 'kept, err := os.ReadFile(path + ".corrupt")' 'kept, err := securefile.ReadProtected(path + ".corrupt")' "corrupt config test read"
+Set-Content -LiteralPath $configTestPath -Value $configTestContent -NoNewline -Encoding utf8
+
 $goModPath = Join-Path $SourceDirectory "core/go.mod"
 $goMod = Get-Content -LiteralPath $goModPath -Raw
 $goVersion = [regex]::Match($goMod, '(?m)^go\s+(\d+\.\d+(?:\.\d+)?)\s*$')
 if (!$goVersion.Success) { throw "Could not read the Go version from the pinned Firefox VPN core go.mod." }
 
-# The upstream module currently requires Go 1.27.2. Let Go select/download
+# Let Go select/download the exact toolchain required by the pinned module.
 # that exact toolchain rather than silently compiling with the app's older one.
 $env:GOTOOLCHAIN = "go$($goVersion.Groups[1].Value)"
 $env:GOOS = "windows"
@@ -81,7 +102,7 @@ $env:CGO_ENABLED = "0"
 Push-Location (Join-Path $SourceDirectory "core")
 try {
   go version
-  go test -mod=readonly ./internal/securefile ./internal/accounts
+  go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN DPAPI storage tests failed." }
   go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o $Output ./cmd/arman-vpn-core
   if ($LASTEXITCODE -ne 0) { throw "Firefox VPN core build failed." }
@@ -106,7 +127,7 @@ Copy-Item -LiteralPath $licenseSource -Destination (Join-Path $ReleaseDirectory 
 @"
 Firefox VPN core source: https://github.com/armanlife/arman-vpn-client
 Pinned upstream commit: $UpstreamCommit
-NotDev modification: Windows DPAPI encryption for credentials.json
+NotDev modification: Windows DPAPI encryption for config.json and account credentials
 DPAPI patch sources: patches/firefox-core in the NotDev source repository
 "@ | Set-Content -LiteralPath (Join-Path $ReleaseDirectory "FIREFOX-VPN-CORE-SOURCE.txt") -Encoding utf8
 
