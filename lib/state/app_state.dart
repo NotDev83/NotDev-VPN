@@ -245,6 +245,7 @@ class AppState extends ChangeNotifier {
       ConnectionMode.worker,
       ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.firefox,
       ConnectionMode.ssh,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
@@ -254,6 +255,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.worker => deployments.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.firefox => defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
         m,
@@ -1538,6 +1540,7 @@ class AppState extends ChangeNotifier {
           ? XrayConfigBuilder.psiphonConfigFor(mode, device)
           : null,
       sshConfig: sshConfig,
+      firefoxVpn: mode == ConnectionMode.firefox,
       browserDialer:
           mode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,
