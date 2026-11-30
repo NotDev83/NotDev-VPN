@@ -143,10 +143,7 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
-                  const TapRegion(
-                    groupId: kConnectionMenuTapRegionGroup,
-                    child: StatusCard(),
-                  ),
+                  const StatusCard(),
                 ],
                 ),
               ),
