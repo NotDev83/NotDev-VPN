@@ -26,7 +26,7 @@ class CfAccount {
 /// like BPB-Wizard). Every change is a full deployment: the script with its one ENV binding.
 class CloudflareApi {
   static const _base = 'https://api.cloudflare.com/client/v4';
-  static const workerAsset = 'worker/worker.min.js';
+  static const workerAsset = 'worker/aether/worker.min.js';
 
   /// The bundled worker's version, bumped with every change to worker/worker.js; deployments
   /// older than [minWorkerVersion] are redeployed automatically, the rest offer an update.
