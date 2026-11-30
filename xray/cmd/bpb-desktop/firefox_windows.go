@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -198,7 +199,7 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 	if len(payload) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	client := &http.Client{Timeout: 25 * time.Second}
+	client := &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("Firefox VPN local API request failed: %w", err)
@@ -483,6 +484,36 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 				return "", err
 			}
 			cfg, _ := view["config"].(map[string]any)
+			if cfg == nil {
+				return "", errors.New("Firefox VPN core returned no settings config")
+			}
+			accountsRaw, err := firefoxAPI("GET", "/api/accounts", nil)
+			if err != nil {
+				return "", err
+			}
+			var accountView struct {
+				Accounts []struct {
+					ID       string `json:"id"`
+					Position int    `json:"position"`
+					Enabled  bool   `json:"enabled"`
+				} `json:"accounts"`
+			}
+			if err := json.Unmarshal(accountsRaw, &accountView); err != nil {
+				return "", fmt.Errorf("parse Firefox VPN accounts: %w", err)
+			}
+			sort.Slice(accountView.Accounts, func(i, j int) bool {
+				return accountView.Accounts[i].Position < accountView.Accounts[j].Position
+			})
+			order := make([]map[string]any, 0, len(accountView.Accounts))
+			for _, account := range accountView.Accounts {
+				order = append(order, map[string]any{"id": account.ID, "enabled": account.Enabled})
+			}
+			accounts, _ := cfg["accounts"].(map[string]any)
+			if accounts == nil {
+				accounts = map[string]any{}
+				cfg["accounts"] = accounts
+			}
+			accounts["order"] = order
 			network, _ := cfg["network"].(map[string]any)
 			if network == nil {
 				network = map[string]any{}
