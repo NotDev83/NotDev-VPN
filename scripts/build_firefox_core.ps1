@@ -64,7 +64,6 @@ $passwordContent = Replace-ExactlyOnce $passwordContent $oldRead $newRead "store
 $oldWrite = 'securefile.WritePrivate(filepath.Join(s.dir, id, credentialsFileName),'
 $newWrite = 'securefile.WriteProtected(filepath.Join(s.dir, id, credentialsFileName),'
 $passwordContent = Replace-ExactlyOnce $passwordContent $oldWrite $newWrite "credentials write"
-$passwordContent = Replace-ExactlyOnce $passwordContent $oldWrite $newWrite "credentials write"
 Set-Content -LiteralPath $passwordPath -Value $passwordContent -NoNewline -Encoding utf8
 
 $goModPath = Join-Path $SourceDirectory "core/go.mod"
