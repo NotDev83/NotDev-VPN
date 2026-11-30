@@ -1,0 +1,7 @@
+name = "notdev-firefox-relay"
+main = "worker.js"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+# Do not put RELAY_SECRET in this file. Set it as an encrypted Worker secret:
+# npx wrangler secret put RELAY_SECRET --config worker/firefox-vpn/wrangler.toml
