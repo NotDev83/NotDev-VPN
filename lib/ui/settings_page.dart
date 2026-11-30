@@ -852,19 +852,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const CoreGroupEnd(),
 
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.public_rounded, color: Color(0xFFFF7139), size: 19),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Firefox VPN',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-            ),
+            const SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
 
@@ -1829,7 +1817,7 @@ Color _sectionColor(String title) => switch (title) {
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
-  'Firefox VPN' => const Color(0xFF4285D4),
+  'Firefox VPN' => const Color(0xFFFF7139),
   'SSH' => const Color(0xFF18A999),
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
