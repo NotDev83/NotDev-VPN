@@ -132,7 +132,10 @@ $relayTestContent = $relayTestContent.Replace($oldRelaySetting, 'APIRelay: "http
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'target, key, method, header, body string' 'path, target, key, method, header, body string' "relay test capture fields"
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'got.target, got.key = r.URL.Query().Get("url"), r.URL.Query().Get("secret")' 'got.path, got.target, got.key = r.URL.Path, r.Header.Get("X-Relay-Target"), r.Header.Get("X-Relay-Secret")' "relay test header capture"
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'base, _ := url.Parse(relay.URL + "/relay.php?secret=s3")' 'base, _ := url.Parse(relay.URL)' "relay test base URL"
-$relayTestContent = Replace-ExactlyOnce $relayTestContent 'rt := &relayTransport{relay: base, base: relay.Client().Transport}' 'rt := &relayTransport{relay: base, secret: "s3", base: relay.Client().Transport}' "relay test secret"
+$oldTestTransport = 'rt := &relayTransport{relay: base, base: relay.Client().Transport}'
+$testTransportCount = ([regex]::Matches($relayTestContent, [regex]::Escape($oldTestTransport))).Count
+if ($testTransportCount -ne 2) { throw "Expected two relay transport test literals, found $testTransportCount." }
+$relayTestContent = $relayTestContent.Replace($oldTestTransport, 'rt := &relayTransport{relay: base, secret: "s3", base: relay.Client().Transport}')
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'if got.target != "https://vpn.mozilla.org/api/v1/fpn/token?a=1&b=2" || got.key != "s3" {' 'if got.path != "/v1/relay" || got.target != "https://vpn.mozilla.org/api/v1/fpn/token?a=1&b=2" || got.key != "s3" {' "relay header assertion"
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'io.WriteString(w, "relayed "+r.URL.Query().Get("url")+" "+string(body))' 'io.WriteString(w, "relayed "+r.Header.Get("X-Relay-Target")+" "+string(body))' "fallback target header"
 $relayTestContent = Replace-ExactlyOnce $relayTestContent 'base, _ := url.Parse(relay.URL + "/?secret=k")' 'base, _ := url.Parse(relay.URL)' "fallback relay base URL"
