@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [desktop/**]
+    branches: [desktop/**, 'feature/**']
   pull_request:
     branches: [main, 'desktop/**']
   workflow_dispatch:
@@ -324,6 +324,11 @@ jobs:
         with:
           go-version-file: xray/go.mod
           cache-dependency-path: xray/go.sum
+
+      - name: Build pinned Firefox VPN core (Windows only)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/build_firefox_core.ps1 -ReleaseDirectory "build/windows/x64/runner/Release"
 
       - name: Build BPB native helpers
         shell: bash
