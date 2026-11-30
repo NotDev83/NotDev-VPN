@@ -1,7 +1,7 @@
 //go:build windows
 
 // bpb-desktop is the Windows process host for BPB's existing Xray configuration.
-// It has no Firefox VPN integration. Xray-core owns the Wintun adapter and route lifecycle.
+// Firefox VPN runs as a separate local SOCKS5 core; Xray retains the app's TUN and route lifecycle.
 package main
 
 import (
@@ -151,11 +151,13 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	// Xray starts first only to expose a dedicated DIRECT bootstrap SOCKS listener
 	// for Aether's own control-plane. User traffic still follows Aether -> Chain -> destination.
 	if err := startController(controller, req); err != nil {
+		if req.FirefoxVPN { _ = stopFirefoxProxy() }
 		return response{Error: err.Error()}
 	}
 	cleanup := func() {
 		stopExitProcesses()
 		_ = stopFirefoxProxy()
+		stopFirefoxCore()
 		_ = controller.Stop()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
