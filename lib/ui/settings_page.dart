@@ -21,6 +21,7 @@ import 'cloudflare_scanner_page.dart';
 import 'dns_page.dart';
 import 'donation_page.dart';
 import 'fragments_page.dart';
+import 'firefox_vpn_settings_page.dart';
 import 'license_page.dart';
 import 'noises_page.dart';
 import 'per_app_page.dart';
@@ -849,6 +850,11 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 12),
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
+
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
+            SectionHeader('Firefox VPN'),
+            FirefoxVpnSettingsPage(),
+          ],
 
           const SectionHeader('SSH'),
           SshSettingsPage(embedded: true, onSaveStateChanged: _onSshSaveStateChanged),
@@ -1811,6 +1817,7 @@ Color _sectionColor(String title) => switch (title) {
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
+  'Firefox VPN' => const Color(0xFF4285D4),
   'SSH' => const Color(0xFF18A999),
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
@@ -1847,6 +1854,7 @@ IconData _sectionIcon(String title) => switch (title) {
   'Aether Core' => Icons.bubble_chart_rounded,
   'MASQUE' => Icons.shield_rounded,
   'WARP' => Icons.cloud_rounded,
+  'Firefox VPN' => Icons.public_rounded,
   'SSH' => Icons.key_rounded,
   'Tor' => Icons.visibility_off_rounded,
   'Serverless' => Icons.cloud_queue_rounded,
