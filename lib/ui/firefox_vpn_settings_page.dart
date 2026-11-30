@@ -1131,7 +1131,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _FirefoxMessage(
-            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to create and deploy that Worker and to install its encrypted secrets; it is not saved by the app. After deployment, you may revoke the token in Cloudflare. If your account has no workers.dev subdomain, NotDev will create a random account subdomain for this Worker. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
           ),
           const SizedBox(height: 8),
           const _FirefoxMessage(
