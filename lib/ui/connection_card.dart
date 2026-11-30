@@ -70,8 +70,7 @@ class ConnectionCardState extends State<ConnectionCard> {
             CompositedTransformFollower(
               link: _link,
               showWhenUnlinked: false,
-              // Keep Apply above the dismiss barrier so its first click is delivered
-              // to the button instead of merely collapsing the Connections panel.
+              // Keep Apply above the selector panel so it remains directly clickable.
               offset: const Offset(0, -86),
               child: SizedBox(
                 width: media.size.width,

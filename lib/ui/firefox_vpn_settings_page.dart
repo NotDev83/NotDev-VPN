@@ -1326,12 +1326,10 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
 
   Future<void> _load() async {
     try {
-      final results = await Future.wait([
-        VpnChannel.firefoxCommand('settings'),
-        VpnChannel.firefoxCommand('dashboardPort'),
-      ]);
-      final config = results[0]['config'] is Map
-          ? Map<String, dynamic>.from(results[0]['config'] as Map) : <String, dynamic>{};
+      final settingsResult = await VpnChannel.firefoxCommand('settings');
+      final portResult = await VpnChannel.firefoxCommand('dashboardPort');
+      final config = settingsResult['config'] is Map
+          ? Map<String, dynamic>.from(settingsResult['config'] as Map) : <String, dynamic>{};
       final dns = config['dns'] is Map
           ? Map<String, dynamic>.from(config['dns'] as Map) : <String, dynamic>{};
       final network = config['network'] is Map
@@ -1344,7 +1342,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
         _servers.text = servers.join('\n');
         _fallback = dns['fallback_to_system'] != false;
         _helloSplit = network['hello_split']?.toString() ?? 'auto';
-        _port.text = results[1]['port']?.toString() ?? '11820';
+        _port.text = portResult['port']?.toString() ?? '11820';
         _loading = false;
       });
     } catch (error) {
