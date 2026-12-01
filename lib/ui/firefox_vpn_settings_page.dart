@@ -583,12 +583,19 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
   bool _loading = true;
   bool _saving = false;
   bool _pingLoading = false;
+  final ValueNotifier<Map<String, Map<String, dynamic>>> _pingResults = ValueNotifier({});
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _pingResults.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -627,6 +634,11 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       setState(() {
         _locations = locations;
         _selected = selectionExists ? selected : 'fastest';
+        _pingResults.value = {
+          for (final location in locations)
+            if (location['ping_ms'] is num || location['ping_error'] != null)
+              location['code'].toString().toUpperCase(): location,
+        };
         _loading = false;
       });
     } catch (error) {
@@ -652,6 +664,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
           if (code.length == 2) measured[code] = location;
         }
         if (!mounted) return;
+        _pingResults.value = measured;
         setState(() {
           _locations = _locations.map((location) {
             final code = location['code']?.toString().toUpperCase() ?? '';
@@ -709,12 +722,6 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       ..._locations.map((location) {
         final code = location['code'].toString().toUpperCase();
         final name = location['name']?.toString() ?? code;
-        final ping = location['ping_ms'];
-        final pingText = ping is num && ping > 0
-            ? '${ping.toInt()} ms'
-            : location['ping_error'] != null
-                ? 'Timeout'
-                : _pingLoading ? '…' : '—';
         return DropdownMenuItem<String>(
           value: code.toLowerCase(),
           child: Row(
@@ -726,14 +733,25 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               const SizedBox(width: 10),
               Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
               const SizedBox(width: 8),
-              Text(
-                pingText,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: ping is num && ping > 0
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
+              ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
+                valueListenable: _pingResults,
+                builder: (context, pings, _) {
+                  final measured = pings[code];
+                  final ping = measured?['ping_ms'] ?? location['ping_ms'];
+                  final error = measured?['ping_error'] ?? location['ping_error'];
+                  final pingText = ping is num && ping > 0
+                      ? '${ping.toInt()} ms'
+                      : error != null ? 'Timeout' : '—';
+                  return Text(
+                    pingText,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: ping is num && ping > 0
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  );
+                },
               ),
             ],
           ),
