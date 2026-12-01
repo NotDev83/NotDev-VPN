@@ -83,7 +83,7 @@ class _TrafficCard extends StatelessWidget {
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Traffic usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Traffic usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
                   Text('All-time data transfer', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                 ],
               )),
@@ -124,11 +124,11 @@ class _TrafficValue extends StatelessWidget {
         Icon(icon, color: color, size: 18),
         const SizedBox(height: 7),
         Text(label, maxLines: 1, style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant, letterSpacing: 0.35, fontWeight: FontWeight.w700)),
+          color: theme.colorScheme.onSurfaceVariant, letterSpacing: 0.35, fontWeight: FontWeight.normal)),
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
           child: Text(value, style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()]))),
+            fontWeight: FontWeight.normal, fontFeatures: const [FontFeature.tabularFigures()]))),
       ],
     );
   }
@@ -175,7 +175,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
             const SizedBox(width: 9),
             Expanded(child: Text('Worker Request',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
             if (accounts.length > 1 && account != null)
               ChipMenu<String>(
                 values: [for (final item in accounts) item.id],
@@ -207,7 +207,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
           const SizedBox(height: 12),
           if (usage != null) ...[
             _KeyValue('This worker', Text(formatCount(usage.worker),
-              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.normal,
                 fontFeatures: const [FontFeature.tabularFigures()]))),
             const SizedBox(height: 10),
             _AccountUsage(total: usage.total, limit: _limit),
