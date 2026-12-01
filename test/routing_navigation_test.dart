@@ -1,7 +1,6 @@
 import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/settings_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _RoutingTestState extends AppState {
@@ -13,10 +12,8 @@ void main() {
   Future<void> openRoutingGroup(WidgetTester tester, String groupTitle) async {
     tester.view.physicalSize = const Size(1600, 1100);
     tester.view.devicePixelRatio = 1;
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() {
       tester.view.reset();
-      debugDefaultTargetPlatformOverride = null;
     });
 
     final state = _RoutingTestState();
