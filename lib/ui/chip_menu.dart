@@ -58,7 +58,7 @@ class ChipMenu<T> extends StatelessWidget {
         text,
         style: theme.textTheme.labelSmall?.copyWith(
           color: foreground,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.normal,
         ),
       ),
     );
@@ -97,7 +97,7 @@ class ChipMenu<T> extends StatelessWidget {
                   : null,
               textStyle: v == selected
                   ? WidgetStatePropertyAll(
-                      theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                      theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
                     )
                   : null,
             ),
