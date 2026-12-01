@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.text("LET'S GET STARTED"));
     await tester.pumpAndSettle();
     expect(find.text('Token'), findsOneWidget);
-    expect(find.text('Create an API token'), findsOneWidget);
+    expect(find.text('Grab your token'), findsOneWidget);
 
     // Next without a token shows an error instead of calling Cloudflare.
     await tester.tap(find.text('CONTINUE'));
