@@ -319,7 +319,7 @@ class _Metrics extends StatelessWidget {
         Row(textDirection: TextDirection.ltr, children: [
           Expanded(child: _Metric(icon: Symbols.location_on_rounded, iconColor: const Color(0xFFFFA34D), label: 'Public IP', value: myIpValue, onTap: refreshIps)),
           const SizedBox(width: 8),
-          Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.w700)),
+          Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.normal)),
           const SizedBox(width: 8),
           Expanded(child: _Metric(icon: Symbols.timer_rounded, iconColor: _red, label: 'Duration',
             value: Text(state.isConnected && since != null
