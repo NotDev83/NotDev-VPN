@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:webview_windows/webview_windows.dart' as ww;
 
 import '../services/vpn_channel.dart';
@@ -51,7 +52,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                icon: Icons.location_on_rounded,
+                icon: Symbols.location_on_rounded,
                 color: const Color(0xFF62B878),
                 title: 'Region',
                 subtitle: 'Fastest location and supported countries',
@@ -129,6 +130,7 @@ class _FirefoxSubPage extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.child,
+    this.wrapChildInCard = true,
   });
 
   final VoidCallback onBack;
@@ -136,10 +138,20 @@ class _FirefoxSubPage extends StatelessWidget {
   final IconData icon;
   final Color color;
   final Widget child;
+  final bool wrapChildInCard;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final themedChild = Theme(
+      data: theme.copyWith(
+        listTileTheme: theme.listTileTheme.copyWith(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+      child: child,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -156,22 +168,19 @@ class _FirefoxSubPage extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
-            child: Card(
-              margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Theme(
-                  data: theme.copyWith(
-                    listTileTheme: theme.listTileTheme.copyWith(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                      visualDensity: VisualDensity.compact,
+            child: wrapChildInCard
+                ? Card(
+                    margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: themedChild,
                     ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: themedChild,
                   ),
-                  child: child,
-                ),
-              ),
-            ),
           ),
         ),
       ],
@@ -528,10 +537,11 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
       setState(() => _busy = false);
       if (added == true) {
         await _loadAccounts();
-        final addedAccount = _accounts.where((account) {
+        final addedAccounts = _accounts.where((account) {
           final id = account['id']?.toString() ?? '';
           return id.isNotEmpty && !existingIds.contains(id);
-        }).firstOrNull;
+        }).toList();
+        final addedAccount = addedAccounts.isEmpty ? null : addedAccounts.first;
         if (addedAccount != null && addedAccount['active'] != true) {
           await _activateAccount(addedAccount['id'].toString());
         }
@@ -818,7 +828,8 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
   }
 
   Widget _quickPickTile(String code, String fallbackName, ThemeData theme) {
-    final location = _locations.where((item) => item['code']?.toString().toUpperCase() == code).firstOrNull;
+    final matchingLocations = _locations.where((item) => item['code']?.toString().toUpperCase() == code).toList();
+    final location = matchingLocations.isEmpty ? null : matchingLocations.first;
     final name = location?['name']?.toString() ?? fallbackName;
     final selected = _selected == code.toLowerCase();
     final hovered = _hoveredQuickPick == code;
@@ -930,7 +941,8 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     return _FirefoxSubPage(
       onBack: widget.onBack,
       title: 'Region',
-      icon: Icons.location_on_rounded,
+      icon: Symbols.location_on_rounded,
+      wrapChildInCard: false,
       color: const Color(0xFF62B878),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -957,7 +969,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                     InputDecorator(
                       decoration: const InputDecoration(
                         labelText: 'Region',
-                        prefixIcon: Icon(Icons.location_on_rounded, color: Color(0xFF62B878)),
+                        prefixIcon: Icon(Symbols.location_on_rounded, color: Color(0xFF62B878)),
                         border: OutlineInputBorder(),
                       ),
                       child: DropdownButtonHideUnderline(
@@ -989,6 +1001,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
