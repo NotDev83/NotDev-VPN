@@ -620,6 +620,10 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 	case "activateAccount":
 		id, _ := payload["id"].(string); if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
 		raw, err := firefoxAPI("POST", "/api/accounts/"+id+"/activate", []byte("{}")); return string(raw), err
+	case "deleteAccount":
+		id, _ := payload["id"].(string)
+		if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
+		raw, err := firefoxAPI("DELETE", "/api/accounts/"+id, nil); return string(raw), err
 	case "setAccountEnabled":
 		id, _ := payload["id"].(string); enabled, _ := payload["enabled"].(bool)
 		if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
@@ -755,6 +759,15 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			return "", errors.New("a country code or fastest is required")
 		}
 		raw, err := firefoxAPI("POST", "/api/location", mustJSON(map[string]string{"country": country}))
+		return string(raw), err
+	case "signInBrowser":
+		raw, err := firefoxAPI("POST", "/api/signin/browser", jsonPayload())
+		return string(raw), err
+	case "signInBrowserProxyOpen":
+		raw, err := firefoxAPI("POST", "/api/signin/browser/proxy", jsonPayload())
+		return string(raw), err
+	case "signInBrowserProxyClose":
+		raw, err := firefoxAPI("DELETE", "/api/signin/browser/proxy", nil)
 		return string(raw), err
 	case "signInStart":
 		raw, err := firefoxAPI("POST", "/api/signin", jsonPayload())

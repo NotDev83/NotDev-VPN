@@ -108,8 +108,8 @@ class ConnectionCardState extends State<ConnectionCard> {
                         selector: const _TypeSelector()),
                       if (state.mode == ConnectionMode.firefox)
                         const _Row(
-                          icon: Symbols.public_rounded,
-                          color: Color(0xFFFF7139),
+                          icon: Symbols.location_on_rounded,
+                          color: Color(0xFF62B878),
                           label: 'Region',
                           selector: _FirefoxRegionSelector(),
                         ),
