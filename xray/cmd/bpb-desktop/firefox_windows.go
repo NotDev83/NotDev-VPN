@@ -50,7 +50,7 @@ var firefoxCore firefoxProcessState
 
 var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}$`)
 var firefoxAccountID = regexp.MustCompile(`^[a-fA-F0-9]{12}$`)
-var firefoxRelayPath = regexp.MustCompile(`^/r/[a-f0-9]{16}$`)
+var firefoxRelayPath = regexp.MustCompile(`^/r/(?:[a-f0-9]{16}|[a-f0-9]{64})$`)
 
 func firefoxDataDirectory() (string, error) {
 	base, err := os.UserCacheDir()
@@ -682,7 +682,7 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			if relay != "" {
 				u, parseErr := url.Parse(relay)
 				if parseErr != nil || u.Scheme != "https" || u.Host == "" || !strings.HasSuffix(strings.ToLower(u.Hostname()), ".workers.dev") || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !firefoxRelayPath.MatchString(u.EscapedPath()) || (u.Port() != "" && u.Port() != "443") {
-					return "", errors.New("Firefox VPN Worker URL must be HTTPS and include its generated /r/<16-character-path> route")
+					return "", errors.New("Firefox VPN Worker URL must be HTTPS and include its generated /r/<16- or 64-character-path> route")
 				}
 				relay = "https://" + u.Host + u.EscapedPath()
 			}
