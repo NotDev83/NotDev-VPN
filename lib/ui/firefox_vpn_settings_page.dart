@@ -1132,7 +1132,8 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     try {
       await VpnChannel.firefoxCommand("saveSettings", data: {"apiRelayEnabled": enabled});
       if (!mounted) return;
-      setState(() { _relayEnabled = enabled; _message = enabled ? "Cloudflare Relay enabled." : "Cloudflare Relay disabled."; _messageError = false; });
+      setState(() { _relayEnabled = enabled; _message = null; _messageError = false; });
+      AppToast.show(context, enabled ? "Cloudflare Relay enabled." : "Cloudflare Relay disabled.");
     } catch (error) {
       if (!mounted) return;
       setState(() { _message = error.toString(); _messageError = true; });
@@ -1149,7 +1150,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
     }
     setState(() {
       _testing = true;
-      _message = 'Testing the private path, authentication, and Mozilla upstream…';
+      _message = null;
       _messageError = false;
     });
     final client = http.Client();
@@ -1169,7 +1170,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         } catch (_) {}
       }
       final healthOk = healthResponse.statusCode == 200 &&
-          health?['relay'] == 'notdev-firefox' &&
+          health?['relay'] == 'firefox-vpn' &&
           health?['version'] == 1 &&
           health?['ready'] == true;
       if (!healthOk) {
@@ -1190,15 +1191,17 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       }
       if (!mounted) return;
       setState(() {
-        _message = 'Connection test passed: private path, Secret authentication, Cloudflare Worker, and Mozilla upstream are reachable.';
+        _message = null;
         _messageError = false;
       });
+      AppToast.show(context, 'Connection test passed: Cloudflare Worker and Mozilla upstream are reachable.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _message = error.toString();
+        _message = null;
         _messageError = true;
       });
+      AppToast.show(context, error.toString());
     } finally {
       client.close();
       if (mounted) setState(() => _testing = false);
@@ -1304,16 +1307,37 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 14),
-          const _FirefoxMessage(
-            text: 'NotDev creates a separate Cloudflare Worker in your account. The API Token is used only to deploy the Worker and install its secrets; it is not saved. After deployment, you may revoke it. NotDev automatically creates a workers.dev subdomain if needed. The Worker relays Mozilla control-plane requests only, never normal VPN browsing traffic.',
+          const ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text('How the private Relay works'),
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                child: Text('A separate Cloudflare Worker is deployed in your account. The API Token is used only for deployment and is not saved. The Worker relays Mozilla control-plane requests only; it never carries normal VPN browsing traffic.'),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          const _FirefoxMessage(
-            text: 'Required token permissions: Workers Scripts Write and Account Settings Read. Restrict the token to the single Cloudflare account where you want to deploy.',
+          const Divider(height: 1),
+          const ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text('Required Cloudflare permissions'),
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                child: Text('Workers Scripts Write and Account Settings Read. Restrict the token to the single Cloudflare account where you want to deploy.'),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          const _FirefoxMessage(
-            text: 'The random path and relay password are generated automatically and stored as Cloudflare Secret bindings. The app protects the relay password with Windows DPAPI. The Cloudflare API Token is never stored.',
+          const Divider(height: 1),
+          const ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text('Security and stored credentials'),
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                child: Text('The random path and relay password are stored as Cloudflare Secret bindings. The app protects the relay password with Windows DPAPI. The Cloudflare API Token is never stored.'),
+              ),
+            ],
           ),
         ],
       ),
