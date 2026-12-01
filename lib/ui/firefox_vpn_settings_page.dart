@@ -885,7 +885,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         !uri.hasQuery &&
         !uri.hasFragment &&
         (!uri.hasPort || uri.port == 443) &&
-        RegExp(r'^/r/[a-f0-9]{16}$').hasMatch(uri.path);
+        RegExp(r'^/r/(?:[a-f0-9]{16}|[a-f0-9]{64})$').hasMatch(uri.path);
   }
 
   Uri _tokenTemplate() {
@@ -1230,7 +1230,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         } catch (_) {}
       }
       final healthOk = healthResponse.statusCode == 200 &&
-          health?['relay'] == 'firefox-vpn' &&
+          (health?['relay'] == 'firefox-vpn' || health?['relay'] == 'notdev-firefox') &&
           health?['version'] == 1 &&
           health?['ready'] == true;
       if (!healthOk) {
