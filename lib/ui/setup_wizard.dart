@@ -477,30 +477,7 @@ class _AccountStep extends StatelessWidget {
     }
     return _StepLayout(
       title: 'Welcome to NotDev VPN',
-      buttons: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: SizedBox(
-              width: double.infinity,
-              child: _GradientActionButton(
-                onPressed: onYes,
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text("LET'S GET STARTED"),
-                      SizedBox(width: 9),
-                      Icon(Symbols.arrow_forward_rounded, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      buttons: const [],
       children: [
         const SizedBox(height: 6),
         Center(
@@ -524,7 +501,7 @@ class _AccountStep extends StatelessWidget {
         ),
         const SizedBox(height: 26),
         const Text(
-          'Already have a Cloudflare account? Just tap the button.',
+          'Already have a Cloudflare account? Just tap the button below.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 13),
         ),
@@ -532,6 +509,28 @@ class _AccountStep extends StatelessWidget {
           child: TextButton(
             onPressed: onNo,
             child: const Text('New here? Create a free account', style: TextStyle(color: Color(0xFF20DCC0), fontWeight: FontWeight.w700)),
+          ),
+        ),        const SizedBox(height: 10),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: SizedBox(
+              width: double.infinity,
+              child: _GradientActionButton(
+                onPressed: onYes,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text("LET'S GET STARTED"),
+                      SizedBox(width: 9),
+                      Icon(Symbols.arrow_forward_rounded, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -679,7 +678,18 @@ class _TokenStepState extends State<_TokenStep> {
             ),
             errorText: _error,
             errorMaxLines: 4,
-            helperText: 'Stored only on this device.',
+            helper: Container(
+              margin: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFD94B55),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Stored only on this device.',
+                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -943,6 +953,8 @@ class _InstallStepState extends State<_InstallStep> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final icon = switch (row.status) {
+      _Status.waiting when item == _Item.aether && _started && _busy =>
+        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF16D9B1))),
       _Status.waiting => const Icon(Symbols.radio_button_unchecked_rounded, color: Color(0xFF58748D)),
       _Status.running => const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF16D9B1))),
       _Status.done => const Icon(Symbols.check_circle_rounded, color: Color(0xFF16D9A8), fill: 1),
@@ -1043,6 +1055,14 @@ class _InstallStepState extends State<_InstallStep> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
         ),
+        if (!widget.addingAccount) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'You might need to run a VPN to get the Warp key.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 13),
+          ),
+        ],
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -1131,7 +1151,7 @@ class _DoneStep extends StatelessWidget {
     final registerSkipped = skipped.any((i) => i == _Item.warp || i == _Item.masque);
     return _StepLayout(
       title: skipped.isEmpty ? "You're all set" : 'Almost done',
-      buttons: [
+      buttons: skipped.isEmpty ? const [] : [
         Center(
           child: SizedBox(
             width: 320,
@@ -1157,9 +1177,17 @@ class _DoneStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 18),
+        Center(
+          child: SizedBox(
+            width: 320,
+            child: addingAccount
+                ? _GradientActionButton(onPressed: () => Navigator.of(context).pop(), child: const Text('DONE'))
+                : _GradientActionButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
+          ),
+        ),
         ],
-        Container(
+        if (skipped.isNotEmpty) Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
             color: const Color(0xFF0B1928),
