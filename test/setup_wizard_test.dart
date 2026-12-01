@@ -19,8 +19,8 @@ void main() {
 
   testWidgets('step 1 asks about a Cloudflare account, No shows sign-up steps', (tester) async {
     await pumpWizard(tester);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
-    expect(find.text('Welcome to BPB'), findsOneWidget);
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Welcome to NotDev VPN'), findsOneWidget);
 
     await tester.tap(find.text('No, sign me up'));
     await tester.pumpAndSettle();
@@ -28,23 +28,23 @@ void main() {
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to BPB'), findsOneWidget);
+    expect(find.text('Welcome to NotDev VPN'), findsOneWidget);
   });
 
   testWidgets('Yes goes to the token step, Back returns', (tester) async {
     await pumpWizard(tester);
     await tester.tap(find.text('Yes'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(find.text('Token'), findsOneWidget);
     expect(find.text('Create an API token'), findsOneWidget);
 
     // Next without a token shows an error instead of calling Cloudflare.
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('CONTINUE'));
     await tester.pumpAndSettle();
     expect(find.text('Paste your API token first'), findsOneWidget);
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(find.text('Welcome'), findsOneWidget);
   });
 }
