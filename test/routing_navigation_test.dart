@@ -41,11 +41,11 @@ void main() {
         child: const MaterialApp(home: SettingsPage()),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Routing').first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text(groupTitle).first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
   testWidgets('Bypass rules render in the right content pane', (tester) async {
