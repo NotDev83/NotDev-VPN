@@ -2,10 +2,12 @@ import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+class _RoutingTestState extends AppState {
+  @override
+  DateTime? get geoAssetsUpdatedAt => null;
+}
 
 void main() {
   Future<void> openRoutingGroup(WidgetTester tester, String groupTitle) async {
@@ -17,24 +19,8 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('bpb/state'),
-      (_) async => null,
-    );
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(
-        const MethodChannel('bpb/state'),
-        null,
-      ),
-    );
-
-    final state = AppState(executablePathForTesting: r'C:\test\NotDev-VPN.exe');
-    await state.init(startLanTimer: false);
+    final state = _RoutingTestState();
     addTearDown(state.dispose);
-
     await tester.pumpWidget(
       AppScope(
         state: state,
