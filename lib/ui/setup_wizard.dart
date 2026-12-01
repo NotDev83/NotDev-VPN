@@ -189,7 +189,7 @@ class _StepBar extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 2,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
                 color: i <= current ? const Color(0xFF12D9B0) : const Color(0xFF203448),
               ),
             ),
@@ -214,8 +214,8 @@ class _StepLabel extends StatelessWidget {
       children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          width: active ? 13 : 10,
-          height: active ? 13 : 10,
+          width: active ? 11 : 8,
+          height: active ? 11 : 8,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: active || complete ? const Color(0xFF18D9AC) : const Color(0xFF071321),
@@ -225,8 +225,15 @@ class _StepLabel extends StatelessWidget {
                 : null,
           ),
         ),
-        const SizedBox(width: 7),
-        Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color, fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
+          ),
+        ),
       ],
     );
   }
@@ -286,7 +293,7 @@ class _StepLayout extends StatelessWidget {
                     foregroundColor: const Color(0xFF05202A),
                     padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
                     shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.0, fontSize: 13),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6, fontSize: 11),
                   ),
                 ),
                 outlinedButtonTheme: OutlinedButtonThemeData(
@@ -399,7 +406,7 @@ class _GradientActionButton extends StatelessWidget {
         backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF04202A),
         shadowColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 17),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.0, fontSize: 13),
       ),
