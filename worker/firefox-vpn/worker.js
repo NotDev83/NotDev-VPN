@@ -1,11 +1,11 @@
 /**
  * NotDev Firefox VPN control-plane relay.
  * Authentication and target URLs are header-only; neither appears in URL logs.
- * Required Cloudflare secret bindings: RELAY_SECRET (32+ characters) and RELAY_PATH (64 hex characters).
+ * Required Cloudflare secret bindings: RELAY_SECRET (32+ characters) and RELAY_PATH (16 hex characters).
  * Optional Cloudflare Rate Limiting binding: RELAY_RATE_LIMITER.
  */
 const MAX_REQUEST_BYTES = 1024 * 1024;
-const RELAY_PATH_PATTERN = /^[a-f0-9]{64}$/;
+const RELAY_PATH_PATTERN = /^[a-f0-9]{16}$/;
 const MAX_TARGET_LENGTH = 8192;
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST"]);
 const ALLOWED_HOSTS = new Set([
@@ -106,7 +106,7 @@ async function rateLimit(request, env) {
 
 function healthResponse() {
   return Response.json(
-    { relay: "notdev-firefox", version: 1, ready: true },
+    { relay: "firefox-vpn", version: 1, ready: true },
     { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } },
   );
 }
