@@ -479,9 +479,11 @@ class _AccountStep extends StatelessWidget {
       title: 'Welcome to NotDev VPN',
       buttons: [
         Center(
-          child: SizedBox(
-            width: 280,
-            child: _GradientActionButton(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: SizedBox(
+              width: double.infinity,
+              child: _GradientActionButton(
               onPressed: onYes,
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -491,6 +493,7 @@ class _AccountStep extends StatelessWidget {
                   SizedBox(width: 9),
                   Icon(Symbols.arrow_forward_rounded, size: 18),
                 ],
+              ),
               ),
             ),
           ),
