@@ -582,6 +582,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
   String _selected = 'fastest';
   bool _loading = true;
   bool _saving = false;
+  bool _pingLoading = false;
   String? _error;
 
   @override
@@ -637,6 +638,35 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     }
   }
 
+  Future<void> _loadPings() async {
+    if (_pingLoading) return;
+    setState(() => _pingLoading = true);
+    try {
+      final result = await VpnChannel.firefoxCommand('locationPings');
+      final raw = result['locations'];
+      if (raw is List) {
+        final measured = <String, Map<String, dynamic>>{};
+        for (final item in raw.whereType<Map>()) {
+          final location = Map<String, dynamic>.from(item);
+          final code = location['code']?.toString().toUpperCase() ?? '';
+          if (code.length == 2) measured[code] = location;
+        }
+        if (!mounted) return;
+        setState(() {
+          _locations = _locations.map((location) {
+            final code = location['code']?.toString().toUpperCase() ?? '';
+            final ping = measured[code];
+            return ping == null ? location : {...location, ...ping};
+          }).toList();
+        });
+      }
+    } catch (error) {
+      if (mounted) AppToast.show(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _pingLoading = false);
+    }
+  }
+
   Future<void> _select(String selection) async {
     if (_saving) return;
     final country = selection.toLowerCase() == 'fastest'
@@ -679,6 +709,12 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       ..._locations.map((location) {
         final code = location['code'].toString().toUpperCase();
         final name = location['name']?.toString() ?? code;
+        final ping = location['ping_ms'];
+        final pingText = ping is num && ping > 0
+            ? '${ping.toInt()} ms'
+            : location['ping_error'] != null
+                ? 'Timeout'
+                : _pingLoading ? '…' : '—';
         return DropdownMenuItem<String>(
           value: code.toLowerCase(),
           child: Row(
@@ -691,9 +727,12 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
               const SizedBox(width: 8),
               Text(
-                code,
+                pingText,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: ping is num && ping > 0
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -735,6 +774,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   isExpanded: true,
                   menuMaxHeight: 420,
                   items: items,
+                  onTap: _loadPings,
                   onChanged: _saving
                       ? null
                       : (value) {
