@@ -1777,7 +1777,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   }),
                 for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                   ],
