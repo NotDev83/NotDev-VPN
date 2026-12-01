@@ -1495,28 +1495,54 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
   }
 }
 
-class _FirefoxMessage extends StatelessWidget {
+class _FirefoxMessage extends StatefulWidget {
   const _FirefoxMessage({required this.text, this.error = false});
 
   final String text;
   final bool error;
 
   @override
+  State<_FirefoxMessage> createState() => _FirefoxMessageState();
+}
+
+class _FirefoxMessageState extends State<_FirefoxMessage> {
+  @override
+  void initState() {
+    super.initState();
+    _notifyIfError();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FirefoxMessage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text || oldWidget.error != widget.error) {
+      _notifyIfError();
+    }
+  }
+
+  void _notifyIfError() {
+    if (!widget.error) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppToast.show(context, widget.text);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (widget.error) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final color = error ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: error
-            ? theme.colorScheme.errorContainer.withValues(alpha: 0.42)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(color: error ? theme.colorScheme.onErrorContainer : color),
+        widget.text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
