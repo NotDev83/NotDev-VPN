@@ -243,7 +243,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Connections',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
                     Text('Configure How to Connect and Routing Options',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
