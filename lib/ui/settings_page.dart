@@ -1648,6 +1648,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   Widget _pageHeader(String title, VoidCallback onBack, ThemeData theme, {IconData? icon}) {
+    final headerIcon = icon ?? _sectionIcon(title);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       child: Row(children: [
@@ -1658,10 +1659,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
-        if (icon != null) ...[
-          Icon(icon, size: 19, color: theme.colorScheme.primary),
-          const SizedBox(width: 9),
-        ],
+        Icon(headerIcon, size: 19, color: _sectionColor(title)),
+        const SizedBox(width: 9),
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
       ]),
     );
@@ -1708,7 +1707,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         }, theme));
       }
     } else if (isGroupHome && selectedGroup != null) {
-      children.add(_pageHeader('Connection', _back, theme));
+      children.add(_pageHeader(selectedGroup.title, _back, theme));
       for (final section in selectedGroup.sections) {
         children.add(_choiceCard(context, section.title, _description(section.title),
           () => _openConnectionSection(section, group: selectedGroup.title), theme));
@@ -1843,6 +1842,10 @@ Color _sectionColor(String title) => switch (title) {
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
   'Routing' => const Color(0xFF0D9488),
+  'Bypass rules' => const Color(0xFF16A34A),
+  'Sanction rules' => const Color(0xFFF59E0B),
+  'Block rules' => const Color(0xFFEF4444),
+  'Font Selection' => const Color(0xFF38A6B8),
   'Import / Export' => const Color(0xFF3B82F6),
   'Appearance' => const Color(0xFF78B7FF),
   'Theme Options' => const Color(0xFFB084F5),
@@ -1879,6 +1882,10 @@ IconData _sectionIcon(String title) => switch (title) {
   'Tor' => Icons.visibility_off_rounded,
   'Serverless' => Icons.cloud_queue_rounded,
   'Routing' => Icons.alt_route_rounded,
+  'Bypass rules' => Icons.route_rounded,
+  'Sanction rules' => Icons.shield_rounded,
+  'Block rules' => Icons.block_rounded,
+  'Font Selection' => Icons.text_fields_rounded,
   'Import / Export' => Icons.import_export_rounded,
   'Appearance' => Icons.palette_rounded,
   'Theme Options' => Icons.palette_rounded,
