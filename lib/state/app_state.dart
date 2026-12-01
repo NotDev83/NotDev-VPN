@@ -396,7 +396,7 @@ class AppState extends ChangeNotifier {
     final custom = userFonts.where((font) => font.family == family).firstOrNull;
     if (custom != null) {
       await UserFontService.load(custom);
-    } else if (!const {'Tahoma', 'Segoe UI', 'Arial', 'Tahoma'}.contains(family)) {
+    } else if (!const {'Tahoma', 'Segoe UI', 'Arial'}.contains(family)) {
       return;
     }
     write('device.theme.fontFamily', family);
