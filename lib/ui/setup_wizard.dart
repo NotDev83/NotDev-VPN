@@ -218,7 +218,7 @@ class _StepLabel extends StatelessWidget {
           height: active ? 13 : 10,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: complete ? const Color(0xFF18D9AC) : const Color(0xFF071321),
+            color: active || complete ? const Color(0xFF18D9AC) : const Color(0xFF071321),
             border: Border.all(color: color, width: active ? 2.5 : 1.8),
             boxShadow: active
                 ? [const BoxShadow(color: Color(0xAA16DDB5), blurRadius: 10, spreadRadius: 2)]
@@ -342,7 +342,6 @@ class _Instruction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -350,10 +349,10 @@ class _Instruction extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 12,
-            backgroundColor: scheme.secondaryContainer,
+            backgroundColor: const Color(0xFF18DCC0),
             child: Text(
               '$number',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF05202A)),
             ),
           ),
           const SizedBox(width: 12),
