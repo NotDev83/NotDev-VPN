@@ -691,6 +691,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
   bool _loading = true;
   bool _saving = false;
   bool _pingLoading = false;
+  String? _hoveredQuickPick;
   final ValueNotifier<Map<String, Map<String, dynamic>>> _pingResults = ValueNotifier({});
   String? _error;
 
@@ -749,6 +750,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
         };
         _loading = false;
       });
+      unawaited(_loadPings());
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -774,11 +776,24 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
         if (!mounted) return;
         _pingResults.value = measured;
         setState(() {
-          _locations = _locations.map((location) {
+          final merged = _locations.map((location) {
             final code = location['code']?.toString().toUpperCase() ?? '';
             final ping = measured[code];
             return ping == null ? location : {...location, ...ping};
           }).toList();
+          num? latency(Map<String, dynamic> item) {
+            final value = item['ping_ms'];
+            return value is num && value > 0 ? value : null;
+          }
+          merged.sort((a, b) {
+            final ap = latency(a);
+            final bp = latency(b);
+            if (ap != null && bp != null) return ap.compareTo(bp);
+            if (ap != null) return -1;
+            if (bp != null) return 1;
+            return (a['name']?.toString() ?? '').compareTo(b['name']?.toString() ?? '');
+          });
+          _locations = merged;
         });
       }
     } catch (error) {
@@ -811,6 +826,59 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
         _error = error.toString();
       });
     }
+  }
+
+  Widget _quickPickTile(String code, String fallbackName, ThemeData theme) {
+    final location = _locations.where((item) => item['code']?.toString().toUpperCase() == code).firstOrNull;
+    final name = location?['name']?.toString() ?? fallbackName;
+    final selected = _selected == code.toLowerCase();
+    final hovered = _hoveredQuickPick == code;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hoveredQuickPick = code),
+      onExit: (_) => setState(() { if (_hoveredQuickPick == code) _hoveredQuickPick = null; }),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        decoration: BoxDecoration(
+          color: selected || hovered ? theme.colorScheme.secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          borderRadius: BorderRadius.circular(9),
+          onTap: _saving ? null : () => _select(code.toLowerCase()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 26, height: 18)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
+                  valueListenable: _pingResults,
+                  builder: (context, pings, _) {
+                    final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
+                    final error = pings[code]?['ping_error'] ?? location?['ping_error'];
+                    if (_pingLoading && !(ping is num && ping > 0) && error == null) {
+                      return const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7));
+                    }
+                    return Text(
+                      ping is num && ping > 0 ? '${ping.toInt()} ms' : error != null ? 'Timeout' : '—',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: ping is num && ping > 0 ? const Color(0xFF16A34A) : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    );
+                  },
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 18),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -847,6 +915,9 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   final measured = pings[code];
                   final ping = measured?['ping_ms'] ?? location['ping_ms'];
                   final error = measured?['ping_error'] ?? location['ping_error'];
+                  if (_pingLoading && !(ping is num && ping > 0) && error == null) {
+                    return const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 1.8));
+                  }
                   final pingText = ping is num && ping > 0
                       ? '${ping.toInt()} ms'
                       : error != null ? 'Timeout' : '—';
@@ -854,7 +925,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                     pingText,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: ping is num && ping > 0
-                          ? theme.colorScheme.primary
+                          ? const Color(0xFF16A34A)
                           : theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.normal,
                     ),
@@ -888,38 +959,63 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               ),
             )
           else ...[
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Region',
-                prefixIcon: Icon(Icons.location_on_rounded, color: Color(0xFF62B878)),
-                border: OutlineInputBorder(),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _selected,
-                  isExpanded: true,
-                  menuMaxHeight: 420,
-                  items: items,
-                  onTap: _loadPings,
-                  onChanged: _saving
-                      ? null
-                      : (value) {
-                          if (value != null) _select(value);
-                        },
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Region',
+                        prefixIcon: Icon(Icons.location_on_rounded, color: Color(0xFF62B878)),
+                        border: OutlineInputBorder(),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _selected,
+                          isExpanded: true,
+                          menuMaxHeight: 420,
+                          items: items,
+                          onChanged: _saving
+                              ? null
+                              : (value) {
+                                  if (value != null) _select(value);
+                                },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_locations.length} countries currently available from Mozilla',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (_saving) ...[
+                      const SizedBox(height: 10),
+                      const LinearProgressIndicator(),
+                    ],
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${_locations.length} countries currently available from Mozilla',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Popular locations', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
+                    const SizedBox(height: 6),
+                    _quickPickTile('DE', 'Germany', theme),
+                    _quickPickTile('FR', 'France', theme),
+                    _quickPickTile('NL', 'Netherlands', theme),
+                    _quickPickTile('US', 'United States', theme),
+                  ],
+                ),
               ),
             ),
-            if (_saving) ...[
-              const SizedBox(height: 10),
-              const LinearProgressIndicator(),
-            ],
           ],
           const SizedBox(height: 12),
           Center(
