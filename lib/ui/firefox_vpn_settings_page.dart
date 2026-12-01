@@ -1329,121 +1329,75 @@ class _FirefoxDnsPage extends StatefulWidget {
 }
 
 class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
-  static const _dnsPresets = <String, String>{
-    'Cloudflare · 1.1.1.1': '1.1.1.1',
-    'Google · 8.8.8.8': '8.8.8.8',
-    'Quad9 · 9.9.9.9': '9.9.9.9',
-    'AdGuard · 94.140.14.14': '94.140.14.14',
-  };
-  final _servers = TextEditingController();
+  final _remoteDns = TextEditingController(text: '1.1.1.1');
   final _port = TextEditingController(text: '11820');
-  bool _fallback = true;
   bool _loading = true;
   bool _saving = false;
-  bool _savingPort = false;
-  bool _testingDns = false;
   String _helloSplit = 'auto';
-  String? _message;
-  bool _messageError = false;
 
   @override
   void initState() { super.initState(); _load(); }
 
   @override
-  void dispose() { _servers.dispose(); _port.dispose(); super.dispose(); }
+  void dispose() { _remoteDns.dispose(); _port.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     try {
-      final settingsResult = await VpnChannel.firefoxCommand('settings');
-      final portResult = await VpnChannel.firefoxCommand('dashboardPort');
-      final config = settingsResult['config'] is Map
-          ? Map<String, dynamic>.from(settingsResult['config'] as Map) : <String, dynamic>{};
+      final results = await Future.wait([
+        VpnChannel.firefoxCommand('settings'),
+        VpnChannel.firefoxCommand('dashboardPort'),
+      ]);
+      final config = results[0]['config'] is Map
+          ? Map<String, dynamic>.from(results[0]['config'] as Map)
+          : <String, dynamic>{};
       final dns = config['dns'] is Map
-          ? Map<String, dynamic>.from(config['dns'] as Map) : <String, dynamic>{};
+          ? Map<String, dynamic>.from(config['dns'] as Map)
+          : <String, dynamic>{};
       final network = config['network'] is Map
-          ? Map<String, dynamic>.from(config['network'] as Map) : <String, dynamic>{};
-      final raw = dns['servers'];
-      final servers = raw is List ? raw.map((e) => e.toString()).toList() : <String>[];
-      if (servers.isEmpty) servers.addAll(['1.1.1.1', '8.8.8.8', '9.9.9.9']);
+          ? Map<String, dynamic>.from(config['network'] as Map)
+          : <String, dynamic>{};
+      final servers = dns['servers'];
       if (!mounted) return;
       setState(() {
-        _servers.text = servers.join('\n');
-        _fallback = dns['fallback_to_system'] != false;
+        _remoteDns.text = servers is List && servers.isNotEmpty
+            ? servers.first.toString()
+            : '1.1.1.1';
         _helloSplit = network['hello_split']?.toString() ?? 'auto';
-        _port.text = portResult['port']?.toString() ?? '11820';
+        _port.text = results[1]['port']?.toString() ?? '11820';
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() { _loading = false; _message = error.toString(); _messageError = true; });
+      setState(() => _loading = false);
+      AppToast.show(context, error.toString());
     }
-  }
-
-  List<String> _serverValues() => _servers.text
-      .split(RegExp(r'[\r\n,;]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-
-  void _addPreset(String? value) {
-    if (value == null) return;
-    final values = _serverValues();
-    if (!values.contains(value)) values.add(value);
-    setState(() => _servers.text = values.join('\n'));
-  }
-
-  Future<void> _savePort() async {
-    final port = int.tryParse(_port.text.trim());
-    if (port == null || port < 1024 || port > 65535) {
-      setState(() { _message = 'Enter a port between 1024 and 65535.'; _messageError = true; });
-      return;
-    }
-    setState(() { _savingPort = true; _message = null; });
-    try {
-      await VpnChannel.firefoxCommand('setDashboardPort', data: {'port': port});
-      if (!mounted) return;
-      setState(() { _port.text = '$port'; _message = 'Dashboard port saved. Firefox Core will restart on this port when next needed.'; _messageError = false; });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() { _message = error.toString(); _messageError = true; });
-    } finally { if (mounted) setState(() => _savingPort = false); }
-  }
-
-  Future<void> _testDns() async {
-    final values = _serverValues();
-    if (values.isEmpty) {
-      setState(() { _message = 'Add at least one DNS server before testing.'; _messageError = true; });
-      return;
-    }
-    setState(() { _testingDns = true; _message = 'Testing configured DNS servers…'; _messageError = false; });
-    final passed = <String>[];
-    final failed = <String>[];
-    for (final server in values) {
-      try {
-        await VpnChannel.firefoxCommand('testDns', data: {'server': server});
-        passed.add(server);
-      } catch (_) { failed.add(server); }
-    }
-    if (!mounted) return;
-    setState(() {
-      _testingDns = false;
-      _message = [
-        if (passed.isNotEmpty) 'Working: ${passed.join(', ')}',
-        if (failed.isNotEmpty) 'Failed: ${failed.join(', ')}',
-      ].join(' · ');
-      _messageError = passed.isEmpty;
-    });
   }
 
   Future<void> _save() async {
-    final values = _serverValues();
-    setState(() { _saving = true; _message = null; });
+    final dns = _remoteDns.text.trim();
+    final port = int.tryParse(_port.text.trim());
+    if (dns.isEmpty) {
+      AppToast.show(context, 'Enter a Remote DNS server.');
+      return;
+    }
+    if (port == null || port < 1024 || port > 65535) {
+      AppToast.show(context, 'Enter a dashboard port between 1024 and 65535.');
+      return;
+    }
+    setState(() => _saving = true);
     try {
+      await VpnChannel.firefoxCommand('setDashboardPort', data: {'port': port});
       await VpnChannel.firefoxCommand('saveSettings', data: {
-        'dnsServers': values, 'dnsFallback': _fallback, 'helloSplit': _helloSplit,
+        'dnsServers': [dns],
+        'helloSplit': _helloSplit,
       });
       if (!mounted) return;
-      setState(() { _saving = false; _message = 'Connection & DNS settings saved.'; _messageError = false; });
+      AppToast.show(context, 'Firefox VPN settings saved.');
     } catch (error) {
       if (!mounted) return;
-      setState(() { _saving = false; _message = error.toString(); _messageError = true; });
+      AppToast.show(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -1454,84 +1408,65 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
       title: 'Connection & DNS',
       icon: Icons.tune_rounded,
       color: const Color(0xFF8B5CF6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
-          if (_loading)
-            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-          else ...[
-            Text('Local dashboard port', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Row(children: [
-              Expanded(child: TextField(
-                controller: _port, keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'Dashboard port', hintText: '11820', border: OutlineInputBorder()),
-              )),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _savingPort ? null : _savePort, child: Text(_savingPort ? 'Saving…' : 'Save port')),
-            ]),
-            const SizedBox(height: 18),
-            Text('DNS resolvers', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              initialValue: null, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Quick add a DNS provider', border: OutlineInputBorder()),
-              items: _dnsPresets.entries.map((entry) => DropdownMenuItem(value: entry.value, child: Text(entry.key))).toList(),
-              onChanged: _addPreset,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _servers, minLines: 3, maxLines: 7, autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'DNS resolvers (manual or selected)',
-                hintText: '1.1.1.1\n8.8.8.8\nhttps://1.1.1.1/dns-query\ntls://1.1.1.1',
-                helperText: 'One resolver per line. Supports HTTPS, TLS, or IP[:port]. You can edit or remove any entry.',
-                border: OutlineInputBorder(), alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero, title: const Text('Fallback to system DNS'),
-              subtitle: const Text('Use Windows DNS only if every configured resolver fails'),
-              value: _fallback, onChanged: (value) => setState(() => _fallback = value),
-            ),
-            const SizedBox(height: 8),
-            Text('TLS Fragment', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              initialValue: _helloSplit, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'TLS ClientHello fragmentation', border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'off', child: Text('Off')),
-                DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                DropdownMenuItem(value: 'sni', child: Text('SNI')),
-                DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
-                DropdownMenuItem(value: 'record', child: Text('TLS record')),
+      child: _loading
+          ? const Center(child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ))
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _remoteDns,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Remote DNS',
+                    hintText: '1.1.1.1',
+                    prefixIcon: Icon(Icons.dns_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _port,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Local dashboard port',
+                    hintText: '11820',
+                    prefixIcon: Icon(Icons.settings_ethernet_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: _helloSplit,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'TLS ClientHello fragmentation',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'off', child: Text('Off')),
+                    DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                    DropdownMenuItem(value: 'sni', child: Text('SNI')),
+                    DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
+                    DropdownMenuItem(value: 'record', child: Text('TLS record')),
+                  ],
+                  onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.save_rounded),
+                    label: Text(_saving ? 'Saving…' : 'Save'),
+                  ),
+                ),
               ],
-              onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
             ),
-            const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: [
-              OutlinedButton.icon(
-                onPressed: _testingDns ? null : _testDns,
-                icon: _testingDns ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_check_rounded),
-                label: Text(_testingDns ? 'Testing DNS…' : 'Test DNS'),
-              ),
-              FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded),
-                label: Text(_saving ? 'Saving…' : 'Save settings'),
-              ),
-            ]),
-          ],
-          const SizedBox(height: 10),
-          const _FirefoxMessage(
-            text: 'These DNS resolvers apply only to Firefox VPN Core and do not change NotDev global DNS. DNS-over-HTTPS, DNS-over-TLS, and UDP DNS can all be tested here.',
-          ),
-        ],
-      ),
     );
   }
 }
