@@ -248,8 +248,31 @@ class _StepLayout extends StatelessWidget {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              children: [
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                filledButtonTheme: FilledButtonThemeData(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16D9A8),
+                    foregroundColor: const Color(0xFF05202A),
+                    padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.0, fontSize: 13),
+                  ),
+                ),
+                outlinedButtonTheme: OutlinedButtonThemeData(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFC9D8E6),
+                    side: const BorderSide(color: Color(0xFF14515A)),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+                textButtonTheme: TextButtonThemeData(
+                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF20DCC0)),
+                ),
+              ),
+              child: Column(
+                children: [
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -280,7 +303,8 @@ class _StepLayout extends StatelessWidget {
                   const SizedBox(height: 18),
                   Row(children: buttons),
                 ],
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -396,7 +420,7 @@ class _AccountStep extends StatelessWidget {
     }
     return _StepLayout(
       icon: Symbols.cloud_rounded,
-      title: 'Welcome to BPB',
+      title: 'Welcome to NotDev VPN',
       buttons: [
         Expanded(
           child: FilledButton.icon(
@@ -839,11 +863,11 @@ class _InstallStepState extends State<_InstallStep> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final icon = switch (row.status) {
-      _Status.waiting => Icon(Symbols.radio_button_unchecked_rounded, color: scheme.outline),
-      _Status.running => const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-      _Status.done => const Icon(Symbols.check_circle_rounded, color: Colors.green, fill: 1),
-      _Status.failed => Icon(Symbols.cancel_rounded, color: scheme.error, fill: 1),
-      _Status.skipped => Icon(Symbols.do_not_disturb_on_rounded, color: scheme.outline),
+      _Status.waiting => const Icon(Symbols.radio_button_unchecked_rounded, color: Color(0xFF58748D)),
+      _Status.running => const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF16D9B1))),
+      _Status.done => const Icon(Symbols.check_circle_rounded, color: Color(0xFF16D9A8), fill: 1),
+      _Status.failed => const Icon(Symbols.cancel_rounded, color: Color(0xFFFF647C), fill: 1),
+      _Status.skipped => const Icon(Symbols.do_not_disturb_on_rounded, color: Color(0xFF58748D)),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -856,7 +880,7 @@ class _InstallStepState extends State<_InstallStep> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.label, style: theme.textTheme.bodyLarge),
+                Text(item.label, style: theme.textTheme.bodyLarge?.copyWith(color: const Color(0xFFDCE9F4))),
                 if (row.message != null)
                   Text(row.message!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
               ],
@@ -1038,25 +1062,59 @@ class _DoneStep extends StatelessWidget {
         ),
       ],
       children: [
-        for (final MapEntry(key: item, value: row) in rows.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                row.status == _Status.done
-                    ? const Icon(Symbols.check_circle_rounded, color: Colors.green, fill: 1)
-                    : Icon(Symbols.do_not_disturb_on_rounded, color: theme.colorScheme.outline),
-                const SizedBox(width: 16),
-                Expanded(child: Text(row.status == _Status.done ? item.label : '${item.label} (skipped)')),
-              ],
+        if (skipped.isEmpty) ...[
+          const SizedBox(height: 4),
+          const Center(
+            child: CircleAvatar(
+              radius: 39,
+              backgroundColor: Color(0xFF16D9B1),
+              child: Icon(Symbols.check_rounded, color: Color(0xFF05202A), size: 42, weight: 700),
             ),
           ),
+          const SizedBox(height: 12),
+          const Text(
+            'Your private connection is live. Welcome aboard.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
+          ),
+          const SizedBox(height: 22),
+        ],
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1928),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFF124A50)),
+          ),
+          child: Column(
+            children: [
+              for (final MapEntry(key: item, value: row) in rows.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    children: [
+                      row.status == _Status.done
+                          ? const Icon(Symbols.check_circle_rounded, color: Color(0xFF16D9A8), fill: 1)
+                          : const Icon(Symbols.do_not_disturb_on_rounded, color: Color(0xFF58748D)),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          row.status == _Status.done ? item.label : '${item.label} (skipped)',
+                          style: const TextStyle(color: Color(0xFFDCE9F4)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
         if (skipped.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text("These protocols will be available once you finish setting them up:"),
-          if (deploySkipped) const Text('• Worker: add a Cloudflare account in Settings → VLESS → Cloudflare accounts.'),
-          if (registerSkipped) const Text('• WARP / MASQUE: Settings → Warp or Masque → Register.'),
-          if (!addingAccount) const Text('Psiphon, Tor and Serverless work without them.'),
+          const Text("These protocols will be available once you finish setting them up:", style: TextStyle(color: Color(0xFFDCE9F4))),
+          if (deploySkipped) const Text('• Worker: add a Cloudflare account in Settings → VLESS → Cloudflare accounts.', style: TextStyle(color: Color(0xFFA8BBCD))),
+          if (registerSkipped) const Text('• WARP / MASQUE: Settings → Warp or Masque → Register.', style: TextStyle(color: Color(0xFFA8BBCD))),
+          if (!addingAccount) const Text('Psiphon, Tor and Serverless work without them.', style: TextStyle(color: Color(0xFFA8BBCD))),
         ],
       ],
     );
