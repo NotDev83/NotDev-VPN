@@ -405,12 +405,17 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             onSubmitted: (_) => _busy ? null : _startSignIn(),
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _busy ? null : _startSignIn,
-            icon: _busy
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.login_rounded),
-            label: Text(_busy ? 'Please wait…' : 'Sign in'),
+          Center(
+            child: SizedBox(
+              width: 180,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _startSignIn,
+                icon: _busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.login_rounded),
+                label: Text(_busy ? 'Please wait…' : 'Sign in'),
+              ),
+            ),
           ),
           if (_session != null) ...[
             const SizedBox(height: 18),
@@ -446,9 +451,14 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
                         onSubmitted: (_) => _busy ? null : _submitAnswer(),
                       ),
                       const SizedBox(height: 8),
-                      FilledButton(
-                        onPressed: _busy ? null : _submitAnswer,
-                        child: const Text('Continue'),
+                      Center(
+                        child: SizedBox(
+                          width: 180,
+                          child: FilledButton(
+                            onPressed: _busy ? null : _submitAnswer,
+                            child: const Text('Continue'),
+                          ),
+                        ),
                       ),
                     ],
                     if (step == 'need_email_link')
@@ -475,10 +485,15 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             text: 'Firefox account tokens and stored credentials are protected with Windows DPAPI in the bundled core.',
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _loading ? null : _loadAccounts,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Refresh accounts'),
+          Center(
+            child: SizedBox(
+              width: 200,
+              child: OutlinedButton.icon(
+                onPressed: _loading ? null : _loadAccounts,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Refresh accounts'),
+              ),
+            ),
           ),
         ],
       ),
@@ -741,10 +756,15 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
             ],
           ],
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _loading || _saving ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Reload locations'),
+          Center(
+            child: SizedBox(
+              width: 200,
+              child: OutlinedButton.icon(
+                onPressed: _loading || _saving ? null : _load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Reload locations'),
+              ),
+            ),
           ),
         ],
       ),
