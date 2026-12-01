@@ -59,13 +59,37 @@ jobs:
         shell: pwsh
         run: pwsh -File scripts/set_windows_metadata.ps1
 
-      - name: Set NotDev VPN Windows identity and compact window
+      - name: Set NotDev VPN Windows identity and DPI-aware work-area window
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
           $path = "windows/runner/main.cpp"
           $source = Get-Content $path -Raw
-          $source = $source.Replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(680, 656);')
+          $source = $source.Replace('#include <windows.h>', ('#include <windows.h>' + [Environment]::NewLine + '#include <flutter_windows.h>' + [Environment]::NewLine + '#include <algorithm>'))
+          $windowSetup = @'
+            Win32Window::Point origin(10, 10);
+            Win32Window::Size size(1280, 720);
+          '@
+          $windowSetupReplacement = @'
+            HMONITOR monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+            MONITORINFO monitor_info = {};
+            monitor_info.cbSize = sizeof(MONITORINFO);
+            if (!GetMonitorInfo(monitor, &monitor_info)) return EXIT_FAILURE;
+            const UINT monitor_dpi = FlutterDesktopGetDpiForMonitor(monitor);
+            const double scale = monitor_dpi > 0 ? static_cast<double>(monitor_dpi) / 96.0 : 1.0;
+            const int work_width = monitor_info.rcWork.right - monitor_info.rcWork.left;
+            const int work_height = monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+            const int logical_work_width = static_cast<int>(work_width / scale);
+            const int logical_work_height = static_cast<int>(work_height / scale);
+            const int window_width = std::max(1, std::min(1040, logical_work_width - 32));
+            const int window_height = std::max(1, std::min(920, logical_work_height - 32));
+            const int origin_x = std::max(0, static_cast<int>(monitor_info.rcWork.left / scale) + (logical_work_width - window_width) / 2);
+            const int origin_y = std::max(0, static_cast<int>(monitor_info.rcWork.top / scale) + (logical_work_height - window_height) / 2);
+            Win32Window::Point origin(origin_x, origin_y);
+            Win32Window::Size size(window_width, window_height);
+          '@
+          if (!$source.Contains($windowSetup)) { throw "Could not locate the generated Flutter window setup in $path" }
+          $source = $source.Replace($windowSetup, $windowSetupReplacement)
           $adminHelper = @'
           #pragma comment(lib, "Advapi32.lib")
           bool IsBpbAdministrator() {
@@ -84,7 +108,7 @@ jobs:
             ($adminHelper + [Environment]::NewLine + 'int APIENTRY'), 1)
           $source = $source.Replace('if (!window.Create(L"bpb", origin, size))',
             'const wchar_t* window_title = IsBpbAdministrator() ? L"NotDev VPN - v.1.3.2 - ADMIN" : L"NotDev VPN - v.1.3.2";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))')
-          if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or $source -notmatch 'bool IsBpbAdministrator\(' -or $source -notmatch 'NotDev VPN - v.1.3.2') {
+          if ($source -notmatch 'logical_work_height' -or $source -notmatch 'GetMonitorInfo' -or $source -notmatch 'bool IsBpbAdministrator\(' -or $source -notmatch 'NotDev VPN - v.1.3.2') {
             throw "Could not apply NotDev VPN window identity/size patch to $path"
           }
           Set-Content -Path $path -Value $source -Encoding utf8
