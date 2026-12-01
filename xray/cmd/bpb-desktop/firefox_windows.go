@@ -50,7 +50,7 @@ var firefoxCore firefoxProcessState
 
 var firefoxSignInID = regexp.MustCompile(`^[a-fA-F0-9]{24}$`)
 var firefoxAccountID = regexp.MustCompile(`^[a-fA-F0-9]{12}$`)
-var firefoxRelayPath = regexp.MustCompile(`^/r/(?:[a-f0-9]{16}|[a-f0-9]{64})$`)
+var firefoxRelayPath = regexp.MustCompile(`^/r/([a-f0-9]{16}|[a-f0-9]{64})$`)
 
 func firefoxDataDirectory() (string, error) {
 	base, err := os.UserCacheDir()
