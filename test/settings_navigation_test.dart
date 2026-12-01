@@ -126,7 +126,9 @@ void main() {
     await _tapText(tester, 'MASQUE');
     expect(find.byTooltip('Back'), findsOneWidget);
     await _tapBack(tester);
-    expect(find.text('Connection'), findsNWidgets(2));
+    expect(find.text('Connection'), findsOneWidget);
+    expect(find.text('Aether Core'), findsOneWidget);
+    expect(find.byIcon(Icons.bubble_chart_rounded), findsOneWidget);
 
     // Browser Security is a root tab, separate from Connection.
     await _tapText(tester, 'Browser Security');

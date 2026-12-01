@@ -666,17 +666,6 @@ class _FirefoxAccountCard extends StatelessWidget {
   }
 }
 
-String _formatBytes(num value) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  var amount = value.toDouble();
-  var index = 0;
-  while (amount >= 1024 && index < units.length - 1) {
-    amount /= 1024;
-    index++;
-  }
-  return '${amount.toStringAsFixed(index == 0 ? 0 : 1)} ${units[index]}';
-}
-
 class _FirefoxLocationPage extends StatefulWidget {
   const _FirefoxLocationPage({required this.onBack});
   final VoidCallback onBack;
