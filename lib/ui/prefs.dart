@@ -298,7 +298,7 @@ class SectionHeader extends StatelessWidget {
         title,
         style: theme.textTheme.titleSmall?.copyWith(
           color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.normal,
         ),
       ),
     );
