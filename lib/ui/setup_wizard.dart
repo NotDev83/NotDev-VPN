@@ -437,7 +437,7 @@ class _WelcomeDivider extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 1,
     height: 42,
-    margin: const EdgeInsets.symmetric(horizontal: 8),
+    margin: const EdgeInsets.symmetric(horizontal: 3),
     color: const Color(0xFF203448),
   );
 }
