@@ -1721,7 +1721,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
+      if (selectedConnectionSection.title != 'Firefox VPN') {
+        children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
+      }
       children.addAll(selectedConnectionSection.children);
     }
 
