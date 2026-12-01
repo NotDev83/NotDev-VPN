@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import worker from "./worker.js";
 
 const secret = "notdev-firefox-worker-test-secret-32chars";
-const pathSecret = "a".repeat(64);
+const pathSecret = "a".repeat(16);
 const prefix = `/r/${pathSecret}`;
 const env = { RELAY_SECRET: secret, RELAY_PATH: pathSecret };
 
@@ -21,7 +21,7 @@ test("health endpoint requires header authentication", async () => {
   }), env);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await response.json(), { relay: "notdev-firefox", version: 1, ready: true });
+  assert.deepEqual(await response.json(), { relay: "firefox-vpn", version: 1, ready: true });
 });
 
 test("rejects weak or missing Worker secrets", async () => {
