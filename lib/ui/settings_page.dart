@@ -1586,7 +1586,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: active ? FontWeight.normal : FontWeight.normal,
                 ))),
             ]),
           ),
@@ -1635,7 +1635,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               ),
               const SizedBox(width: 13),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
                 const SizedBox(height: 3),
                 Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ])),
@@ -1662,7 +1662,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           Icon(icon, size: 19, color: theme.colorScheme.primary),
           const SizedBox(width: 9),
         ],
-        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
       ]),
     );
   }
@@ -1794,9 +1794,15 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             child: Theme(
               data: theme.copyWith(
                 textTheme: theme.textTheme.copyWith(
-                  titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14),
-                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-                  bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                  titleLarge: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                  titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.normal),
+                  titleSmall: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal),
+                  bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.normal),
+                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
+                  bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.normal),
+                  labelLarge: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
+                  labelMedium: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
+                  labelSmall: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.normal),
                 ),
                 iconTheme: theme.iconTheme.copyWith(
                   size: 18,
@@ -1905,7 +1911,7 @@ class _FontScaleTile extends StatelessWidget {
               Row(children: [
                 Icon(Symbols.text_fields_rounded, color: theme.colorScheme.primary, size: 20),
                 const SizedBox(width: 10),
-                Text('Font Size', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text('Font Size', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
               ]),
               const SizedBox(height: 6),
               Text('Adjust the text scale throughout the app.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -1933,7 +1939,7 @@ class _FontScaleTile extends StatelessWidget {
                               '${(scale * 100).round()}%',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.normal,
                                                               ),
                             ),
                           ),
@@ -2023,7 +2029,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           Row(children: [
             Icon(Symbols.font_download_rounded, color: theme.colorScheme.primary, size: 19),
             const SizedBox(width: 9),
-            Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
           ]),
           const SizedBox(height: 12),
           SingleChildScrollView(
@@ -2400,7 +2406,7 @@ class _CertificateStep extends StatelessWidget {
         children: [
           SizedBox(
             width: 26,
-            child: Text(number, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(number, style: const TextStyle(fontWeight: FontWeight.normal)),
           ),
           Expanded(child: Text(text)),
         ],
