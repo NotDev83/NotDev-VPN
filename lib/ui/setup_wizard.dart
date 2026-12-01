@@ -378,6 +378,37 @@ Future<void> _openUrl(BuildContext context, String url) async {
 
 // region step 1: account
 
+class _GradientActionButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final Widget child;
+  const _GradientActionButton({required this.onPressed, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF13D99C), Color(0xFF19C9E8)],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ),
+      borderRadius: BorderRadius.circular(40),
+      boxShadow: const [BoxShadow(color: Color(0x3313D9B0), blurRadius: 18, offset: Offset(0, 5))],
+    ),
+    child: FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        foregroundColor: const Color(0xFF04202A),
+        shadowColor: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 17),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.0, fontSize: 13),
+      ),
+      child: child,
+    ),
+  );
+}
+
 class _WelcomeFeature extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -444,10 +475,17 @@ class _AccountStep extends StatelessWidget {
         Center(
           child: SizedBox(
             width: 280,
-            child: FilledButton.icon(
+            child: _GradientActionButton(
               onPressed: onYes,
-              icon: const Icon(Symbols.arrow_forward_rounded, size: 18),
-              label: const Text("LET'S GET STARTED"),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text("LET'S GET STARTED"),
+                  SizedBox(width: 9),
+                  Icon(Symbols.arrow_forward_rounded, size: 18),
+                ],
+              ),
             ),
           ),
         ),
@@ -543,11 +581,11 @@ class _TokenStepState extends State<_TokenStep> {
       buttons: [
         TextButton(onPressed: _busy ? null : widget.onBack, child: const Text('Back')),
         const Spacer(),
-        FilledButton(
+        _GradientActionButton(
           onPressed: _busy ? null : _next,
           child: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Next'),
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF05202A)))
+              : const Text('CONTINUE'),
         ),
       ],
       children: [
@@ -1087,8 +1125,8 @@ class _DoneStep extends StatelessWidget {
           child: SizedBox(
             width: 320,
             child: addingAccount
-                ? FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))
-                : FilledButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
+                ? _GradientActionButton(onPressed: () => Navigator.of(context).pop(), child: const Text('DONE'))
+                : _GradientActionButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
           ),
         ),
       ],
