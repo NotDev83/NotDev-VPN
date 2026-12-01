@@ -104,16 +104,15 @@ class _BrowserSecurityTestTile extends StatelessWidget {
           InkWell(
 
             mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: () => VpnChannel.openUrl('https://ipleak.net'),
+            onTap: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
             child: const Text(
-              'https://ipleak.net',
-              style: TextStyle(decoration: TextDecoration.underline),
+              'https://browserleaks.com/ip',
             ),
           ),
         ],
       ),
       trailing: const Icon(Symbols.open_in_new_rounded, size: 20),
-      onTap: () => VpnChannel.openUrl('https://ipleak.net'),
+      onTap: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
     );
   }
 }
@@ -1966,10 +1965,10 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
   String? _selectedFamily;
 
   static const _builtInFonts = {
-    'Tahoma': 'Tahoma',
     'ClashGrotesk': 'Clash Grotesk',
     'Segoe UI': 'Segoe UI',
     'Arial': 'Arial',
+    'Tahoma': 'Tahoma',
   };
 
   @override
