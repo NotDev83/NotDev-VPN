@@ -1985,10 +1985,10 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
   String? _selectedFamily;
 
   static const _builtInFonts = {
+    'Tahoma': 'Tahoma',
     'ClashGrotesk': 'Clash Grotesk',
     'Segoe UI': 'Segoe UI',
     'Arial': 'Arial',
-    'Tahoma': 'Tahoma',
   };
 
   @override
