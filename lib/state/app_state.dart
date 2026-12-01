@@ -155,7 +155,7 @@ class AppState extends ChangeNotifier {
   final themeColor = ValueNotifier(ThemeColor.blue);
   final themeMode = ValueNotifier(ThemeMode.system);
   final fontScale = ValueNotifier(1.0);
-  final fontFamily = ValueNotifier<String>('ClashGrotesk');
+  final fontFamily = ValueNotifier<String>('Tahoma');
   List<UserFont> userFonts = [];
 
   VpnStatus status = VpnStatus.disconnected;
@@ -396,7 +396,7 @@ class AppState extends ChangeNotifier {
     final custom = userFonts.where((font) => font.family == family).firstOrNull;
     if (custom != null) {
       await UserFontService.load(custom);
-    } else if (!const {'ClashGrotesk', 'Segoe UI', 'Arial', 'Tahoma'}.contains(family)) {
+    } else if (!const {'Tahoma', 'ClashGrotesk', 'Segoe UI', 'Arial'}.contains(family)) {
       return;
     }
     write('device.theme.fontFamily', family);
@@ -410,14 +410,14 @@ class AppState extends ChangeNotifier {
             .where((font) => font.family == device.fontFamily)
             .firstOrNull;
         if (selectedFont == null) {
-          device = device.updated('theme.fontFamily', 'ClashGrotesk');
+          device = device.updated('theme.fontFamily', 'Tahoma');
           _applyDeviceSideEffects();
         } else {
           await UserFontService.load(selectedFont);
         }
       }
     } catch (_) {
-      device = device.updated('theme.fontFamily', 'ClashGrotesk');
+      device = device.updated('theme.fontFamily', 'Tahoma');
       _applyDeviceSideEffects();
     }
     if (!_disposed) notifyListeners();
