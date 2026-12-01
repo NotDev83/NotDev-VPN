@@ -8,13 +8,13 @@ The Windows app creates a Cloudflare API token template link with the permission
 
 NotDev then:
 1. Verifies the token and requires exactly one accessible Cloudflare account.
-2. Generates a unique Worker script name, a 256-bit path secret, and a separate 256-bit relay authentication secret.
+2. Generates a unique Worker script name, a 64-bit random path secret, and a separate 256-bit relay authentication secret.
 3. Uploads this Worker and creates encrypted Cloudflare Secret bindings `RELAY_PATH` and `RELAY_SECRET`.
 4. Enables the Worker on the account's `workers.dev` subdomain.
 5. Saves the final URL and relay secret into Firefox Core settings, protected at rest by Windows DPAPI.
 6. Clears the API token from the UI after the deployment attempt. The token is never saved in NotDev configuration.
 
-If the account does not yet have a `workers.dev` subdomain, setup creates a random `notdev-...` account subdomain. This is an account-level Cloudflare setting.
+If the account does not yet have a `workers.dev` subdomain, setup creates a random `vpn-...` account subdomain. This is an account-level Cloudflare setting.
 
 The final URL has this form:
 
@@ -46,4 +46,4 @@ The Worker relays Firefox/Mozilla control-plane requests only. It is not a gener
 
 ### Automatic workers.dev provisioning
 
-During in-app setup, NotDev checks the selected account for an existing workers.dev subdomain. If none exists (Cloudflare returns 404), NotDev automatically creates a unique `notdev-<random>` subdomain through `PUT /accounts/{account_id}/workers/subdomain`, then enables the deployed Worker on that subdomain. The API token needs the `Workers Scripts Write` permission for both creating the account subdomain and deploying/enabling the Worker. This is automatic; the user is not asked to configure the subdomain manually.
+During in-app setup, NotDev checks the selected account for an existing workers.dev subdomain. If none exists (Cloudflare returns 404), NotDev automatically creates a unique `vpn-<random>` subdomain through `PUT /accounts/{account_id}/workers/subdomain`, then enables the deployed Worker on that subdomain. The API token needs the `Workers Scripts Write` permission for both creating the account subdomain and deploying/enabling the Worker. This is automatic; the user is not asked to configure the subdomain manually.
