@@ -1654,6 +1654,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   Widget _pageHeader(String title, VoidCallback onBack, ThemeData theme, {IconData? icon}) {
+    final headerIcon = icon ?? _sectionIcon(title);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       child: Row(children: [
@@ -1664,10 +1665,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
-        if (icon != null) ...[
-          Icon(icon, size: 19, color: theme.colorScheme.primary),
-          const SizedBox(width: 9),
-        ],
+        Icon(headerIcon, size: 19, color: _sectionColor(title)),
+        const SizedBox(width: 9),
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
       ]),
     );
@@ -1714,7 +1713,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         }, theme));
       }
     } else if (isGroupHome && selectedGroup != null) {
-      children.add(_pageHeader('Connection', _back, theme));
+      children.add(_pageHeader(selectedGroup.title, _back, theme));
       for (final section in selectedGroup.sections) {
         children.add(_choiceCard(context, section.title, _description(section.title),
           () => _openConnectionSection(section, group: selectedGroup.title), theme));
@@ -1740,9 +1739,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      if (selectedConnectionSection.title != 'Firefox VPN') {
-        children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
-      }
+      final headerTitle = selectedConnectionSection.title == 'Firefox VPN'
+          ? 'Connection'
+          : (_connectionGroup ?? selectedConnectionSection.title);
+      children.add(_pageHeader(headerTitle, _back, theme));
       children.addAll(selectedConnectionSection.children);
     }
 
@@ -1852,6 +1852,10 @@ Color _sectionColor(String title) => switch (title) {
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
   'Routing' => const Color(0xFF0D9488),
+  'Bypass rules' => const Color(0xFF16A34A),
+  'Sanction rules' => const Color(0xFFF59E0B),
+  'Block rules' => const Color(0xFFEF4444),
+  'Font Selection' => const Color(0xFF38A6B8),
   'Import / Export' => const Color(0xFF3B82F6),
   'Appearance' => const Color(0xFF78B7FF),
   'Theme Options' => const Color(0xFFB084F5),
@@ -1867,10 +1871,12 @@ Widget _sectionIconWidget(String title, double size) {
     'Serverless' => 'images/icon/Serverless.png',
     _ => null,
   };
-  final Widget icon = asset == null
-      ? fallback
-      : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
-          filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
+  final Widget icon = title == 'Firefox VPN'
+      ? Text('🦊', style: TextStyle(fontSize: size, height: 1))
+      : asset == null
+          ? fallback
+          : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
+              filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
   return HoverAnimatedIcon(child: SizedBox(width: size, height: size, child: Center(child: icon)));
 }
 
@@ -1884,11 +1890,15 @@ IconData _sectionIcon(String title) => switch (title) {
   'Aether Core' => Icons.bubble_chart_rounded,
   'MASQUE' => Icons.shield_rounded,
   'WARP' => Icons.cloud_rounded,
-  'Firefox VPN' => Icons.public_rounded,
+  'Firefox VPN' => Icons.pets_rounded,
   'SSH' => Icons.key_rounded,
   'Tor' => Icons.visibility_off_rounded,
   'Serverless' => Icons.cloud_queue_rounded,
   'Routing' => Icons.alt_route_rounded,
+  'Bypass rules' => Icons.route_rounded,
+  'Sanction rules' => Icons.shield_rounded,
+  'Block rules' => Icons.block_rounded,
+  'Font Selection' => Icons.text_fields_rounded,
   'Import / Export' => Icons.import_export_rounded,
   'Appearance' => Icons.palette_rounded,
   'Theme Options' => Icons.palette_rounded,
