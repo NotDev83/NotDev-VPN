@@ -110,7 +110,7 @@ class _FirefoxNavigationTile extends StatelessWidget {
         ),
         child: Icon(icon, color: color, size: 21),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.normal)),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
@@ -145,7 +145,7 @@ class _FirefoxSubPage extends StatelessWidget {
             IconButton(tooltip: 'Back to Firefox VPN', onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
             Icon(icon, color: color, size: 21),
             const SizedBox(width: 9),
-            Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+            Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
           ]),
         ),
         Align(
@@ -366,7 +366,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
               child: CircularProgressIndicator(),
             ))
           else if (_accounts.isNotEmpty) ...[
-            Text('Connected accounts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            Text('Connected accounts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
             const SizedBox(height: 8),
             for (final account in _accounts)
               _FirefoxAccountCard(account: account, busy: _busy, onActivate: () => _activateAccount(account["id"]?.toString() ?? "")),
@@ -375,7 +375,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             const _FirefoxMessage(text: 'No Mozilla account is connected yet. Sign in below to enable Firefox VPN.'),
             const SizedBox(height: 12),
           ],
-          Text('Sign in to Mozilla', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          Text('Sign in to Mozilla', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
           const SizedBox(height: 8),
           TextField(
             controller: _email,
@@ -428,7 +428,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
                     Row(children: [
                       const Icon(Icons.verified_user_outlined, color: Color(0xFF0D9488)),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('Mozilla verification', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                      Expanded(child: Text('Mozilla verification', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal))),
                     ]),
                     const SizedBox(height: 8),
                     Text(_session?['message']?.toString() ?? 'Waiting for Mozilla…'),
@@ -534,7 +534,7 @@ class _FirefoxAccountCard extends StatelessWidget {
           status == 'ready' ? Icons.check_circle_rounded : Icons.info_outline_rounded,
           color: status == 'ready' ? const Color(0xFF16A34A) : theme.colorScheme.secondary,
         ),
-        title: Text(email, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(email, style: const TextStyle(fontWeight: FontWeight.normal)),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 7),
           child: Column(
@@ -542,7 +542,7 @@ class _FirefoxAccountCard extends StatelessWidget {
             children: [
               Text('${active ? 'Active · ' : ''}${status.replaceAll('_', ' ')}'),
               const Divider(height: 12),
-              Text(usageText, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+              Text(usageText, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.normal)),
             ],
           ),
         ),
@@ -748,7 +748,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                       color: ping is num && ping > 0
                           ? theme.colorScheme.primary
                           : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.normal,
                     ),
                   );
                 },
@@ -1299,7 +1299,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.w800))),
+              const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.normal))),
               Switch(value: _relayEnabled, onChanged: !_deployed || _loading ? null : _saveRelayEnabled),
             ],
           ),
