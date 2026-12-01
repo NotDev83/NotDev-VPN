@@ -95,20 +95,17 @@ jobs:
           Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
 
 
-      - name: Apply WebView2 MSVC compatibility definition
+      - name: Set WebView2 MSVC compatibility flag
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          $cmake = "windows/CMakeLists.txt"
-          $source = Get-Content $cmake -Raw
-          $project = 'project(bpb LANGUAGES CXX)'
-          if (-not $source.Contains($project)) {
-            throw "Could not locate the generated Flutter Windows CMake project declaration"
+          $flags = $env:CXXFLAGS
+          if ([string]::IsNullOrWhiteSpace($flags)) {
+            $flags = '/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS'
+          } else {
+            $flags = "$flags /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
           }
-          if (-not $source.Contains('_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS')) {
-            $source = $source.Replace($project, $project + [Environment]::NewLine + 'add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)')
-          }
-          Set-Content -Path $cmake -Value $source -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "CXXFLAGS=$flags"
 
       - name: Resolve dependencies
         run: flutter pub get
