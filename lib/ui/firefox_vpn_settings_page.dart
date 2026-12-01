@@ -353,7 +353,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
 
     return _FirefoxSubPage(
       onBack: widget.onBack,
-      title: 'Firefox VPN Account',
+      title: 'Account',
       icon: Icons.person_outline_rounded,
       color: const Color(0xFF4285D4),
       child: Column(
@@ -743,7 +743,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
 
     return _FirefoxSubPage(
       onBack: widget.onBack,
-      title: 'Firefox VPN Region',
+      title: 'Region',
       icon: Icons.public_rounded,
       color: const Color(0xFF0D9488),
       child: Column(
@@ -910,9 +910,10 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       );
       if (!mounted) return;
       setState(() {
-        _message = 'Cloudflare token creation page opened. Create the token, copy it, and paste it below.';
+        _message = null;
         _messageError = false;
       });
+      AppToast.show(context, 'Cloudflare token creation page opened. Create it, then paste it here.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -1272,7 +1273,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
       onBack: widget.onBack,
-      title: 'Firefox VPN Cloudflare Relay',
+      title: 'Cloudflare Relay',
       icon: Icons.cloud_outlined,
       color: const Color(0xFFF28C28),
       child: Column(
@@ -1340,7 +1341,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
               readOnly: true,
               enableInteractiveSelection: true,
               decoration: InputDecoration(
-                labelText: 'Your NotDev Worker URL',
+                labelText: 'Your private Worker URL',
                 hintText: 'After deployment, the link will appear here. Please wait…',
                 helperText: 'Generated automatically. This address cannot be edited.',
                 prefixIcon: const Icon(Icons.link_rounded),
