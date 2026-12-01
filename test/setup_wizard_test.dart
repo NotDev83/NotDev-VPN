@@ -22,7 +22,7 @@ void main() {
     expect(find.text('Welcome'), findsOneWidget);
     expect(find.text('Welcome to NotDev VPN'), findsOneWidget);
 
-    await tester.tap(find.text('No, sign me up'));
+    await tester.tap(find.text('New here? Create a free account'));
     await tester.pumpAndSettle();
     expect(find.text('Create your Cloudflare account'), findsOneWidget);
 
@@ -33,7 +33,7 @@ void main() {
 
   testWidgets('Yes goes to the token step, Back returns', (tester) async {
     await pumpWizard(tester);
-    await tester.tap(find.text('Yes'));
+    await tester.tap(find.text("LET'S GET STARTED"));
     await tester.pumpAndSettle();
     expect(find.text('Token'), findsOneWidget);
     expect(find.text('Create an API token'), findsOneWidget);
