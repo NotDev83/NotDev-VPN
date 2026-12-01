@@ -104,16 +104,16 @@ class _BrowserSecurityTestTile extends StatelessWidget {
           InkWell(
 
             mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
+            onTap: () => VpnChannel.openUrl('https://ipleak.net'),
             child: const Text(
-              'https://browserleaks.com/ip',
+              'https://ipleak.net',
               style: TextStyle(decoration: TextDecoration.underline),
             ),
           ),
         ],
       ),
       trailing: const Icon(Symbols.open_in_new_rounded, size: 20),
-      onTap: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
+      onTap: () => VpnChannel.openUrl('https://ipleak.net'),
     );
   }
 }
@@ -1023,25 +1023,25 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               ListTile(
+                leading: const Icon(Icons.desktop_windows_rounded, color: Color(0xFF1685D8)),
+                title: const Text('Releases Repo'),
+                subtitle: const Text('github.com/NottDevv/NotDev-VPN'),
+                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF1685D8)),
+                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/NotDev-VPN'),
+              ),
+              ListTile(
+                leading: const Icon(Symbols.code_rounded, color: Color(0xFF8B5CF6)),
+                title: const Text('NotDev VPN Source Code'),
+                subtitle: const Text('github.com/NottDevv/NotDev-VPN-Dev'),
+                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
+                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/NotDev-VPN-Dev'),
+              ),
+              ListTile(
                 leading: const Icon(Symbols.code_rounded, color: Color(0xFF3B82F6)),
                 title: const Text('BPB Source Code'),
                 subtitle: const Text('github.com/bia-pain-bache/BPB-VPN'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF3B82F6)),
                 onTap: () => VpnChannel.openUrl('https://github.com/bia-pain-bache/BPB-VPN'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.desktop_windows_rounded, color: Color(0xFF1685D8)),
-                title: const Text('Desktop App Repo'),
-                subtitle: const Text('github.com/NottDevv/BPB-VPN-Desktop'),
-                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF1685D8)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/BPB-VPN-Desktop'),
-              ),
-              ListTile(
-                leading: const Icon(Symbols.code_rounded, color: Color(0xFF8B5CF6)),
-                title: const Text('Desktop App Source Code'),
-                subtitle: const Text('github.com/NottDevv/BPB-VPN-Desktop-Dev'),
-                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/BPB-VPN-Desktop-Dev'),
               ),
             ],
           ),
@@ -1536,7 +1536,14 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   void _openRoutingPage(RoutingPageConfig config) {
-    setState(() => _routingPage = config);
+    setState(() {
+      // Keep the Routing root selected while its rule editor occupies the content pane.
+      _selectedId = 'root::Routing';
+      _routingPage = config;
+      _connectionGroup = null;
+      _connectionSection = null;
+      _appearanceSubsection = null;
+    });
   }
 
   void _back() {
