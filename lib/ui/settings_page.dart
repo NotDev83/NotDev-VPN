@@ -1443,6 +1443,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String? _connectionGroup;
   String? _connectionSection;
   String? _appearanceSubsection;
+  RoutingPageConfig? _routingPage;
 
   _SettingsNavigation _navigation() {
     final rootSections = <_SettingsSectionEntry>[];
@@ -1512,6 +1513,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnection() {
     setState(() {
+      _routingPage = null;
       _selectedId = 'connection::home';
       _connectionGroup = null;
       _connectionSection = null;
@@ -1521,6 +1523,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openGroup(String title) {
     setState(() {
+      _routingPage = null;
       _selectedId = 'connection::group::$title';
       _connectionGroup = title;
       _connectionSection = null;
@@ -1530,6 +1533,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
+      _routingPage = null;
       _selectedId = section.id;
       _connectionGroup = group;
       _connectionSection = section.title;
@@ -1537,9 +1541,15 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     });
   }
 
+  void _openRoutingPage(RoutingPageConfig config) {
+    setState(() => _routingPage = config);
+  }
+
   void _back() {
     setState(() {
-      if (_appearanceSubsection != null) {
+      if (_routingPage != null) {
+        _routingPage = null;
+      } else if (_appearanceSubsection != null) {
         _appearanceSubsection = null;
         _selectedId = 'root::Appearance';
       } else if (_connectionSection != null && _connectionGroup != null) {
@@ -1681,7 +1691,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     final isConnectionHome = _selectedId == 'connection::home';
     final isGroupHome = _selectedId.startsWith('connection::group::');
     final children = <Widget>[];
-    if (rootSelected != null && rootSelected.title != 'Appearance') {
+    if (_routingPage != null && rootSelected?.title == 'Routing') {
+      children.add(_pageHeader(_routingPage!.title, _back, theme));
+      children.add(RoutingPage(config: _routingPage!));
+    } else if (rootSelected != null && rootSelected.title != 'Appearance') {
       children.addAll(rootSelected.children);
     } else if (isConnectionHome) {
       children.add(const SizedBox(height: 12));
@@ -1753,13 +1766,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   children: [
                 for (final section in navigation.rootSections.where((s) => s.title == 'Global'))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                 _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
                 for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                 for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
@@ -1797,9 +1810,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
               ),
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 32, top: 4),
-                children: children,
+              child: RoutingNavigationScope(
+                onOpen: _openRoutingPage,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 32, top: 4),
+                  children: children,
+                ),
               ),
             ),
           ),
@@ -2244,18 +2260,27 @@ class _RulesTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: const Icon(Symbols.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) =>_CompactSettingsTheme(child:  RoutingPage(
-            title: title,
-            group: group,
-            labels: labels,
-            domainHint: domainHint,
-            ipHint: ipHint,
-            help: help,
-          )),
-        ),
-      ),
+      onTap: () {
+        final destination = RoutingPageConfig(
+          title: title,
+          group: group,
+          labels: labels,
+          domainHint: domainHint,
+          ipHint: ipHint,
+          help: help,
+        );
+        final navigation = RoutingNavigationScope.maybeOf(context);
+        if (navigation != null) {
+          navigation.onOpen(destination);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(title)),
+              body: RoutingPage(config: destination),
+            ),
+          ));
+        }
+      },
     );
   }
 }
