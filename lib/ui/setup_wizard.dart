@@ -233,6 +233,37 @@ class _StepLabel extends StatelessWidget {
 }
 
 /// Centered wizard content with a restrained glass panel and pinned actions.
+class _WizardHeading extends StatelessWidget {
+  final String title;
+  final bool compact;
+  const _WizardHeading({required this.title, required this.compact});
+
+  @override
+  Widget build(BuildContext context) {
+    final (first, accent) = switch (title) {
+      'Welcome to NotDev VPN' => ('Welcome to ', 'NotDev VPN'),
+      'Link your Cloudflare' => ('Link your ', 'Cloudflare'),
+      'Building your private server' => ('Building your ', 'private server'),
+      "You're all set" => ("You're ", 'all set'),
+      _ => (title, ''),
+    };
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: first, style: const TextStyle(color: Color(0xFFEAF4FC))),
+          if (accent.isNotEmpty)
+            TextSpan(
+              text: accent,
+              style: const TextStyle(color: Color(0xFF19DCC0)),
+            ),
+        ],
+      ),
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: compact ? 25 : 31, height: 1.15, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
 class _StepLayout extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -280,16 +311,7 @@ class _StepLayout extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SizedBox(height: 8),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: const Color(0xFFEAF4FC),
-                            fontSize: compact ? 25 : 31,
-                            height: 1.15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        _WizardHeading(title: title, compact: compact),
                         const SizedBox(height: 18),
                         DefaultTextStyle.merge(
                           style: const TextStyle(color: Color(0xFFB7C8D8), fontSize: 15, height: 1.5),
@@ -578,7 +600,6 @@ class _TokenStepState extends State<_TokenStep> {
             ],
           ),
         ),
-              const _Instruction(4, TextSpan(text: 'Come back and paste it here.')),
               const SizedBox(height: 4),
               OutlinedButton.icon(
                 onPressed: () => openTokenPage(context),
@@ -596,7 +617,18 @@ class _TokenStepState extends State<_TokenStep> {
           autocorrect: false,
           enableSuggestions: false,
           decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xFF050F1A),
             hintText: 'Paste your Cloudflare API token',
+            hintStyle: const TextStyle(color: Color(0xFF71869B), fontSize: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: Color(0xFF14515A)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: Color(0xFF19DCC0), width: 1.4),
+            ),
             errorText: _error,
             errorMaxLines: 4,
             helperText: 'Stored only on this device.',
