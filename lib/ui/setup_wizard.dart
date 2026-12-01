@@ -484,16 +484,18 @@ class _AccountStep extends StatelessWidget {
             child: SizedBox(
               width: double.infinity,
               child: _GradientActionButton(
-              onPressed: onYes,
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("LET'S GET STARTED"),
-                  SizedBox(width: 9),
-                  Icon(Symbols.arrow_forward_rounded, size: 18),
-                ],
-              ),
+                onPressed: onYes,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text("LET'S GET STARTED"),
+                      SizedBox(width: 9),
+                      Icon(Symbols.arrow_forward_rounded, size: 18),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
