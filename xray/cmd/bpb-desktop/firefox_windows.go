@@ -290,7 +290,11 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 		return nil, errors.New("invalid Firefox VPN API path")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	timeout := 45 * time.Second
+	if path == "/api/locations/ping" {
+		timeout = 150 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var body io.Reader
 	if len(payload) > 0 {
@@ -307,7 +311,7 @@ func firefoxAPI(method, path string, payload []byte) ([]byte, error) {
 	if len(payload) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	client := &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("Firefox VPN local API request failed: %w", err)
@@ -606,6 +610,9 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 		return string(raw), err
 	case "locations":
 		raw, err := firefoxAPI("GET", "/api/locations", nil)
+		return string(raw), err
+	case "locationPings":
+		raw, err := firefoxAPI("POST", "/api/locations/ping", []byte(`{"fresh":false}`))
 		return string(raw), err
 	case "accounts":
 		raw, err := firefoxAPI("GET", "/api/accounts", nil)
