@@ -4,23 +4,15 @@ import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'prefs.dart';
 
-/// One routing group: its built-in presets (`routing.<group>.presets.<name>`), then its custom
-/// domains (`routing.<group>.domains`) and, unless [ipHint] is null, IPs (`routing.<group>.ips`).
-class RoutingPage extends StatelessWidget {
+class RoutingPageConfig {
   final String title;
-
-  /// "bypass", "sanctionBypass" or "block".
   final String group;
   final Map<String, String> labels;
   final String domainHint;
-
-  /// Null for a group without custom IPs (sanction rules: domains only).
   final String? ipHint;
-
-  /// Shown at the top of the page, or null.
   final String? help;
-  const RoutingPage({
-    super.key,
+
+  const RoutingPageConfig({
     required this.title,
     required this.group,
     required this.labels,
@@ -28,6 +20,38 @@ class RoutingPage extends StatelessWidget {
     this.ipHint,
     this.help,
   });
+}
+
+class RoutingNavigationScope extends InheritedWidget {
+  final ValueChanged<RoutingPageConfig> onOpen;
+
+  const RoutingNavigationScope({
+    super.key,
+    required this.onOpen,
+    required super.child,
+  });
+
+  static RoutingNavigationScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RoutingNavigationScope>();
+
+  @override
+  bool updateShouldNotify(RoutingNavigationScope oldWidget) =>
+      onOpen != oldWidget.onOpen;
+}
+
+/// One routing group: its built-in presets (`routing.<group>.presets.<name>`), then its custom
+/// domains (`routing.<group>.domains`) and, unless [ipHint] is null, IPs (`routing.<group>.ips`).
+class RoutingPage extends StatelessWidget {
+  final RoutingPageConfig config;
+
+  const RoutingPage({super.key, required this.config});
+
+  String get title => config.title;
+  String get group => config.group;
+  Map<String, String> get labels => config.labels;
+  String get domainHint => config.domainHint;
+  String? get ipHint => config.ipHint;
+  String? get help => config.help;
 
   /// When the sanction rules apply (see XrayConfigBuilder._antiSanction).
   static const sanctionHelp =
@@ -73,11 +97,9 @@ class RoutingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
-        children: [
+    return ListView(
+      padding: const EdgeInsets.only(top: 4, bottom: 24),
+      children: [
           if (help != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
@@ -136,8 +158,7 @@ class RoutingPage extends StatelessWidget {
                 ListPref('routing.$group.ips', 'IPs or CIDRs', hint: ipHint, itemValidator: validateIpOrCidr),
             ],
           ),
-        ],
-      ),
+      ],
     );
   }
 }
