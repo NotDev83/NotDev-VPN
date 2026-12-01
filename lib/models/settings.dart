@@ -1311,7 +1311,7 @@ class DeviceSettings {
     this.exitRegion = '',
     this.themeColor = 'blue',
     this.themeMode = 'system',
-    this.fontFamily = 'Tahoma',
+    this.fontFamily = 'ClashGrotesk',
     this.fontScale = 1.0,
     this.deployment = '',
     this.setupDone = false,

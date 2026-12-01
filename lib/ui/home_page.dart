@@ -72,7 +72,7 @@ class _HomePageState extends State<HomePage> {
             child: IconButton(
               tooltip: 'Security Test',
               icon: const HoverAnimatedIcon(child: Icon(Symbols.fact_check_rounded, color: Color(0xFF10B981), size: 22)),
-              onPressed: () => VpnChannel.openUrl('https://ipleak.net'),
+              onPressed: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
             ),
           ),
           TapRegion(

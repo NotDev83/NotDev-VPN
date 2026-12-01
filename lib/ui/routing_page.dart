@@ -4,6 +4,34 @@ import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'prefs.dart';
 
+class _RoutingSwitchPref extends StatelessWidget {
+  const _RoutingSwitchPref(this.path, this.title, {this.subtitle});
+  final String path;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final enabled = state.readBool(path);
+    return ListTile(
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: Transform.scale(
+        scale: 0.6,
+        alignment: Alignment.centerRight,
+        child: Switch(
+          value: enabled,
+          activeTrackColor: const Color(0xFF16A34A),
+          activeThumbColor: Colors.white,
+          onChanged: (value) => state.write(path, value),
+        ),
+      ),
+      onTap: () => state.write(path, !enabled),
+    );
+  }
+}
+
 class RoutingPageConfig {
   final String title;
   final String group;
@@ -145,7 +173,7 @@ class RoutingPage extends StatelessWidget {
           SettingsCard(
             children: [
               for (final e in labels.entries)
-                SwitchPref(
+                _RoutingSwitchPref(
                   'routing.$group.presets.${e.key}',
                   e.value,
                   subtitle: e.key == 'quic' ? 'VLESS always blocks UDP, this only applies to other protocols' : null,
