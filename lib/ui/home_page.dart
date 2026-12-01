@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'hover_animated_icon.dart';
 
 import '../state/app_state.dart';
+import '../services/vpn_channel.dart';
 import 'config_view_page.dart';
 import 'connection_card.dart';
 import 'log_page.dart';
@@ -66,6 +67,11 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Security Test',
+            icon: const HoverAnimatedIcon(child: Icon(Symbols.fact_check_rounded, color: Color(0xFF10B981), size: 22)),
+            onPressed: () => VpnChannel.openUrl('https://ipleak.net'),
+          ),
           IconButton(
             tooltip: 'Logs',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.bug_report_rounded, color: Color(0xFFEF5350), size: 22)),
