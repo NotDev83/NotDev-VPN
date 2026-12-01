@@ -92,8 +92,11 @@ jobs:
           $cmakeSource = Get-Content $cmake -Raw
           $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "bpb"\)', 'set(BINARY_NAME "NotDev-VPN")'
           if ($cmakeUpdated -eq $cmakeSource) { throw "Could not rename the Windows executable in $cmake" }
-          $cmakeUpdated = [regex]::Replace($cmakeUpdated, '(?m)^(project\([^\r\n]+\))
-
+          $cmakeUpdated = [regex]::Replace($cmakeUpdated, '(?m)^(project\(.+\))$', '$1' + [Environment]::NewLine + 'add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)', 1)
+          if ($cmakeUpdated -notmatch 'add_compile_definitions\(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS\)') {
+            throw "Could not apply the WebView2 MSVC compatibility definition in $cmake"
+          }
+          Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
 
       - name: Resolve dependencies
         run: flutter pub get
