@@ -54,7 +54,7 @@ const kRangeDashGap = 12.0;
 // endregion
 
 /// The app theme for [brightness], with the palette seeded from [color] (picked in Settings).
-ThemeData buildTheme(Brightness brightness, ThemeColor color, {String fontFamily = 'ClashGrotesk'}) {
+ThemeData buildTheme(Brightness brightness, ThemeColor color, {String fontFamily = 'Tahoma'}) {
   final scheme = ColorScheme.fromSeed(
     seedColor: color.seed,
     brightness: brightness,
