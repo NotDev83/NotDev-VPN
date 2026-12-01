@@ -265,11 +265,10 @@ class _WizardHeading extends StatelessWidget {
 }
 
 class _StepLayout extends StatelessWidget {
-  final IconData icon;
   final String title;
   final List<Widget> children;
   final List<Widget> buttons;
-  const _StepLayout({required this.icon, required this.title, required this.children, required this.buttons});
+  const _StepLayout({required this.title, required this.children, required this.buttons});
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +416,6 @@ class _AccountStep extends StatelessWidget {
   Widget build(BuildContext context) {
     if (signingUp) {
       return _StepLayout(
-        icon: Symbols.person_add_rounded,
         title: 'Create your Cloudflare account',
         buttons: [
           TextButton(onPressed: onBack, child: const Text('Back')),
@@ -441,14 +439,16 @@ class _AccountStep extends StatelessWidget {
       );
     }
     return _StepLayout(
-      icon: Symbols.cloud_rounded,
       title: 'Welcome to NotDev VPN',
       buttons: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: onYes,
-            icon: const Icon(Symbols.arrow_forward_rounded, size: 18),
-            label: const Text("LET'S GET STARTED"),
+        Center(
+          child: SizedBox(
+            width: 280,
+            child: FilledButton.icon(
+              onPressed: onYes,
+              icon: const Icon(Symbols.arrow_forward_rounded, size: 18),
+              label: const Text("LET'S GET STARTED"),
+            ),
           ),
         ),
       ],
@@ -539,7 +539,6 @@ class _TokenStepState extends State<_TokenStep> {
   @override
   Widget build(BuildContext context) {
     return _StepLayout(
-      icon: Symbols.key_rounded,
       title: 'Link your Cloudflare',
       buttons: [
         TextButton(onPressed: _busy ? null : widget.onBack, child: const Text('Back')),
@@ -985,7 +984,6 @@ class _InstallStepState extends State<_InstallStep> {
       buttons = const [];
     }
     return _StepLayout(
-      icon: Symbols.rocket_launch_rounded,
       title: 'Building your private server',
       buttons: buttons,
       children: [
@@ -1076,7 +1074,6 @@ class _DoneStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.read(context);
-    final theme = Theme.of(context);
     final skipped = [
       for (final e in rows.entries)
         if (e.value.status == _Status.skipped) e.key,
@@ -1084,13 +1081,15 @@ class _DoneStep extends StatelessWidget {
     final deploySkipped = skipped.any((i) => i == _Item.workers || i == _Item.pages);
     final registerSkipped = skipped.any((i) => i == _Item.warp || i == _Item.masque);
     return _StepLayout(
-      icon: Symbols.check_circle_rounded,
       title: skipped.isEmpty ? "You're all set" : 'Almost done',
       buttons: [
-        Expanded(
-          child: addingAccount
-              ? FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))
-              : FilledButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
+        Center(
+          child: SizedBox(
+            width: 320,
+            child: addingAccount
+                ? FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))
+                : FilledButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
+          ),
         ),
       ],
       children: [
