@@ -1628,7 +1628,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                   TextField(
                     controller: _remoteDns,
                     autocorrect: false,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Remote DNS',
                       hintText: '1.1.1.1',
                       prefixIcon: Icon(Icons.dns_rounded),
@@ -1641,7 +1641,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                     controller: _port,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Local dashboard port',
                       hintText: '11820',
                       prefixIcon: Icon(Icons.settings_ethernet_rounded),
@@ -1653,7 +1653,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                   DropdownButtonFormField<String>(
                     initialValue: _helloSplit,
                     isExpanded: true,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'TLS ClientHello fragmentation',
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
