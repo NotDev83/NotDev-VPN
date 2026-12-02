@@ -510,13 +510,23 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SwitchListTile(
+                            ListTile(
+                              dense: true,
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Custom CIDRs'),
-                              value: _customCidrs,
-                              onChanged: _running
-                                  ? null
-                                  : (value) => setState(() => _customCidrs = value),
+                              trailing: Transform.scale(
+                                scale: 0.5,
+                                alignment: Alignment.centerRight,
+                                child: Switch(
+                                  value: _customCidrs,
+                                  activeTrackColor: const Color(0xFF16A34A),
+                                  activeThumbColor: Colors.white,
+                                  onChanged: _running
+                                      ? null
+                                      : (value) => setState(() => _customCidrs = value),
+                                ),
+                              ),
+                              onTap: _running ? null : () => setState(() => _customCidrs = !_customCidrs),
                             ),
                             if (_customCidrs)
                               ListTile(
