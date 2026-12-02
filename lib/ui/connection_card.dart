@@ -448,7 +448,6 @@ class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final theme = Theme.of(context);
     String regionLabel(String value) {
       if (value == 'fastest') return 'Fastest';
       for (final location in _locations) {
