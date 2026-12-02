@@ -295,8 +295,8 @@ class _Metrics extends StatelessWidget {
                 bottom: 6,
                 child: CountryFlagImage(
                   countryCode: flag,
-                  height: 16,
-                  width: 24,
+                  height: 13,
+                  width: 20,
                 ),
               ),
           ],
@@ -512,7 +512,7 @@ class _Metric extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 16,
+                size: 18,
                 color: iconColor ?? theme.colorScheme.onSurfaceVariant,
                 weight: 500,
               ),
@@ -535,7 +535,7 @@ class _Metric extends StatelessWidget {
           const SizedBox(height: 3),
           DefaultTextStyle.merge(
             style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: valueWeight, fontSize: 16)
+                ?.copyWith(fontWeight: valueWeight, fontSize: 13)
                 .merge(_tabular),
             child: SizedBox(
               height: 38,
