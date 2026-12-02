@@ -53,6 +53,10 @@ void main() {
         ),
       ),
     );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
@@ -71,10 +75,16 @@ void main() {
     await tester.pump();
 
     void expectSettingsEnabled(bool enabled) {
-      final switchTile = tester.widget<SwitchListTile>(
-        find.byType(SwitchListTile),
+      final switchWidget = tester.widget<Switch>(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Custom CIDRs'),
+            matching: find.byType(ListTile),
+          ),
+          matching: find.byType(Switch),
+        ),
       );
-      expect(switchTile.onChanged != null, enabled);
+      expect(switchWidget.onChanged != null, enabled);
       final cidrTile = tester.widget<ListTile>(
         find.ancestor(
           of: find.text('Select CIDRs'),
