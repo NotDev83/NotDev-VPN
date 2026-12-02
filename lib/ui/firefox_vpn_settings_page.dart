@@ -43,35 +43,23 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           child: Column(
             children: [
               _FirefoxNavigationTile(
-                icon: Icons.tune_rounded,
-                color: const Color(0xFF8B5CF6),
-                title: 'Connection & DNS',
-                subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
-                onTap: () => _open(_FirefoxDnsPage(onBack: _back), 'Connection & DNS', Icons.tune_rounded),
+                                              subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
+                onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                icon: Icons.person_outline_rounded,
-                color: const Color(0xFF4285D4),
-                title: 'Account',
-                subtitle: 'Mozilla accounts and account switching',
-                onTap: () => _open(_FirefoxAccountPage(onBack: _back), 'Account', Icons.person_outline_rounded),
+                                              subtitle: 'Mozilla accounts and account switching',
+                onTap: () => _open(_FirefoxAccountPage(), 'Account', Icons.person_outline_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                icon: Symbols.location_on_rounded,
-                color: const Color(0xFF62B878),
-                title: 'Region',
-                subtitle: 'Fastest location and supported countries',
-                onTap: () => _open(_FirefoxLocationPage(onBack: _back), 'Region', Icons.location_on_rounded),
+                                              subtitle: 'Fastest location and supported countries',
+                onTap: () => _open(_FirefoxLocationPage(), 'Region', Icons.location_on_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                icon: Icons.cloud_outlined,
-                color: const Color(0xFFF28C28),
-                title: 'Cloudflare Relay',
-                subtitle: 'Create, deploy, and test your private Mozilla relay',
-                onTap: () => _open(_FirefoxRelayPage(onBack: _back), 'Cloudflare Relay', Icons.cloud_outlined),
+                                              subtitle: 'Create, deploy, and test your private Mozilla relay',
+                onTap: () => _open(_FirefoxRelayPage(), 'Cloudflare Relay', Icons.cloud_outlined),
               ),
             ],
           ),
@@ -132,18 +120,10 @@ class _FirefoxNavigationTile extends StatelessWidget {
 
 class _FirefoxSubPage extends StatelessWidget {
   const _FirefoxSubPage({
-    required this.onBack,
-    required this.title,
-    required this.icon,
-    required this.color,
     required this.child,
     this.wrapChildInCard = true,
   });
 
-  final VoidCallback onBack;
-  final String title;
-  final IconData icon;
-  final Color color;
   final Widget child;
   final bool wrapChildInCard;
 
@@ -187,8 +167,7 @@ class _FirefoxSubPage extends StatelessWidget {
 }
 
 class _FirefoxAccountPage extends StatefulWidget {
-  const _FirefoxAccountPage({required this.onBack});
-  final VoidCallback onBack;
+  const _FirefoxAccountPage();
   @override
   State<_FirefoxAccountPage> createState() => _FirefoxAccountPageState();
 }
@@ -271,12 +250,18 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
 
   Future<void> _addAccount() async {
     if (_busy) return;
-    final added = await showFirefoxDirectSignInDialog(context);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await _loadAccounts();
-    if (added == true && mounted) {
-      AppToast.show(context, 'Mozilla Account Successfully Added.');
+    setState(() { _busy = true; _error = null; });
+    try {
+      final added = await showFirefoxDirectSignInDialog(context);
+      if (!mounted) return;
+      await _loadAccounts();
+      if (added == true && mounted) {
+        AppToast.show(context, 'Mozilla Account Successfully Added.');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -284,7 +269,6 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return _FirefoxSubPage(
-      onBack: widget.onBack,
       title: 'Account',
       icon: Icons.person_outline_rounded,
       color: const Color(0xFF4285D4),
@@ -388,8 +372,7 @@ class _FirefoxAccountCard extends StatelessWidget {
 }
 
 class _FirefoxLocationPage extends StatefulWidget {
-  const _FirefoxLocationPage({required this.onBack});
-  final VoidCallback onBack;
+  const _FirefoxLocationPage();
 
   @override
   State<_FirefoxLocationPage> createState() => _FirefoxLocationPageState();
@@ -748,8 +731,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
 }
 
 class _FirefoxRelayPage extends StatefulWidget {
-  const _FirefoxRelayPage({required this.onBack});
-  final VoidCallback onBack;
+  const _FirefoxRelayPage();
 
   @override
   State<_FirefoxRelayPage> createState() => _FirefoxRelayPageState();
@@ -1351,8 +1333,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 }
 
 class _FirefoxDnsPage extends StatefulWidget {
-  const _FirefoxDnsPage({required this.onBack});
-  final VoidCallback onBack;
+  const _FirefoxDnsPage();
   @override
   State<_FirefoxDnsPage> createState() => _FirefoxDnsPageState();
 }
