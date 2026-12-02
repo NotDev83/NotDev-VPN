@@ -155,10 +155,10 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
       child: ListView(
         shrinkWrap: widget.embedded,
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
           Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             shape: roundedShape(
               kHeroRadius,
               side: BorderSide(
@@ -170,27 +170,83 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             color: scheme.surfaceContainer.withValues(alpha: 0.80),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 18,
+              padding: const EdgeInsets.all(14),
+              child: Theme(
+                data: Theme.of(context).copyWith(
+                  inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _host,
+                      decoration: const InputDecoration(labelText: 'Host / IP'),
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _port,
+                      decoration: const InputDecoration(labelText: 'Port'),
+                      keyboardType: TextInputType.number,
+                      validator: (value) => _number(value, 1, 65535),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _user,
+                      decoration: const InputDecoration(labelText: 'Username'),
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _password,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        suffixIcon: IconButton(
+                          tooltip: _showPassword ? 'Hide password' : 'Show password',
+                          onPressed: () => setState(() => _showPassword = !_showPassword),
+                          icon: Icon(
+                            _showPassword ? Symbols.visibility_off_rounded : Symbols.visibility_rounded,
+                            color: const Color(0xFF00A6D6),
+                          ),
+                        ),
+                      ),
+                      obscureText: !_showPassword,
+                      autocorrect: false,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            shape: roundedShape(
+              kHeroRadius,
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.75),
+                width: 0.75,
+              ),
+            ),
+            elevation: 0,
+            color: scheme.surfaceContainer.withValues(alpha: 0.80),
+            clipBehavior: Clip.antiAlias,
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+              child: ExpansionTile(
+                initiallyExpanded: false,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                title: const Text('Advanced SSH settings'),
+                subtitle: const Text('Optional authentication and keep-alive options'),
                 children: [
-                  TextFormField(
-                    controller: _host,
-                    decoration: const InputDecoration(labelText: 'IP or hostname'),
-                    validator: _required,
-                  ),
-                  TextFormField(
-                    controller: _port,
-                    decoration: const InputDecoration(labelText: 'Port'),
-                    keyboardType: TextInputType.number,
-                    validator: (value) => _number(value, 1, 65535),
-                  ),
-                  TextFormField(
-                    controller: _user,
-                    decoration: const InputDecoration(labelText: 'Username'),
-                    validator: _required,
-                  ),
                   TextFormField(
                     controller: _hostKey,
                     decoration: const InputDecoration(
@@ -200,23 +256,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     autocorrect: false,
                     validator: _hostKeyValidator,
                   ),
-                  TextFormField(
-                    controller: _password,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      helperText: 'Use this for password login. Private key fields are optional.',
-                      suffixIcon: IconButton(
-                        tooltip: _showPassword ? 'Hide password' : 'Show password',
-                        onPressed: () => setState(() => _showPassword = !_showPassword),
-                        icon: Icon(
-                          _showPassword ? Symbols.visibility_off_rounded : Symbols.visibility_rounded,
-                          color: const Color(0xFF00A6D6),
-                        ),
-                      ),
-                    ),
-                    obscureText: !_showPassword,
-                    autocorrect: false,
-                  ),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: _key,
                     minLines: 1,
@@ -227,6 +267,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     ),
                     autocorrect: false,
                   ),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: _passphrase,
                     minLines: 1,
@@ -238,6 +279,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     obscureText: true,
                     autocorrect: false,
                   ),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: _keepAlive,
                     decoration: const InputDecoration(
@@ -247,6 +289,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     keyboardType: TextInputType.number,
                     validator: (value) => _number(value, 5, 600),
                   ),
+                  const SizedBox(height: 10),
                   TextFormField(
                     controller: _tcpKeepAlive,
                     decoration: const InputDecoration(
