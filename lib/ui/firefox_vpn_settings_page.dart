@@ -708,9 +708,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                 Expanded(
                   child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
                     valueListenable: _pingResults,
-                    builder: (context, pings, _) {
-                      final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
-                      final error = pings[code]?['ping_error'] ?? location?['ping_error'];
+                    builder: (context, _, _) {
                       final waiting = _pingLoading;
                       return waiting
                           ? const Align(
@@ -775,11 +773,8 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               Expanded(
                 child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
                   valueListenable: _pingResults,
-                  builder: (context, pings, _) {
-                    final measured = pings[code];
-                    final ping = measured?['ping_ms'] ?? location['ping_ms'];
-                    final error = measured?['ping_error'] ?? location['ping_error'];
-                    final waiting = _pingLoading && !(ping is num && ping > 0) && error == null;
+                  builder: (context, _, _) {
+                    final waiting = _pingLoading;
                     return waiting
                         ? const Align(
                             alignment: Alignment.centerLeft,
@@ -796,7 +791,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   final measured = pings[code];
                   final ping = measured?['ping_ms'] ?? location['ping_ms'];
                   final error = measured?['ping_error'] ?? location['ping_error'];
-                  if (_pingLoading && !(ping is num && ping > 0) && error == null) {
+                  if (_pingLoading) {
                     return const SizedBox(width: 15, height: 15);
                   }
                   final pingText = ping is num && ping > 0
