@@ -2075,6 +2075,7 @@ class _UserFontTile extends StatefulWidget {
 
 class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserver {
   String? _selectedFamily;
+  String? _hoveredBuiltInFont;
 
   static const _builtInFonts = {
     'Tahoma': 'Tahoma',
@@ -2145,16 +2146,24 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
             child: Row(
               children: [
                 for (final entry in _builtInFonts.entries) ...[
-                  ChoiceChip(
-                    label: Text(entry.value),
-                    selected: _selectedFamily == entry.key,
-                    showCheckmark: false,
-                    visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    hoverColor: const Color(0x3316A34A),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onSelected: (_) => setState(() => _selectedFamily = entry.key),
+                  MouseRegion(
+                    onEnter: (_) => setState(() => _hoveredBuiltInFont = entry.key),
+                    onExit: (_) => setState(() {
+                      if (_hoveredBuiltInFont == entry.key) _hoveredBuiltInFont = null;
+                    }),
+                    child: ChoiceChip(
+                      label: Text(entry.value),
+                      selected: _selectedFamily == entry.key,
+                      showCheckmark: false,
+                      visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      backgroundColor: _hoveredBuiltInFont == entry.key
+                          ? const Color(0x3316A34A)
+                          : null,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onSelected: (_) => setState(() => _selectedFamily = entry.key),
+                    ),
                   ),
                   const SizedBox(width: 12),
                 ],
