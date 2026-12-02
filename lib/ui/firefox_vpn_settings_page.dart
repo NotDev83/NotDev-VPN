@@ -40,40 +40,42 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
       children: [
         Card(
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              _FirefoxNavigationTile(
-                                              icon: Icons.tune_rounded,
-                color: const Color(0xFF8B5CF6),
-                title: 'Connection & DNS',
-                subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
-                onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
-              ),
-              const Divider(height: 1, indent: 62),
-              _FirefoxNavigationTile(
-                                              icon: Icons.person_outline_rounded,
-                color: const Color(0xFF4285D4),
-                title: 'Account',
-                subtitle: 'Mozilla accounts and account switching',
-                onTap: () => _open(_FirefoxAccountPage(), 'Account', Icons.person_outline_rounded),
-              ),
-              const Divider(height: 1, indent: 62),
-              _FirefoxNavigationTile(
-                                              icon: Symbols.location_on_rounded,
-                color: const Color(0xFF62B878),
-                title: 'Region',
-                subtitle: 'Fastest location and supported countries',
-                onTap: () => _open(_FirefoxLocationPage(), 'Region', Icons.location_on_rounded),
-              ),
-              const Divider(height: 1, indent: 62),
-              _FirefoxNavigationTile(
-                                              icon: Icons.cloud_outlined,
-                color: const Color(0xFFF28C28),
-                title: 'Cloudflare Relay',
-                subtitle: 'Create, deploy, and test your private Mozilla relay',
-                onTap: () => _open(_FirefoxRelayPage(), 'Cloudflare Relay', Icons.cloud_outlined),
-              ),
-            ],
+          child: _FirefoxNavigationTile(
+            icon: Icons.tune_rounded,
+            color: const Color(0xFF8B5CF6),
+            title: 'Connection & DNS',
+            subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
+            onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
+          ),
+        ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: _FirefoxNavigationTile(
+            icon: Icons.person_outline_rounded,
+            color: const Color(0xFF4285D4),
+            title: 'Account',
+            subtitle: 'Mozilla accounts and account switching',
+            onTap: () => _open(_FirefoxAccountPage(), 'Account', Icons.person_outline_rounded),
+          ),
+        ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: _FirefoxNavigationTile(
+            icon: Symbols.location_on_rounded,
+            color: const Color(0xFF62B878),
+            title: 'Region',
+            subtitle: 'Fastest location and supported countries',
+            onTap: () => _open(_FirefoxLocationPage(), 'Region', Icons.location_on_rounded),
+          ),
+        ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: _FirefoxNavigationTile(
+            icon: Icons.cloud_outlined,
+            color: const Color(0xFFF28C28),
+            title: 'Cloudflare Relay',
+            subtitle: 'Create, deploy, and test your private Mozilla relay',
+            onTap: () => _open(_FirefoxRelayPage(), 'Cloudflare Relay', Icons.cloud_outlined),
           ),
         ),
         const SizedBox(height: 12),
@@ -144,9 +146,24 @@ class _FirefoxSubPage extends StatelessWidget {
     final theme = Theme.of(context);
     final themedChild = Theme(
       data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          titleLarge: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
+          titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14),
+          titleSmall: theme.textTheme.titleSmall?.copyWith(fontSize: 13),
+          bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontSize: 13),
+          bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+          bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+          labelLarge: theme.textTheme.labelLarge?.copyWith(fontSize: 12.5),
+          labelMedium: theme.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+        ),
         listTileTheme: theme.listTileTheme.copyWith(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           visualDensity: VisualDensity.compact,
+        ),
+        visualDensity: VisualDensity.compact,
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
       ),
       child: child,
@@ -688,14 +705,29 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               children: [
                 CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 26, height: 18)),
                 const SizedBox(width: 10),
-                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
+                    valueListenable: _pingResults,
+                    builder: (context, pings, _) {
+                      final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
+                      final error = pings[code]?['ping_error'] ?? location?['ping_error'];
+                      final waiting = _pingLoading && !(ping is num && ping > 0) && error == null;
+                      return waiting
+                          ? const Align(
+                              alignment: Alignment.centerLeft,
+                              child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7)),
+                            )
+                          : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+                    },
+                  ),
+                ),
                 ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
                   valueListenable: _pingResults,
                   builder: (context, pings, _) {
                     final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
                     final error = pings[code]?['ping_error'] ?? location?['ping_error'];
                     if (_pingLoading && !(ping is num && ping > 0) && error == null) {
-                      return const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7));
+                      return const SizedBox(width: 14, height: 14);
                     }
                     return Text(
                       ping is num && ping > 0 ? '${ping.toInt()} ms' : error != null ? 'Timeout' : '—',
@@ -705,10 +737,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                     );
                   },
                 ),
-                if (selected) ...[
-                  const SizedBox(width: 8),
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 18),
-                ],
+
               ],
             ),
           ),
@@ -740,10 +769,26 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
             children: [
               CountryFlag.fromCountryCode(
                 code,
-                theme: const ImageTheme(width: 28, height: 19),
+                theme: const ImageTheme(width: 26, height: 18),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
+              Expanded(
+                child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
+                  valueListenable: _pingResults,
+                  builder: (context, pings, _) {
+                    final measured = pings[code];
+                    final ping = measured?['ping_ms'] ?? location['ping_ms'];
+                    final error = measured?['ping_error'] ?? location['ping_error'];
+                    final waiting = _pingLoading && !(ping is num && ping > 0) && error == null;
+                    return waiting
+                        ? const Align(
+                            alignment: Alignment.centerLeft,
+                            child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7)),
+                          )
+                        : Text(name, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis);
+                  },
+                ),
+              ),
               const SizedBox(width: 8),
               ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
                 valueListenable: _pingResults,
@@ -752,7 +797,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   final ping = measured?['ping_ms'] ?? location['ping_ms'];
                   final error = measured?['ping_error'] ?? location['ping_error'];
                   if (_pingLoading && !(ping is num && ping > 0) && error == null) {
-                    return const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 1.8));
+                    return const SizedBox(width: 15, height: 15);
                   }
                   final pingText = ping is num && ping > 0
                       ? '${ping.toInt()} ms'
@@ -808,7 +853,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                         child: DropdownButton<String>(
                           value: _selected,
                           isExpanded: true,
-                          menuMaxHeight: 420,
+                          menuMaxHeight: 300,
                           items: items,
                           onChanged: _saving
                               ? null
@@ -1326,139 +1371,166 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   @override
   Widget build(BuildContext context) {
+    Widget relayCard(Widget child) => Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: child,
+      ),
+    );
+
     return _FirefoxSubPage(
+      wrapChildInCard: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.normal))),
-              Transform.scale(
-                scale: 0.5,
-                alignment: Alignment.centerRight,
-                child: Switch(
-                  value: _relayEnabled,
-                  activeTrackColor: const Color(0xFF16A34A),
-                  activeThumbColor: Colors.white,
-                  onChanged: !_deployed || _loading ? null : _saveRelayEnabled,
+          relayCard(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.normal))),
+                    Transform.scale(
+                      scale: 0.5,
+                      alignment: Alignment.centerRight,
+                      child: Switch(
+                        value: _relayEnabled,
+                        activeTrackColor: const Color(0xFF16A34A),
+                        activeThumbColor: Colors.white,
+                        onChanged: !_deployed || _loading ? null : _saveRelayEnabled,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
-          if (_loading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else ...[
-            TextField(
-              controller: _token,
-              obscureText: !_showToken,
-              autocorrect: false,
-              enableSuggestions: false,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Cloudflare API Token',
-                hintText: 'Paste the token generated by Cloudflare',
-                prefixIcon: const Icon(Icons.key_rounded),
-                suffixIcon: IconButton(
-                  tooltip: _showToken ? 'Hide token' : 'Show token',
-                  onPressed: () => setState(() => _showToken = !_showToken),
-                  icon: Icon(_showToken ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                ),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 10,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _deploying ? null : _createToken,
-                    icon: const Icon(Icons.open_in_new_rounded),
-                    label: const Text('Create Token'),
+                if (_message != null) _FirefoxMessage(text: _message!, error: _messageError),
+                if (_loading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else ...[
+                  TextField(
+                    controller: _token,
+                    obscureText: !_showToken,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: 'Cloudflare API Token',
+                      hintText: 'Paste the token generated by Cloudflare',
+                      prefixIcon: const Icon(Icons.key_rounded),
+                      suffixIcon: IconButton(
+                        tooltip: _showToken ? 'Hide token' : 'Show token',
+                        onPressed: () => setState(() => _showToken = !_showToken),
+                        icon: Icon(_showToken ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
-                  FilledButton.icon(
-                    onPressed: _deploying || _token.text.trim().isEmpty ? null : _deployWorker,
-                    icon: _deploying
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.rocket_launch_rounded),
-                    label: Text(_deploying ? 'Deploying…' : 'Deploy Worker'),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _deploying ? null : _createToken,
+                          icon: const Icon(Icons.open_in_new_rounded),
+                          label: const Text('Create Token'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _deploying || _token.text.trim().isEmpty ? null : _deployWorker,
+                          icon: _deploying
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.rocket_launch_rounded),
+                          label: Text(_deploying ? 'Deploying…' : 'Deploy Worker'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!_loading)
+            relayCard(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _relay,
+                    readOnly: true,
+                    enableInteractiveSelection: true,
+                    decoration: InputDecoration(
+                      labelText: 'Your private Worker URL',
+                      hintText: 'After deployment, the link will appear here. Please wait…',
+                      helperText: 'Generated automatically. This address cannot be edited.',
+                      prefixIcon: const Icon(Icons.link_rounded),
+                      suffixIcon: IconButton(
+                        tooltip: 'Copy Worker URL',
+                        onPressed: _relay.text.isEmpty
+                            ? null
+                            : () => Clipboard.setData(ClipboardData(text: _relay.text)),
+                        icon: const Icon(Icons.copy_rounded),
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: _testing || !_deployed ? null : _test,
+                      icon: _testing
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.health_and_safety_rounded),
+                      label: Text(_testing ? 'Testing…' : 'Test Connection'),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _relay,
-              readOnly: true,
-              enableInteractiveSelection: true,
-              decoration: InputDecoration(
-                labelText: 'Your private Worker URL',
-                hintText: 'After deployment, the link will appear here. Please wait…',
-                helperText: 'Generated automatically. This address cannot be edited.',
-                prefixIcon: const Icon(Icons.link_rounded),
-                suffixIcon: IconButton(
-                  tooltip: 'Copy Worker URL',
-                  onPressed: _relay.text.isEmpty
-                      ? null
-                      : () => Clipboard.setData(ClipboardData(text: _relay.text)),
-                  icon: const Icon(Icons.copy_rounded),
+          relayCard(
+            Column(
+              children: [
+                const ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text('How the private Relay works'),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                      child: Text('A separate Cloudflare Worker is deployed in your account. The API Token is used only for deployment and is not saved. The Worker relays Mozilla control-plane requests only; it never carries normal VPN browsing traffic.'),
+                    ),
+                  ],
                 ),
-                border: const OutlineInputBorder(),
-              ),
+                const Divider(height: 1),
+                const ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text('Required Cloudflare permissions'),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                      child: Text('Workers Scripts Write and Account Settings Read. Restrict the token to the single Cloudflare account where you want to deploy.'),
+                    ),
+                  ],
+                ),
+                const Divider(height: 1),
+                const ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text('Security and stored credentials'),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
+                      child: Text('The random path and relay password are stored as Cloudflare Secret bindings. The app protects the relay password with Windows DPAPI. The Cloudflare API Token is never stored.'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            Center(
-              child: OutlinedButton.icon(
-                onPressed: _testing || !_deployed ? null : _test,
-                icon: _testing
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.health_and_safety_rounded),
-                label: Text(_testing ? 'Testing…' : 'Test Connection'),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 14),
-          const ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text('How the private Relay works'),
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
-                child: Text('A separate Cloudflare Worker is deployed in your account. The API Token is used only for deployment and is not saved. The Worker relays Mozilla control-plane requests only; it never carries normal VPN browsing traffic.'),
-              ),
-            ],
-          ),
-          const Divider(height: 1),
-          const ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text('Required Cloudflare permissions'),
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
-                child: Text('Workers Scripts Write and Account Settings Read. Restrict the token to the single Cloudflare account where you want to deploy.'),
-              ),
-            ],
-          ),
-          const Divider(height: 1),
-          const ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text('Security and stored credentials'),
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
-                child: Text('The random path and relay password are stored as Cloudflare Secret bindings. The app protects the relay password with Windows DPAPI. The Cloudflare API Token is never stored.'),
-              ),
-            ],
           ),
         ],
       ),
@@ -1547,62 +1619,83 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
 
   @override
   Widget build(BuildContext context) {
+    Widget settingCard(Widget child) => Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: child,
+      ),
+    );
+
     return _FirefoxSubPage(
+      wrapChildInCard: false,
       child: _loading
-          ? const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            ))
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(),
+              ),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
-                  controller: _remoteDns,
-                  autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Remote DNS',
-                    hintText: '1.1.1.1',
-                    prefixIcon: Icon(Icons.dns_rounded),
-                    border: OutlineInputBorder(),
+                settingCard(
+                  TextField(
+                    controller: _remoteDns,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Remote DNS',
+                      hintText: '1.1.1.1',
+                      prefixIcon: Icon(Icons.dns_rounded),
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _port,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'Local dashboard port',
-                    hintText: '11820',
-                    prefixIcon: Icon(Icons.settings_ethernet_rounded),
-                    border: OutlineInputBorder(),
+                settingCard(
+                  TextField(
+                    controller: _port,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'Local dashboard port',
+                      hintText: '11820',
+                      prefixIcon: Icon(Icons.settings_ethernet_rounded),
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _helloSplit,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'TLS ClientHello fragmentation',
-                    border: OutlineInputBorder(),
+                settingCard(
+                  DropdownButtonFormField<String>(
+                    initialValue: _helloSplit,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'TLS ClientHello fragmentation',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'off', child: Text('Off')),
+                      DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                      DropdownMenuItem(value: 'sni', child: Text('SNI')),
+                      DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
+                      DropdownMenuItem(value: 'record', child: Text('TLS record')),
+                    ],
+                    onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'off', child: Text('Off')),
-                    DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                    DropdownMenuItem(value: 'sni', child: Text('SNI')),
-                    DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
-                    DropdownMenuItem(value: 'record', child: Text('TLS record')),
-                  ],
-                  onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
                 ),
-                const SizedBox(height: 16),
-                Center(
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: _saving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.save_rounded),
-                    label: Text(_saving ? 'Saving…' : 'Save'),
+                Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Center(
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: _saving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.save_rounded),
+                        label: Text(_saving ? 'Saving…' : 'Save'),
+                      ),
+                    ),
                   ),
                 ),
               ],
