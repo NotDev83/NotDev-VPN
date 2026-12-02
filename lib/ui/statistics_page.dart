@@ -181,7 +181,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                 values: [for (final item in accounts) item.id],
                 selected: account.id,
                 label: (id) => accounts.firstWhere((item) => item.id == id).label,
-                width: 130,
+                width: 180,
                 onSelected: (id) {
                   final next = accounts.firstWhere((a) => a.id == id);
                   setState(() => _selectedAccountId = id);
@@ -243,61 +243,52 @@ class _AccountUsage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ratio = (total / limit).clamp(0.0, 1.0).toDouble();
-    final percent = total / limit * 100;
-    final progressColor = percent >= 90 ? theme.colorScheme.error : _worker;
-    return Row(
+    final percent = limit <= 0 ? 0.0 : total / limit * 100;
+    final ratio = (percent / 100).clamp(0.0, 1.0).toDouble();
+    final progressColor = percent > 90
+        ? const Color(0xFFDC3545)
+        : percent > 75
+            ? const Color(0xFFF0B429)
+            : const Color(0xFF16A34A);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: 66,
-          height: 66,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: ratio,
-                  strokeWidth: 6,
-                  strokeCap: StrokeCap.round,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  color: progressColor,
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('${percent.toStringAsFixed(0)}%',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    )),
-                  Text('used', style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant, fontSize: 9)),
-                ],
-              ),
-            ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text('${percent.toStringAsFixed(1)}%',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: progressColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            )),
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 11,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation<Color>(progressColor),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Account total', style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 4),
-              Text(formatCount(total), style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-                fontFeatures: const [FontFeature.tabularFigures()])),
-              const SizedBox(height: 3),
-              Text('of ${formatCount(limit)} requests',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant)),
-            ],
-          ),
+        const SizedBox(height: 7),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(formatCount(total),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              )),
+            Text(formatCount(limit),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              )),
+          ],
         ),
       ],
     );
   }
 }
-

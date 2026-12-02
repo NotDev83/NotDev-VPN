@@ -1010,11 +1010,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const SectionHeader('Import / Export'),
           const SettingsCard(
-            children: [
-              _ExportSettingsTile(download: false),
-              _ImportSettingsTile(),
-              _ExportSettingsTile(download: true),
-            ],
+            children: [_ExportSettingsTile(download: false)],
+          ),
+          const SizedBox(height: 8),
+          const SettingsCard(
+            children: [_ImportSettingsTile()],
+          ),
+          const SizedBox(height: 8),
+          const SettingsCard(
+            children: [_ExportSettingsTile(download: true)],
           ),
 
           const SectionHeader('Appearance'),
@@ -1031,7 +1035,7 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.desktop_windows_rounded, color: Color(0xFF1685D8)),
-                title: const Text('Releases Repo'),
+                title: const Text('NotDev VPN Release Repo'),
                 subtitle: const Text('github.com/NottDevv/NotDev-VPN'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF1685D8)),
                 onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/NotDev-VPN'),
@@ -2092,7 +2096,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
             const SizedBox(width: 9),
             Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -2102,13 +2106,14 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                     label: Text(entry.value),
                     selected: _selectedFamily == entry.key,
                     showCheckmark: false,
-                    visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    hoverColor: const Color(0x3316A34A),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onSelected: (_) => setState(() => _selectedFamily = entry.key),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                 ],
               ],
             ),
@@ -2148,18 +2153,16 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           ),
           const SizedBox(height: 9),
           Text(
-            'Place .ttf or .otf files in the Fonts folder inside the app directory, then select one here.',
+            'Place .ttf or .otf files in the Fonts folder inside the app directory.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          if (fonts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text('No custom fonts found yet.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            ),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
+          Center(
             child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF173B70),
+                foregroundColor: Colors.white,
+              ),
               onPressed: _selectedFamily == null ? null : _apply,
               icon: const Icon(Symbols.check_rounded, size: 18),
               label: const Text('Apply'),

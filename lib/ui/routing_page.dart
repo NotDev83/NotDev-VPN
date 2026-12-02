@@ -128,7 +128,7 @@ class RoutingPage extends StatelessWidget {
     return ListView(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(top: 4, bottom: 24),
+        padding: const EdgeInsets.only(top: 1, bottom: 24),
         children: [
           if (help != null)
             Padding(

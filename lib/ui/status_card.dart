@@ -433,7 +433,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ),
       child: Text(label, maxLines: 1,
         style: const TextStyle(color: Colors.white,
-          fontSize: 9.5, height: 1.05, fontWeight: FontWeight.w700)),
+          fontSize: 10.5, height: 1.05, fontWeight: FontWeight.w700)),
     );
 
     return Container(
@@ -457,7 +457,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
             Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: connected ? theme.colorScheme.onSurface : muted,
-                fontWeight: FontWeight.w700, fontSize: 14)),
+                fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(width: 6),
             badgeChip(badge, const Color(0xFF2563EB)),
             for (final route in routeBadges) ...[
@@ -512,7 +512,7 @@ class _Metric extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 14,
+                size: 16,
                 color: iconColor ?? theme.colorScheme.onSurfaceVariant,
                 weight: 500,
               ),
@@ -526,6 +526,7 @@ class _Metric extends StatelessWidget {
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
                 ),
               ),
@@ -534,7 +535,7 @@ class _Metric extends StatelessWidget {
           const SizedBox(height: 3),
           DefaultTextStyle.merge(
             style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: valueWeight)
+                ?.copyWith(fontWeight: valueWeight, fontSize: 16.5)
                 .merge(_tabular),
             child: SizedBox(
               height: 38,
