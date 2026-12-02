@@ -283,7 +283,7 @@ class _Metrics extends StatelessWidget {
                       maxLines: 1,
                     )..layout(maxWidth: constraints.maxWidth);
                     final flagLeft = ((constraints.maxWidth + painter.width) / 2 + 4)
-                        .clamp(0.0, math.max(0.0, constraints.maxWidth - 20.0));
+                        .clamp(0.0, math.max(0.0, constraints.maxWidth - 20.0)).toDouble();
                     return Stack(
                       clipBehavior: Clip.hardEdge,
                       children: [
