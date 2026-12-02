@@ -1381,6 +1381,31 @@ class _CompactSettingsTheme extends StatelessWidget {
           iconColor: base.colorScheme.primary,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF173B70),
+            foregroundColor: Colors.white,
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF173B70),
+            foregroundColor: Colors.white,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xFF173B70),
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF173B70)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            backgroundColor: const Color(0xFF173B70),
+            foregroundColor: Colors.white,
+          ),
+        ),
       ),
       child: child,
     );
