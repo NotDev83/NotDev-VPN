@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-
 import '../services/vpn_channel.dart';
 
 Future<bool?> showFirefoxDirectSignInDialog(
@@ -249,6 +247,7 @@ class _FirefoxDirectSignInDialogState extends State<_FirefoxDirectSignInDialog> 
               labelText: _step == 'need_captcha' ? 'Security code' : 'Verification code',
               border: const OutlineInputBorder(),
             ),
+            onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _submitAnswer(),
           ),
         ],

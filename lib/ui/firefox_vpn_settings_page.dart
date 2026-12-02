@@ -1217,7 +1217,16 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
           Row(
             children: [
               const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.normal))),
-              Switch(value: _relayEnabled, onChanged: !_deployed || _loading ? null : _saveRelayEnabled),
+              Transform.scale(
+                scale: 0.5,
+                alignment: Alignment.centerRight,
+                child: Switch(
+                  value: _relayEnabled,
+                  activeTrackColor: const Color(0xFF16A34A),
+                  activeThumbColor: Colors.white,
+                  onChanged: !_deployed || _loading ? null : _saveRelayEnabled,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
