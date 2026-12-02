@@ -11,6 +11,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 
 import '../services/vpn_channel.dart';
+import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'firefox_signin_dialog.dart';
 
@@ -676,7 +677,9 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       _error = null;
     });
     try {
+      final changed = _selected != selection.toLowerCase();
       await VpnChannel.firefoxCommand('setLocation', data: {'country': country});
+      if (changed) AppScope.read(context).markFirefoxRegionChanged();
       if (!mounted) return;
       setState(() {
         _selected = selection.toLowerCase();
@@ -1628,7 +1631,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                       labelText: 'Remote DNS',
                       hintText: '1.1.1.1',
                       prefixIcon: Icon(Icons.dns_rounded),
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
@@ -1641,7 +1644,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                       labelText: 'Local dashboard port',
                       hintText: '11820',
                       prefixIcon: Icon(Icons.settings_ethernet_rounded),
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
@@ -1651,7 +1654,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'TLS ClientHello fragmentation',
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     items: const [
                       DropdownMenuItem(value: 'off', child: Text('Off')),

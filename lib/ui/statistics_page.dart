@@ -191,7 +191,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             ),
           ]),
           const SizedBox(height: 8),
-          if (accounts.isNotEmpty && account != null)
+          if (accounts.length > 1 && account != null)
             Row(children: [
               Text('Account Name:', style: theme.textTheme.bodyMedium),
               const Spacer(),
@@ -336,23 +336,20 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                 child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Symbols.refresh_rounded, size: 20)),
           ]),
-          if (account != null) ...[
+          if (_accounts.length > 1 && account != null) ...[
             const SizedBox(height: 8),
             Row(children: [
               Text('Account Name:', style: theme.textTheme.bodyMedium),
               const Spacer(),
-              SizedBox(width: 260, child: DropdownButtonFormField<String>(
-                initialValue: _selectedId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                items: [for (final item in _accounts) DropdownMenuItem<String>(
-                  value: item['id']?.toString(),
-                  child: Text(item['email']?.toString() ?? 'Mozilla account',
-                    maxLines: 1, overflow: TextOverflow.ellipsis))],
-                onChanged: _loading ? null : (value) => setState(() => _selectedId = value),
+              SizedBox(width: 260, child: ChipMenu<String>(
+                values: [for (final item in _accounts) item['id']?.toString() ?? ''],
+                selected: _selectedId,
+                label: (id) => _accounts.firstWhere(
+                  (item) => item['id']?.toString() == id,
+                )['email']?.toString() ?? 'Mozilla account',
+                width: 260,
+                onSelected: (id) => setState(() => _selectedId = id),
+                enabled: !_loading,
               )),
             ]),
           ],
@@ -368,19 +365,21 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             Text('Usage data is not available for this account.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
           else if (unlimited) ...[
-            Row(children: [
-              Expanded(child: Text(
-                account['email']?.toString() ?? 'Mozilla account',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              )),
-              const Text('∞', style: TextStyle(fontSize: 22, height: 1, fontWeight: FontWeight.w600)),
-            ]),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                const Text('∞', style: TextStyle(fontSize: 22, height: 1, fontWeight: FontWeight.w600)),
+              ],
+            ),
             const SizedBox(height: 7),
-            const ClipRRect(
-              borderRadius: BorderRadius.all(Radius.circular(20)),
-              child: LinearProgressIndicator(minHeight: 11),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(
+                value: 0,
+                minHeight: 11,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
             ),
             const SizedBox(height: 7),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -394,14 +393,14 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             Text('Usage data is not available for this account.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
           else ...[
-            Row(children: [
-              Expanded(child: Text(account['email']?.toString() ?? 'Mozilla account',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
-              Text('${percent.toStringAsFixed(1)}%', style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800, color: color,
-                fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text('${percent.toStringAsFixed(1)}%', style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800, color: color,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+              ],
+            ),
             const SizedBox(height: 7),
             ClipRRect(borderRadius: BorderRadius.circular(20),
               child: LinearProgressIndicator(value: ratio, minHeight: 11,

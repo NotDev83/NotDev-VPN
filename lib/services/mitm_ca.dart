@@ -6,12 +6,12 @@ import 'der.dart';
 
 /// The certificate authority Domain Fronting's TLS decryption issues site certificates from
 /// (Xray's `"usage": "issue"`), like `xray tls cert -ca`: an ECDSA P-256 CA, self-signed.
-/// Saved as bpb-cert.crt / bpb-cert.key in the app's private storage; only the crt leaves
+/// Saved as NotDev-Cert.crt / NotDev-Cert.key in the app's private storage; only the crt leaves
 /// it, to be installed as a trusted CA.
 class MitmCa {
-  static const certFile = 'bpb-cert.crt';
-  static const keyFile = 'bpb-cert.key';
-  static const _name = 'BPB MITM CA';
+  static const certFile = 'NotDev-Cert.crt';
+  static const keyFile = 'NotDev-Cert.key';
+  static const _name = 'NotDev MITM CA';
 
   /// PEM, "CERTIFICATE".
   final String cert;

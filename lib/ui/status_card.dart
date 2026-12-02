@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -273,13 +274,24 @@ class _Metrics extends StatelessWidget {
             // Keep the IP itself on the exact horizontal center of the metric.
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 30),
+                padding: EdgeInsets.fromLTRB(cloudflare ? 30 : 8, 0, 8, 0),
                 child: Center(
-                  child: Text(
-                    ipText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          ipText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      if (flag != null) ...[
+                        const SizedBox(width: 4),
+                        _WavingCountryFlag(countryCode: flag, height: 13, width: 20),
+                      ],
+                    ],
                   ),
                 ),
               ),
@@ -295,16 +307,7 @@ class _Metrics extends StatelessWidget {
                   ),
                 ),
               ),
-            if (flag != null)
-              Positioned(
-                right: 0,
-                bottom: 6,
-                child: CountryFlagImage(
-                  countryCode: flag,
-                  height: 13,
-                  width: 20,
-                ),
-              ),
+            
           ],
         ),
       );
@@ -344,6 +347,61 @@ class _Metrics extends StatelessWidget {
   }
 }
 
+
+/// Subtle waving effect used only for the country flag in the home Public IP metric.
+class _WavingCountryFlag extends StatefulWidget {
+  final String countryCode;
+  final double height;
+  final double width;
+
+  const _WavingCountryFlag({
+    required this.countryCode,
+    required this.height,
+    required this.width,
+  });
+
+  @override
+  State<_WavingCountryFlag> createState() => _WavingCountryFlagState();
+}
+
+class _WavingCountryFlagState extends State<_WavingCountryFlag>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _wave,
+    builder: (context, child) {
+      final phase = _wave.value * 2 * math.pi;
+      final transform = Matrix4.identity()
+        ..setEntry(3, 2, 0.001)
+        ..rotateY(math.sin(phase) * 0.13)
+        ..rotateZ(math.sin(phase + 0.7) * 0.025);
+      return Transform(
+        alignment: Alignment.centerLeft,
+        transform: transform,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(1.5),
+          child: CountryFlagImage(
+            countryCode: widget.countryCode,
+            height: widget.height,
+            width: widget.width,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _SpeedMetric extends StatelessWidget {
   final IconData icon;
   final int value;
@@ -366,19 +424,18 @@ class _SpeedMetric extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${formatBytes(value)}/s',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w400,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          Expanded(child: Center(child: Icon(icon, size: 16, color: color))),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${formatBytes(value)}/s',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w400,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
@@ -519,7 +576,7 @@ class _Metric extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: 17,
                 color: iconColor ?? theme.colorScheme.onSurfaceVariant,
                 weight: 500,
               ),
@@ -532,8 +589,8 @@ class _Metric extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
+                    fontWeight: FontWeight.normal,
+                    fontSize: 14.5,
                   ),
                 ),
               ),
@@ -583,6 +640,13 @@ class _PingButton extends StatelessWidget {
     if (!state.isConnected) return const Text('—');
     final noPing = ping == null || ping < 0;
     const color = _green;
+    final pingColor = noPing
+        ? theme.colorScheme.error
+        : ping! < 500
+            ? _green
+            : ping <= 1500
+                ? const Color(0xFFFFA726)
+                : _red;
 
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -619,7 +683,8 @@ class _PingButton extends StatelessWidget {
               noPing ? 'Timeout' : '$ping ms',
               textDirection: TextDirection.ltr,
               style: TextStyle(
-                color: noPing ? theme.colorScheme.error : color,
+                color: pingColor,
+                fontSize: 14,
               ),
             ),
           ],

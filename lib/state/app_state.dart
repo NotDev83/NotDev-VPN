@@ -383,6 +383,13 @@ class AppState extends ChangeNotifier {
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
 
+  /// A Firefox VPN location change must offer Apply while a Firefox session is active.
+  void markFirefoxRegionChanged() {
+    if (mode != ConnectionMode.firefox) return;
+    _markChangedWhileConnected();
+    notifyListeners();
+  }
+
   /// Tor type: a torBridges name.
   void setTorBridge(String bridge) =>
       write('device.connection.torBridge', bridge);
