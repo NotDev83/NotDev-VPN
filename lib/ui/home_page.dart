@@ -128,9 +128,7 @@ class _HomePageState extends State<HomePage> {
           ),
           SafeArea(
             bottom: false,
-            child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (state.needsReconnect)
@@ -154,8 +152,6 @@ class _HomePageState extends State<HomePage> {
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
                   const StatusCard(),
                 ],
-                ),
-              ),
           ),
         ],
       ),
