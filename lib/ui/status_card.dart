@@ -632,9 +632,9 @@ class _PingButton extends StatelessWidget {
     const color = _green;
     final pingColor = noPing
         ? theme.colorScheme.error
-        : ping! < 500
+        : ping < 500
             ? _green
-            : ping! <= 1500
+            : ping <= 1500
                 ? const Color(0xFFFFA726)
                 : _red;
 
