@@ -871,7 +871,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         final pem = await candidateCert.readAsString();
         final encoded = pem
             .replaceAll(RegExp(r'-----[^-]+-----'), '')
-            .replaceAll(RegExp(r'\\s+'), '');
+            .replaceAll(RegExp(r'\s+'), '');
         final derText = utf8.decode(base64.decode(encoded), allowMalformed: true);
         if (derText.contains('BPB MITM CA')) {
           await candidateCert.delete();
