@@ -194,7 +194,7 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           if (_sshSelected)
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF238636), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
               onPressed: _sshDirty ? _saveSsh : null,
               icon: const Icon(Symbols.save_rounded, size: 17),
               label: const Text('Save'),
@@ -1443,6 +1443,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String? _connectionSection;
   String? _appearanceSubsection;
   RoutingPageConfig? _routingPage;
+  String? _firefoxSubpageTitle;
+  IconData? _firefoxSubpageIcon;
+  VoidCallback? _firefoxSubpageBack;
 
   _SettingsNavigation _navigation() {
     final rootSections = <_SettingsSectionEntry>[];
@@ -1512,6 +1515,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnection() {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = 'connection::home';
       _connectionGroup = null;
@@ -1522,6 +1528,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openGroup(String title) {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = 'connection::group::$title';
       _connectionGroup = title;
@@ -1532,11 +1541,22 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
       _routingPage = null;
       _selectedId = section.id;
       _connectionGroup = group;
       _connectionSection = section.title;
       widget.onSectionChanged?.call(section.title == 'SSH');
+    });
+  }
+
+  void _setFirefoxSubpage(String? title, IconData? icon, VoidCallback? back) {
+    setState(() {
+      _firefoxSubpageTitle = title;
+      _firefoxSubpageIcon = icon;
+      _firefoxSubpageBack = back;
     });
   }
 
@@ -1552,6 +1572,11 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   }
 
   void _back() {
+    final nestedFirefoxBack = _firefoxSubpageBack;
+    if (nestedFirefoxBack != null) {
+      nestedFirefoxBack();
+      return;
+    }
     setState(() {
       if (_routingPage != null) {
         _routingPage = null;
@@ -1739,16 +1764,20 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      final headerTitle = selectedConnectionSection.title == 'Firefox VPN'
-          ? 'Connection'
-          : (_connectionGroup ?? selectedConnectionSection.title);
-      children.add(_pageHeader(headerTitle, _back, theme));
-      children.addAll(selectedConnectionSection.children);
+      final headerTitle = _firefoxSubpageTitle ?? selectedConnectionSection.title;
+      children.add(_pageHeader(headerTitle, _back, theme, icon: _firefoxSubpageIcon));
+      for (final child in selectedConnectionSection.children) {
+        if (child is FirefoxVpnSettingsPage) {
+          children.add(FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage));
+        } else {
+          children.add(child);
+        }
+      }
     }
 
     final showConnection = connectionSelected;
     final contentSectionTitle =
-        rootSelected?.title ?? selectedConnectionSection?.title;
+        rootSelected?.title ?? _firefoxSubpageTitle ?? selectedConnectionSection?.title;
     final contentIconColor = contentSectionTitle == null
         ? theme.colorScheme.primary
         : _sectionColor(contentSectionTitle);
@@ -1820,6 +1849,31 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   minVerticalPadding: 4,
                   iconColor: contentIconColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                filledButtonTheme: FilledButtonThemeData(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                elevatedButtonTheme: ElevatedButtonThemeData(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                outlinedButtonTheme: OutlinedButtonThemeData(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF173B70)),
+                  ),
+                ),
+                textButtonTheme: TextButtonThemeData(
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ),
               child: RoutingNavigationScope(

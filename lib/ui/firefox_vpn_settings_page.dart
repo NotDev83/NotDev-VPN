@@ -9,21 +9,28 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
-import 'package:webview_windows/webview_windows.dart' as ww;
 
 import '../services/vpn_channel.dart';
 import 'app_toast.dart';
+import 'firefox_signin_dialog.dart';
 
 class FirefoxVpnSettingsPage extends StatefulWidget {
-  const FirefoxVpnSettingsPage({super.key});
+  final void Function(String? title, IconData? icon, VoidCallback? back)? onSubpageChanged;
+  const FirefoxVpnSettingsPage({super.key, this.onSubpageChanged});
   @override
   State<FirefoxVpnSettingsPage> createState() => _FirefoxVpnSettingsPageState();
 }
 
 class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
   Widget? _activePage;
-  void _back() => setState(() => _activePage = null);
-  void _open(Widget page) => setState(() => _activePage = page);
+  void _back() {
+    setState(() => _activePage = null);
+    widget.onSubpageChanged?.call(null, null, null);
+  }
+  void _open(Widget page, String title, IconData icon) {
+    setState(() => _activePage = page);
+    widget.onSubpageChanged?.call(title, icon, _back);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +47,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
                 color: const Color(0xFF8B5CF6),
                 title: 'Connection & DNS',
                 subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
-                onTap: () => _open(_FirefoxDnsPage(onBack: _back)),
+                onTap: () => _open(_FirefoxDnsPage(onBack: _back), 'Connection & DNS', Icons.tune_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
@@ -48,7 +55,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
                 color: const Color(0xFF4285D4),
                 title: 'Account',
                 subtitle: 'Mozilla accounts and account switching',
-                onTap: () => _open(_FirefoxAccountPage(onBack: _back)),
+                onTap: () => _open(_FirefoxAccountPage(onBack: _back), 'Account', Icons.person_outline_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
@@ -56,7 +63,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
                 color: const Color(0xFF62B878),
                 title: 'Region',
                 subtitle: 'Fastest location and supported countries',
-                onTap: () => _open(_FirefoxLocationPage(onBack: _back)),
+                onTap: () => _open(_FirefoxLocationPage(onBack: _back), 'Region', Icons.location_on_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
@@ -64,7 +71,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
                 color: const Color(0xFFF28C28),
                 title: 'Cloudflare Relay',
                 subtitle: 'Create, deploy, and test your private Mozilla relay',
-                onTap: () => _open(_FirefoxRelayPage(onBack: _back)),
+                onTap: () => _open(_FirefoxRelayPage(onBack: _back), 'Cloudflare Relay', Icons.cloud_outlined),
               ),
             ],
           ),
@@ -155,15 +162,6 @@ class _FirefoxSubPage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 8, 12),
-          child: Row(children: [
-            IconButton(tooltip: 'Back to Firefox VPN', onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
-            Icon(icon, color: color, size: 21),
-            const SizedBox(width: 9),
-            Expanded(child: Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
-          ]),
-        ),
         Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -188,248 +186,6 @@ class _FirefoxSubPage extends StatelessWidget {
   }
 }
 
-class _FxaWebChannel {
-  _FxaWebChannel({required this.reply, required this.onSession});
-  final void Function(String js) reply;
-  final void Function(String email, String token) onSession;
-  String _token = '';
-  static final _tokenPattern = RegExp(r'^[0-9a-f]{64}$');
-
-  static String hookJs(String post) => '''
-(function () {
-  if (window.__notdevFxaHooked) return;
-  window.__notdevFxaHooked = true;
-  var send = function (o) { try { $post } catch (e) {} };
-  var onChannel = function (e) {
-    var d = e.detail;
-    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
-    if (d && d.message) send({ kind: 'webchannel', detail: d });
-  };
-  window.addEventListener('WebChannelMessageToChrome', onChannel);
-  document.addEventListener('WebChannelMessageToChrome', onChannel);
-  window.__notdevFxaReply = function (id, messageId, command, data) {
-    var detail = { id: id, message: { messageId: messageId, command: command, data: data } };
-    window.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: detail }));
-    document.dispatchEvent(new CustomEvent('WebChannelMessageToContent', { detail: detail }));
-  };
-})();
-''';
-
-  void handle(Object? raw) {
-    Object? value = raw;
-    if (value is String) {
-      try { value = jsonDecode(value); } on FormatException { return; }
-    }
-    if (value is! Map || value['kind'] != 'webchannel') return;
-    final detail = value['detail'];
-    if (detail is! Map) return;
-    final id = detail['id'];
-    final message = detail['message'];
-    if (id is! String || message is! Map) return;
-    final command = message['command'];
-    final messageId = message['messageId'];
-    if (command == 'fxaccounts:fxa_status') {
-      _reply(id, messageId, command.toString(), {
-        'capabilities': <String, Object?>{},
-        'signedInUser': null,
-      });
-    } else if (command == 'fxaccounts:can_link_account') {
-      _reply(id, messageId, command.toString(), {'ok': true});
-    } else if (command == 'fxaccounts:login' || command == 'fxaccounts:oauth_login') {
-      final data = message['data'];
-      if (data is! Map) return;
-      final token = data['sessionToken'] ?? data['token'];
-      if (token is! String || !_tokenPattern.hasMatch(token) || token == _token) return;
-      _token = token;
-      final email = data['email'];
-      onSession(email is String ? email : '', token);
-    }
-  }
-
-  void _reply(String id, Object? messageId, String command, Object data) {
-    reply('window.__notdevFxaReply(${jsonEncode(id)}, ${jsonEncode(messageId)}, '
-        '${jsonEncode(command)}, ${jsonEncode(data)})');
-  }
-}
-
-class _FirefoxBrowserSignInPage extends StatefulWidget {
-  const _FirefoxBrowserSignInPage({required this.email});
-  final String email;
-  @override
-  State<_FirefoxBrowserSignInPage> createState() => _FirefoxBrowserSignInPageState();
-}
-
-class _FirefoxBrowserSignInPageState extends State<_FirefoxBrowserSignInPage> {
-  static bool _environmentReady = false;
-  static int _proxyPort = 0;
-  ww.WebviewController? _controller;
-  StreamSubscription<Object?>? _messages;
-  StreamSubscription<ww.LoadingState>? _loadingEvents;
-  Timer? _pollTimer;
-  String? _sessionId;
-  String? _error;
-  bool _loading = true;
-  bool _proxyOpen = false;
-  bool _processingSession = false;
-  bool _polling = false;
-  late final _channel = _FxaWebChannel(reply: _runJs, onSession: _gotSession);
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeBrowser();
-  }
-
-  @override
-  void dispose() {
-    _pollTimer?.cancel();
-    final id = _sessionId;
-    if (id != null) {
-      unawaited(VpnChannel.firefoxCommand('signInCancel', data: {'id': id}).then<void>((_) {}, onError: (_) {}));
-    }
-    _messages?.cancel();
-    _loadingEvents?.cancel();
-    final controller = _controller;
-    if (controller != null) unawaited(controller.dispose());
-    if (_proxyOpen) {
-      unawaited(VpnChannel.firefoxCommand('signInBrowserProxyClose').then<void>((_) {}, onError: (_) {}));
-    }
-    super.dispose();
-  }
-
-  String _loginUrl() => Uri.https('accounts.firefox.com', '/', {
-    'context': 'fx_desktop_v3',
-    'service': 'sync',
-    'action': 'email',
-    if (widget.email.trim().isNotEmpty) 'email': widget.email.trim(),
-  }).toString();
-
-  Future<void> _initializeBrowser() async {
-    try {
-      final proxyResult = await VpnChannel.firefoxCommand(
-        'signInBrowserProxyOpen',
-        data: {'port': _proxyPort},
-      );
-      final address = proxyResult['address']?.toString() ?? '';
-      if (address.isEmpty) throw StateError('Mozilla sign-in proxy could not be started.');
-      _proxyOpen = true;
-      if (!_environmentReady) {
-        try {
-          await ww.WebviewController.initializeEnvironment(
-            additionalArguments: '--proxy-server=$address',
-          );
-        } on PlatformException {
-          // WebView2 environment may already exist after a hot restart.
-        }
-        _proxyPort = int.tryParse(address.substring(address.lastIndexOf(':') + 1)) ?? 0;
-        _environmentReady = true;
-      }
-      final controller = ww.WebviewController();
-      await controller.initialize();
-      await controller.setBackgroundColor(Colors.white);
-      await controller.setPopupWindowPolicy(ww.WebviewPopupWindowPolicy.sameWindow);
-      await controller.setUserAgent(
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0',
-      );
-      await controller.addScriptToExecuteOnDocumentCreated(
-        _FxaWebChannel.hookJs('window.chrome.webview.postMessage(o);'),
-      );
-      _messages = controller.webMessage.listen(_channel.handle);
-      _loadingEvents = controller.loadingState.listen((value) {
-        if (mounted && value == ww.LoadingState.navigationCompleted) {
-          setState(() => _loading = false);
-        }
-      });
-      if (mounted) setState(() => _controller = controller);
-      await controller.loadUrl(_loginUrl());
-    } catch (error) {
-      if (mounted) setState(() { _loading = false; _error = error.toString(); });
-    }
-  }
-
-  void _runJs(String js) {
-    final controller = _controller;
-    if (controller != null) unawaited(controller.executeScript(js));
-  }
-
-  Future<void> _gotSession(String email, String token) async {
-    if (_processingSession || _sessionId != null) return;
-    _processingSession = true;
-    try {
-      final result = await VpnChannel.firefoxCommand(
-        'signInBrowser',
-        data: {'email': email.isNotEmpty ? email : widget.email.trim(), 'session_token': token},
-      );
-      final id = result['id']?.toString();
-      if (id == null || id.isEmpty) throw StateError('Mozilla sign-in session was not created.');
-      if (!mounted) {
-        await VpnChannel.firefoxCommand('signInCancel', data: {'id': id});
-        return;
-      }
-      _sessionId = id;
-      _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) => _pollSignIn());
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-      _processingSession = false;
-    }
-  }
-
-  Future<void> _pollSignIn() async {
-    final id = _sessionId;
-    if (id == null || _polling) return;
-    _polling = true;
-    try {
-      final result = await VpnChannel.firefoxCommand('signInPoll', data: {'id': id});
-      final step = result['step']?.toString() ?? '';
-      if (step == 'done') {
-        _pollTimer?.cancel();
-        _sessionId = null;
-        if (mounted) Navigator.of(context).pop(true);
-      } else if (step == 'failed' || step == 'cancelled') {
-        _pollTimer?.cancel();
-        if (mounted) setState(() => _error = result['error']?.toString() ?? result['message']?.toString() ?? 'Mozilla sign-in failed.');
-      }
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      _polling = false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = _controller;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mozilla Account Sign In')),
-      body: Stack(
-        children: [
-          if (controller != null) Positioned.fill(child: ww.Webview(controller)),
-          if (_loading)
-            const Positioned(left: 0, right: 0, top: 0, child: LinearProgressIndicator()),
-          if (_sessionId != null)
-            const Positioned(
-              left: 16, right: 16, bottom: 16,
-              child: Card(child: Padding(
-                padding: EdgeInsets.all(12),
-                child: Row(children: [
-                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Confirming your Mozilla account…')),
-                ]),
-              )),
-            ),
-          if (_error != null)
-            Positioned(
-              left: 12, right: 12, bottom: 12,
-              child: Card(color: Theme.of(context).colorScheme.errorContainer,
-                child: Padding(padding: const EdgeInsets.all(12), child: Text(_error!))),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FirefoxAccountPage extends StatefulWidget {
   const _FirefoxAccountPage({required this.onBack});
   final VoidCallback onBack;
@@ -438,7 +194,6 @@ class _FirefoxAccountPage extends StatefulWidget {
 }
 
 class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
-  final _email = TextEditingController();
   List<Map<String, dynamic>> _accounts = [];
   bool _loading = true;
   bool _busy = false;
@@ -448,12 +203,6 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   void initState() {
     super.initState();
     _loadAccounts();
-  }
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
   }
 
   Future<void> _loadAccounts() async {
@@ -520,40 +269,14 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
     }
   }
 
-  Future<void> _startBrowserSignIn() async {
-    final email = _email.text.trim();
-    if (email.isEmpty) {
-      setState(() => _error = 'Enter your Mozilla account email.');
-      return;
-    }
+  Future<void> _addAccount() async {
     if (_busy) return;
-    final existingIds = _accounts.map((e) => e['id']?.toString() ?? '').where((e) => e.isNotEmpty).toSet();
-    setState(() { _busy = true; _error = null; });
-    try {
-      final added = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => _FirefoxBrowserSignInPage(email: email)),
-      );
-      if (!mounted) return;
-      setState(() => _busy = false);
-      if (added == true) {
-        await _loadAccounts();
-        final addedAccounts = _accounts.where((account) {
-          final id = account['id']?.toString() ?? '';
-          return id.isNotEmpty && !existingIds.contains(id);
-        }).toList();
-        final addedAccount = addedAccounts.isEmpty ? null : addedAccounts.first;
-        if (addedAccount != null && addedAccount['active'] != true) {
-          await _activateAccount(addedAccount['id'].toString());
-        }
-        await _loadAccounts();
-        if (mounted) AppToast.show(context, 'Mozilla Account Successfully Added.');
-      } else {
-        await _loadAccounts();
-      }
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final added = await showFirefoxDirectSignInDialog(context);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _loadAccounts();
+    if (added == true && mounted) {
+      AppToast.show(context, 'Mozilla Account Successfully Added.');
     }
   }
 
@@ -587,33 +310,21 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           ],
           Text('Add Mozilla account', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
           const SizedBox(height: 8),
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.username],
-            decoration: const InputDecoration(
-              labelText: 'Email address',
-              prefixIcon: Icon(Icons.email_outlined),
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (_) => _busy ? null : _startBrowserSignIn(),
-          ),
-          const SizedBox(height: 12),
           Center(
             child: SizedBox(
               width: 220,
               child: FilledButton.icon(
-                onPressed: _busy ? null : _startBrowserSignIn,
+                onPressed: _busy ? null : _addAccount,
                 icon: _busy
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.open_in_browser_rounded),
-                label: Text(_busy ? 'Please wait…' : 'Continue in Browser'),
+                    : const Icon(Icons.person_add_alt_1_rounded),
+                label: Text(_busy ? 'Please wait…' : 'Add account'),
               ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            'Your password and any verification are entered on Mozilla’s own sign-in page.',
+            'Enter your email and password in the secure in-app sign-in window. Verification stays in that window too.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
