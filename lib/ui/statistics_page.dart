@@ -191,7 +191,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             ),
           ]),
           const SizedBox(height: 8),
-          if (account != null)
+          if (accounts.isNotEmpty && account != null)
             Row(children: [
               Text('Account Name:', style: theme.textTheme.bodyMedium),
               const Spacer(),
@@ -370,7 +370,9 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
           else if (unlimited) ...[
             Row(children: [
               Expanded(child: Text(
-                used > 0 ? '${_bytes(used)} used' : 'Usage reported by Firefox',
+                account['email']?.toString() ?? 'Mozilla account',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               )),
               const Text('∞', style: TextStyle(fontSize: 22, height: 1, fontWeight: FontWeight.w600)),
@@ -382,7 +384,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             ),
             const SizedBox(height: 7),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(used > 0 ? _bytes(used) : '—', style: theme.textTheme.bodySmall?.copyWith(
+              Text(used > 0 ? '${_bytes(used)} used' : '—', style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
               Text('Unlimited', style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant)),
