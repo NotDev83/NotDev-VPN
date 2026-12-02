@@ -172,6 +172,12 @@ class _FirefoxAccountPage extends StatefulWidget {
   State<_FirefoxAccountPage> createState() => _FirefoxAccountPageState();
 }
 
+String _formatFirefoxBytes(int bytes) {
+  if (bytes >= (1 << 30)) return '${(bytes / (1 << 30)).toStringAsFixed(1)} GB';
+  if (bytes >= (1 << 20)) return '${(bytes / (1 << 20)).toStringAsFixed(0)} MB';
+  return '${(bytes / (1 << 10)).toStringAsFixed(0)} KB';
+}
+
 class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   List<Map<String, dynamic>> _accounts = [];
   bool _loading = true;
@@ -185,7 +191,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   }
 
   Future<void> _loadAccounts() async {
-    setState(() { _loading = true; _error = null; });
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final result = await VpnChannel.firefoxCommand('accounts');
       final list = result['accounts'];
@@ -193,8 +199,6 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
       accounts.sort((a, b) {
-        final activeOrder = (b['active'] == true ? 1 : 0).compareTo(a['active'] == true ? 1 : 0);
-        if (activeOrder != 0) return activeOrder;
         final ap = a['position'] is num ? (a['position'] as num).toInt() : 999999;
         final bp = b['position'] is num ? (b['position'] as num).toInt() : 999999;
         return ap.compareTo(bp);
@@ -206,11 +210,11 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
     }
   }
 
-  Future<void> _activateAccount(String id) async {
+  Future<void> _accountAction(String action, String id, {Map<String, dynamic>? data}) async {
     if (id.isEmpty || _busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await VpnChannel.firefoxCommand('activateAccount', data: {'id': id});
+      await VpnChannel.firefoxCommand(action, data: {'id': id, ...?data});
       await _loadAccounts();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -218,6 +222,16 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _activateAccount(String id) => _accountAction('activateAccount', id);
+
+  Future<void> _setAccountEnabled(String id, bool enabled) =>
+      _accountAction('setAccountEnabled', id, data: {'enabled': enabled});
+
+  Future<void> _refreshAccountQuota(String id) => _accountAction('refreshAccountQuota', id);
+
+  Future<void> _moveAccount(String id, int direction) =>
+      _accountAction('moveAccount', id, data: {'direction': direction});
 
   Future<void> _deleteAccount(String id, String email) async {
     if (_busy || id.isEmpty) return;
@@ -236,11 +250,17 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed == true && mounted) await _accountAction('deleteAccount', id);
+  }
+
+  Future<void> _signInAgain(String email) async {
+    if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await VpnChannel.firefoxCommand('deleteAccount', data: {'id': id});
+      final added = await showFirefoxDirectSignInDialog(context, email: email);
+      if (!mounted) return;
       await _loadAccounts();
+      if (added == true && mounted) AppToast.show(context, 'Mozilla account re-authenticated successfully.');
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -255,9 +275,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
       final added = await showFirefoxDirectSignInDialog(context);
       if (!mounted) return;
       await _loadAccounts();
-      if (added == true && mounted) {
-        AppToast.show(context, 'Mozilla Account Successfully Added.');
-      }
+      if (added == true && mounted) AppToast.show(context, 'Mozilla Account Successfully Added.');
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -269,9 +287,6 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return _FirefoxSubPage(
-      title: 'Account',
-      icon: Icons.person_outline_rounded,
-      color: const Color(0xFF4285D4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -283,12 +298,19 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           else ...[
             Text('Connected accounts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
             const SizedBox(height: 8),
-            for (final account in _accounts)
+            for (var index = 0; index < _accounts.length; index++)
               _FirefoxAccountCard(
-                account: account,
+                account: _accounts[index],
                 busy: _busy,
-                onActivate: () => _activateAccount(account['id']?.toString() ?? ''),
-                onDelete: () => _deleteAccount(account['id']?.toString() ?? '', account['email']?.toString() ?? 'this account'),
+                first: index == 0,
+                last: index == _accounts.length - 1,
+                onActivate: () => _activateAccount(_accounts[index]['id']?.toString() ?? ''),
+                onToggleEnabled: (value) => _setAccountEnabled(_accounts[index]['id']?.toString() ?? '', value),
+                onMoveUp: () => _moveAccount(_accounts[index]['id']?.toString() ?? '', -1),
+                onMoveDown: () => _moveAccount(_accounts[index]['id']?.toString() ?? '', 1),
+                onRefresh: () => _refreshAccountQuota(_accounts[index]['id']?.toString() ?? ''),
+                onSignInAgain: () => _signInAgain(_accounts[index]['email']?.toString() ?? ''),
+                onDelete: () => _deleteAccount(_accounts[index]['id']?.toString() ?? '', _accounts[index]['email']?.toString() ?? 'this account'),
               ),
             const SizedBox(height: 16),
           ],
@@ -321,50 +343,158 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
 class _FirefoxAccountCard extends StatelessWidget {
   const _FirefoxAccountCard({
     required this.account,
-    required this.onActivate,
-    required this.onDelete,
     required this.busy,
+    required this.first,
+    required this.last,
+    required this.onActivate,
+    required this.onToggleEnabled,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onRefresh,
+    required this.onSignInAgain,
+    required this.onDelete,
   });
+
   final Map<String, dynamic> account;
-  final VoidCallback onActivate;
-  final VoidCallback onDelete;
   final bool busy;
+  final bool first;
+  final bool last;
+  final VoidCallback onActivate;
+  final ValueChanged<bool> onToggleEnabled;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onRefresh;
+  final VoidCallback onSignInAgain;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final email = account['email']?.toString() ?? 'Mozilla account';
     final active = account['active'] == true;
+    final enabled = account['enabled'] != false;
     final status = account['status']?.toString() ?? 'unknown';
-    final canActivate = account['enabled'] != false && status == 'ready';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        dense: true,
-        title: Text(email, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(status.replaceAll('_', ' ')),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (active)
-              const Chip(
-                avatar: Icon(Icons.check_rounded, size: 15),
-                label: Text('Active'),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              )
-            else
-              TextButton(
-                onPressed: busy || !canActivate ? null : onActivate,
-                child: const Text('Switch'),
+    final needsSignIn = status == 'reauth_required';
+    final canActivate = enabled && status == 'ready' && !active;
+    final reason = account['reason']?.toString() ?? '';
+    final usage = account['usage'] is Map
+        ? Map<String, dynamic>.from(account['usage'] as Map)
+        : null;
+    final unlimited = usage?['unlimited'] == true;
+    final limit = usage?['limit_bytes'] is num ? (usage!['limit_bytes'] as num).toInt() : 0;
+    final remaining = usage?['remaining_bytes'] is num ? (usage!['remaining_bytes'] as num).toInt() : 0;
+    final usedPercentValue = account['used_percent'] is num
+        ? (account['used_percent'] as num).toDouble()
+        : (limit > 0 ? (limit - remaining) / limit : 0.0);
+    final usedRatio = (usedPercentValue > 1 ? usedPercentValue / 100 : usedPercentValue).clamp(0.0, 1.0).toDouble();
+    final resetAt = DateTime.tryParse(usage?['reset_at']?.toString() ?? '');
+    return Opacity(
+      opacity: enabled ? 1 : 0.62,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 3),
+                        Text(status.replaceAll('_', ' '), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  if (active)
+                    const Chip(
+                      avatar: Icon(Icons.check_rounded, size: 15),
+                      label: Text('Active'),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    )
+                  else if (needsSignIn)
+                    TextButton(onPressed: busy ? null : onSignInAgain, child: const Text('Sign in again'))
+                  else if (canActivate)
+                    TextButton(onPressed: busy ? null : onActivate, child: const Text('Use now')),
+                ],
               ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'Delete account',
-              visualDensity: VisualDensity.compact,
-              onPressed: busy ? null : onDelete,
-              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252), size: 20),
-            ),
-          ],
+              if (reason.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(reason, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ],
+              if (unlimited)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text('Unlimited quota', style: theme.textTheme.bodySmall),
+                )
+              else if (usage != null && limit > 0) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: usedRatio,
+                    minHeight: 6,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    valueColor: const AlwaysStoppedAnimation(Color(0xFF16A34A)),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${_formatFirefoxBytes(limit - remaining)} used of ${_formatFirefoxBytes(limit)}'
+                  '${resetAt == null ? '' : ' · Resets ${resetAt.toLocal().toString().substring(0, 10)}'}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Tooltip(
+                    message: enabled ? 'Disable account' : 'Enable account',
+                    child: Transform.scale(
+                      scale: 0.5,
+                      alignment: Alignment.centerLeft,
+                      child: Switch(
+                        value: enabled,
+                        activeTrackColor: const Color(0xFF16A34A),
+                        activeThumbColor: Colors.white,
+                        onChanged: busy ? null : onToggleEnabled,
+                      ),
+                    ),
+                  ),
+                  Text(enabled ? 'Enabled' : 'Disabled', style: theme.textTheme.bodySmall),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Move up',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: busy || first ? null : onMoveUp,
+                    icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 20),
+                  ),
+                  IconButton(
+                    tooltip: 'Move down',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: busy || last ? null : onMoveDown,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'More account actions',
+                    enabled: !busy,
+                    onSelected: (value) {
+                      if (value == 'refresh') onRefresh();
+                      if (value == 'delete') onDelete();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.sync_rounded), title: Text('Refresh quota'))),
+                      PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252)), title: Text('Delete account'))),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

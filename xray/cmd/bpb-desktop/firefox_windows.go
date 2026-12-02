@@ -628,6 +628,34 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 		id, _ := payload["id"].(string); enabled, _ := payload["enabled"].(bool)
 		if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
 		raw, err := firefoxAPI("POST", "/api/accounts/"+id+"/enabled", mustJSON(map[string]bool{"enabled": enabled})); return string(raw), err
+	case "refreshAccountQuota":
+		id, _ := payload["id"].(string)
+		if !firefoxAccountID.MatchString(id) { return "", errors.New("invalid Firefox VPN account id") }
+		raw, err := firefoxAPI("POST", "/api/accounts/"+id+"/refresh", []byte("{}")); return string(raw), err
+	case "moveAccount":
+		id, _ := payload["id"].(string)
+		direction, ok := payload["direction"].(float64)
+		if !firefoxAccountID.MatchString(id) || !ok || (direction != -1 && direction != 1) { return "", errors.New("invalid Firefox VPN account move") }
+		accountsRaw, err := firefoxAPI("GET", "/api/accounts", nil)
+		if err != nil { return "", err }
+		var accountView struct {
+			Accounts []struct {
+				ID string `json:"id"`
+				Position int `json:"position"`
+			} `json:"accounts"`
+		}
+		if err := json.Unmarshal(accountsRaw, &accountView); err != nil { return "", fmt.Errorf("parse Firefox VPN account order: %w", err) }
+		sort.Slice(accountView.Accounts, func(i, j int) bool { return accountView.Accounts[i].Position < accountView.Accounts[j].Position })
+		index := -1
+		for i, account := range accountView.Accounts { if account.ID == id { index = i; break } }
+		target := index + int(direction)
+		if index < 0 { return "", errors.New("Firefox VPN account was not found") }
+		if target < 0 || target >= len(accountView.Accounts) { return string(accountsRaw), nil }
+		accountView.Accounts[index], accountView.Accounts[target] = accountView.Accounts[target], accountView.Accounts[index]
+		ids := make([]string, 0, len(accountView.Accounts))
+		for _, account := range accountView.Accounts { ids = append(ids, account.ID) }
+		raw, err := firefoxAPI("POST", "/api/accounts/order", mustJSON(map[string]any{"ids": ids}))
+		return string(raw), err
 	case "settings":
 		raw, err := firefoxAPI("GET", "/api/settings", nil)
 		return string(raw), err
