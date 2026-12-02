@@ -741,7 +741,27 @@ class _PowerButtonState extends State<_PowerButton> {
                 child: InkWell(
                   mouseCursor: WidgetStateMouseCursor.clickable,
                   // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
-                  onTap: () => state.toggle(onSshHostKey: (fingerprint) => showSshHostKeyDialog(context, fingerprint)),
+                  onTap: () {
+                    if (state.status == VpnStatus.disconnected &&
+                        state.mode == ConnectionMode.worker &&
+                        state.variant == ConnectionVariant.browserDialer &&
+                        state.tunMode) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Browser Dialer is not supported in TUN mode. Switch to Proxy or System Proxy.',
+                            ),
+                          ),
+                        );
+                      return;
+                    }
+                    state.toggle(
+                      onSshHostKey: (fingerprint) =>
+                          showSshHostKeyDialog(context, fingerprint),
+                    );
+                  },
                   onHighlightChanged: (v) => setState(() => _pressed = v),
                   child: Center(
                     child: AnimatedRotation(
