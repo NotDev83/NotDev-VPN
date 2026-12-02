@@ -124,23 +124,31 @@ class _WebRtcProtectionPref extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final enabled = state.readBool('general.webRtcLeakProtection');
-    return SwitchListTile(
-      secondary: const Icon(Symbols.security_rounded),
+    return ListTile(
+      leading: const Icon(Symbols.security_rounded),
       title: const Text('WebRTC Leak Protection'),
       subtitle: const Text('Chrome and Edge · Restart the browser to apply policy changes'),
-      value: enabled,
-      onChanged: (value) async {
-        final verified = await state.setWebRtcLeakProtection(value);
-        if (!context.mounted) return;
-        AppToast.showSnackBar(context, SnackBar(
-          content: Text(!verified
-              ? 'WebRTC Leak Protection could not be verified. Check Windows browser policies.'
-              : value
-                  ? 'WebRTC Leak Protection Enabled. You are Secure.'
-                  : 'WebRTC Leak Protection Disabled. You are not Secure.'),
-          duration: const Duration(seconds: 4),
-        ));
-      },
+      trailing: Transform.scale(
+        scale: 0.5,
+        alignment: Alignment.centerRight,
+        child: Switch(
+          value: enabled,
+          activeTrackColor: const Color(0xFF16A34A),
+          activeThumbColor: Colors.white,
+          onChanged: (value) async {
+            final verified = await state.setWebRtcLeakProtection(value);
+            if (!context.mounted) return;
+            AppToast.showSnackBar(context, SnackBar(
+              content: Text(!verified
+                  ? 'WebRTC Leak Protection could not be verified. Check Windows browser policies.'
+                  : value
+                      ? 'WebRTC Leak Protection Enabled. You are Secure.'
+                      : 'WebRTC Leak Protection Disabled. You are not Secure.'),
+              duration: const Duration(seconds: 4),
+            ));
+          },
+        ),
+      ),
     );
   }
 }
