@@ -861,6 +861,30 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       // Keep using the original files if the install directory is not writable.
     }
 
+    // Older installations may still have the BPB common name inside the PEM.
+    // Replace that CA/key pair so the Windows certificate viewer shows NotDev as
+    // both the subject (Issued to) and issuer (Issued by).
+    final candidateCert = await cert.exists() ? cert : legacyCert;
+    final candidateKey = await key.exists() ? key : legacyKey;
+    if (await candidateCert.exists()) {
+      try {
+        final pem = await candidateCert.readAsString();
+        final encoded = pem
+            .replaceAll(RegExp(r'-----[^-]+-----'), '')
+            .replaceAll(RegExp(r'\\s+'), '');
+        final derText = utf8.decode(base64.decode(encoded), allowMalformed: true);
+        if (derText.contains('BPB MITM CA')) {
+          await candidateCert.delete();
+          if (await candidateKey.exists()) await candidateKey.delete();
+          if (await legacyCert.exists()) await legacyCert.delete();
+          if (await legacyKey.exists()) await legacyKey.delete();
+          return _windowsMitmCaPath;
+        }
+      } catch (_) {
+        // Preserve unreadable certificate files rather than deleting user data.
+      }
+    }
+
     if (await cert.exists() && await key.exists()) {
       // Remove legacy names only after both new files are safely present.
       try {
