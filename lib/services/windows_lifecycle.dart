@@ -74,6 +74,8 @@ class WindowsLifecycle with WindowListener, TrayListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
+    final currentWindowSize = await windowManager.getSize();
+    await windowManager.setSize(Size(currentWindowSize.width, 1000));
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
     trayManager.addListener(lifecycle);

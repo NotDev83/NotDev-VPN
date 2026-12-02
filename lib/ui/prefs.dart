@@ -375,12 +375,22 @@ class SwitchPref extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return SwitchListTile(
-      secondary: _leading(icon),
+    final enabled = state.readBool(path);
+    return ListTile(
+      leading: _leading(icon),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      value: state.readBool(path),
-      onChanged: (v) => state.write(path, v),
+      trailing: Transform.scale(
+        scale: 0.5,
+        alignment: Alignment.centerRight,
+        child: Switch(
+          value: enabled,
+          activeTrackColor: const Color(0xFF16A34A),
+          activeThumbColor: Colors.white,
+          onChanged: (value) => state.write(path, value),
+        ),
+      ),
+      onTap: () => state.write(path, !enabled),
     );
   }
 }

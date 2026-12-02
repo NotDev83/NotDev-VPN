@@ -193,7 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           if (_sshSelected)
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF238636), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
               onPressed: _sshDirty ? _saveSsh : null,
               icon: const Icon(Symbols.save_rounded, size: 17),
               label: const Text('Save'),
@@ -1733,7 +1733,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      children.add(_pageHeader(_connectionGroup ?? 'Connection', _back, theme));
+      children.add(_pageHeader(selectedConnectionSection.title, _back, theme));
       children.addAll(selectedConnectionSection.children);
     }
 
@@ -1811,6 +1811,31 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   minVerticalPadding: 4,
                   iconColor: contentIconColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                filledButtonTheme: FilledButtonThemeData(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                elevatedButtonTheme: ElevatedButtonThemeData(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+                outlinedButtonTheme: OutlinedButtonThemeData(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF173B70)),
+                  ),
+                ),
+                textButtonTheme: TextButtonThemeData(
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ),
               child: RoutingNavigationScope(
