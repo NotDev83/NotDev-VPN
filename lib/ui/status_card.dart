@@ -319,7 +319,7 @@ class _Metrics extends StatelessWidget {
     }
 
     final refreshIps = state.isConnected ? state.refreshMyIps : null;
-    final myIpValue = ip(ips?.other ?? ips?.cloudflare);
+    final myIpValue = ip(ips?.other);
     return Column(
       children: [
         Row(textDirection: TextDirection.ltr, children: [
