@@ -40,7 +40,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
     final workAreaTop = display.visiblePosition?.dy ?? 0.0;
     final workAreaSize = display.visibleSize ?? display.size;
 
-    if (workArea.isEmpty) return;
+    if (workAreaSize.isEmpty) return;
     final currentBounds = await windowManager.getBounds();
     final targetHeight = (workAreaSize.height - 5).clamp(1.0, double.infinity).toDouble();
     await windowManager.setBounds(
