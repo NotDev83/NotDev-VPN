@@ -633,11 +633,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     ];
 
     return _FirefoxSubPage(
-      onBack: widget.onBack,
-      title: 'Region',
-      icon: Symbols.location_on_rounded,
       wrapChildInCard: false,
-      color: const Color(0xFF62B878),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1189,10 +1185,6 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   @override
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
-      onBack: widget.onBack,
-      title: 'Cloudflare Relay',
-      icon: Icons.cloud_outlined,
-      color: const Color(0xFFF28C28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1414,10 +1406,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
   @override
   Widget build(BuildContext context) {
     return _FirefoxSubPage(
-      onBack: widget.onBack,
-      title: 'Connection & DNS',
-      icon: Icons.tune_rounded,
-      color: const Color(0xFF8B5CF6),
       child: _loading
           ? const Center(child: Padding(
               padding: EdgeInsets.all(24),
