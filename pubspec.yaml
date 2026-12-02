@@ -26,6 +26,7 @@ dependencies:
   tray_manager:
     path: third_party/tray_manager
   window_manager: 0.5.2
+  screen_retriever: ^0.3.1
   zxing2: ^0.2.4
 
 dev_dependencies:
