@@ -149,8 +149,24 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final form = Form(
+    final baseTheme = Theme.of(context);
+    final scheme = baseTheme.colorScheme;
+    final compactTheme = baseTheme.copyWith(
+      textTheme: baseTheme.textTheme.copyWith(
+        titleLarge: baseTheme.textTheme.titleLarge?.copyWith(fontSize: 18),
+        titleMedium: baseTheme.textTheme.titleMedium?.copyWith(fontSize: 14),
+        titleSmall: baseTheme.textTheme.titleSmall?.copyWith(fontSize: 13),
+        bodyLarge: baseTheme.textTheme.bodyLarge?.copyWith(fontSize: 13),
+        bodyMedium: baseTheme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+        bodySmall: baseTheme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+        labelLarge: baseTheme.textTheme.labelLarge?.copyWith(fontSize: 12.5),
+        labelMedium: baseTheme.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+      ),
+      visualDensity: VisualDensity.compact,
+    );
+    final form = Theme(
+      data: compactTheme,
+      child: Form(
       key: _formKey,
       child: ListView(
         shrinkWrap: widget.embedded,
@@ -304,6 +320,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             ),
           ),
         ],
+      ),
       ),
     );
     if (widget.embedded) return form;
