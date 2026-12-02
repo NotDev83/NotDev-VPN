@@ -786,7 +786,7 @@ class XrayConfigBuilder {
 
   /// patterniha's config ([domainFrontingV23]) as is, with the app's TUN and mixed inbounds
   /// (sniffing like its mixed-in), log level and traffic stats. Its TLS-decrypting inbounds
-  /// read the CA from bpb-cert.crt / bpb-cert.key in Xray's certificate location.
+  /// read the CA from NotDev-Cert.crt / NotDev-Cert.key in Xray's certificate location.
   ///
   /// With a Psiphon / Tor exit, the fronting only connects the exit: the config is the regular
   /// one with that exit (your traffic follows the routing settings into it, never decrypted),

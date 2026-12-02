@@ -91,8 +91,8 @@ const domainFrontingV23 = r'''
           "certificates": [
             {
               "usage": "issue",
-              "certificateFile": "bpb-cert.crt",
-              "keyFile": "bpb-cert.key"
+              "certificateFile": "NotDev-Cert.crt",
+              "keyFile": "NotDev-Cert.key"
             }
           ]
         }
@@ -117,8 +117,8 @@ const domainFrontingV23 = r'''
           "certificates": [
             {
               "usage": "issue",
-              "certificateFile": "bpb-cert.crt",
-              "keyFile": "bpb-cert.key"
+              "certificateFile": "NotDev-Cert.crt",
+              "keyFile": "NotDev-Cert.key"
             }
           ]
         }
