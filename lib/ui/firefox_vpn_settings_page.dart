@@ -82,11 +82,21 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Text(
-              '💡Note : Firefox VPN runs as a separate local core. NotDev continues to manage TUN, Proxy mode, DNS policy, and routing.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('💡Note :'),
+                const SizedBox(height: 5),
+                Padding(
+                  padding: const EdgeInsets.only(left: 58),
+                  child: Text(
+                    'Firefox VPN runs as a separate local core. NotDev continues to manage TUN, Proxy mode, DNS policy, and routing.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1345,10 +1355,10 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
   @override
   Widget build(BuildContext context) {
     Widget relayCard(Widget child) => Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: child,
       ),
     );
@@ -1404,7 +1414,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Center(
                     child: Wrap(
                       alignment: WrapAlignment.center,
@@ -1454,7 +1464,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   Center(
                     child: OutlinedButton.icon(
                       onPressed: _testing || !_deployed ? null : _test,
