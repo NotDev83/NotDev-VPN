@@ -62,7 +62,7 @@ class _TrafficCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.9),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.86),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
@@ -165,7 +165,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
     final error = account == null ? null : active ? state.usageError : state.usageErrorsByAccount[account.id];
     return Card(
       margin: EdgeInsets.zero, elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.9),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.86),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
@@ -220,20 +220,6 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
         ]),
       ),
     );
-  }
-}
-class _KeyValue extends StatelessWidget {
-  final String label;
-  final Widget value;
-  const _KeyValue(this.label, this.value);
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(children: [
-      Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-      const SizedBox(width: 12),
-      Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: value)),
-    ]);
   }
 }
 class _AccountUsage extends StatelessWidget {

@@ -110,7 +110,6 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     menuTheme: MenuThemeData(
       style: MenuStyle(
         shape: WidgetStatePropertyAll(roundedShape(kMenuRadius)),
-        mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),
       ),
     ),
     // DropdownMenu doesn't fall back to the theme's inputDecorationTheme (it'd get Flutter's
@@ -119,7 +118,6 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
       inputDecorationTheme: inputDecoration,
       menuStyle: MenuStyle(
         shape: WidgetStatePropertyAll(roundedShape(kMenuRadius)),
-        mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),
       ),
     ),
     // Floating messages, shaped like the small cards.
