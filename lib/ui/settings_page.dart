@@ -161,18 +161,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _sshDirty = false;
-  bool _sshSelected = false;
-  VoidCallback? _saveSsh;
-
-  void _onSshSaveStateChanged(VoidCallback save, bool dirty) {
-    if (!mounted) return;
-    setState(() {
-      _saveSsh = save;
-      _sshDirty = dirty;
-    });
-  }
-
+  void _onSshSaveStateChanged(VoidCallback save, bool dirty) {}
   static const fingerprints = {
     'chrome': 'Chrome',
     'firefox': 'Firefox',
@@ -199,13 +188,6 @@ class _SettingsPageState extends State<SettingsPage> {
       appBar: AppBar(
         title: const Text('Settings'),
         actions: [
-          if (_sshSelected)
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
-              onPressed: _sshDirty ? _saveSsh : null,
-              icon: const Icon(Symbols.save_rounded, size: 17),
-              label: const Text('Save'),
-            ),
           IconButton(
             tooltip: 'Reset settings',
             icon: const Icon(Symbols.settings_backup_restore_rounded),
@@ -236,7 +218,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
       body: _SettingsSections(
-        onSectionChanged: (isSsh) => setState(() => _sshSelected = isSsh),
+        onSectionChanged: (_) {},
         children: [
           const SectionHeader('Global'),
           SettingsCard(
@@ -2100,6 +2082,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           const SizedBox(height: 18),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 8),
             child: Row(
               children: [
                 for (final entry in _builtInFonts.entries) ...[
@@ -2122,7 +2105,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                       onSelected: (_) => setState(() => _selectedFamily = entry.key),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 6),
                 ],
               ],
             ),

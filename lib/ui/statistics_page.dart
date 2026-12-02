@@ -176,23 +176,6 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             const SizedBox(width: 9),
             Expanded(child: Text('Worker Request',
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            if (accounts.length > 1 && account != null)
-              ChipMenu<String>(
-                values: [for (final item in accounts) item.id],
-                selected: account.id,
-                label: (id) => accounts.firstWhere((item) => item.id == id).label,
-                width: 180,
-                onSelected: (id) {
-                  final next = accounts.firstWhere((a) => a.id == id);
-                  setState(() => _selectedAccountId = id);
-                  if (next.id == state.selected?.account.id) {
-                    unawaited(state.refreshUsage());
-                  } else {
-                    unawaited(state.refreshUsageForAccount(next));
-                  }
-                },
-                enabled: !state.isBusy,
-              ),
             IconButton(
               tooltip: 'Refresh Worker requests',
               onPressed: loading || account == null ? null : () {
@@ -204,12 +187,30 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                 : const Icon(Symbols.refresh_rounded, size: 20),
             ),
           ]),
+          const SizedBox(height: 8),
+          if (account != null)
+            Row(children: [
+              Text('Account Name:', style: theme.textTheme.bodyMedium),
+              const Spacer(),
+              SizedBox(width: 210, child: ChipMenu<String>(
+                values: [for (final item in accounts) item.id],
+                selected: account.id,
+                label: (id) => accounts.firstWhere((item) => item.id == id).label,
+                width: 210,
+                onSelected: (id) {
+                  final next = accounts.firstWhere((a) => a.id == id);
+                  setState(() => _selectedAccountId = id);
+                  if (next.id == state.selected?.account.id) {
+                    unawaited(state.refreshUsage());
+                  } else {
+                    unawaited(state.refreshUsageForAccount(next));
+                  }
+                },
+                enabled: !state.isBusy,
+              )),
+            ]),
           const SizedBox(height: 12),
           if (usage != null) ...[
-            _KeyValue('This worker', Text(formatCount(usage.worker),
-              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,
-                fontFeatures: const [FontFeature.tabularFigures()]))),
-            const SizedBox(height: 10),
             _AccountUsage(total: usage.total, limit: _limit),
           ] else if (error != null)
             Text(error, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))

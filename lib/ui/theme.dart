@@ -99,7 +99,10 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
       style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
     ),
     // Superellipse corners for every card and dialog.
-    cardTheme: CardThemeData(shape: roundedShape(kSmallCardRadius)),
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainer.withValues(alpha: 0.86),
+      shape: roundedShape(kSmallCardRadius),
+    ),
     dialogTheme: DialogThemeData(shape: roundedShape(kDialogRadius)),
     // One style for every text and dropdown field. For filled fields instead of outlined:
     // InputDecorationTheme(filled: true, border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: …)).
@@ -107,6 +110,7 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     menuTheme: MenuThemeData(
       style: MenuStyle(
         shape: WidgetStatePropertyAll(roundedShape(kMenuRadius)),
+        mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),
       ),
     ),
     // DropdownMenu doesn't fall back to the theme's inputDecorationTheme (it'd get Flutter's
@@ -115,6 +119,7 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
       inputDecorationTheme: inputDecoration,
       menuStyle: MenuStyle(
         shape: WidgetStatePropertyAll(roundedShape(kMenuRadius)),
+        mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),
       ),
     ),
     // Floating messages, shaped like the small cards.

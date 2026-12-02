@@ -165,7 +165,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
       visualDensity: VisualDensity.compact,
       inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       ),
     );
     final form = Theme(
@@ -199,7 +199,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                       decoration: const InputDecoration(labelText: 'Host / IP'),
                       validator: _required,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _port,
                       decoration: const InputDecoration(labelText: 'Port'),
@@ -233,6 +233,25 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ),
               ),
             ),
+          if (widget.embedded) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Align(
+                alignment: Alignment.center,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF173B70),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _dirty ? _save : null,
+                  icon: const Icon(Symbols.save_rounded, size: 18),
+                  label: const Text('Save'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             shape: roundedShape(
