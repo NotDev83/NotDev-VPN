@@ -86,8 +86,13 @@ class _FirefoxDirectSignInDialogState extends State<_FirefoxDirectSignInDialog> 
       final result = await VpnChannel.firefoxCommand('signInPoll', data: {'id': _id});
       if (!mounted) return;
       final next = _map(result);
-      if (next['step'] != _step) _answer.clear();
+      final stepChanged = next['step'] != _step;
       setState(() => _state = next);
+      if (stepChanged) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _step == next['step']) _answer.clear();
+        });
+      }
       if (_finished) _poll?.cancel();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -106,8 +111,14 @@ class _FirefoxDirectSignInDialogState extends State<_FirefoxDirectSignInDialog> 
         'value': value,
       });
       if (!mounted) return;
-      setState(() => _state = _map(result));
-      _answer.clear();
+      final next = _map(result);
+      final stepChanged = next['step'] != _step;
+      setState(() => _state = next);
+      if (stepChanged) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _step == next['step']) _answer.clear();
+        });
+      }
       _schedulePolling();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());

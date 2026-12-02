@@ -179,23 +179,6 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             const SizedBox(width: 9),
             Expanded(child: Text('Worker Request',
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
-            if (accounts.length > 1 && account != null)
-              ChipMenu<String>(
-                values: [for (final item in accounts) item.id],
-                selected: account.id,
-                label: (id) => accounts.firstWhere((item) => item.id == id).label,
-                width: 180,
-                onSelected: (id) {
-                  final next = accounts.firstWhere((a) => a.id == id);
-                  setState(() => _selectedAccountId = id);
-                  if (next.id == state.selected?.account.id) {
-                    unawaited(state.refreshUsage());
-                  } else {
-                    unawaited(state.refreshUsageForAccount(next));
-                  }
-                },
-                enabled: !state.isBusy,
-              ),
             IconButton(
               tooltip: 'Refresh Worker requests',
               onPressed: loading || account == null ? null : () {
@@ -207,12 +190,30 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                 : const Icon(Symbols.refresh_rounded, size: 20),
             ),
           ]),
+          const SizedBox(height: 8),
+          if (account != null)
+            Row(children: [
+              Text('Account Name:', style: theme.textTheme.bodyMedium),
+              const Spacer(),
+              SizedBox(width: 210, child: ChipMenu<String>(
+                values: [for (final item in accounts) item.id],
+                selected: account.id,
+                label: (id) => accounts.firstWhere((item) => item.id == id).label,
+                width: 210,
+                onSelected: (id) {
+                  final next = accounts.firstWhere((a) => a.id == id);
+                  setState(() => _selectedAccountId = id);
+                  if (next.id == state.selected?.account.id) {
+                    unawaited(state.refreshUsage());
+                  } else {
+                    unawaited(state.refreshUsageForAccount(next));
+                  }
+                },
+                enabled: !state.isBusy,
+              )),
+            ]),
           const SizedBox(height: 12),
           if (usage != null) ...[
-            _KeyValue('This worker', Text(formatCount(usage.worker),
-              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.normal,
-                fontFeatures: const [FontFeature.tabularFigures()]))),
-            const SizedBox(height: 10),
             _AccountUsage(total: usage.total, limit: _limit),
           ] else if (error != null)
             Text(error, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))
@@ -324,7 +325,11 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
         : (limit > 0 ? (limit - remaining) / limit : 0.0);
     final percent = rawPercent > 1 ? rawPercent : rawPercent * 100;
     final ratio = (percent / 100).clamp(0.0, 1.0).toDouble();
-    final used = (limit - remaining).clamp(0, limit).toInt();
+    final used = usage?['used_bytes'] is num
+        ? (usage!['used_bytes'] as num).toInt()
+        : account?['used_bytes'] is num
+            ? (account!['used_bytes'] as num).toInt()
+            : (limit > 0 ? (limit - remaining).clamp(0, limit).toInt() : 0);
     final color = percent > 90 ? const Color(0xFFDC3545)
         : percent > 75 ? const Color(0xFFF0B429) : const Color(0xFF16A34A);
     return Card(
@@ -345,18 +350,25 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                 child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Symbols.refresh_rounded, size: 20)),
           ]),
-          if (_accounts.length > 1) ...[
+          if (account != null) ...[
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedId, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Firefox account',
-                prefixIcon: Icon(Symbols.person_rounded), border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13)),
-              items: [for (final item in _accounts) DropdownMenuItem<String>(
-                value: item['id']?.toString(),
-                child: Text(item['email']?.toString() ?? 'Mozilla account',
-                  maxLines: 1, overflow: TextOverflow.ellipsis))],
-              onChanged: _loading ? null : (value) => setState(() => _selectedId = value)),
+            Row(children: [
+              Text('Account Name:', style: theme.textTheme.bodyMedium),
+              const Spacer(),
+              SizedBox(width: 260, child: DropdownButtonFormField<String>(
+                initialValue: _selectedId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                items: [for (final item in _accounts) DropdownMenuItem<String>(
+                  value: item['id']?.toString(),
+                  child: Text(item['email']?.toString() ?? 'Mozilla account',
+                    maxLines: 1, overflow: TextOverflow.ellipsis))],
+                onChanged: _loading ? null : (value) => setState(() => _selectedId = value),
+              )),
+            ]),
           ],
           const SizedBox(height: 12),
           if (_error != null)
@@ -366,9 +378,31 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
           else if (account == null)
             Text('No Firefox accounts added yet.',
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-          else if (unlimited)
-            Text('Unlimited quota', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700))
-          else if (usage == null || limit <= 0)
+          else if (usage == null && !unlimited)
+            Text('Usage data is not available for this account.',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
+          else if (unlimited) ...[
+            Row(children: [
+              Expanded(child: Text(
+                used > 0 ? '${_bytes(used)} used' : 'Usage reported by Firefox',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              )),
+              const Text('∞', style: TextStyle(fontSize: 22, height: 1, fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 7),
+            const ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(20)),
+              child: LinearProgressIndicator(minHeight: 11),
+            ),
+            const SizedBox(height: 7),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text(used > 0 ? _bytes(used) : '—', style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+              Text('Unlimited', style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant)),
+            ]),
+          ]
+          else if (limit <= 0)
             Text('Usage data is not available for this account.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
           else ...[

@@ -188,6 +188,7 @@ class _FirefoxSubPage extends StatelessWidget {
             child: wrapChildInCard
                 ? Card(
                     margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -229,8 +230,8 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
     _loadAccounts();
   }
 
-  Future<void> _loadAccounts() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  Future<void> _loadAccounts({bool showLoading = true}) async {
+    if (mounted && showLoading) setState(() { _loading = true; _error = null; });
     try {
       final result = await VpnChannel.firefoxCommand('accounts');
       final list = result['accounts'];
@@ -254,7 +255,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
     setState(() { _busy = true; _error = null; });
     try {
       await VpnChannel.firefoxCommand(action, data: {'id': id, ...?data});
-      await _loadAccounts();
+      await _loadAccounts(showLoading: false);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -853,10 +854,6 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    if (_saving) ...[
-                      const SizedBox(height: 10),
-                      const LinearProgressIndicator(),
-                    ],
                   ],
                 ),
               ),
@@ -1666,18 +1663,15 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                     onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
                   ),
                 ),
-                Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Center(
-                      child: FilledButton.icon(
-                        onPressed: _saving ? null : _save,
-                        icon: _saving
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.save_rounded),
-                        label: Text(_saving ? 'Saving…' : 'Save'),
-                      ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 10),
+                  child: Center(
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.save_rounded),
+                      label: Text(_saving ? 'Saving…' : 'Save'),
                     ),
                   ),
                 ),
