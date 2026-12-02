@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -27,9 +28,32 @@ class WindowsLifecycle with WindowListener, TrayListener {
   bool _handlingClose = false;
   bool _exiting = false;
   bool? _lastIconConnected;
+  int? _displayListenerId;
   late final MenuItem _proxyMenuItem;
   late final MenuItem _systemProxyMenuItem;
   late final MenuItem _tunMenuItem;
+
+  /// Fit the complete native window (including its title bar) inside the
+  /// operating system's current work area, leaving five logical pixels below it.
+  Future<void> _fitWindowToWorkArea() async {
+    if (_exiting) return;
+    final display = DisplayManager.instance.getPrimary();
+    if (display == null) return;
+    final workArea = display.workArea.toRect();
+    display.dispose();
+
+    if (workArea.isEmpty) return;
+    final currentBounds = await windowManager.getBounds();
+    final targetHeight = (workArea.height - 5).clamp(1.0, double.infinity).toDouble();
+    await windowManager.setBounds(
+      Rect.fromLTWH(
+        currentBounds.left,
+        workArea.top,
+        currentBounds.width,
+        targetHeight,
+      ),
+    );
+  }
 
   /// Update both the notification-area icon and the window/taskbar icon on state changes.
   void _updateConnectionIcons() {
@@ -74,8 +98,10 @@ class WindowsLifecycle with WindowListener, TrayListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
-    final currentWindowSize = await windowManager.getSize();
-    await windowManager.setSize(Size(currentWindowSize.width, 1000));
+    await lifecycle._fitWindowToWorkArea();
+    lifecycle._displayListenerId = DisplayManager.instance.addListener((_) {
+      unawaited(lifecycle._fitWindowToWorkArea());
+    });
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
     trayManager.addListener(lifecycle);
@@ -226,6 +252,11 @@ class WindowsLifecycle with WindowListener, TrayListener {
   Future<void> _finishExit() async {
     appState.removeListener(_updateTrayMode);
     appState.removeListener(_updateConnectionIcons);
+    final displayListenerId = _displayListenerId;
+    if (displayListenerId != null) {
+      DisplayManager.instance.removeListener(displayListenerId);
+      _displayListenerId = null;
+    }
     try {
       // Independent helpers shut down concurrently so their waits do not add up.
       await Future.wait([
