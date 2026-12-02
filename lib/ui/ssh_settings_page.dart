@@ -233,7 +233,6 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ),
               ),
             ),
-          ),
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             shape: roundedShape(
@@ -308,7 +307,6 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ],
               ),
             ),
-          ),
         ],
       ),
       ),
