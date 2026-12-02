@@ -244,7 +244,6 @@ class _Metrics extends StatelessWidget {
     final state = AppScope.of(context);
     final since = state.connectedAt;
     final ips = state.myIps;
-    final twoIps = state.mode.needsWorker && state.exitNode == ExitNode.worker;
     Widget ip(IpInfo? info, {bool cloudflare = false}) {
       if (!state.isConnected) {
         return const Text('—', textAlign: TextAlign.center);
@@ -269,24 +268,30 @@ class _Metrics extends StatelessWidget {
             Positioned.fill(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(cloudflare ? 30 : 8, 0, 8, 0),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          ipText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final style = DefaultTextStyle.of(context).style;
+                    final painter = TextPainter(
+                      text: TextSpan(text: ipText, style: style),
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                    )..layout(maxWidth: constraints.maxWidth);
+                    final flagLeft = ((constraints.maxWidth + painter.width) / 2 + 4)
+                        .clamp(0.0, math.max(0.0, constraints.maxWidth - 20.0));
+                    return Stack(
+                      clipBehavior: Clip.hardEdge,
+                      children: [
+                        Positioned.fill(child: Center(child: Text(
+                          ipText, maxLines: 1, overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
+                        ))),
+                        if (flag != null) Positioned(
+                          left: flagLeft, top: 5.5,
+                          child: _WavingCountryFlag(countryCode: flag, height: 13, width: 20),
                         ),
-                      ),
-                      if (flag != null) ...[
-                        const SizedBox(width: 4),
-                        _WavingCountryFlag(countryCode: flag, height: 13, width: 20),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -308,15 +313,7 @@ class _Metrics extends StatelessWidget {
     }
 
     final refreshIps = state.isConnected ? state.refreshMyIps : null;
-    final myIpValue = twoIps
-        ? Column(mainAxisSize: MainAxisSize.min, children: [
-            ip(ips?.other),
-            if (state.isConnected) ...[
-              const SizedBox(height: 2),
-              ip(ips?.cloudflare, cloudflare: true),
-            ],
-          ])
-        : ip(ips?.other ?? ips?.cloudflare);
+    final myIpValue = ip(ips?.other ?? ips?.cloudflare);
     return Column(
       children: [
         Row(textDirection: TextDirection.ltr, children: [
@@ -377,9 +374,10 @@ class _WavingCountryFlagState extends State<_WavingCountryFlag>
     builder: (context, child) {
       final phase = _wave.value * 2 * math.pi;
       final transform = Matrix4.identity()
-        ..setEntry(3, 2, 0.001)
-        ..rotateY(math.sin(phase) * 0.13)
-        ..rotateZ(math.sin(phase + 0.7) * 0.025);
+        ..setEntry(3, 2, 0.0025)
+        ..rotateY(math.sin(phase) * 0.34)
+        ..rotateZ(math.sin(phase + 0.65) * 0.055)
+        ..setEntry(0, 1, math.sin(phase + 0.8) * 0.075);
       return Transform(
         alignment: Alignment.centerLeft,
         transform: transform,
@@ -396,76 +394,144 @@ class _WavingCountryFlagState extends State<_WavingCountryFlag>
   );
 }
 
-class _SpeedMetric extends StatelessWidget {
+class _SpeedMetric extends StatefulWidget {
   final IconData icon;
   final int value;
   final Color color;
-  const _SpeedMetric({required this.icon, required this.value, required this.color});
+  final String label;
+  const _SpeedMetric({required this.icon, required this.value, required this.color, required this.label});
+  @override
+  State<_SpeedMetric> createState() => _SpeedMetricState();
+}
+
+class _SpeedMetricState extends State<_SpeedMetric> with SingleTickerProviderStateMixin {
+  final List<int> _samples = [];
+  late final AnimationController _motion = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 2200),
+  )..repeat();
+
+  @override
+  void initState() { super.initState(); _samples.add(widget.value); }
+
+  @override
+  void didUpdateWidget(covariant _SpeedMetric oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _samples.add(widget.value);
+      if (_samples.length > 32) _samples.removeAt(0);
+    }
+  }
+
+  @override
+  void dispose() { _motion.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      height: 104,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
-          width: 0.7,
-        ),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48), width: 0.7),
       ),
-      alignment: Alignment.center,
-      child: Row(
-        children: [
-          Expanded(child: Center(child: Icon(icon, size: 16, color: color))),
-          Expanded(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '${formatBytes(value)}/s',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w400,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
+      child: Column(children: [
+        Row(children: [
+          Container(
+            width: 32, height: 32,
+            decoration: BoxDecoration(color: widget.color.withValues(alpha: 0.16), shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Icon(widget.icon, size: 19, color: widget.color),
           ),
-        ],
-      ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w400))),
+          const SizedBox(width: 5),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(
+            '${formatBytes(widget.value)}/s',
+            style: theme.textTheme.titleMedium?.copyWith(color: widget.color, fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()]),
+          ))),
+        ]),
+        const SizedBox(height: 5),
+        Expanded(child: AnimatedBuilder(
+          animation: _motion,
+          builder: (context, _) => CustomPaint(
+            painter: _TrafficChartPainter(samples: List<int>.unmodifiable(_samples), color: widget.color, progress: _motion.value),
+            child: const SizedBox.expand(),
+          ),
+        )),
+      ]),
     );
   }
 }
 
-class _ConnectionTypeMetric extends StatefulWidget {
-  @override
-  State<_ConnectionTypeMetric> createState() => _ConnectionTypeMetricState();
-}
-
-class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _blink = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 700),
-    lowerBound: 0.18,
-    upperBound: 1,
-  )..repeat(reverse: true);
+class _TrafficChartPainter extends CustomPainter {
+  final List<int> samples;
+  final Color color;
+  final double progress;
+  const _TrafficChartPainter({required this.samples, required this.color, required this.progress});
 
   @override
-  void dispose() {
-    _blink.dispose();
-    super.dispose();
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final base = size.height - 3.5;
+    final h = math.max(1.0, size.height - 7);
+    canvas.drawLine(Offset(0, base), Offset(size.width, base),
+      Paint()..color = color.withValues(alpha: 0.18)..strokeWidth = 1.2);
+    final vals = samples.isEmpty ? const [0] : samples;
+    final peak = vals.fold<int>(0, math.max);
+    final pts = <Offset>[];
+    for (var i = 0; i < vals.length; i++) {
+      final x = vals.length == 1 ? size.width : size.width * i / (vals.length - 1);
+      final ratio = peak == 0 ? 0.0 : math.log(1 + vals[i]) / math.log(1 + peak);
+      pts.add(Offset(x, base - ratio * h * 0.88));
+    }
+    final path = Path()..moveTo(0, base);
+    if (pts.length == 1) {
+      path.lineTo(size.width, base);
+    } else {
+      path.lineTo(pts.first.dx, pts.first.dy);
+      for (var i = 1; i < pts.length; i++) {
+        final a = pts[i - 1], b = pts[i], mid = (a.dx + b.dx) / 2;
+        path.quadraticBezierTo(a.dx, a.dy, mid, (a.dy + b.dy) / 2);
+        path.quadraticBezierTo(b.dx, b.dy, b.dx, b.dy);
+      }
+      path.lineTo(size.width, base);
+    }
+    canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.22)..style = PaintingStyle.stroke
+      ..strokeWidth = 5..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    final x = size.width * progress;
+    var y = pts.isEmpty ? base : pts.last.dy;
+    for (var i = 1; i < pts.length; i++) {
+      if (x <= pts[i].dx) {
+        final a = pts[i - 1], b = pts[i];
+        final t = b.dx == a.dx ? 0.0 : (x - a.dx) / (b.dx - a.dx);
+        y = a.dy + (b.dy - a.dy) * t;
+        break;
+      }
+    }
+    canvas.drawCircle(Offset(x, y), 4, Paint()..color = color.withValues(alpha: 0.25));
+    canvas.drawCircle(Offset(x, y), 3, Paint()..color = color);
+    canvas.drawCircle(Offset(x, y), 3, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.1);
   }
 
+  @override
+  bool shouldRepaint(covariant _TrafficChartPainter old) =>
+      old.progress != progress || old.color != color || !listEquals(old.samples, samples);
+}
+
+class _ConnectionTypeMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final connected = state.isConnected;
-    final (type, badge) = switch (state.mode) {
+    final (type, protocol) = switch (state.mode) {
       ConnectionMode.worker => ('Worker', 'VLESS'),
       ConnectionMode.warp => ('WARP', state.core.label),
       ConnectionMode.masque => ('MASQUE', state.core.label),
@@ -476,54 +542,46 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ConnectionMode.aether => ('Aether', 'Aether'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
-    final routeBadges = <String>[
+    final routes = <String>[
       if (state.exitNode == ExitNode.chain) 'Chain',
       if (state.mode != ConnectionMode.tor && state.exitNode == ExitNode.tor) 'Tor',
       if (state.mode != ConnectionMode.psiphon && state.exitNode == ExitNode.psiphon) 'Psiphon',
     ];
-
-    Widget badgeChip(String label, Color color) => Container(
+    Widget chip(String text, Color color) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: connected ? color : muted.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(label, maxLines: 1,
-        style: const TextStyle(color: Colors.white,
-          fontSize: 10, height: 1.05, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(color: connected ? color : muted.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(5)),
+      child: Text(text, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 10, height: 1.05, fontWeight: FontWeight.w600)),
     );
-
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      height: 104,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
-          width: 0.7,
-        ),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48), width: 0.7),
       ),
-      alignment: Alignment.center,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: connected ? theme.colorScheme.onSurface : muted,
-                fontWeight: FontWeight.w700, fontSize: 14.5)),
-            const SizedBox(width: 6),
-            badgeChip(badge, const Color(0xFF2563EB)),
-            for (final route in routeBadges) ...[
-              const SizedBox(width: 4),
-              badgeChip(route, const Color(0xFFDC3545)),
-            ],
-          ],
-        ),
-      ),
+      child: Column(children: [
+        Row(children: [
+          Container(
+            width: 32, height: 32,
+            decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.16), shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: const Icon(Symbols.category_rounded, color: Color(0xFF0EA5E9), size: 19),
+          ),
+          const SizedBox(width: 7),
+          Expanded(child: Text('Connection Type', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w400))),
+        ]),
+        const Spacer(),
+        FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(type, style: theme.textTheme.titleMedium?.copyWith(
+            color: connected ? theme.colorScheme.onSurface : muted, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 6),
+          chip(protocol, const Color(0xFF2563EB)),
+          for (final route in routes) ...[const SizedBox(width: 4), chip(route, const Color(0xFFDC3545))],
+        ])),
+        const Spacer(),
+      ]),
     );
   }
 }
@@ -551,6 +609,7 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final content = Container(
+      height: 104,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
@@ -595,7 +654,7 @@ class _Metric extends StatelessWidget {
                 ?.copyWith(fontWeight: valueWeight, fontSize: 13)
                 .merge(_tabular),
             child: SizedBox(
-              height: 38,
+              height: 56,
               child: Align(
                 alignment: Alignment.center,
                 child: Center(child: value),
