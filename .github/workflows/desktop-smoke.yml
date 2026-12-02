@@ -507,3 +507,4 @@ jobs:
           path: installer-output/*.exe
           if-no-files-found: error
 
+# Keep this Windows smoke workflow push-triggerable for branch verification.
