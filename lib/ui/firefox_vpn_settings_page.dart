@@ -711,7 +711,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                     builder: (context, pings, _) {
                       final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
                       final error = pings[code]?['ping_error'] ?? location?['ping_error'];
-                      final waiting = _pingLoading && !(ping is num && ping > 0) && error == null;
+                      final waiting = _pingLoading;
                       return waiting
                           ? const Align(
                               alignment: Alignment.centerLeft,
@@ -726,7 +726,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   builder: (context, pings, _) {
                     final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
                     final error = pings[code]?['ping_error'] ?? location?['ping_error'];
-                    if (_pingLoading && !(ping is num && ping > 0) && error == null) {
+                    if (_pingLoading) {
                       return const SizedBox(width: 14, height: 14);
                     }
                     return Text(
