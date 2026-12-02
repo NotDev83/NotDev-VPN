@@ -672,6 +672,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     final country = selection.toLowerCase() == 'fastest'
         ? 'fastest'
         : selection.toUpperCase();
+    final appState = AppScope.read(context);
     setState(() {
       _saving = true;
       _error = null;
@@ -679,7 +680,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     try {
       final changed = _selected != selection.toLowerCase();
       await VpnChannel.firefoxCommand('setLocation', data: {'country': country});
-      if (changed) AppScope.read(context).markFirefoxRegionChanged();
+      if (changed) appState.markFirefoxRegionChanged();
       if (!mounted) return;
       setState(() {
         _selected = selection.toLowerCase();

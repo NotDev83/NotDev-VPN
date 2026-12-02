@@ -434,13 +434,14 @@ class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
 
   Future<void> _select(String value) async {
     if (_saving) return;
+    final appState = AppScope.read(context);
     setState(() => _saving = true);
     try {
       final changed = _selected != value;
       await VpnChannel.firefoxCommand('setLocation', data: {
         'country': value == 'fastest' ? 'fastest' : value.toUpperCase(),
       });
-      if (changed) AppScope.read(context).markFirefoxRegionChanged();
+      if (changed) appState.markFirefoxRegionChanged();
       if (mounted) setState(() => _selected = value);
     } finally {
       if (mounted) setState(() => _saving = false);
