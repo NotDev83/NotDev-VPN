@@ -706,18 +706,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                 CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 26, height: 18)),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
-                    valueListenable: _pingResults,
-                    builder: (context, _, _) {
-                      final waiting = _pingLoading;
-                      return waiting
-                          ? const Align(
-                              alignment: Alignment.centerLeft,
-                              child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7)),
-                            )
-                          : Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
-                    },
-                  ),
+                  child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
                   valueListenable: _pingResults,
@@ -725,7 +714,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                     final ping = pings[code]?['ping_ms'] ?? location?['ping_ms'];
                     final error = pings[code]?['ping_error'] ?? location?['ping_error'];
                     if (_pingLoading) {
-                      return const SizedBox(width: 14, height: 14);
+                      return const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7));
                     }
                     return Text(
                       ping is num && ping > 0 ? '${ping.toInt()} ms' : error != null ? 'Timeout' : '—',
@@ -771,18 +760,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
-                  valueListenable: _pingResults,
-                  builder: (context, _, _) {
-                    final waiting = _pingLoading;
-                    return waiting
-                        ? const Align(
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.7)),
-                          )
-                        : Text(name, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis);
-                  },
-                ),
+                child: Text(name, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 8),
               ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
@@ -792,7 +770,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                   final ping = measured?['ping_ms'] ?? location['ping_ms'];
                   final error = measured?['ping_error'] ?? location['ping_error'];
                   if (_pingLoading) {
-                    return const SizedBox(width: 15, height: 15);
+                    return const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 1.7));
                   }
                   final pingText = ping is num && ping > 0
                       ? '${ping.toInt()} ms'
