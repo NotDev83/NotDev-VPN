@@ -519,7 +519,7 @@ class _Metric extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: 16,
                 color: iconColor ?? theme.colorScheme.onSurfaceVariant,
                 weight: 500,
               ),
@@ -533,7 +533,7 @@ class _Metric extends StatelessWidget {
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontSize: 16,
                   ),
                 ),
               ),
@@ -542,7 +542,7 @@ class _Metric extends StatelessWidget {
           const SizedBox(height: 3),
           DefaultTextStyle.merge(
             style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: valueWeight, fontSize: 12.5)
+                ?.copyWith(fontWeight: valueWeight, fontSize: 16)
                 .merge(_tabular),
             child: SizedBox(
               height: 38,
