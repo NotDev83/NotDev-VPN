@@ -327,11 +327,11 @@ class _Metrics extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Row(textDirection: TextDirection.ltr, children: [
-          Expanded(child: _SpeedMetric(icon: Symbols.download_rounded, value: state.downSpeed, color: const Color(0xFF39FF75))),
+          Expanded(child: _SpeedMetric(icon: Symbols.download_rounded, label: 'Download', value: state.downSpeed, color: const Color(0xFF20D6A0))),
           const SizedBox(width: 8),
           Expanded(child: _ConnectionTypeMetric()),
           const SizedBox(width: 8),
-          Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, value: state.upSpeed, color: const Color(0xFF8B7CFF))),
+          Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, label: 'Upload', value: state.upSpeed, color: const Color(0xFF4F8DF7))),
         ]),
       ],
     );
@@ -481,7 +481,7 @@ class _TrafficChartPainter extends CustomPainter {
     canvas.drawLine(Offset(0, base), Offset(size.width, base),
       Paint()..color = color.withValues(alpha: 0.18)..strokeWidth = 1.2);
     final vals = samples.isEmpty ? const [0] : samples;
-    final peak = vals.fold<int>(0, math.max);
+    final peak = vals.fold<int>(0, (a, b) => a > b ? a : b);
     final pts = <Offset>[];
     for (var i = 0; i < vals.length; i++) {
       final x = vals.length == 1 ? size.width : size.width * i / (vals.length - 1);
