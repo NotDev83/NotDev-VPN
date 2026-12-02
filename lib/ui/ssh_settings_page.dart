@@ -163,6 +163,10 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         labelMedium: baseTheme.textTheme.labelMedium?.copyWith(fontSize: 11.5),
       ),
       visualDensity: VisualDensity.compact,
+      inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
     );
     final form = Theme(
       data: compactTheme,
@@ -187,14 +191,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Theme(
-                data: Theme.of(context).copyWith(
-                  inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  ),
-                ),
-                child: Column(
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextFormField(
@@ -249,14 +246,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             elevation: 0,
             color: scheme.surfaceContainer.withValues(alpha: 0.80),
             clipBehavior: Clip.antiAlias,
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-              ),
-              child: ExpansionTile(
+            child: ExpansionTile(
                 initiallyExpanded: false,
                 tilePadding: const EdgeInsets.symmetric(horizontal: 14),
                 childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
