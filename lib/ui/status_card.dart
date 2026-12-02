@@ -416,17 +416,17 @@ class _SpeedMetric extends StatelessWidget {
           Positioned(
             top: 0,
             right: 0,
-            child: Icon(widget.icon, size: 16, color: widget.color),
+            child: Icon(icon, size: 16, color: color),
           ),
           Center(
             child: Text(
-              '${formatBytes(widget.value)}/s',
+              '${formatBytes(value)}/s',
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
-                color: widget.color,
+                color: color,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
                 fontFeatures: const [FontFeature.tabularFigures()],
