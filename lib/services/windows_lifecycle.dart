@@ -15,7 +15,7 @@ import 'vpn_channel.dart';
 
 /// Windows close/minimize-to-tray lifecycle. The tray remains available while the
 /// main window is hidden, and Exit always shuts down the Go/Xray child first.
-class WindowsLifecycle with WindowListener, TrayListener {
+class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   WindowsLifecycle._(this.navigatorKey, this.appState);
 
   final GlobalKey<NavigatorState> navigatorKey;
@@ -28,7 +28,6 @@ class WindowsLifecycle with WindowListener, TrayListener {
   bool _handlingClose = false;
   bool _exiting = false;
   bool? _lastIconConnected;
-  int? _displayListenerId;
   late final MenuItem _proxyMenuItem;
   late final MenuItem _systemProxyMenuItem;
   late final MenuItem _tunMenuItem;
@@ -37,22 +36,26 @@ class WindowsLifecycle with WindowListener, TrayListener {
   /// operating system's current work area, leaving five logical pixels below it.
   Future<void> _fitWindowToWorkArea() async {
     if (_exiting) return;
-    final display = DisplayManager.instance.getPrimary();
-    if (display == null) return;
-    final workArea = display.workArea.toRect();
-    display.dispose();
+    final display = await screenRetriever.getPrimaryDisplay();
+    final workAreaTop = display.visiblePosition?.dy ?? 0.0;
+    final workAreaSize = display.visibleSize ?? display.size;
 
     if (workArea.isEmpty) return;
     final currentBounds = await windowManager.getBounds();
-    final targetHeight = (workArea.height - 5).clamp(1.0, double.infinity).toDouble();
+    final targetHeight = (workAreaSize.height - 5).clamp(1.0, double.infinity).toDouble();
     await windowManager.setBounds(
       Rect.fromLTWH(
         currentBounds.left,
-        workArea.top,
+        workAreaTop,
         currentBounds.width,
         targetHeight,
       ),
     );
+  }
+
+  @override
+  void onScreenEvent(String eventName) {
+    unawaited(_fitWindowToWorkArea());
   }
 
   /// Update both the notification-area icon and the window/taskbar icon on state changes.
@@ -99,9 +102,7 @@ class WindowsLifecycle with WindowListener, TrayListener {
     }
     await windowManager.ensureInitialized();
     await lifecycle._fitWindowToWorkArea();
-    lifecycle._displayListenerId = DisplayManager.instance.addListener((_) {
-      unawaited(lifecycle._fitWindowToWorkArea());
-    });
+    screenRetriever.addListener(lifecycle);
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
     trayManager.addListener(lifecycle);
@@ -252,11 +253,7 @@ class WindowsLifecycle with WindowListener, TrayListener {
   Future<void> _finishExit() async {
     appState.removeListener(_updateTrayMode);
     appState.removeListener(_updateConnectionIcons);
-    final displayListenerId = _displayListenerId;
-    if (displayListenerId != null) {
-      DisplayManager.instance.removeListener(displayListenerId);
-      _displayListenerId = null;
-    }
+    screenRetriever.removeListener(this);
     try {
       // Independent helpers shut down concurrently so their waits do not add up.
       await Future.wait([
