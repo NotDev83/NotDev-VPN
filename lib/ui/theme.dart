@@ -100,7 +100,7 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     ),
     // Superellipse corners for every card and dialog.
     cardTheme: CardThemeData(
-      color: scheme.surfaceContainer.withValues(alpha: 0.86),
+      color: scheme.surfaceContainer.withValues(alpha: 0.84),
       shape: roundedShape(kSmallCardRadius),
     ),
     dialogTheme: DialogThemeData(shape: roundedShape(kDialogRadius)),

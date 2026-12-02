@@ -62,7 +62,7 @@ class _TrafficCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.86),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
@@ -165,7 +165,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
     final error = account == null ? null : active ? state.usageError : state.usageErrorsByAccount[account.id];
     return Card(
       margin: EdgeInsets.zero, elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.86),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
