@@ -43,22 +43,34 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           child: Column(
             children: [
               _FirefoxNavigationTile(
-                                              subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
+                                              icon: Icons.tune_rounded,
+                color: const Color(0xFF8B5CF6),
+                title: 'Connection & DNS',
+                subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
                 onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                                              subtitle: 'Mozilla accounts and account switching',
+                                              icon: Icons.person_outline_rounded,
+                color: const Color(0xFF4285D4),
+                title: 'Account',
+                subtitle: 'Mozilla accounts and account switching',
                 onTap: () => _open(_FirefoxAccountPage(), 'Account', Icons.person_outline_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                                              subtitle: 'Fastest location and supported countries',
+                                              icon: Symbols.location_on_rounded,
+                color: const Color(0xFF62B878),
+                title: 'Region',
+                subtitle: 'Fastest location and supported countries',
                 onTap: () => _open(_FirefoxLocationPage(), 'Region', Icons.location_on_rounded),
               ),
               const Divider(height: 1, indent: 62),
               _FirefoxNavigationTile(
-                                              subtitle: 'Create, deploy, and test your private Mozilla relay',
+                                              icon: Icons.cloud_outlined,
+                color: const Color(0xFFF28C28),
+                title: 'Cloudflare Relay',
+                subtitle: 'Create, deploy, and test your private Mozilla relay',
                 onTap: () => _open(_FirefoxRelayPage(), 'Cloudflare Relay', Icons.cloud_outlined),
               ),
             ],
