@@ -348,7 +348,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
           if (_accounts.length > 1) ...[
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedId, isExpanded: true,
+              initialValue: _selectedId, isExpanded: true,
               decoration: const InputDecoration(labelText: 'Firefox account',
                 prefixIcon: Icon(Symbols.person_rounded), border: OutlineInputBorder(),
                 contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13)),
