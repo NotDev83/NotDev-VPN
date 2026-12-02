@@ -188,7 +188,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             ),
           ]),
           const SizedBox(height: 8),
-          if (account != null)
+          if (accounts.isNotEmpty && account != null)
             Row(children: [
               Text('Account Name:', style: theme.textTheme.bodyMedium),
               const Spacer(),
