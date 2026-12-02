@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:country_flags/country_flags.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
@@ -450,40 +449,28 @@ class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final theme = Theme.of(context);
-    final items = <DropdownMenuItem<String>>[
-      DropdownMenuItem(value: 'fastest', child: TapRegion(
-        groupId: kConnectionMenuTapRegionGroup,
-        child: Row(children: [
-        Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 19),
-        SizedBox(width: 8),
-        Text('Fastest'),
-      ]))),
-      ..._locations.map((location) {
+    String regionLabel(String value) {
+      if (value == 'fastest') return 'Fastest';
+      for (final location in _locations) {
         final code = location['code'].toString().toUpperCase();
-        final name = location['name']?.toString() ?? code;
-        return DropdownMenuItem(value: code.toLowerCase(), child: TapRegion(
-          groupId: kConnectionMenuTapRegionGroup,
-          child: Row(children: [
-          CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 24, height: 16)),
-          const SizedBox(width: 8),
-          Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
-        ])));
-      }),
-    ];
-    return SizedBox(
-      width: 178,
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _selected,
-          isExpanded: true,
-          menuMaxHeight: 360,
-          items: items,
-          onChanged: _loading || _saving || app.isBusy ? null : (value) {
-            if (value != null) _select(value);
-          },
-          hint: Text(_loading ? 'Loading…' : 'Fastest', style: theme.textTheme.bodyMedium),
-        ),
-      ),
+        if (code.toLowerCase() == value) {
+          return '${countryFlag(code)} ${location['name']?.toString() ?? code}';
+        }
+      }
+      final code = value.toUpperCase();
+      return '${countryFlag(code)} $code';
+    }
+
+    return ChipMenu<String>(
+      values: [
+        'fastest',
+        ..._locations.map((location) => location['code'].toString().toLowerCase()),
+      ],
+      selected: _selected,
+      label: regionLabel,
+      onSelected: _select,
+      enabled: !_loading && !_saving && !app.isBusy,
+      width: 170,
     );
   }
 }
