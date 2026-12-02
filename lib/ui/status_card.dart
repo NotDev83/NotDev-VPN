@@ -433,7 +433,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
       ),
       child: Text(label, maxLines: 1,
         style: const TextStyle(color: Colors.white,
-          fontSize: 10.5, height: 1.05, fontWeight: FontWeight.w700)),
+          fontSize: 10, height: 1.05, fontWeight: FontWeight.w700)),
     );
 
     return Container(
@@ -457,7 +457,7 @@ class _ConnectionTypeMetricState extends State<_ConnectionTypeMetric>
             Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(
                 color: connected ? theme.colorScheme.onSurface : muted,
-                fontWeight: FontWeight.w700, fontSize: 15)),
+                fontWeight: FontWeight.w700, fontSize: 14.5)),
             const SizedBox(width: 6),
             badgeChip(badge, const Color(0xFF2563EB)),
             for (final route in routeBadges) ...[
