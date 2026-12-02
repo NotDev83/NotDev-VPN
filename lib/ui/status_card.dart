@@ -542,7 +542,7 @@ class _Metric extends StatelessWidget {
           const SizedBox(height: 3),
           DefaultTextStyle.merge(
             style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: valueWeight, fontSize: 16.5)
+                ?.copyWith(fontWeight: valueWeight, fontSize: 14.5)
                 .merge(_tabular),
             child: SizedBox(
               height: 38,

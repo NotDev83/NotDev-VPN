@@ -162,18 +162,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _sshDirty = false;
-  bool _sshSelected = false;
-  VoidCallback? _saveSsh;
-
-  void _onSshSaveStateChanged(VoidCallback save, bool dirty) {
-    if (!mounted) return;
-    setState(() {
-      _saveSsh = save;
-      _sshDirty = dirty;
-    });
-  }
-
+  void _onSshSaveStateChanged(VoidCallback save, bool dirty) {}
   static const fingerprints = {
     'chrome': 'Chrome',
     'firefox': 'Firefox',
@@ -200,13 +189,6 @@ class _SettingsPageState extends State<SettingsPage> {
       appBar: AppBar(
         title: const Text('Settings'),
         actions: [
-          if (_sshSelected)
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white, visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), minimumSize: const Size(0, 34)),
-              onPressed: _sshDirty ? _saveSsh : null,
-              icon: const Icon(Symbols.save_rounded, size: 17),
-              label: const Text('Save'),
-            ),
           IconButton(
             tooltip: 'Reset settings',
             icon: const Icon(Symbols.settings_backup_restore_rounded),
@@ -237,7 +219,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
       body: _SettingsSections(
-        onSectionChanged: (isSsh) => setState(() => _sshSelected = isSsh),
+        onSectionChanged: (_) {},
         children: [
           const SectionHeader('Global'),
           SettingsCard(
@@ -1940,6 +1922,10 @@ Color _sectionColor(String title) => switch (title) {
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
   'Firefox VPN' => const Color(0xFFFF7139),
+  'Connection & DNS' => const Color(0xFF8B5CF6),
+  'Account' => const Color(0xFF4285D4),
+  'Region' => const Color(0xFF62B878),
+  'Cloudflare Relay' => const Color(0xFFF28C28),
   'SSH' => const Color(0xFF18A999),
   'Tor' => const Color(0xFF7D4698),
   'Serverless' => const Color(0xFF568BFF),
@@ -2143,6 +2129,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           const SizedBox(height: 18),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 8),
             child: Row(
               children: [
                 for (final entry in _builtInFonts.entries) ...[
@@ -2165,7 +2152,7 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                       onSelected: (_) => setState(() => _selectedFamily = entry.key),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 6),
                 ],
               ],
             ),
