@@ -182,18 +182,17 @@ class UpdateChecker {
   }
 
   /// Accepts official versions and NotDev development labels:
-  /// X.Y.Z, X.Y.Z-D1, X.Y.Z-ND1 F, and legacy X.Y.Z Build N.
-  /// The F suffix is a product label; the D/ND revision is part of version ordering.
+  /// X.Y.Z, X.Y.Z-ND1, X.Y.Z-ND1 F, and legacy X.Y.Z Build N.
+  /// The F suffix is a product label; the ND revision is part of version ordering.
   static String? parseDesktopVersion(String value) {
     final match = RegExp(
-      r'^v?(\d+\.\d+\.\d+)(?:-(ND|D)(\d+))?(?:\s+F)?(?:[- ]build[. ]?\d+)?$',
+      r'^v?(\d+\.\d+\.\d+)(?:-ND(\d+))?(?:\s+F)?(?:[- ]build[. ]?\d+)?',
       caseSensitive: false,
     ).firstMatch(value.trim());
     if (match == null) return null;
     final base = match.group(1)!;
-    final kind = match.group(2)?.toUpperCase();
-    final revision = match.group(3);
-    return kind == null ? base : '$base-$kind$revision';
+    final revision = match.group(2);
+    return revision == null ? base : '$base-ND$revision';
   }
 
   static String _shortReleaseNotes(String body) {
@@ -312,12 +311,26 @@ String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
     );
 
 /// Compares the numeric upstream version first, then the NotDev revision.
-/// An official X.Y.Z build is older than X.Y.Z-D1 / X.Y.Z-ND1; D/ND counters
-/// are compared numerically. Legacy "Build N" labels remain equivalent to X.Y.Z.
+/// An official X.Y.Z build is older than X.Y.Z-ND1; ND counters are compared numerically. Legacy "Build N" labels remain equivalent to X.Y.Z.
 int compareVersions(String a, String b) {
   final leftVersion = UpdateChecker.parseDesktopVersion(a);
   final rightVersion = UpdateChecker.parseDesktopVersion(b);
-  final left = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(?:ND|D)(\d+))?$')
+  final left = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-ND(\d+))?)
+      .firstMatch(leftVersion ?? '');
+  final right = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(?:ND|D)(\d+))?$')
+      .firstMatch(rightVersion ?? '');
+  if (left == null || right == null) return 0;
+
+  for (var index = 1; index <= 3; index++) {
+    final comparison = int.parse(left.group(index)!)
+        .compareTo(int.parse(right.group(index)!));
+    if (comparison != 0) return comparison;
+  }
+  final leftRevision = int.tryParse(left.group(4) ?? '') ?? 0;
+  final rightRevision = int.tryParse(right.group(4) ?? '') ?? 0;
+  return leftRevision.compareTo(rightRevision);
+}
+)
       .firstMatch(leftVersion ?? '');
   final right = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(?:ND|D)(\d+))?$')
       .firstMatch(rightVersion ?? '');
