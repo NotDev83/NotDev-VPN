@@ -81,7 +81,8 @@ jobs:
         with:
           name: notdev-vpn-windows-firefox-installer
           run-id: ${{ inputs.smoke_run_id }}
-          github-token: ${{ github.token }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: release-assets
 
       - name: Verify asset names and generate SHA-256 manifest
