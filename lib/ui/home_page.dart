@@ -98,7 +98,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   TextSpan(
                     text: ' (BPB)',
-                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.normal),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
                   ),
                 ],
               ),
