@@ -149,7 +149,7 @@ class UpdateChecker {
     try {
       final response = await client.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return null;
-      for (final line in response.body.split(RegExp(r'\\r?\\n'))) {
+      for (final line in response.body.split(RegExp(r'\r?\n'))) {
         final match = RegExp(r'^([0-9a-fA-F]{64})\\s+\\*?(.+)
   /// X.Y.Z, X.Y.Z F, or X.Y.Z Build N.
   static String? parseDesktopVersion(String value) {
