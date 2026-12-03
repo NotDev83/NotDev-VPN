@@ -10,7 +10,7 @@ const String appProductName = isFirefoxProduct ? 'NotDev VPN + Firefox' : 'NotDe
 /// Keep each installed product's mutable files separate.
 const String appDataDirectoryName = isFirefoxProduct ? 'NotDev VPN Firefox' : 'NotDev VPN';
 
-const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '1.3.2');
+const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '1.3.1');
 const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '0');
 
 /// Product label shown in About and update UI. Build numbers are deliberately omitted.
