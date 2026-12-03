@@ -126,6 +126,7 @@ Future<void> showUpdateDownloadDialog(
       listenable: state,
       builder: (context, _) {
         final progress = state.updateDownloadProgress;
+        final complete = state.downloadedUpdatePath != null;
         final fraction = progress?.fraction;
         final percent = complete ? '100%' : fraction == null ? '—' : '${(fraction * 100).toStringAsFixed(0)}%';
         final received = _formatBytes(progress?.receivedBytes ?? 0);
@@ -133,7 +134,6 @@ Future<void> showUpdateDownloadDialog(
             ? '—'
             : _formatBytes(progress!.totalBytes!);
         final speed = _formatBytes((progress?.bytesPerSecond ?? 0).round());
-        final complete = state.downloadedUpdatePath != null;
         final error = state.updateDownloadError;
 
         return AlertDialog(
