@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bpb/services/updates.dart';
+import 'package:bpb/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -49,39 +50,50 @@ void main() {
   });
 
 
-  test('Windows checks the new NotDev-VPN release repository and selects its installer', () async {
+  test('Windows selects only this product release and its matching installer', () async {
+    final tag = isFirefoxProduct ? 'firefox-v1.3.2-build.749' : 'v1.3.2-build.749';
+    final otherProductTag = isFirefoxProduct ? 'v9.9.9-build.999' : 'firefox-v9.9.9-build.999';
+    final installerName = isFirefoxProduct
+        ? 'notdev-vpn-windows-x64+firefox-v.1.3.2.exe'
+        : 'notdev-vpn-windows-x64-v.1.3.2.exe';
+    final installerUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/$tag/$installerName';
     final client = MockClient((req) async {
       expect(
         req.url.toString(),
-        'https://api.github.com/repos/NottDevv/NotDev-VPN/releases/latest',
+        'https://api.github.com/repos/NottDevv/NotDev-VPN/releases?per_page=100',
       );
       return http.Response(
-        jsonEncode({
-          'tag_name': 'v1.3.0-build.749',
-          'body': "## Release Notes\n- Update check now uses the new release repository",
-          'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.0-build.749',
-          'assets': [
-            {
-              'name': 'bpb-vpn-windows-x64-installer.exe',
-              'browser_download_url': 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64-installer.exe',
-            },
-            {
-              'name': 'bpb-vpn-windows-x64.zip',
-              'browser_download_url': 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64.zip',
-            },
-          ],
-        }),
+        jsonEncode([
+          {
+            'tag_name': otherProductTag,
+            'draft': false,
+            'prerelease': false,
+            'body': 'Wrong product release',
+            'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/$otherProductTag',
+            'assets': [
+              {'name': installerName, 'browser_download_url': 'https://example.invalid/wrong-product.exe'},
+            ],
+          },
+          {
+            'tag_name': tag,
+            'draft': false,
+            'prerelease': false,
+            'body': "## Release Notes\n- Product-specific update check is working",
+            'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/$tag',
+            'assets': [
+              {'name': installerName, 'browser_download_url': installerUrl},
+              {'name': 'notdev-vpn-windows-x64-portable.zip', 'browser_download_url': 'https://example.invalid/portable.zip'},
+            ],
+          },
+        ]),
         200,
       );
     });
-    final update = await UpdateChecker(client).checkDesktop(installed: '1.3.0 Build 748');
-    expect(update!.version, '1.3.0 Build 749');
-    expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.0-build.749');
-    expect(
-      update.apkUrl,
-      'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.0-build.749/bpb-vpn-windows-x64-installer.exe',
-    );
-    expect(update.notes, '• Update check now uses the new release repository');
+    final update = await UpdateChecker(client).checkDesktop(installed: '1.3.2 Build 748');
+    expect(update!.version, '1.3.2 Build 749');
+    expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/$tag');
+    expect(update.apkUrl, installerUrl);
+    expect(update.notes, '• Product-specific update check is working');
   });
 
   test('a 404 is not reported as up to date', () async {
