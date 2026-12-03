@@ -257,6 +257,16 @@ class _Metrics extends StatelessWidget {
 
       final ipText = info?.ip ?? '—';
       final flag = info?.country;
+      final ipTextPainter = TextPainter(
+        text: TextSpan(text: ipText, style: DefaultTextStyle.of(context).style),
+        textDirection: Directionality.of(context),
+        maxLines: 1,
+      )..layout();
+      final flagLift = (ipTextPainter.height -
+              ipTextPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic))
+          .clamp(0.0, 24.0)
+          .toDouble();
+      ipTextPainter.dispose();
       const yellow = Color(0xFFFFD54F);
       return SizedBox(
         height: 24,
@@ -283,7 +293,10 @@ class _Metrics extends StatelessWidget {
                       ),
                       if (flag != null) ...[
                         const SizedBox(width: 8),
-                        _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
+                        Transform.translate(
+                          offset: Offset(0, -flagLift),
+                          child: _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
+                        ),
                       ],
                     ],
                   ),
@@ -410,7 +423,9 @@ class _SpeedMetric extends StatelessWidget {
     final theme = Theme.of(context);
     final kbps = value / 1024.0;
     final isMegabytes = kbps >= 1024.0;
-    final speedText = (isMegabytes ? kbps / 1024.0 : kbps).toStringAsFixed(1);
+    final displayedSpeed = isMegabytes ? kbps / 1024.0 : kbps;
+    final roundedSpeed = (displayedSpeed * 10).round() / 10.0;
+    final speedText = (value > 0 && roundedSpeed == 0 ? 0.1 : roundedSpeed).toStringAsFixed(1);
     final speedUnit = isMegabytes ? 'MB/s' : 'KB/s';
     final valueStyle = theme.textTheme.titleSmall?.copyWith(
       color: color,
