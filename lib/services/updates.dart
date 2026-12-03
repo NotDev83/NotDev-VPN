@@ -181,14 +181,447 @@ class UpdateChecker {
     return null;
   }
 
-  /// Accepts the shared release tag vX.Y.Z and installed labels X.Y.Z, X.Y.Z F,
-  /// or X.Y.Z Build N.
+  /// Accepts official versions and NotDev development labels:
+  /// X.Y.Z, X.Y.Z-D1, X.Y.Z-ND1 F, and legacy X.Y.Z Build N.
+  /// The F suffix is a product label; the D/ND revision is part of version ordering.
   static String? parseDesktopVersion(String value) {
     final match = RegExp(
-      r'^v?(\d+\.\d+\.\d+)(?:\s+F)?(?:[- ]build[. ]?\d+)?$',
+      r'^v?(\d+\.\d+\.\d+)(?:-(ND|D)(\d+))?(?:\s+F)?(?:[- ]build[. ]?\d+)?
+
+  static String _shortReleaseNotes(String body) {
+    final lines = body.split(RegExp(r'\r?\n'));
+    var inNotes = false;
+    final bullets = <String>[];
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*$', caseSensitive: false).hasMatch(line)) {
+        inNotes = true;
+        continue;
+      }
+      if (inNotes && RegExp(r'^#{1,6}\s+').hasMatch(line)) break;
+      if (!inNotes || !RegExp(r'^[-*]\s+').hasMatch(line)) continue;
+      var item = line.replaceFirst(RegExp(r'^[-*]\s+'), '');
+      item = item.replaceAll(RegExp(r'[\x60*_]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (item.isEmpty) continue;
+      if (item.length > 112) item = '${item.substring(0, 109).trimRight()}…';
+      bullets.add(item);
+      if (bullets.length == 3) break;
+    }
+    return bullets.map((item) => '• $item').join('\n');
+  }
+}
+
+/// Downloads the matching installer to the current Windows user's Downloads folder.
+/// A verified SHA-256 digest is mandatory before the file is made available for installation.
+class UpdateDownloader {
+  final http.Client client;
+  const UpdateDownloader(this.client);
+
+  Future<File> download(
+    AppUpdate update, {
+    required void Function(UpdateDownloadProgress progress) onProgress,
+  }) async {
+    final url = update.apkUrl;
+    final expectedDigest = update.sha256;
+    if (url == null || url.isEmpty) {
+      throw const UpdateException('The installer download URL is missing.');
+    }
+    if (expectedDigest == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      throw const UpdateException('GitHub did not provide a valid SHA-256 digest for this installer.');
+    }
+    final home = Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) {
+      throw const UpdateException('Could not resolve the current Windows user profile.');
+    }
+
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    await downloads.create(recursive: true);
+    final target = File('${downloads.path}${Platform.pathSeparator}${update.assetName ?? desktopInstallerAssetName(update.version)}');
+    final temporary = File('${target.path}.part');
+    if (await temporary.exists()) await temporary.delete();
+
+    final response = await client.send(http.Request('GET', Uri.parse(url)))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
+    }
+
+    final contentLength = response.contentLength;
+    final total = contentLength != null && contentLength > 0 ? contentLength : update.size;
+    final stopwatch = Stopwatch()..start();
+    var received = 0;
+    final digest = SHA256Digest()..reset();
+    RandomAccessFile? output;
+    try {
+      output = await temporary.open(mode: FileMode.write);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await output.writeFrom(chunk);
+        final bytes = Uint8List.fromList(chunk);
+        digest.update(bytes, 0, bytes.length);
+        received += chunk.length;
+        final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+        onProgress(UpdateDownloadProgress(
+          receivedBytes: received,
+          totalBytes: total,
+          bytesPerSecond: received / elapsed,
+        ));
+      }
+      await output.flush();
+      await output.close();
+      output = null;
+
+      final digestBytes = Uint8List(digest.digestSize);
+      digest.doFinal(digestBytes, 0);
+      final actualDigest = digestBytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+      if (actualDigest != expectedDigest) {
+        throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
+      }
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+      onProgress(UpdateDownloadProgress(
+        receivedBytes: received,
+        totalBytes: total,
+        bytesPerSecond: received / elapsed,
+      ));
+      return target;
+    } catch (error) {
+      try {
+        await output?.close();
+      } catch (_) {}
+      if (await temporary.exists()) await temporary.delete();
+      if (error is UpdateException) rethrow;
+      throw UpdateException('Installer download failed: $error');
+    }
+  }
+}
+
+/// Names a product-specific file-level delta installer for one exact base version.
+String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
+    desktopInstallerAssetName(version).replaceFirst(
+      '.exe',
+      '-from-v.$fromVersion.delta.zip',
+    );
+
+/// Compares the numeric upstream version first, then the NotDev revision.
+/// An official X.Y.Z build is older than X.Y.Z-D1 / X.Y.Z-ND1; D/ND counters
+/// are compared numerically. Legacy "Build N" labels remain equivalent to X.Y.Z.
+int compareVersions(String a, String b) {
+  final leftVersion = UpdateChecker.parseDesktopVersion(a);
+  final rightVersion = UpdateChecker.parseDesktopVersion(b);
+  final left = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(?:ND|D)(\d+))?
+,
       caseSensitive: false,
     ).firstMatch(value.trim());
-    return match?.group(1);
+    if (match == null) return null;
+    final base = match.group(1)!;
+    final kind = match.group(2)?.toUpperCase();
+    final revision = match.group(3);
+    return kind == null ? base : '$base-$kind$revision';
+  }
+
+  static String _shortReleaseNotes(String body) {
+    final lines = body.split(RegExp(r'\r?\n'));
+    var inNotes = false;
+    final bullets = <String>[];
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*$', caseSensitive: false).hasMatch(line)) {
+        inNotes = true;
+        continue;
+      }
+      if (inNotes && RegExp(r'^#{1,6}\s+').hasMatch(line)) break;
+      if (!inNotes || !RegExp(r'^[-*]\s+').hasMatch(line)) continue;
+      var item = line.replaceFirst(RegExp(r'^[-*]\s+'), '');
+      item = item.replaceAll(RegExp(r'[\x60*_]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (item.isEmpty) continue;
+      if (item.length > 112) item = '${item.substring(0, 109).trimRight()}…';
+      bullets.add(item);
+      if (bullets.length == 3) break;
+    }
+    return bullets.map((item) => '• $item').join('\n');
+  }
+}
+
+/// Downloads the matching installer to the current Windows user's Downloads folder.
+/// A verified SHA-256 digest is mandatory before the file is made available for installation.
+class UpdateDownloader {
+  final http.Client client;
+  const UpdateDownloader(this.client);
+
+  Future<File> download(
+    AppUpdate update, {
+    required void Function(UpdateDownloadProgress progress) onProgress,
+  }) async {
+    final url = update.apkUrl;
+    final expectedDigest = update.sha256;
+    if (url == null || url.isEmpty) {
+      throw const UpdateException('The installer download URL is missing.');
+    }
+    if (expectedDigest == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      throw const UpdateException('GitHub did not provide a valid SHA-256 digest for this installer.');
+    }
+    final home = Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) {
+      throw const UpdateException('Could not resolve the current Windows user profile.');
+    }
+
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    await downloads.create(recursive: true);
+    final target = File('${downloads.path}${Platform.pathSeparator}${update.assetName ?? desktopInstallerAssetName(update.version)}');
+    final temporary = File('${target.path}.part');
+    if (await temporary.exists()) await temporary.delete();
+
+    final response = await client.send(http.Request('GET', Uri.parse(url)))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
+    }
+
+    final contentLength = response.contentLength;
+    final total = contentLength != null && contentLength > 0 ? contentLength : update.size;
+    final stopwatch = Stopwatch()..start();
+    var received = 0;
+    final digest = SHA256Digest()..reset();
+    RandomAccessFile? output;
+    try {
+      output = await temporary.open(mode: FileMode.write);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await output.writeFrom(chunk);
+        final bytes = Uint8List.fromList(chunk);
+        digest.update(bytes, 0, bytes.length);
+        received += chunk.length;
+        final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+        onProgress(UpdateDownloadProgress(
+          receivedBytes: received,
+          totalBytes: total,
+          bytesPerSecond: received / elapsed,
+        ));
+      }
+      await output.flush();
+      await output.close();
+      output = null;
+
+      final digestBytes = Uint8List(digest.digestSize);
+      digest.doFinal(digestBytes, 0);
+      final actualDigest = digestBytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+      if (actualDigest != expectedDigest) {
+        throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
+      }
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+      onProgress(UpdateDownloadProgress(
+        receivedBytes: received,
+        totalBytes: total,
+        bytesPerSecond: received / elapsed,
+      ));
+      return target;
+    } catch (error) {
+      try {
+        await output?.close();
+      } catch (_) {}
+      if (await temporary.exists()) await temporary.delete();
+      if (error is UpdateException) rethrow;
+      throw UpdateException('Installer download failed: $error');
+    }
+  }
+}
+
+/// Names a product-specific file-level delta installer for one exact base version.
+String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
+    desktopInstallerAssetName(version).replaceFirst(
+      '.exe',
+      '-from-v.$fromVersion.delta.zip',
+    );
+
+/// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.
+int compareVersions(String a, String b) {
+  List<int> parts(String value) {
+    final match = RegExp(r'\d+(?:\.\d+){0,2}').firstMatch(value);
+    if (match == null) return [0, 0, 0];
+    final segments = match.group(0)!.split('.');
+    return List<int>.generate(
+      3,
+      (index) => index < segments.length ? int.tryParse(segments[index]) ?? 0 : 0,
+    );
+  }
+
+  final left = parts(a);
+  final right = parts(b);
+  for (var index = 0; index < 3; index++) {
+    if (left[index] != right[index]) return left[index].compareTo(right[index]);
+  }
+  return 0;
+}
+)
+      .firstMatch(leftVersion ?? '');
+  final right = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-(?:ND|D)(\d+))?
+,
+      caseSensitive: false,
+    ).firstMatch(value.trim());
+    if (match == null) return null;
+    final base = match.group(1)!;
+    final kind = match.group(2)?.toUpperCase();
+    final revision = match.group(3);
+    return kind == null ? base : '$base-$kind$revision';
+  }
+
+  static String _shortReleaseNotes(String body) {
+    final lines = body.split(RegExp(r'\r?\n'));
+    var inNotes = false;
+    final bullets = <String>[];
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*$', caseSensitive: false).hasMatch(line)) {
+        inNotes = true;
+        continue;
+      }
+      if (inNotes && RegExp(r'^#{1,6}\s+').hasMatch(line)) break;
+      if (!inNotes || !RegExp(r'^[-*]\s+').hasMatch(line)) continue;
+      var item = line.replaceFirst(RegExp(r'^[-*]\s+'), '');
+      item = item.replaceAll(RegExp(r'[\x60*_]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (item.isEmpty) continue;
+      if (item.length > 112) item = '${item.substring(0, 109).trimRight()}…';
+      bullets.add(item);
+      if (bullets.length == 3) break;
+    }
+    return bullets.map((item) => '• $item').join('\n');
+  }
+}
+
+/// Downloads the matching installer to the current Windows user's Downloads folder.
+/// A verified SHA-256 digest is mandatory before the file is made available for installation.
+class UpdateDownloader {
+  final http.Client client;
+  const UpdateDownloader(this.client);
+
+  Future<File> download(
+    AppUpdate update, {
+    required void Function(UpdateDownloadProgress progress) onProgress,
+  }) async {
+    final url = update.apkUrl;
+    final expectedDigest = update.sha256;
+    if (url == null || url.isEmpty) {
+      throw const UpdateException('The installer download URL is missing.');
+    }
+    if (expectedDigest == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      throw const UpdateException('GitHub did not provide a valid SHA-256 digest for this installer.');
+    }
+    final home = Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) {
+      throw const UpdateException('Could not resolve the current Windows user profile.');
+    }
+
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    await downloads.create(recursive: true);
+    final target = File('${downloads.path}${Platform.pathSeparator}${update.assetName ?? desktopInstallerAssetName(update.version)}');
+    final temporary = File('${target.path}.part');
+    if (await temporary.exists()) await temporary.delete();
+
+    final response = await client.send(http.Request('GET', Uri.parse(url)))
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
+    }
+
+    final contentLength = response.contentLength;
+    final total = contentLength != null && contentLength > 0 ? contentLength : update.size;
+    final stopwatch = Stopwatch()..start();
+    var received = 0;
+    final digest = SHA256Digest()..reset();
+    RandomAccessFile? output;
+    try {
+      output = await temporary.open(mode: FileMode.write);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await output.writeFrom(chunk);
+        final bytes = Uint8List.fromList(chunk);
+        digest.update(bytes, 0, bytes.length);
+        received += chunk.length;
+        final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+        onProgress(UpdateDownloadProgress(
+          receivedBytes: received,
+          totalBytes: total,
+          bytesPerSecond: received / elapsed,
+        ));
+      }
+      await output.flush();
+      await output.close();
+      output = null;
+
+      final digestBytes = Uint8List(digest.digestSize);
+      digest.doFinal(digestBytes, 0);
+      final actualDigest = digestBytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+      if (actualDigest != expectedDigest) {
+        throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
+      }
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+      onProgress(UpdateDownloadProgress(
+        receivedBytes: received,
+        totalBytes: total,
+        bytesPerSecond: received / elapsed,
+      ));
+      return target;
+    } catch (error) {
+      try {
+        await output?.close();
+      } catch (_) {}
+      if (await temporary.exists()) await temporary.delete();
+      if (error is UpdateException) rethrow;
+      throw UpdateException('Installer download failed: $error');
+    }
+  }
+}
+
+/// Names a product-specific file-level delta installer for one exact base version.
+String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
+    desktopInstallerAssetName(version).replaceFirst(
+      '.exe',
+      '-from-v.$fromVersion.delta.zip',
+    );
+
+/// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.
+int compareVersions(String a, String b) {
+  List<int> parts(String value) {
+    final match = RegExp(r'\d+(?:\.\d+){0,2}').firstMatch(value);
+    if (match == null) return [0, 0, 0];
+    final segments = match.group(0)!.split('.');
+    return List<int>.generate(
+      3,
+      (index) => index < segments.length ? int.tryParse(segments[index]) ?? 0 : 0,
+    );
+  }
+
+  final left = parts(a);
+  final right = parts(b);
+  for (var index = 0; index < 3; index++) {
+    if (left[index] != right[index]) return left[index].compareTo(right[index]);
+  }
+  return 0;
+}
+)
+      .firstMatch(rightVersion ?? '');
+  if (left == null || right == null) return 0;
+
+  for (var index = 1; index <= 3; index++) {
+    final comparison = int.parse(left.group(index)!)
+        .compareTo(int.parse(right.group(index)!));
+    if (comparison != 0) return comparison;
+  }
+  final leftRevision = int.tryParse(left.group(4) ?? '') ?? 0;
+  final rightRevision = int.tryParse(right.group(4) ?? '') ?? 0;
+  return leftRevision.compareTo(rightRevision);
+}
+,
+      caseSensitive: false,
+    ).firstMatch(value.trim());
+    if (match == null) return null;
+    final base = match.group(1)!;
+    final kind = match.group(2)?.toUpperCase();
+    final revision = match.group(3);
+    return kind == null ? base : '$base-$kind$revision';
   }
 
   static String _shortReleaseNotes(String body) {
