@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import '../product.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -108,7 +109,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
     trayManager.addListener(lifecycle);
     final trayIcon = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Tray.ico');
     if (await trayIcon.exists()) await trayManager.setIcon(trayIcon.path);
-    await trayManager.setToolTip('NotDev VPN');
+    await trayManager.setToolTip(appProductName);
     appState.addListener(lifecycle._updateConnectionIcons);
     lifecycle._updateConnectionIcons();
     lifecycle._proxyMenuItem = MenuItem.checkbox(
@@ -179,7 +180,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Minimize NotDev VPN to the system tray or close it completely?'),
+                Text('Minimize $appProductName to the system tray or close it completely?'),
                 const SizedBox(height: 6),
                 ListTileTheme(
                   data: const ListTileThemeData(horizontalTitleGap: 4, minLeadingWidth: 0),
