@@ -112,6 +112,11 @@ jobs:
     if: ${{ inputs.publish == 'yes' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout the verified integration source
+        uses: actions/checkout@v4
+        with:
+          ref: integration/unified-products
+
       - name: Download verified release assets
         uses: actions/download-artifact@v4
         with:
