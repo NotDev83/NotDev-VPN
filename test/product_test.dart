@@ -8,7 +8,8 @@ void main() {
       expect(appDataDirectoryName, 'NotDev VPN Firefox');
       expect(appVersionLabel, appVersion);
       expect(productVersionLabel('1.3.2 Build 749'), '1.3.2');
-      expect(productVersionLabel('1.3.2-ND1 F'), '1.3.2-ND1');
+      expect(productVersionLabel('1.3.2-ND1'), '1.3.2-ND1');
+      expect(productVersionLabel('1.3.2-ND1 F'), '1.3.2-ND1 F');
       expect(
         desktopInstallerAssetName('1.3.2'),
         'notdev-vpn-windows-x64+F-v.1.3.2.exe',
