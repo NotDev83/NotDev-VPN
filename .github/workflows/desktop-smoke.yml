@@ -177,7 +177,7 @@ jobs:
         shell: bash
         run: |
           if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
-            flutter test --no-pub --dart-define=BPB_PRODUCT=${{ matrix.product }} --dart-define=BPB_APP_VERSION="${{ steps.app_version.outputs.version }}"
+            flutter test --no-pub --dart-define=BPB_PRODUCT=${{ matrix.product }} "--dart-define=BPB_APP_VERSION=${{ steps.app_version.outputs.version }}"
           else
             echo "No project test files yet; skipping test suite."
           fi
@@ -353,7 +353,7 @@ jobs:
             $expectedProductHigh = ([uint32]$versionParts[0] -shl 16) -bor [uint32]$versionParts[1]
             $expectedProductLow = ([uint32]$versionParts[2] -shl 16)
             if ($fixed[2] -ne $expectedProductHigh -or $fixed[3] -ne $expectedProductLow) {
-              throw "Fixed PRODUCTVERSION must match ${{ steps.app_version.outputs.version }}.0; got $($fixed[0]),$($fixed[1]),$($fixed[2]),$($fixed[3])."
+              throw "Fixed PRODUCTVERSION must match ${{ steps.app_version.outputs.base_version }}.0; got $($fixed[0]),$($fixed[1]),$($fixed[2]),$($fixed[3])."
             }
           }
           finally {
