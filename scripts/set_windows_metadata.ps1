@@ -47,7 +47,7 @@ foreach ($line in $lines) {
 if (!$companyInserted) { throw "ProductVersion resource entry is missing; cannot insert CompanyName." }
 $rcSource = $updatedLines -join [Environment]::NewLine
 
-# Keep the file version numeric resource at 0.0.0.0; ProductVersion follows X.Y.Z.
+# Keep fixed Windows version fields numeric at the upstream X.Y.Z base; ProductVersion keeps the full NotDev label.
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*FILEVERSION[ \t]+.*$', ' FILEVERSION 0,0,0,0')
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*PRODUCTVERSION[ \t]+.*$', " PRODUCTVERSION $fixedProductVersion")
 
