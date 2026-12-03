@@ -115,12 +115,8 @@ class UpdateChecker {
     for (final release in releases) {
       if (release['draft'] == true || release['prerelease'] == true) continue;
       final tag = '${release['tag_name'] ?? ''}';
-      if (isFirefoxProduct) {
-        if (!tag.startsWith('firefox-v')) continue;
-      } else {
-        if (!tag.startsWith('v') || tag.startsWith('firefox-v')) continue;
-      }
-      final parseTag = isFirefoxProduct ? tag.substring('firefox-'.length) : tag;
+      if (!tag.startsWith('${prefix}v')) continue;
+      final parseTag = tag.substring(prefix.length);
       final parsed = parseDesktopVersion(parseTag);
       if (parsed == null) continue;
       final current = selectedVersion;
