@@ -288,7 +288,7 @@ class _Metrics extends StatelessWidget {
                         ),
                       ),
                       if (flag != null) ...[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
                       ],
                     ],
@@ -414,6 +414,17 @@ class _SpeedMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final kbps = value / 1024.0;
+    final isMegabytes = kbps >= 1024.0;
+    final speedText = (isMegabytes ? kbps / 1024.0 : kbps).toStringAsFixed(1);
+    final speedUnit = isMegabytes ? 'MB/s' : 'KB/s';
+    final valueStyle = theme.textTheme.titleSmall?.copyWith(
+      color: color,
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
     return Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -428,22 +439,38 @@ class _SpeedMetric extends StatelessWidget {
       alignment: Alignment.center,
       child: Row(
         children: [
-          Expanded(child: Center(child: Icon(icon, size: 16, color: color))),
+          // The icon is centered in the left half (25% of the card width).
           Expanded(
-            child: Center(
-              child: Text(
-                '${formatBytes(value)}/s',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+            child: Center(child: Icon(icon, size: 16, color: color)),
+          ),
+          // Keep the unit in a fixed-width slot; only the number slot can vary.
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    speedText,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: valueStyle,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 34,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      speedUnit,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: valueStyle,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
