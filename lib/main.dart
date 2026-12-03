@@ -7,6 +7,7 @@ import 'ui/home_page.dart';
 import 'ui/setup_wizard.dart';
 import 'ui/theme.dart';
 import 'services/windows_lifecycle.dart';
+import 'product.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
@@ -37,7 +38,7 @@ class BpbApp extends StatelessWidget {
         listenable: Listenable.merge([state.themeColor, state.themeMode, state.fontScale, state.fontFamily]),
         builder: (context, _) => MaterialApp(
           navigatorKey: _navigatorKey,
-          title: 'NotDev VPN',
+          title: appProductName,
           debugShowCheckedModeBanner: false,
           // Android can draw the app into the navigation bar area (notably with
           // gesture navigation). Keep every route's content above that inset.
