@@ -455,10 +455,13 @@ class _SpeedMetric extends StatelessWidget {
           // Keep the unit in a fixed-width slot; only the number slot can vary.
           Expanded(
             child: Row(
+              // Keep number → unit order left-to-right even when the app UI is RTL.
+              textDirection: TextDirection.ltr,
               children: [
                 Expanded(
                   child: Text(
                     speedText,
+                    textDirection: TextDirection.ltr,
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
