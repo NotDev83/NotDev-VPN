@@ -268,30 +268,25 @@ class _Metrics extends StatelessWidget {
             Positioned.fill(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(cloudflare ? 30 : 8, 0, 8, 0),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final style = DefaultTextStyle.of(context).style;
-                    final painter = TextPainter(
-                      text: TextSpan(text: ipText, style: style),
-                      textDirection: TextDirection.ltr,
-                      maxLines: 1,
-                    )..layout(maxWidth: constraints.maxWidth);
-                    final flagLeft = ((constraints.maxWidth + painter.width) / 2 + 4)
-                        .clamp(0.0, math.max(0.0, constraints.maxWidth - 21.0)).toDouble();
-                    return Stack(
-                      clipBehavior: Clip.hardEdge,
-                      children: [
-                        Positioned.fill(child: Center(child: Text(
-                          ipText, maxLines: 1, overflow: TextOverflow.ellipsis,
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          ipText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                        ))),
-                        if (flag != null) Positioned(
-                          left: flagLeft + 2, bottom: 3,
-                          child: _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
                         ),
+                      ),
+                      if (flag != null) ...[
+                        const SizedBox(width: 4),
+                        _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
                       ],
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -313,7 +308,18 @@ class _Metrics extends StatelessWidget {
     }
 
     final refreshIps = state.isConnected ? state.refreshMyIps : null;
-    final myIpValue = ip(ips?.other);
+    final twoIps = state.mode.needsWorker &&
+        state.mode != ConnectionMode.worker &&
+        state.exitNode == ExitNode.worker;
+    final myIpValue = twoIps
+        ? Column(mainAxisSize: MainAxisSize.min, children: [
+            ip(ips?.other),
+            if (state.isConnected) ...[
+              const SizedBox(height: 2),
+              ip(ips?.cloudflare, cloudflare: true),
+            ],
+          ])
+        : ip(ips?.other);
     return Column(
       children: [
         Row(textDirection: TextDirection.ltr, children: [
@@ -374,10 +380,9 @@ class _WavingCountryFlagState extends State<_WavingCountryFlag>
     builder: (context, child) {
       final phase = _wave.value * 2 * math.pi;
       final transform = Matrix4.identity()
-        ..setEntry(3, 2, 0.0025)
-        ..rotateY(math.sin(phase) * 0.34)
-        ..rotateZ(math.sin(phase + 0.65) * 0.055)
-        ..setEntry(0, 1, math.sin(phase + 0.8) * 0.075);
+        ..setEntry(3, 2, 0.001)
+        ..rotateY(math.sin(phase) * 0.13)
+        ..rotateZ(math.sin(phase + 0.7) * 0.025);
       return Transform(
         alignment: Alignment.centerLeft,
         transform: transform,
@@ -405,31 +410,33 @@ class _SpeedMetric extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       height: 58,
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48), width: 0.7),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
       ),
-      child: Stack(
+      alignment: Alignment.center,
+      child: Row(
         children: [
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Icon(icon, size: 16, color: color),
-          ),
-          Center(
-            child: Text(
-              '${formatBytes(value)}/s',
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: color,
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          Expanded(child: Center(child: Icon(icon, size: 16, color: color))),
+          Expanded(
+            child: Center(
+              child: Text(
+                '${formatBytes(value)}/s',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),
@@ -444,34 +451,64 @@ class _ConnectionTypeMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final type = switch (state.mode) {
-      ConnectionMode.worker => 'Worker',
-      ConnectionMode.warp => 'WARP',
-      ConnectionMode.masque => 'MASQUE',
-      ConnectionMode.ssh => 'SSH',
-      ConnectionMode.psiphon => 'Psiphon',
-      ConnectionMode.tor => 'Tor',
-      ConnectionMode.serverless => 'Serverless',
-      ConnectionMode.aether => 'Aether',
+    final connected = state.isConnected;
+    final (type, badge) = switch (state.mode) {
+      ConnectionMode.worker => ('Worker', 'VLESS'),
+      ConnectionMode.warp => ('WARP', state.core.label),
+      ConnectionMode.masque => ('MASQUE', state.core.label),
+      ConnectionMode.ssh => ('SSH', 'TCP'),
+      ConnectionMode.psiphon => ('Psiphon', 'SSH'),
+      ConnectionMode.tor => ('Tor', 'Onion'),
+      ConnectionMode.serverless => ('Serverless', 'Direct'),
+      ConnectionMode.aether => ('Aether', 'Aether'),
     };
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final routeBadges = <String>[
+      if (state.exitNode == ExitNode.chain) 'Chain',
+      if (state.mode != ConnectionMode.tor && state.exitNode == ExitNode.tor) 'Tor',
+      if (state.mode != ConnectionMode.psiphon && state.exitNode == ExitNode.psiphon) 'Psiphon',
+    ];
+
+    Widget badgeChip(String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: connected ? color : muted.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(label, maxLines: 1,
+        style: const TextStyle(color: Colors.white,
+          fontSize: 10, height: 1.05, fontWeight: FontWeight.w700)),
+    );
+
     return Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48), width: 0.7),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
       ),
       alignment: Alignment.center,
-      child: Text(
-        type,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: state.isConnected ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
-          fontSize: 14.5,
-          fontWeight: FontWeight.w700,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: connected ? theme.colorScheme.onSurface : muted,
+                fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(width: 6),
+            badgeChip(badge, const Color(0xFF2563EB)),
+            for (final route in routeBadges) ...[
+              const SizedBox(width: 4),
+              badgeChip(route, const Color(0xFFDC3545)),
+            ],
+          ],
         ),
       ),
     );
@@ -501,6 +538,7 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final content = Container(
+      height: 104,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
@@ -545,7 +583,7 @@ class _Metric extends StatelessWidget {
                 ?.copyWith(fontWeight: valueWeight, fontSize: 13)
                 .merge(_tabular),
             child: SizedBox(
-              height: 38,
+              height: 56,
               child: Align(
                 alignment: Alignment.center,
                 child: Center(child: value),
