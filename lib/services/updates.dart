@@ -144,7 +144,7 @@ class UpdateChecker {
         ? rawDigest.substring('sha256:'.length).toLowerCase()
         : rawDigest.toLowerCase();
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(digest)) {
-      digest = await _readManifestDigest(json, installerName) ?? '';
+      digest = await _readManifestDigest(json, selectedAssetName) ?? '';
     }
 
     return AppUpdate(
