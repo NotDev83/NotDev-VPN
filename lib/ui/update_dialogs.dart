@@ -144,10 +144,14 @@ Future<void> showUpdateDownloadDialog(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                LinearProgressIndicator(
-                  value: complete ? 1 : fraction,
-                  minHeight: 10,
-                  borderRadius: BorderRadius.circular(8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: LinearProgressIndicator(
+                    value: complete ? 1 : fraction,
+                    minHeight: 11,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
