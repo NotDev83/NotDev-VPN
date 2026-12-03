@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [desktop/**, 'feature/**', 'integration/**']
+    branches: [main, desktop/**, 'feature/**', 'integration/**']
   pull_request:
     branches: [main, 'desktop/**']
   workflow_dispatch:
