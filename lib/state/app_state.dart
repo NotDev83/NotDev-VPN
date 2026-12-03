@@ -1650,10 +1650,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await checkForUpdate();
-      await _prefs.setInt(_kLastUpdateCheck, now);
     } catch (_) {
-      // A network/API failure is not an "up to date" result; retry on the next launch.
+      // A network/API failure is not an "up to date" result; the next scheduled check retries it.
     } finally {
+      // Record the attempt so a missing release or temporary outage is not queried on every launch.
+      await _prefs.setInt(_kLastUpdateCheck, now);
       _checkingForUpdate = false;
       if (!_disposed) notifyListeners();
     }
