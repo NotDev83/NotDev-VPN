@@ -1,3 +1,8 @@
+param(
+    [string]$ProductName = 'NotDev VPN',
+    [string]$ProductVersion = '1.3.2'
+)
+
 $ErrorActionPreference = 'Stop'
 
 $rc = "windows/runner/Runner.rc"
@@ -13,8 +18,8 @@ $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "CompanyName".*\r?\n',
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "FileDescription".*\r?\n', '')
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "FileVersion".*\r?\n', '')
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "Comments".*\r?\n', '')
-$rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "ProductName".*$', '            VALUE "ProductName", "NotDev VPN\0"')
-$rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "ProductVersion".*$', '            VALUE "ProductVersion", "1.3.2\0"')
+$rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "ProductName".*$', { param($match) "            VALUE `"ProductName`", `"$ProductName\0`"" })
+$rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*VALUE "ProductVersion".*$', { param($match) "            VALUE `"ProductVersion`", `"$ProductVersion\0`"" })
 
 $lines = $rcSource -split "\r?\n"
 $updatedLines = [System.Collections.Generic.List[string]]::new()
@@ -35,8 +40,8 @@ $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*FILEVERSION[ \t]+.*$', ' FIL
 $rcSource = [regex]::Replace($rcSource, '(?m)^[ \t]*PRODUCTVERSION[ \t]+.*$', ' PRODUCTVERSION 1,3,2,0')
 
 if ($rcSource -match 'VALUE "FileDescription"|VALUE "FileVersion"|VALUE "Comments"' -or
-    !$rcSource.Contains('VALUE "ProductName", "NotDev VPN\0"') -or
-    !$rcSource.Contains('VALUE "ProductVersion", "1.3.2\0"') -or
+    !$rcSource.Contains("VALUE `"ProductName`", `"$ProductName\0`"") -or
+    !$rcSource.Contains("VALUE `"ProductVersion`", `"$ProductVersion\0`"") -or
     !$rcSource.Contains('VALUE "CompanyName", "NotDev\0"') -or
     $rcSource -notmatch '(?m)^[ \t]*FILEVERSION 0,0,0,0$' -or
     $rcSource -notmatch '(?m)^[ \t]*PRODUCTVERSION 1,3,2,0$') {
@@ -50,4 +55,4 @@ if ($written -notmatch '(?s)VALUE "ProductVersion", "1\.3\.2\\0".*?VALUE "Compan
     $written -notmatch '(?m)^[ \t]*PRODUCTVERSION 1,3,2,0$') {
     throw "Windows VERSIONINFO metadata was not written exactly as requested."
 }
-Write-Host "Configured NotDev Runner.rc: CompanyName=NotDev, ProductName=NotDev VPN, ProductVersion=1.3.2; FileVersion string is absent; fixed versions are File=0.0.0.0 and Product=1.3.2.0."
+Write-Host "Configured Runner.rc: CompanyName=NotDev, ProductName=$ProductName, ProductVersion=$ProductVersion; FileVersion string is absent; fixed versions are File=0.0.0.0 and Product=$ProductVersion.0."
