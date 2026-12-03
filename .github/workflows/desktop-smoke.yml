@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   desktop:
+    name: ${{ matrix.product }} (${{ matrix.platform }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +167,7 @@ jobs:
         shell: bash
         run: |
           if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
-            flutter test --no-pub
+            flutter test --no-pub --dart-define=BPB_PRODUCT=${{ matrix.product }}
           else
             echo "No project test files yet; skipping test suite."
           fi
