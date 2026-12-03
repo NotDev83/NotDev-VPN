@@ -452,37 +452,42 @@ class _SpeedMetric extends StatelessWidget {
           Expanded(
             child: Center(child: Icon(icon, size: 16, color: color)),
           ),
-          // Keep the unit in a fixed-width slot; only the number slot can vary.
+          // Center the number + fixed unit as one group in the right half.
           Expanded(
-            child: Row(
-              // Keep number → unit order left-to-right even when the app UI is RTL.
-              textDirection: TextDirection.ltr,
-              children: [
-                Expanded(
-                  child: Text(
-                    speedText,
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: valueStyle,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                SizedBox(
-                  width: 34,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                textDirection: TextDirection.ltr,
+                children: [
+                  // Fixed numeric slot keeps the right edge anchored; new digits
+                  // extend to the left without changing the font size.
+                  SizedBox(
+                    width: 48,
                     child: Text(
-                      speedUnit,
+                      speedText,
+                      textDirection: TextDirection.ltr,
                       maxLines: 1,
                       softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
                       style: valueStyle,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 34,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        speedUnit,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: valueStyle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
