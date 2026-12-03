@@ -6,7 +6,7 @@ on:
       source_repository:
         description: Development repository that produced the smoke-build artifacts
         required: true
-        default: 'NottDevv/BPB-VPN-Desktop-Dev'
+        default: 'NottDevv/NotDev-VPN-Dev'
         type: string
       smoke_run_id:
         description: ID of a successful Desktop smoke build containing both product installers
