@@ -3,6 +3,11 @@ name: Publish unified Windows release
 on:
   workflow_dispatch:
     inputs:
+      source_repository:
+        description: Development repository that produced the smoke-build artifacts
+        required: true
+        default: 'NottDevv/BPB-VPN-Desktop-Dev'
+        type: string
       smoke_run_id:
         description: ID of a successful Desktop smoke build containing both product installers
         required: true
@@ -44,16 +49,16 @@ jobs:
 
       - name: Verify source smoke run and both product jobs
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
         shell: pwsh
         run: |
           $runId = '${{ inputs.smoke_run_id }}'
-          $run = gh api "repos/${{ github.repository }}/actions/runs/$runId" | ConvertFrom-Json
+          $run = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId" | ConvertFrom-Json
           if ($run.conclusion -ne 'success') { throw "Selected smoke run is not successful." }
           if ($run.head_branch -ne 'integration/unified-products') {
             throw "Selected smoke run must come from integration/unified-products."
           }
-          $jobs = gh api "repos/${{ github.repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
+          $jobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
           foreach ($product in @('standard', 'firefox')) {
             $job = $jobs.jobs | Where-Object { $_.name -like "$product (*" } | Select-Object -First 1
             if ($null -eq $job -or $job.conclusion -ne 'success') {
@@ -67,7 +72,8 @@ jobs:
         with:
           name: notdev-vpn-windows-standard-installer
           run-id: ${{ inputs.smoke_run_id }}
-          github-token: ${{ github.token }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: release-assets
 
       - name: Download Firefox installer artifact
@@ -109,14 +115,10 @@ jobs:
   publish:
     name: Publish one shared GitHub Release
     needs: assemble
-    if: ${{ inputs.publish == 'yes' }}
+    # This workflow may be copied to the release repository later; never publish from the dev repo.
+    if: ${{ inputs.publish == 'yes' && github.repository == 'NottDevv/NotDev-VPN' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the verified integration source
-        uses: actions/checkout@v4
-        with:
-          ref: integration/unified-products
-
       - name: Download verified release assets
         uses: actions/download-artifact@v4
         with:
