@@ -22,6 +22,7 @@ import 'dns_page.dart';
 import 'donation_page.dart';
 import 'fragments_page.dart';
 import 'firefox_vpn_settings_page.dart';
+import '../product.dart';
 import 'license_page.dart';
 import 'noises_page.dart';
 import 'per_app_page.dart';
@@ -840,7 +841,7 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
-          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
+          if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
             SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
@@ -1036,7 +1037,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF3B82F6)),
                 onTap: () => VpnChannel.openUrl('https://github.com/bia-pain-bache/BPB-VPN'),
               ),
-              ListTile(
+              if (isFirefoxProduct)
+                ListTile(
                 leading: const Icon(Symbols.code_rounded, color: Color(0xFF16A36A)),
                 title: const Text('Firefox VPN Core Source Code'),
                 subtitle: const Text('github.com/armanlife/arman-vpn-client'),
