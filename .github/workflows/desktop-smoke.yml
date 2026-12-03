@@ -8,6 +8,11 @@ on:
     branches: [main, 'desktop/**']
   workflow_dispatch:
 
+# Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
+concurrency:
+  group: desktop-smoke-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
