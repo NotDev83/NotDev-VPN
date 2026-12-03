@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../product.dart';
+
 /// A newer release on GitHub (see [UpdateChecker]).
 class AppUpdate {
   final String version;
@@ -24,7 +26,7 @@ class UpdateChecker {
   static const repository = 'bia-pain-bache/BPB-VPN';
   static const _latest = 'https://api.github.com/repos/$repository/releases/latest';
   static const desktopRepository = 'NottDevv/NotDev-VPN';
-  static const _desktopLatest = 'https://api.github.com/repos/$desktopRepository/releases/latest';
+  static const _desktopReleases = 'https://api.github.com/repos/$desktopRepository/releases?per_page=100';
 
   final http.Client client;
   const UpdateChecker(this.client);
@@ -54,6 +56,33 @@ class UpdateChecker {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _desktopReleaseList() async {
+    final http.Response res;
+    try {
+      res = await client.get(
+        Uri.parse(_desktopReleases),
+        headers: {'Accept': 'application/vnd.github+json'},
+      ).timeout(const Duration(seconds: 20));
+    } catch (e) {
+      throw UpdateException("Can't reach GitHub: $e");
+    }
+    if (res.statusCode == 404) {
+      throw const UpdateException(
+        'GitHub returned 404. The repository may be private or have no published releases; update status is unknown.',
+      );
+    }
+    if (res.statusCode != 200) {
+      throw UpdateException('GitHub answered HTTP ${res.statusCode}');
+    }
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is! List) throw const FormatException('Expected a release list');
+      return decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    } catch (_) {
+      throw const UpdateException('Unexpected answer from GitHub releases list');
+    }
+  }
+
   Future<AppUpdate?> check({required String installed, required List<String> abis}) async {
     final json = await _latestRelease(_latest);
     final version = '${json['tag_name'] ?? ''}'.replaceFirst(RegExp('^v'), '');
@@ -75,26 +104,57 @@ class UpdateChecker {
     );
   }
 
-  /// Windows: compares both semantic version and build number, then selects the installer.
+  /// Windows: selects the latest release for this product, compares semantic version and build,
+  /// then downloads only the matching product's installer.
   Future<AppUpdate?> checkDesktop({required String installed}) async {
-    final json = await _latestRelease(_desktopLatest);
-    final latest = parseDesktopVersion('${json['tag_name'] ?? ''}');
+    final releases = await _desktopReleaseList();
+    final prefix = desktopReleaseTagPrefix;
+    Map<String, dynamic>? selectedRelease;
+    ({String version, int build})? selectedVersion;
+
+    for (final release in releases) {
+      if (release['draft'] == true || release['prerelease'] == true) continue;
+      final tag = '${release['tag_name'] ?? ''}';
+      if (isFirefoxProduct) {
+        if (!tag.startsWith('firefox-v')) continue;
+      } else {
+        if (!tag.startsWith('v') || tag.startsWith('firefox-v')) continue;
+      }
+      final parseTag = isFirefoxProduct ? tag.substring('firefox-'.length) : tag;
+      final parsed = parseDesktopVersion(parseTag);
+      if (parsed == null) continue;
+      final current = selectedVersion;
+      if (current == null ||
+          compareVersions(parsed.version, current.version) > 0 ||
+          (compareVersions(parsed.version, current.version) == 0 && parsed.build > current.build)) {
+        selectedRelease = release;
+        selectedVersion = parsed;
+      }
+    }
+
+    final json = selectedRelease;
+    final latest = selectedVersion;
+    if (json == null || latest == null) {
+      throw UpdateException('No published ${isFirefoxProduct ? 'Firefox' : 'standard'} desktop release was found.');
+    }
+
     final current = parseDesktopVersion(installed);
-    if (latest == null || current == null) {
-      throw const UpdateException('The installed or published desktop version has an unsupported format.');
+    if (current == null) {
+      throw const UpdateException('The installed desktop version has an unsupported format.');
     }
     final comparison = compareVersions(latest.version, current.version);
     final isNewer = comparison > 0 || (comparison == 0 && latest.build > current.build);
     if (!isNewer) return null;
 
+    final installerName = desktopInstallerAssetName(latest.version);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
     final installer = assets
-        .where((a) => a['name'] == 'bpb-vpn-windows-x64-installer.exe')
+        .where((a) => a['name'] == installerName)
         .map((a) => '${a['browser_download_url']}')
         .firstOrNull;
     if (installer == null || installer.isEmpty || installer == 'null') {
-      throw const UpdateException(
-        'A newer desktop release exists, but its Windows installer is not attached yet.',
+      throw UpdateException(
+        'A newer desktop release exists, but its matching installer ($installerName) is not attached yet.',
       );
     }
     return AppUpdate(
