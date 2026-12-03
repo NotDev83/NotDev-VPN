@@ -16,7 +16,10 @@ const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', default
 /// Product label shown in About and update UI. Build numbers are deliberately omitted.
 String get appVersionLabel => isFirefoxProduct ? '$appVersion F' : appVersion;
 
-String productVersionLabel(String version) => isFirefoxProduct ? '$version F' : version;
+String productVersionLabel(String version) {
+  final base = RegExp(r'\\d+\\.\\d+\\.\\d+').firstMatch(version)?.group(0) ?? version;
+  return isFirefoxProduct ? '$base F' : base;
+}
 
 /// Both products use one release tag; only the installer asset differs.
 String desktopInstallerAssetName(String version) => isFirefoxProduct
