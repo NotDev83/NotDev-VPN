@@ -18,8 +18,11 @@ const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', default
 String get appVersionLabel => appVersion;
 
 String productVersionLabel(String version) {
-  final base = RegExp(r'\d+\.\d+\.\d+').firstMatch(version)?.group(0) ?? version;
-  return base;
+  final match = RegExp(
+    r'^v?(\d+\.\d+\.\d+(?:-(?:ND|D)\d+)?)(?:\s+F)?',
+    caseSensitive: false,
+  ).firstMatch(version.trim());
+  return match?.group(1) ?? version;
 }
 
 /// Both products use one release tag; only the installer asset differs.
