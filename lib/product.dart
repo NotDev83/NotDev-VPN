@@ -10,7 +10,7 @@ const String appProductName = 'NotDev VPN';
 /// Keep each installed product's mutable files separate.
 const String appDataDirectoryName = isFirefoxProduct ? 'NotDev VPN Firefox' : 'NotDev VPN';
 
-// CI passes BPB_APP_VERSION from pubspec.yaml; 0.0.0 is only a local-build sentinel.
+// CI passes the product-specific upstream + NotDev development label; 0.0.0 is a local-build sentinel.
 const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '0.0.0');
 const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '0');
 
