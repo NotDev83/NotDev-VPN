@@ -4,10 +4,10 @@ import 'package:bpb/product.dart';
 void main() {
   test('compile-time product identity selects version labels and installer assets', () {
     if (isFirefoxProduct) {
-      expect(appProductName, 'NotDev VPN + Firefox');
+      expect(appProductName, 'NotDev VPN');
       expect(appDataDirectoryName, 'NotDev VPN Firefox');
-      expect(appVersionLabel, '$appVersion F');
-      expect(productVersionLabel('1.3.2 Build 749'), '1.3.2 F');
+      expect(appVersionLabel, appVersion);
+      expect(productVersionLabel('1.3.2 Build 749'), '1.3.2');
       expect(
         desktopInstallerAssetName('1.3.2'),
         'notdev-vpn-windows-x64+F-v.1.3.2.exe',
