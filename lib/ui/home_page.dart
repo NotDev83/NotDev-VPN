@@ -94,11 +94,11 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   TextSpan(
                     text: appProductName,
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(fontWeight: FontWeight.normal),
                   ),
                   TextSpan(
                     text: ' (BPB)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 8, fontWeight: FontWeight.normal),
                   ),
                 ],
               ),
