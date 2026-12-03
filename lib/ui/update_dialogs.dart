@@ -66,6 +66,19 @@ Future<void> showUpdateAvailableDialog(
                   ),
                 ],
               ),
+              if (update.notes.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    update.notes,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.left,
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -114,7 +127,7 @@ Future<void> showUpdateDownloadDialog(
       builder: (context, _) {
         final progress = state.updateDownloadProgress;
         final fraction = progress?.fraction;
-        final percent = fraction == null ? '—' : '${(fraction * 100).toStringAsFixed(0)}%';
+        final percent = complete ? '100%' : fraction == null ? '—' : '${(fraction * 100).toStringAsFixed(0)}%';
         final received = _formatBytes(progress?.receivedBytes ?? 0);
         final total = progress?.totalBytes == null
             ? '—'
