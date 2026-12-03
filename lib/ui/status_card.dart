@@ -304,8 +304,9 @@ class _Metrics extends StatelessWidget {
                   ),
                 ),
               ),
-            
-          ],
+              ],
+            );
+          },
         ),
       );
     }
