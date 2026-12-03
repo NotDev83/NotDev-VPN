@@ -421,13 +421,7 @@ jobs:
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
             choco install innosetup --no-progress -y
           }
-          $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
-          $roamingCleanup = if ('${{ matrix.product }}' -eq 'standard') {
-            'Type: filesandordirs; Name: "{userappdata}\NotDev"'
-          } else {
-            ''
-          }
-          $script = @"
+          $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source\n          $script = @"
           #define MyAppName "$productName"
           #define MyAppVersion "$version"
           #define SourceDir "build/windows/x64/runner/Release"
