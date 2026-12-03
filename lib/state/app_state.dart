@@ -1723,13 +1723,34 @@ class AppState extends ChangeNotifier {
       final executable = executablePathForTesting ?? Platform.resolvedExecutable;
       final installDirectory = File(executable).parent.path;
       final executableName = executable.split(Platform.pathSeparator).last;
+      final currentPid = pid;
+      final tempDirectory = Directory.systemTemp;
       final helper = File(
-        '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-delta-applier.ps1',
+        '${tempDirectory.path}${Platform.pathSeparator}notdev-delta-applier-$currentPid.ps1',
       );
+      final logFile = File(
+        '${tempDirectory.path}${Platform.pathSeparator}notdev-delta-applier-$currentPid.log',
+      );
+      final windowsDirectory = Platform.environment['WINDIR'] ?? r'C:\Windows';
+      final powershell = File(
+        '$windowsDirectory${Platform.pathSeparator}System32${Platform.pathSeparator}WindowsPowerShell${Platform.pathSeparator}v1.0${Platform.pathSeparator}powershell.exe',
+      );
+      if (!await File(installerPath).exists()) {
+        throw const UpdateException('The downloaded Delta package disappeared before installation.');
+      }
+      if (!await powershell.exists()) {
+        throw UpdateException('Windows PowerShell was not found at ${powershell.path}.');
+      }
+
       await helper.writeAsString(r'''
-param([int]$TargetPid,[string]$PackagePath,[string]$InstallDirectory,[string]$AppExe,[string]$Product,[string]$BaseVersion,[string]$TargetVersion)
+param([int]$TargetPid,[string]$PackagePath,[string]$InstallDirectory,[string]$AppExe,[string]$Product,[string]$BaseVersion,[string]$TargetVersion,[string]$LogPath)
 $ErrorActionPreference='Stop'
+function Write-DeltaLog([string]$Message) {
+  try { Add-Content -LiteralPath $LogPath -Value "[$(Get-Date -Format o)] $Message" -Encoding UTF8 } catch {}
+}
+Write-DeltaLog "Helper started. Helper PID=$PID; target PID=$TargetPid; product=$Product; base=$BaseVersion; target=$TargetVersion."
 while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }
+Write-DeltaLog 'Target application exited; beginning Delta validation.'
 $work=Join-Path $env:TEMP ('NotDevDelta-'+[guid]::NewGuid().ToString('N')); $extract=Join-Path $work 'package'; $backup=Join-Path $work 'backup'
 $journal=[System.Collections.Generic.List[object]]::new()
 function SafePath([string]$relative) {
@@ -1739,10 +1760,12 @@ function SafePath([string]$relative) {
   return $full
 }
 try {
-  if (!(Test-Path -LiteralPath $PackagePath)) { throw 'Delta archive is missing.' }
+  if (!(Test-Path -LiteralPath $PackagePath)) { throw "Delta archive is missing: $PackagePath" }
   New-Item -ItemType Directory -Force $extract,$backup | Out-Null
   Expand-Archive -LiteralPath $PackagePath -DestinationPath $extract -Force
-  $manifest=Get-Content -LiteralPath (Join-Path $extract 'manifest.json') -Raw | ConvertFrom-Json
+  $manifestPath=Join-Path $extract 'manifest.json'
+  if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Delta manifest is missing.' }
+  $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
   if ($manifest.schemaVersion -ne 1 -or $manifest.product -ne $Product -or $manifest.fromVersion -ne $BaseVersion -or $manifest.toVersion -ne $TargetVersion) { throw 'Delta package does not match this product/version.' }
   foreach ($item in $manifest.changedFiles) {
     $source=Join-Path (Join-Path $extract 'payload') $item.path
@@ -1767,30 +1790,69 @@ try {
     if (!(Test-Path -LiteralPath $dest -PathType Leaf) -or (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256) { throw "Post-update verification failed: $($item.path)" }
   }
   foreach ($relative in $manifest.deletedFiles) { if (Test-Path -LiteralPath (SafePath ([string]$relative))) {throw "Deleted file remains: $relative"} }
-  Start-Process -FilePath (Join-Path $InstallDirectory $AppExe)
+  Write-DeltaLog "Delta payload applied and all $(@($manifest.files).Count) target files verified."
+  Start-Process -FilePath (Join-Path $InstallDirectory $AppExe) -WorkingDirectory $InstallDirectory
+  Write-DeltaLog 'Updated application relaunched successfully.'
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
   exit 0
 } catch {
   $failure=$_.Exception.Message
+  Write-DeltaLog "ERROR: $failure"
   for ($i=$journal.Count-1;$i -ge 0;$i--) {
     $entry=$journal[$i]
     try {
       if ($entry.existed) { $parent=Split-Path -Parent $entry.destination; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}; Copy-Item -LiteralPath $entry.backup -Destination $entry.destination -Force }
       elseif (Test-Path -LiteralPath $entry.destination) {Remove-Item -LiteralPath $entry.destination -Force}
-    } catch { Write-Error "Rollback failed: $_" }
+    } catch { Write-DeltaLog "ROLLBACK ERROR: $_" }
   }
+  Write-DeltaLog 'Rollback attempt finished; trying to reopen the application.'
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-  try {Start-Process -FilePath (Join-Path $InstallDirectory $AppExe)} catch {}
-  try {Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show("Delta update failed; rollback was attempted. " + $failure,'NotDev VPN Update')|Out-Null} catch {}
+  try {Start-Process -FilePath (Join-Path $InstallDirectory $AppExe) -WorkingDirectory $InstallDirectory} catch {Write-DeltaLog "APP RESTART ERROR: $_"}
+  try {Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show("Delta update failed; rollback was attempted. $failure. Log: $LogPath",'NotDev VPN Update')|Out-Null} catch {}
   exit 1
 }
 ''', flush: true);
-      await Process.start('powershell.exe', [
-        '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',helper.path,
-        '-TargetPid','$pid','-PackagePath',installerPath,'-InstallDirectory',installDirectory,
-        '-AppExe',executableName,'-Product',appProduct,'-BaseVersion',appVersion,
-        '-TargetVersion',downloadedUpdateVersion ?? appVersion,
-      ], mode: ProcessStartMode.detached);
+
+      if (!await helper.exists() || (await helper.length()) == 0) {
+        throw const UpdateException('Could not write the Delta update helper script.');
+      }
+      if (await logFile.exists()) await logFile.delete();
+
+      // Use an absolute executable path and pass the real parent PID as a numeric argument.
+      // The helper logs every stage to %TEMP% so a failed detached launch is diagnosable.
+      final helperProcess = await Process.start(
+        powershell.path,
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-WindowStyle',
+          'Hidden',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          helper.path,
+          '-TargetPid',
+          currentPid.toString(),
+          '-PackagePath',
+          installerPath,
+          '-InstallDirectory',
+          installDirectory,
+          '-AppExe',
+          executableName,
+          '-Product',
+          appProduct,
+          '-BaseVersion',
+          appVersion,
+          '-TargetVersion',
+          downloadedUpdateVersion ?? appVersion,
+          '-LogPath',
+          logFile.path,
+        ],
+        mode: ProcessStartMode.detached,
+      );
+      if (helperProcess.pid <= 0) {
+        throw const UpdateException('Windows did not start the Delta update helper.');
+      }
       exit(0);
     }
 
