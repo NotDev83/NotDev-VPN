@@ -538,7 +538,6 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final content = Container(
-      height: 104,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
@@ -583,7 +582,7 @@ class _Metric extends StatelessWidget {
                 ?.copyWith(fontWeight: valueWeight, fontSize: 13)
                 .merge(_tabular),
             child: SizedBox(
-              height: 56,
+              height: 38,
               child: Align(
                 alignment: Alignment.center,
                 child: Center(child: value),
