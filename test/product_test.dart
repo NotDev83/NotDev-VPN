@@ -9,7 +9,6 @@ void main() {
       expect(appVersionLabel, appVersion);
       expect(productVersionLabel('1.3.2 Build 749'), '1.3.2');
       expect(productVersionLabel('1.3.2-ND1'), '1.3.2-ND1');
-      expect(productVersionLabel('1.3.2-ND1'), '1.3.2-ND1');
       expect(productVersionLabel('1.3.2-ND1 F'), '1.3.2-ND1 F');
       expect(
         desktopInstallerAssetName('1.3.2'),
