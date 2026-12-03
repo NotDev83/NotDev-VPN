@@ -421,7 +421,8 @@ jobs:
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
             choco install innosetup --no-progress -y
           }
-          $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source\n          $script = @"
+          $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
+          $script = @"
           #define MyAppName "$productName"
           #define MyAppVersion "$version"
           #define SourceDir "build/windows/x64/runner/Release"
@@ -483,10 +484,6 @@ jobs:
           Name: "{autodesktop}\$productName"; Filename: "{app}\$appExe"; Tasks: desktopicon
           [Run]
           Filename: "{app}\$appExe"; Description: "Launch $productName"; Flags: postinstall nowait skipifsilent shellexec
-          [UninstallDelete]
-          $roamingCleanup
-          ; Remove only this product's app-owned LocalAppData tree.
-          Type: filesandordirs; Name: "{localappdata}\$installDir"
           "@
           New-Item -ItemType Directory -Force "installer-output" | Out-Null
           Set-Content -Path "NotDev-VPN.iss" -Value $script -Encoding utf8
