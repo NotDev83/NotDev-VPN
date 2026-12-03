@@ -448,7 +448,7 @@ class _SpeedMetric extends StatelessWidget {
     // Reserve exactly the width needed by the longest displayed value (555/55).
     // The value itself is centered in this area; the unit never affects its center.
     final numberPainter = TextPainter(
-      text: TextSpan(text: '555.55', style: valueStyle),
+      text: TextSpan(text: '555/55', style: valueStyle),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
