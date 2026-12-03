@@ -6,7 +6,7 @@ void main() {
     if (isFirefoxProduct) {
       expect(appProductName, 'NotDev VPN + Firefox');
       expect(appDataDirectoryName, 'NotDev VPN Firefox');
-      expect(appVersionLabel, '1.3.2 F');
+      expect(appVersionLabel, '$appVersion F');
       expect(productVersionLabel('1.3.2 Build 749'), '1.3.2 F');
       expect(
         desktopInstallerAssetName('1.3.2'),
@@ -15,7 +15,7 @@ void main() {
     } else {
       expect(appProductName, 'NotDev VPN');
       expect(appDataDirectoryName, 'NotDev VPN');
-      expect(appVersionLabel, '1.3.2');
+      expect(appVersionLabel, appVersion);
       expect(productVersionLabel('1.3.2 Build 749'), '1.3.2');
       expect(
         desktopInstallerAssetName('1.3.2'),
