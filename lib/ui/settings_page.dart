@@ -10,7 +10,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../models/theme_color.dart';
 import '../services/scanner_channel.dart';
-import '../services/updates.dart';
 import 'update_dialogs.dart';
 import '../services/cloudflare_api.dart';
 import '../services/vpn_channel.dart';
