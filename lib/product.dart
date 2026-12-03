@@ -19,7 +19,7 @@ String get appVersionLabel => appVersion;
 
 String productVersionLabel(String version) {
   final match = RegExp(
-    r'^v?(\d+\.\d+\.\d+(?:-(?:ND|D)\d+)?)(?:\s+F)?',
+    r'^v?(\d+\.\d+\.\d+(?:-ND\d+)?(?:\s+F)?)',
     caseSensitive: false,
   ).firstMatch(version.trim());
   return match?.group(1) ?? version;
