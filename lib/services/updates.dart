@@ -16,7 +16,7 @@ class AppUpdate {
   final int? size;
   final String? assetName;
 
-  bool get isDelta => assetName?.endsWith('.delta.exe') ?? false;
+  bool get isDelta => assetName?.endsWith('.delta.zip') ?? false;
 
   const AppUpdate({
     required this.version,
@@ -303,7 +303,7 @@ class UpdateDownloader {
 String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
     desktopInstallerAssetName(version).replaceFirst(
       '.exe',
-      '-from-v.$fromVersion.delta.exe',
+      '-from-v.$fromVersion.delta.zip',
     );
 
 /// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.

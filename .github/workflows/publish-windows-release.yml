@@ -153,8 +153,8 @@ jobs:
             "notdev-vpn-windows-x64+F-v.$version.exe"
           )
           $deltaNames = @(
-            "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.exe",
-            "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.exe"
+            "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip",
+            "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.zip"
           )
           foreach ($name in $deltaNames) {
             $deltaPath = Join-Path 'delta-output' $name
@@ -220,9 +220,9 @@ jobs:
           $firefoxBase = Join-Path (Get-Location) 'delta-input/base/firefox/NotDev VPN Firefox'
           $firefoxCurrent = Join-Path (Get-Location) 'delta-input/current/firefox/NotDev VPN Firefox'
           foreach ($payloadPath in @($standardBase, $standardCurrent, $firefoxBase, $firefoxCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $standardBase -CurrentDirectory $standardCurrent -Version $version -BaseVersion $baseVersion -Product standard -ProductName 'NotDev VPN' -AppExe 'NotDev-VPN.exe' -InstallDir 'NotDev VPN' -AppId 'D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121' -InstallerBase "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta"
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $standardBase -CurrentDirectory $standardCurrent -Version $version -BaseVersion $baseVersion -Product standard -ProductName 'NotDev VPN' -AppExe 'NotDev-VPN.exe' -InstallDir 'NotDev VPN' -AppId 'D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121' -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
           if ($LASTEXITCODE -ne 0) { throw "Standard delta installer build failed." }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $firefoxBase -CurrentDirectory $firefoxCurrent -Version $version -BaseVersion $baseVersion -Product firefox -ProductName 'NotDev VPN + Firefox' -AppExe 'NotDev-VPN-Firefox.exe' -InstallDir 'NotDev VPN Firefox' -AppId '8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138' -InstallerBase "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta"
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $firefoxBase -CurrentDirectory $firefoxCurrent -Version $version -BaseVersion $baseVersion -Product firefox -ProductName 'NotDev VPN + Firefox' -AppExe 'NotDev-VPN-Firefox.exe' -InstallDir 'NotDev VPN Firefox' -AppId '8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138' -DeltaFileName "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64+F-v.$version.exe"
           if ($LASTEXITCODE -ne 0) { throw "Firefox delta installer build failed." }
       - name: Verify asset names and generate SHA-256 manifest
         shell: pwsh

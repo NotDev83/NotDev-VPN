@@ -236,6 +236,8 @@ class AppState extends ChangeNotifier {
   bool updateDownloading = false;
   UpdateDownloadProgress? updateDownloadProgress;
   String? downloadedUpdatePath;
+  bool downloadedUpdateIsDelta = false;
+  String? downloadedUpdateVersion;
   String? updateDownloadError;
   Future<void>? _aetherProvisioning;
   Future<bool>? _aetherMasqueIdentityCheck;
@@ -1675,6 +1677,8 @@ class AppState extends ChangeNotifier {
     );
     updateDownloadError = null;
     downloadedUpdatePath = null;
+    downloadedUpdateIsDelta = false;
+    downloadedUpdateVersion = null;
     notifyListeners();
 
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
@@ -1687,6 +1691,8 @@ class AppState extends ChangeNotifier {
         },
       );
       downloadedUpdatePath = file.path;
+      downloadedUpdateIsDelta = update.isDelta;
+      downloadedUpdateVersion = update.version;
       return file;
     } catch (error) {
       updateDownloadError = error.toString();
@@ -1712,6 +1718,81 @@ class AppState extends ChangeNotifier {
     ]);
     // Give Windows time to release child-process handles and file locks.
     await Future<void>.delayed(const Duration(seconds: 10));
+
+    if (downloadedUpdateIsDelta) {
+      final executable = executablePathForTesting ?? Platform.resolvedExecutable;
+      final installDirectory = File(executable).parent.path;
+      final executableName = executable.split(Platform.pathSeparator).last;
+      final helper = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-delta-applier.ps1',
+      );
+      await helper.writeAsString(r'''
+param([int]$TargetPid,[string]$PackagePath,[string]$InstallDirectory,[string]$AppExe,[string]$Product,[string]$BaseVersion,[string]$TargetVersion)
+$ErrorActionPreference='Stop'
+while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }
+$work=Join-Path $env:TEMP ('NotDevDelta-'+[guid]::NewGuid().ToString('N')); $extract=Join-Path $work 'package'; $backup=Join-Path $work 'backup'
+$journal=[System.Collections.Generic.List[object]]::new()
+function SafePath([string]$relative) {
+  if ([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or $relative.Contains(':') -or $relative -match '(^|[\\/])\.\.([\\/]|$)') { throw "Unsafe delta path: $relative" }
+  $root=[IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\')+'\'; $full=[IO.Path]::GetFullPath((Join-Path $InstallDirectory $relative))
+  if (!$full.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { throw "Delta path escapes install directory: $relative" }
+  return $full
+}
+try {
+  if (!(Test-Path -LiteralPath $PackagePath)) { throw 'Delta archive is missing.' }
+  New-Item -ItemType Directory -Force $extract,$backup | Out-Null
+  Expand-Archive -LiteralPath $PackagePath -DestinationPath $extract -Force
+  $manifest=Get-Content -LiteralPath (Join-Path $extract 'manifest.json') -Raw | ConvertFrom-Json
+  if ($manifest.schemaVersion -ne 1 -or $manifest.product -ne $Product -or $manifest.fromVersion -ne $BaseVersion -or $manifest.toVersion -ne $TargetVersion) { throw 'Delta package does not match this product/version.' }
+  foreach ($item in $manifest.changedFiles) {
+    $source=Join-Path (Join-Path $extract 'payload') $item.path
+    if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing payload: $($item.path)" }
+    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256) { throw "Payload hash mismatch: $($item.path)" }
+    $null=SafePath $item.path
+  }
+  foreach ($relative in $manifest.deletedFiles) { $null=SafePath ([string]$relative) }
+  $changes=@($manifest.changedFiles | ForEach-Object {$_.path})+@($manifest.deletedFiles)
+  foreach ($relative in $changes) {
+    $dest=SafePath ([string]$relative); $existed=Test-Path -LiteralPath $dest -PathType Leaf; $backupPath=Join-Path $backup $relative
+    if ($existed) { $parent=Split-Path -Parent $backupPath; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}; Copy-Item -LiteralPath $dest -Destination $backupPath }
+    $journal.Add([pscustomobject]@{destination=$dest;backup=$backupPath;existed=$existed})
+  }
+  foreach ($item in $manifest.changedFiles) {
+    $dest=SafePath $item.path; $parent=Split-Path -Parent $dest; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}
+    Copy-Item -LiteralPath (Join-Path (Join-Path $extract 'payload') $item.path) -Destination $dest -Force
+  }
+  foreach ($relative in $manifest.deletedFiles) { $dest=SafePath ([string]$relative); if (Test-Path -LiteralPath $dest) {Remove-Item -LiteralPath $dest -Force} }
+  foreach ($item in $manifest.files) {
+    $dest=SafePath $item.path
+    if (!(Test-Path -LiteralPath $dest -PathType Leaf) -or (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256) { throw "Post-update verification failed: $($item.path)" }
+  }
+  foreach ($relative in $manifest.deletedFiles) { if (Test-Path -LiteralPath (SafePath ([string]$relative))) {throw "Deleted file remains: $relative"} }
+  Start-Process -FilePath (Join-Path $InstallDirectory $AppExe)
+  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+  exit 0
+} catch {
+  $failure=$_.Exception.Message
+  for ($i=$journal.Count-1;$i -ge 0;$i--) {
+    $entry=$journal[$i]
+    try {
+      if ($entry.existed) { $parent=Split-Path -Parent $entry.destination; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}; Copy-Item -LiteralPath $entry.backup -Destination $entry.destination -Force }
+      elseif (Test-Path -LiteralPath $entry.destination) {Remove-Item -LiteralPath $entry.destination -Force}
+    } catch { Write-Error "Rollback failed: $_" }
+  }
+  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+  try {Start-Process -FilePath (Join-Path $InstallDirectory $AppExe)} catch {}
+  try {Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show("Delta update failed; rollback was attempted. " + $failure,'NotDev VPN Update')|Out-Null} catch {}
+  exit 1
+}
+''', flush: true);
+      await Process.start('powershell.exe', [
+        '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',helper.path,
+        '-TargetPid','$pid','-PackagePath',installerPath,'-InstallDirectory',installDirectory,
+        '-AppExe',executableName,'-Product',appProduct,'-BaseVersion',appVersion,
+        '-TargetVersion',downloadedUpdateVersion ?? appVersion,
+      ], mode: ProcessStartMode.detached);
+      exit(0);
+    }
 
     final helper = File(
       '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-update-launcher.ps1',
