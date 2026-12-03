@@ -56,11 +56,11 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   TextSpan(
                     text: appProductName,
-                    style: TextStyle(fontWeight: FontWeight.normal),
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   TextSpan(
                     text: ' (BPB)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -68,17 +68,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          TapRegion(
-            groupId: kConnectionMenuTapRegionGroup,
-            child: IconButton(
-              tooltip: 'Security Test',
-              icon: const HoverAnimatedIcon(child: Icon(Symbols.fact_check_rounded, color: Color(0xFF10B981), size: 22)),
-              onPressed: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
-            ),
-          ),
-          TapRegion(
-            groupId: kConnectionMenuTapRegionGroup,
-            child: IconButton(
+          IconButton(
             tooltip: 'Security Test',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.fact_check_rounded, color: Color(0xFF10B981), size: 22)),
             onPressed: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
@@ -86,30 +76,22 @@ class _HomePageState extends State<HomePage> {
           IconButton(
             tooltip: 'Logs',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.bug_report_rounded, color: Color(0xFFEF5350), size: 22)),
-            onPressed: () {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LogPage()));
-            },
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const LogPage())),
           ),
-          ),
-          TapRegion(
-            groupId: kConnectionMenuTapRegionGroup,
-            child: IconButton(
+          IconButton(
             tooltip: 'View config',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.data_object_rounded, color: Color(0xFF26A69A), size: 22)),
-            onPressed: () {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfigViewPage()));
-            },
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const ConfigViewPage())),
           ),
-          ),
-          TapRegion(
-            groupId: kConnectionMenuTapRegionGroup,
-            child: IconButton(
+          IconButton(
             tooltip: 'Settings',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.settings_rounded, color: Color(0xFF4C8BF5), size: 22)),
-            onPressed: () {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
-            },
-          ),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
           ),
         ],
       ),
