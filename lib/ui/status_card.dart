@@ -268,6 +268,7 @@ class _Metrics extends StatelessWidget {
         textDirection: Directionality.of(context),
         maxLines: 1,
       )..layout();
+      final ipTextWidth = ipTextPainter.width;
       final flagLift = (ipTextPainter.height -
               ipTextPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic))
           .clamp(0.0, 24.0)
@@ -293,7 +294,7 @@ class _Metrics extends StatelessWidget {
                 ),
                 if (flag != null)
                   Positioned(
-                    left: constraints.maxWidth / 2 + ipTextPainter.width / 2 + 16,
+                    left: constraints.maxWidth / 2 + ipTextWidth / 2 + 16,
                     child: Transform.translate(
                       offset: Offset(0, -flagLift),
                       child: _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
@@ -908,6 +909,19 @@ class _PowerButtonState extends State<_PowerButton> {
                               width: widget.size,
                               height: widget.size,
                               fit: BoxFit.contain,
+                              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                                if (wasSynchronouslyLoaded || frame != null) return child;
+                                return Icon(
+                                  Icons.power_settings_new_rounded,
+                                  size: widget.size * 0.42,
+                                  color: Colors.white,
+                                );
+                              },
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.power_settings_new_rounded,
+                                size: widget.size * 0.42,
+                                color: Colors.white,
+                              ),
                             ),
                     ),
                   ),
