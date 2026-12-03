@@ -11,6 +11,7 @@ import '../models/settings.dart';
 import '../models/theme_color.dart';
 import '../services/scanner_channel.dart';
 import '../services/updates.dart';
+import 'update_dialogs.dart';
 import '../services/cloudflare_api.dart';
 import '../services/vpn_channel.dart';
 import '../services/xray_config.dart';
@@ -3164,7 +3165,22 @@ class _VersionTile extends StatelessWidget {
         leading: const Icon(Symbols.info_rounded, color: Color(0xFF3B82F6)),
         title: const Text('Version'),
         subtitle: Text(productVersionLabel(snapshot.data ?? appVersion)),
-        trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFF3B82F6)),
+        trailing: Builder(
+          builder: (context) {
+            final state = AppScope.of(context);
+            final update = state.availableUpdate;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (update != null)
+                  _UpdateAvailableButton(
+                    onPressed: () => showUpdateAvailableDialog(context, state, update),
+                  ),
+                const Icon(Symbols.chevron_right_rounded, color: Color(0xFF3B82F6)),
+              ],
+            );
+          },
+        ),
         onTap: () =>
             Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const _VersionsPage()))),
@@ -3241,9 +3257,44 @@ class _VersionsPage extends StatelessWidget {
   }
 }
 
-enum _UpdateAction { download, later, repository }
+class _UpdateAvailableButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  const _UpdateAvailableButton({required this.onPressed});
 
-/// Checks GitHub for a newer release on request; the installer is downloaded in the browser.
+  @override
+  State<_UpdateAvailableButton> createState() => _UpdateAvailableButtonState();
+}
+
+class _UpdateAvailableButtonState extends State<_UpdateAvailableButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF16A36A),
+        foregroundColor: Colors.white,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      onPressed: widget.onPressed,
+      child: const Text('Update Available', style: TextStyle(fontSize: 11)),
+    ),
+  );
+}
+
+/// Checks GitHub for a newer release on request and starts the shared in-app update flow.
 class _UpdateTile extends StatefulWidget {
   const _UpdateTile();
 
@@ -3265,7 +3316,7 @@ class _UpdateTileState extends State<_UpdateTile> {
           const SnackBar(content: Text('BPB is up to date')),
         );
       } else {
-        await _offer(update);
+        await showUpdateAvailableDialog(context, state, update);
       }
     } on StateError catch (e) {
       AppToast.showSnackBar(context, SnackBar(content: Text(e.message)));
@@ -3274,53 +3325,6 @@ class _UpdateTileState extends State<_UpdateTile> {
     }
   }
 
-  Future<void> _offer(AppUpdate update) async {
-    final action = await showDialog<_UpdateAction>(
-      context: context,
-      builder: (context) {
-        final repoBlue = Theme.of(context).colorScheme.primary;
-        return AlertDialog(
-          title: Text('BPB ${update.version} is available'),
-          content: SingleChildScrollView(
-            child: Text(update.notes.isEmpty ? 'No release notes.' : update.notes),
-          ),
-          actions: [
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF16A36A),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.download),
-              child: const Text('Download'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFE05252)),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.later),
-              child: const Text('Not Now'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: repoBlue,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(context).pop(_UpdateAction.repository),
-              child: const Text('Check Repo'),
-            ),
-          ],
-        );
-      },
-    );
-    if (action == null || action == _UpdateAction.later || !mounted) return;
-    final url = action == _UpdateAction.repository
-        ? update.pageUrl
-        : update.apkUrl ?? update.pageUrl;
-    if (!await VpnChannel.openUrl(url) && action == _UpdateAction.download) {
-      await Clipboard.setData(ClipboardData(text: url));
-      AppToast.showSnackBar(context, 
-        const SnackBar(content: Text('Link copied. Open it in your browser.')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
