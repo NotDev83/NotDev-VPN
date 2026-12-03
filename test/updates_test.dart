@@ -69,7 +69,7 @@ void main() {
           'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2',
           'assets': [
             {'name': standardName, 'browser_download_url': 'https://example.invalid/$standardName', 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
-            {'name': firefoxName, 'browser_download_url': selectedUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},
+            {'name': firefoxName, 'browser_download_url': selectedUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
           ],
         }),
         200,
