@@ -86,6 +86,34 @@ void main() {
     expect(update.notes, '• One shared release for both desktop products');
   });
 
+  test('Windows updater prefers the matching product delta asset', () async {
+    final fullName = desktopInstallerAssetName('1.3.2');
+    final deltaName = desktopDeltaInstallerAssetName('1.3.2', '1.3.1');
+    final fullUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$fullName';
+    final deltaUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$deltaName';
+    const digest = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    final client = MockClient((_) async => http.Response(
+      jsonEncode({
+        'tag_name': 'v1.3.2',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {'name': fullName, 'browser_download_url': fullUrl, 'digest': 'sha256:$digest', 'size': 4096},
+          {'name': deltaName, 'browser_download_url': deltaUrl, 'digest': 'sha256:$digest', 'size': 1024},
+        ],
+      }),
+      200,
+    ));
+    final installed = isFirefoxProduct ? '1.3.1 F' : '1.3.1';
+    final update = await UpdateChecker(client).checkDesktop(installed: installed);
+    expect(update, isNotNull);
+    expect(update!.assetName, deltaName);
+    expect(update.isDelta, isTrue);
+    expect(update.apkUrl, deltaUrl);
+    expect(update.sha256, digest);
+    expect(update.size, 1024);
+  });
+
   test('no Windows update when the shared numeric version is equal', () async {
     final client = MockClient((_) async => http.Response(
       jsonEncode({

@@ -14,6 +14,9 @@ class AppUpdate {
   final String? apkUrl;
   final String? sha256;
   final int? size;
+  final String? assetName;
+
+  bool get isDelta => assetName?.endsWith('.delta.exe') ?? false;
 
   const AppUpdate({
     required this.version,
@@ -22,6 +25,7 @@ class AppUpdate {
     this.apkUrl,
     this.sha256,
     this.size,
+    this.assetName,
   });
 }
 
@@ -118,8 +122,14 @@ class UpdateChecker {
     if (compareVersions(latestVersion, currentVersion) <= 0) return null;
 
     final installerName = desktopInstallerAssetName(latestVersion);
+    final deltaName = desktopDeltaInstallerAssetName(latestVersion, currentVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    final installerAsset = assets.where((asset) => asset['name'] == installerName).firstOrNull;
+    // Prefer a delta package built for this exact installed base version.
+    // Keep the full installer as a compatibility fallback.
+    final deltaAsset = assets.where((asset) => asset['name'] == deltaName).firstOrNull;
+    final fullAsset = assets.where((asset) => asset['name'] == installerName).firstOrNull;
+    final installerAsset = deltaAsset ?? fullAsset;
+    final selectedAssetName = deltaAsset != null ? deltaName : installerName;
     final installerUrl = installerAsset == null
         ? null
         : '${installerAsset['browser_download_url']}';
@@ -144,6 +154,7 @@ class UpdateChecker {
       apkUrl: installerUrl,
       sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
       size: (installerAsset?['size'] as num?)?.toInt(),
+      assetName: selectedAssetName,
     );
   }
 
@@ -228,7 +239,7 @@ class UpdateDownloader {
 
     final downloads = Directory('$home${Platform.pathSeparator}Downloads');
     await downloads.create(recursive: true);
-    final target = File('${downloads.path}${Platform.pathSeparator}${desktopInstallerAssetName(update.version)}');
+    final target = File('${downloads.path}${Platform.pathSeparator}${update.assetName ?? desktopInstallerAssetName(update.version)}');
     final temporary = File('${target.path}.part');
     if (await temporary.exists()) await temporary.delete();
 
@@ -287,6 +298,13 @@ class UpdateDownloader {
     }
   }
 }
+
+/// Names a product-specific file-level delta installer for one exact base version.
+String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
+    desktopInstallerAssetName(version).replaceFirst(
+      '.exe',
+      '-from-v.$fromVersion.delta.exe',
+    );
 
 /// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.
 int compareVersions(String a, String b) {
