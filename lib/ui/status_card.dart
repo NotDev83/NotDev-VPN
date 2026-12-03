@@ -271,38 +271,28 @@ class _Metrics extends StatelessWidget {
       return SizedBox(
         height: 24,
         width: double.infinity,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Keep the IP itself on the exact horizontal center of the metric.
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(cloudflare ? 30 : 8, 0, 8, 0),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          ipText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      if (flag != null) ...[
-                        const SizedBox(width: 8),
-                        Transform.translate(
-                          offset: Offset(0, -flagLift),
-                          child: _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
-                        ),
-                      ],
-                    ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                // Center only the IP text; the flag is positioned independently.
+                Positioned.fill(
+                  child: Text(
+                    ipText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                   ),
                 ),
-              ),
-            ),
+                if (flag != null)
+                  Positioned(
+                    left: constraints.maxWidth / 2 + ipTextPainter.width / 2 + 16,
+                    child: Transform.translate(
+                      offset: Offset(0, -flagLift),
+                      child: _WavingCountryFlag(countryCode: flag, height: 14, width: 21),
+                    ),
+                  ),
             if (cloudflare)
               Positioned(
                 left: 0,
