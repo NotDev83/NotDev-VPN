@@ -6,7 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -581,7 +581,7 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
-    if (Platform.isWindows) {
+    if (Platform.isWindows && !kDebugMode) {
       unawaited(_checkForUpdateIfDue());
       _updateCheckTimer = Timer.periodic(
         const Duration(hours: 24),
