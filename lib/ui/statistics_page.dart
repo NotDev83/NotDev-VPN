@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../state/app_state.dart';
 import '../services/vpn_channel.dart';
+import '../product.dart';
 import 'format.dart';
 import 'theme.dart';
 import 'chip_menu.dart';
@@ -46,7 +47,7 @@ class StatisticsPanel extends StatelessWidget {
         const SizedBox(height: 12),
         _WorkerRequestCard(),
         const SizedBox(height: 12),
-        const _FirefoxUsageCard(),
+        if (isFirefoxProduct) const _FirefoxUsageCard(),
       ],
     );
   }
