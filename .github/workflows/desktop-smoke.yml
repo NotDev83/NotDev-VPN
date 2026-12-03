@@ -433,7 +433,7 @@ jobs:
           $installDir = '${{ matrix.install_dir }}'
           $appId = '${{ matrix.app_id }}'
           $version = '${{ steps.app_version.outputs.version }}'
-          $installerBase = '${{ matrix.installer_base }}-v.$version'
+          $installerBase = '${{ matrix.installer_base }}-v.' + $version
           $app = Join-Path $release $appExe
           if (!(Test-Path $app)) { throw "Expected Windows app executable not found: $app" }
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
