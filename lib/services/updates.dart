@@ -23,7 +23,7 @@ class UpdateException implements Exception {
 class UpdateChecker {
   static const repository = 'bia-pain-bache/BPB-VPN';
   static const _latest = 'https://api.github.com/repos/$repository/releases/latest';
-  static const desktopRepository = 'NottDevv/BPB-VPN-Desktop';
+  static const desktopRepository = 'NottDevv/NotDev-VPN';
   static const _desktopLatest = 'https://api.github.com/repos/$desktopRepository/releases/latest';
 
   final http.Client client;
