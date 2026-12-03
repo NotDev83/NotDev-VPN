@@ -36,7 +36,7 @@ class UpdateDownloadProgress {
 
   double? get fraction => totalBytes == null || totalBytes! <= 0
       ? null
-      : (receivedBytes / totalBytes!).clamp(0.0, 1.0);
+      : (receivedBytes / totalBytes!).clamp(0.0, 1.0).toDouble();
 }
 
 class UpdateException implements Exception {
