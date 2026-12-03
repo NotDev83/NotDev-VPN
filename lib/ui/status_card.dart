@@ -487,14 +487,16 @@ class _SpeedMetric extends StatelessWidget {
                   top: 0,
                   bottom: 0,
                   width: numberWidth,
-                  child: Text(
-                    speedText,
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: valueStyle,
+                  child: Center(
+                    child: Text(
+                      speedText,
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: valueStyle,
+                    ),
                   ),
                 ),
                 // Fixed unit position: one constant gap after the widest number.
