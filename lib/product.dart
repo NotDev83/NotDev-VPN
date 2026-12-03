@@ -17,7 +17,7 @@ const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', default
 String get appVersionLabel => isFirefoxProduct ? '$appVersion F' : appVersion;
 
 String productVersionLabel(String version) {
-  final base = RegExp(r'\\d+\\.\\d+\\.\\d+').firstMatch(version)?.group(0) ?? version;
+  final base = RegExp(r'\d+\.\d+\.\d+').firstMatch(version)?.group(0) ?? version;
   return isFirefoxProduct ? '$base F' : base;
 }
 
