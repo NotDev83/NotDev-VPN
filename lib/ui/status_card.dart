@@ -440,6 +440,12 @@ class _SpeedMetric extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
+    const numberWidth = 48.0;
+    const iconSize = 16.0;
+    const iconGap = 8.0; // Two visual spaces between the icon and the number slot.
+    const unitGap = 4.0;
+    const unitWidth = 34.0;
+
     return Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -452,51 +458,59 @@ class _SpeedMetric extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      child: Row(
-        children: [
-          // The icon is centered in the left half (25% of the card width).
-          Expanded(
-            child: Center(child: Icon(icon, size: 16, color: color)),
-          ),
-          // Center the number + fixed unit as one group in the right half.
-          Expanded(
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                textDirection: TextDirection.ltr,
-                children: [
-                  // Fixed numeric slot keeps the right edge anchored; new digits
-                  // extend to the left without changing the font size.
-                  SizedBox(
-                    width: 48,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final centerX = constraints.maxWidth / 2;
+          return SizedBox.expand(
+            child: Stack(
+              textDirection: TextDirection.ltr,
+              children: [
+                // The fixed numeric slot is centered in the card. Right alignment
+                // keeps its rightmost digit anchored as additional digits grow left.
+                Positioned(
+                  left: centerX - numberWidth / 2,
+                  top: 0,
+                  bottom: 0,
+                  width: numberWidth,
+                  child: Text(
+                    speedText,
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: valueStyle,
+                  ),
+                ),
+                // The unit has its own fixed slot, independent of the current number.
+                Positioned(
+                  left: centerX + numberWidth / 2 + unitGap,
+                  top: 0,
+                  bottom: 0,
+                  width: unitWidth,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
                     child: Text(
-                      speedText,
-                      textDirection: TextDirection.ltr,
+                      speedUnit,
                       maxLines: 1,
                       softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
                       style: valueStyle,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  SizedBox(
-                    width: 34,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        speedUnit,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: valueStyle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                // The icon is fixed to the left of the full number slot, not
+                // centered in a separate half-card.
+                Positioned(
+                  left: centerX - numberWidth / 2 - iconGap - iconSize,
+                  top: 0,
+                  bottom: 0,
+                  width: iconSize,
+                  child: Center(child: Icon(icon, size: iconSize, color: color)),
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
