@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
 import '../services/my_ip.dart';
+import '../services/vpn_channel.dart';
 import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
@@ -50,6 +51,7 @@ class ConnectionCardState extends State<ConnectionCard> {
       final hasExitNode = state.mode != ConnectionMode.psiphon &&
           state.mode != ConnectionMode.tor &&
           state.mode != ConnectionMode.aether &&
+          state.mode != ConnectionMode.firefox &&
           !isServerlessDns;
       final nodes = switch (state.mode) {
         ConnectionMode.serverless => state.serverlessMode == ServerlessMode.domainFronting
@@ -63,32 +65,27 @@ class ConnectionCardState extends State<ConnectionCard> {
       final chain = state.exitChain;
       return Stack(
         children: [
-          // Keep the dismiss barrier below this panel and every MenuAnchor overlay
-          // opened by its selectors. Child menus can extend outside the panel safely.
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: collapse,
-              child: const SizedBox.expand(),
-            ),
-          ),
           if (widget.overlayHeaderBuilder != null)
             CompositedTransformFollower(
               link: _link,
               showWhenUnlinked: false,
-              // Keep Apply above the dismiss barrier so its first click is delivered
-              // to the button instead of merely collapsing the Connections panel.
+              // Keep Apply above the selector panel so it remains directly clickable.
               offset: const Offset(0, -86),
-              child: SizedBox(
-                width: media.size.width,
-                child: widget.overlayHeaderBuilder!(overlayContext),
+              child: TapRegion(
+                groupId: kConnectionMenuTapRegionGroup,
+                child: SizedBox(
+                  width: media.size.width,
+                  child: widget.overlayHeaderBuilder!(overlayContext),
+                ),
               ),
             ),
           CompositedTransformFollower(
             link: _link,
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
-            child: Material(
+            child: TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
               shape: roundedShape(kHeroRadius,
@@ -108,6 +105,13 @@ class ConnectionCardState extends State<ConnectionCard> {
                     children: [
                       _Row(icon: Symbols.category_rounded, color: const Color(0xFF4F9BFF), label: 'Type',
                         selector: const _TypeSelector()),
+                      if (state.mode == ConnectionMode.firefox)
+                        const _Row(
+                          icon: Symbols.location_on_rounded,
+                          color: Color(0xFF62B878),
+                          label: 'Region',
+                          selector: _FirefoxRegionSelector(),
+                        ),
                       if (state.showCoreSelector)
                         _Row(icon: Symbols.memory_rounded, color: const Color(0xFF9B7CFF), label: 'Core',
                           selector: ChipMenu(
@@ -166,6 +170,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                   ),
                 ),
               ),
+              ),
             ),
           ),
         ],
@@ -189,6 +194,7 @@ class ConnectionCardState extends State<ConnectionCard> {
   }) => switch (node) {
     ExitNode.worker => switch (mode) {
       ConnectionMode.worker || ConnectionMode.ssh => const ['TCP'],
+      ConnectionMode.firefox => const ['TCP', 'UDP'],
       ConnectionMode.warp || ConnectionMode.masque => const ['TCP', 'UDP'],
       _ => const [],
     },
@@ -205,7 +211,10 @@ class ConnectionCardState extends State<ConnectionCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return CompositedTransformTarget(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      onTapOutside: (_) => collapse(),
+      child: CompositedTransformTarget(
       link: _link,
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -233,7 +242,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Connections',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
                     Text('Configure How to Connect and Routing Options',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
@@ -246,6 +255,7 @@ class ConnectionCardState extends State<ConnectionCard> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -284,6 +294,7 @@ class _TypeSelector extends StatelessWidget {
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
     ConnectionMode.aether => 'MASQUE',
+    ConnectionMode.firefox => 'Mozilla VPN',
     ConnectionMode.serverless => 'Direct',
     ConnectionMode.ssh => 'SSH',
     // Psiphon's tunnels are all SSH based, under various obfuscation layers.
@@ -366,6 +377,102 @@ class _ModeSelector extends StatelessWidget {
       label: (v) => v.label(state.mode),
       onSelected: state.setVariant,
       enabled: !state.isBusy,
+    );
+  }
+}
+
+class _FirefoxRegionSelector extends StatefulWidget {
+  const _FirefoxRegionSelector();
+
+  @override
+  State<_FirefoxRegionSelector> createState() => _FirefoxRegionSelectorState();
+}
+
+class _FirefoxRegionSelectorState extends State<_FirefoxRegionSelector> {
+  List<Map<String, dynamic>> _locations = [];
+  String _selected = 'fastest';
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([
+        VpnChannel.firefoxCommand('locations'),
+        VpnChannel.firefoxCommand('settings'),
+      ]);
+      final raw = results.first['locations'];
+      final config = results.last['config'] is Map
+          ? Map<String, dynamic>.from(results.last['config'] as Map)
+          : <String, dynamic>{};
+      final proxy = config['proxy'] is Map
+          ? Map<String, dynamic>.from(config['proxy'] as Map)
+          : <String, dynamic>{};
+      final selected = (proxy['country']?.toString() ?? 'fastest').toLowerCase();
+      final locations = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+              .where((e) => (e['code']?.toString().length ?? 0) == 2)
+              .toList()
+          : <Map<String, dynamic>>[];
+      locations.sort((a, b) => (a['name']?.toString() ?? '').compareTo(b['name']?.toString() ?? ''));
+      if (!mounted) return;
+      setState(() {
+        _locations = locations;
+        _selected = selected == 'fastest' || locations.any((e) => e['code'].toString().toLowerCase() == selected)
+            ? selected : 'fastest';
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _select(String value) async {
+    if (_saving) return;
+    final appState = AppScope.read(context);
+    setState(() => _saving = true);
+    try {
+      final changed = _selected != value;
+      await VpnChannel.firefoxCommand('setLocation', data: {
+        'country': value == 'fastest' ? 'fastest' : value.toUpperCase(),
+      });
+      if (changed) appState.markFirefoxRegionChanged();
+      if (mounted) setState(() => _selected = value);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    String regionLabel(String value) {
+      if (value == 'fastest') return 'Fastest';
+      for (final location in _locations) {
+        final code = location['code'].toString().toUpperCase();
+        if (code.toLowerCase() == value) {
+          return '${countryFlag(code)} ${location['name']?.toString() ?? code}';
+        }
+      }
+      final code = value.toUpperCase();
+      return '${countryFlag(code)} $code';
+    }
+
+    return ChipMenu<String>(
+      values: [
+        'fastest',
+        ..._locations.map((location) => location['code'].toString().toLowerCase()),
+      ],
+      selected: _selected,
+      label: regionLabel,
+      onSelected: _select,
+      enabled: !_loading && !_saving && !app.isBusy,
+      width: 170,
     );
   }
 }

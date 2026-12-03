@@ -117,7 +117,7 @@ class ChainProxiesPage extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Chain proxy',
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
                       ),
                     ),
                     FilledButton.icon(

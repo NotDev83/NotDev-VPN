@@ -164,7 +164,10 @@ class _StatusCardState extends State<StatusCard> {
         child: Column(
           children: [
             const SizedBox(height: 4),
-            _PowerButton(size: buttonSize),
+            TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: _PowerButton(size: buttonSize),
+            ),
             const SizedBox(height: 4),
             Text(
               title,
@@ -186,7 +189,9 @@ class _StatusCardState extends State<StatusCard> {
             const SizedBox(height: 26),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: SegmentedButton<AppMode>(
+              child: TapRegion(
+                groupId: kConnectionMenuTapRegionGroup,
+                child: SegmentedButton<AppMode>(
                 segments: [
                   ButtonSegment<AppMode>(
                     value: AppMode.proxy,
@@ -225,6 +230,7 @@ class _StatusCardState extends State<StatusCard> {
                   shape: WidgetStateProperty.all(
                     const StadiumBorder(),
                   ),
+                ),
                 ),
               ),
             ),
@@ -536,6 +542,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
       ConnectionMode.tor => ('Tor', 'Onion'),
       ConnectionMode.serverless => ('Serverless', 'Direct'),
       ConnectionMode.aether => ('Aether', 'Aether'),
+      ConnectionMode.firefox => ('Firefox VPN', 'Mozilla'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
     final routeBadges = <String>[
@@ -668,13 +675,16 @@ class _Metric extends StatelessWidget {
       ),
     );
     if (onTap == null) return content;
-    return Tooltip(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
       message: 'Refresh IP address',
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: content,
+      ),
       ),
     );
   }
@@ -744,13 +754,16 @@ class _PingButton extends StatelessWidget {
       ),
     );
 
-    return Tooltip(
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
       message: 'Test ping',
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: BorderRadius.circular(16),
         onTap: state.pinging ? null : state.testPing,
         child: content,
+      ),
       ),
     );
   }

@@ -78,12 +78,13 @@ PersistentKeepalive = 25
 ''';
 
 void main() {
-  test('Worker, WARP, MASQUE, Aether and SSH use connection verification', () {
+  test('Worker, WARP, MASQUE, Aether, Firefox VPN and SSH use connection verification', () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
       ConnectionMode.warp,
       ConnectionMode.masque,
       ConnectionMode.aether,
+      ConnectionMode.firefox,
       ConnectionMode.ssh,
     ]);
   });
@@ -103,6 +104,28 @@ void main() {
     expect(proxy['protocol'], 'socks');
     expect((proxy['settings'] as Map)['address'], '127.0.0.1');
     expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.sshPort);
+  });
+
+  test('Firefox VPN uses its local SOCKS5 core while NotDev retains routing', () async {
+    final config = (await builder({}).build(ConnectionMode.firefox)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
+    final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+
+    expect(proxy['protocol'], 'socks');
+    expect((proxy['settings'] as Map)['address'], '127.0.0.1');
+    expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.firefoxPort);
+    expect(rules.last['outboundTag'], 'proxy');
+    expect(
+      rules.any((rule) =>
+          (rule['inboundTag'] as List?)?.contains('remote-dns') == true &&
+          rule['outboundTag'] == 'proxy'),
+      isTrue,
+    );
+    expect(
+      rules.any((rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block'),
+      isFalse,
+    );
   });
 
   test('SSH can use a TCP Chain Proxy as its exit', () async {

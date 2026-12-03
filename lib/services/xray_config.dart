@@ -46,6 +46,9 @@ enum ConnectionMode {
   /// Direct packet mode: TLS fragmentation for TCP and UDP noise.
   serverless('Serverless'),
 
+  /// Firefox VPN core exposed to Xray as a local SOCKS5 proxy.
+  firefox('Firefox VPN'),
+
   /// SSH tunnel exposed to Xray as a local SOCKS5 proxy.
   ssh('SSH');
 
@@ -60,7 +63,7 @@ enum ConnectionMode {
 
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
-      this == worker || isWarpLike || this == aether || this == ssh;
+      this == worker || isWarpLike || this == aether || this == firefox || this == ssh;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;
@@ -188,6 +191,7 @@ class XrayConfigBuilder {
   static const exitPort = 10829;
   /// Local SOCKS endpoint exposed by the SSH session.
   static const sshPort = 1080;
+  static const firefoxPort = 10810;
 
   /// The exit process's DNS server, the remote DNS of the Psiphon / Tor types: Tor's DNSPort,
   /// or Psiphon's own resolver (psiphon/dns.go).
@@ -325,7 +329,7 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether) return ExitNode.worker;
+    if (mode == ConnectionMode.aether || mode == ConnectionMode.firefox) return ExitNode.worker;
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
@@ -518,6 +522,7 @@ class XrayConfigBuilder {
     if (mode.isWarp) {
       return _buildWarp(variant == ConnectionVariant.obfuscated);
     }
+    if (mode == ConnectionMode.firefox) return _buildFirefox();
     if (mode == ConnectionMode.ssh) return _buildSsh();
 
     final p = worker;
@@ -986,6 +991,22 @@ class XrayConfigBuilder {
           'tag': 'proxy',
           'protocol': 'socks',
           'settings': {'address': '127.0.0.1', 'port': sshPort},
+        },
+      ],
+      isBalancer: false,
+      outboundAddrs: const [],
+    );
+    return XrayBuild(config);
+  }
+
+  /// Firefox VPN is an independent local SOCKS5 core; NotDev retains routing and DNS policy.
+  Future<XrayBuild> _buildFirefox() async {
+    final config = await _buildConfig(
+      outbounds: [
+        {
+          'tag': 'proxy',
+          'protocol': 'socks',
+          'settings': {'address': '127.0.0.1', 'port': firefoxPort},
         },
       ],
       isBalancer: false,
@@ -1566,6 +1587,7 @@ class XrayConfigBuilder {
     // back to TCP fast. Psiphon carries UDP (over its udpgw), and the chain proxy is the exit
     // for everything, UDP included.
     final tcpOnly = _mode != ConnectionMode.aether &&
+        _mode != ConnectionMode.firefox &&
         (_exit == ExitNode.tor ||
         (!isServerlessPacket &&
             !isServerlessDns &&

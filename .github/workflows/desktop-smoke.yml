@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [desktop/**]
+    branches: [desktop/**, 'feature/**']
   pull_request:
     branches: [main, 'desktop/**']
   workflow_dispatch:
@@ -95,6 +95,18 @@ jobs:
           Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
 
 
+      - name: Set WebView2 MSVC compatibility flag
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $flags = $env:CXXFLAGS
+          if ([string]::IsNullOrWhiteSpace($flags)) {
+            $flags = '/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS'
+          } else {
+            $flags = "$flags /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "CXXFLAGS=$flags"
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -107,6 +119,7 @@ jobs:
         working-directory: worker
         run: |
           npm install --no-audit --no-fund
+          npm run test:firefox
           npm run minify
 
       - name: Fetch and verify Xray routing geo assets
@@ -325,6 +338,11 @@ jobs:
           go-version-file: xray/go.mod
           cache-dependency-path: xray/go.sum
 
+      - name: Build pinned Firefox VPN core (Windows only)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/build_firefox_core.ps1 -ReleaseDirectory "build/windows/x64/runner/Release"
+
       - name: Build BPB native helpers
         shell: bash
         run: |
@@ -338,7 +356,7 @@ jobs:
             cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
             cp ../windows/runner/resources/NotDev-Tray.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
             cp ../windows/runner/resources/NotDev-Tray-Connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
-            cp ../scripts/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
+            cp ../scripts/batch/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
           else
             GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
           fi

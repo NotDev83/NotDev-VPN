@@ -3,12 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/connection_card.dart';
+import 'package:bpb/ui/theme.dart';
 
 void main() {
   testWidgets(
-    'Connections menu closes on outside click and toggles from its header',
+    'Connections menu stays open for actionable controls and closes on a true outside tap',
     (tester) async {
+      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final state = AppState();
+      final cardKey = GlobalKey<ConnectionCardState>();
+      var controlTaps = 0;
+      var blankTaps = 0;
       addTearDown(state.dispose);
 
       await tester.pumpWidget(
@@ -19,10 +28,27 @@ void main() {
               body: SizedBox(
                 width: 900,
                 child: Column(
-                  children: const [
-                    ConnectionCard(),
+                  children: [
+                    ConnectionCard(key: cardKey),
+                    // The selector panel is rendered below the Connections card.
+                    // Keep the actionable control below that panel, as it is in the
+                    // real home page (inside the Status card), rather than placing
+                    // it underneath the overlay and accidentally testing hit-test
+                    // occlusion instead of TapRegion's outside-tap behavior.
+                    const SizedBox(height: 500),
+                    TapRegion(
+                      groupId: kConnectionMenuTapRegionGroup,
+                      child: FilledButton(
+                        onPressed: () => controlTaps++,
+                        child: const Text('Outside control'),
+                      ),
+                    ),
                     Expanded(
-                      child: Center(child: Text('Outside target')),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => blankTaps++,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ],
                 ),
@@ -36,14 +62,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Type'), findsOneWidget);
 
-      await tester.tap(find.text('Outside target'));
+      // A real, actionable control outside the card must receive the tap and
+      // keep the selector open.
+      await tester.tap(find.text('Outside control'));
       await tester.pumpAndSettle();
+      expect(controlTaps, 1);
+      expect(find.text('Type'), findsOneWidget);
+
+      // An otherwise empty area is a genuine outside tap and dismisses it.
+      await tester.tapAt(const Offset(850, 900));
+      await tester.pumpAndSettle();
+      expect(blankTaps, 1);
       expect(find.text('Type'), findsNothing);
 
+      // The card header still toggles the selector normally.
       await tester.tap(find.text('Connections'));
       await tester.pumpAndSettle();
       expect(find.text('Type'), findsOneWidget);
-
       await tester.tap(find.text('Connections'));
       await tester.pumpAndSettle();
       expect(find.text('Type'), findsNothing);

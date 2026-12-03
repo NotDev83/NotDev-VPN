@@ -1,7 +1,7 @@
 //go:build windows
 
 // bpb-desktop is the Windows process host for BPB's existing Xray configuration.
-// It has no Firefox VPN integration. Xray-core owns the Wintun adapter and route lifecycle.
+// Firefox VPN runs as a separate local SOCKS5 core; Xray retains the app's TUN and route lifecycle.
 package main
 
 import (
@@ -38,6 +38,9 @@ type request struct {
 	AetherScanTimeoutSeconds int `json:"aetherScanTimeoutSeconds,omitempty"`
 	AetherEnvironment map[string]string `json:"aetherEnvironment,omitempty"`
 	SSHConfig string `json:"sshConfig,omitempty"`
+	FirefoxVPN bool `json:"firefoxVpn,omitempty"`
+	FirefoxAction string `json:"firefoxAction,omitempty"`
+	FirefoxData string `json:"firefoxData,omitempty"`
 }
 
 type response struct {
@@ -55,6 +58,8 @@ type response struct {
 	AetherEndpoints []string `json:"aetherEndpoints,omitempty"`
 	AetherResults   []aetherScanHit `json:"aetherResults,omitempty"`
 	Fingerprint string `json:"fingerprint,omitempty"`
+	Firefox string `json:"firefox,omitempty"`
+	FirefoxCore string `json:"firefoxCore,omitempty"`
 }
 
 func startController(controller *xray.Controller, req request) error {
@@ -135,15 +140,24 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	if req.Config == "" { return response{Error: "Xray config is required"} }
 	stopExitProcesses()
 	if err := controller.Stop(); err != nil { return response{Error: "stop previous Xray session: " + err.Error()} }
+	if err := stopFirefoxProxy(); err != nil { return response{Error: "stop previous Firefox VPN session: " + err.Error()} }
 	if err := restoreSystemProxy(); err != nil { return response{Error: "restore previous Windows proxy settings: " + err.Error()} }
 	if isStartCanceled(cancel) { return response{Error: "Connection attempt canceled."} }
+	if req.FirefoxVPN {
+		if err := startFirefoxProxy(root); err != nil {
+			return response{Error: "start Firefox VPN: " + err.Error()}
+		}
+	}
 	// Xray starts first only to expose a dedicated DIRECT bootstrap SOCKS listener
 	// for Aether's own control-plane. User traffic still follows Aether -> Chain -> destination.
 	if err := startController(controller, req); err != nil {
+		if req.FirefoxVPN { _ = stopFirefoxProxy() }
 		return response{Error: err.Error()}
 	}
 	cleanup := func() {
 		stopExitProcesses()
+		_ = stopFirefoxProxy()
+		stopFirefoxCore()
 		_ = controller.Stop()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
@@ -225,6 +239,7 @@ func main() {
 		waitForActiveStart()
 		cancelAetherScanAndWait()
 		stopExitProcesses()
+		_ = stopFirefoxProxy()
 		_ = controller.Stop()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
@@ -273,12 +288,22 @@ func main() {
 			cancelAetherScanAndWait()
 			stopExitProcesses()
 			stopErr := controller.Stop()
+			firefoxErr := stopFirefoxProxy()
 			xray.SetBrowserDialer("")
 			proxyErr := restoreSystemProxy()
 			if stopErr != nil {
 				res = response{Error: stopErr.Error()}
 			} else if proxyErr != nil {
 				res = response{Error: proxyErr.Error()}
+			} else if firefoxErr != nil {
+				res = response{Error: firefoxErr.Error()}
+			}
+		case "firefox":
+			value, err := handleFirefoxCommand(filepath.Dir(executable), req.FirefoxAction, req.FirefoxData)
+			if err != nil {
+				res = response{Error: err.Error()}
+			} else {
+				res = response{OK: true, Firefox: value}
 			}
 		case "status":
 			res.Running = controller.IsRunning()
@@ -391,6 +416,7 @@ func main() {
 		case "versions":
 			root := filepath.Dir(executable)
 			res.Xray = xray.Version()
+			res.FirefoxCore = binaryVersion(filepath.Join(root, firefoxCoreName), "-version")
 			res.Psiphon = binaryVersion(filepath.Join(root, "NotDev-Psiphon.exe"), "-version")
 			res.Tor = binaryVersion(filepath.Join(root, "tor", "tor.exe"), "--version")
 		case "shutdown":
@@ -399,6 +425,7 @@ func main() {
 			cancelAetherScanAndWait()
 			stopExitProcesses()
 			_ = controller.Stop()
+			stopFirefoxCore()
 			_ = restoreSystemProxy()
 			writeResponse(res)
 			return
