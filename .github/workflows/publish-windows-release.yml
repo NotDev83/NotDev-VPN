@@ -9,8 +9,17 @@ on:
         default: 'NottDevv/NotDev-VPN-Dev'
         type: string
       smoke_run_id:
-        description: ID of a successful Desktop smoke build containing both product installers
+        description: ID of the successful target smoke build on main
         required: true
+        type: string
+      base_smoke_run_id:
+        description: ID of the successful 1.3.1 base smoke build on main
+        required: true
+        type: string
+      base_version:
+        description: Base app version represented by base_smoke_run_id
+        required: true
+        default: '1.3.1'
         type: string
       version:
         description: Shared numeric release version (tag will be vX.Y.Z)
@@ -55,8 +64,8 @@ jobs:
           $runId = '${{ inputs.smoke_run_id }}'
           $run = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId" | ConvertFrom-Json
           if ($run.conclusion -ne 'success') { throw "Selected smoke run is not successful." }
-          if ($run.head_branch -ne 'integration/unified-products') {
-            throw "Selected smoke run must come from integration/unified-products."
+          if ($run.head_branch -ne 'main') {
+            throw "Selected target smoke run must come from main."
           }
           $jobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
           foreach ($product in @('standard', 'firefox')) {
@@ -66,6 +75,15 @@ jobs:
             }
           }
           Write-Host "Both standard and Firefox builds passed in smoke run $runId ($($run.head_sha))."
+          $baseRunId = '${{ inputs.base_smoke_run_id }}'
+          $baseRun = gh api "repos/${{ inputs.source_repository }}/actions/runs/$baseRunId" | ConvertFrom-Json
+          if ($baseRun.conclusion -ne 'success' -or $baseRun.head_branch -ne 'main') { throw "Selected base smoke run must be successful and come from main." }
+          $baseJobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$baseRunId/jobs?per_page=100" | ConvertFrom-Json
+          foreach ($product in @('standard', 'firefox')) {
+            $job = $baseJobs.jobs | Where-Object { $_.name -like "$product (*" } | Select-Object -First 1
+            if ($null -eq $job -or $job.conclusion -ne 'success') { throw "The $product base build/test job did not succeed in run $baseRunId." }
+          }
+          Write-Host "Both base products passed in smoke run $baseRunId ($($baseRun.head_sha))."
 
       - name: Download standard installer artifact
         uses: actions/download-artifact@v4
@@ -85,6 +103,127 @@ jobs:
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: release-assets
 
+      - name: Download target standard portable artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: notdev-vpn-windows-standard-portable
+          run-id: ${{ inputs.smoke_run_id }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
+          path: delta-input/current/standard
+
+      - name: Download target Firefox portable artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: notdev-vpn-windows-firefox-portable
+          run-id: ${{ inputs.smoke_run_id }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
+          path: delta-input/current/firefox
+
+      - name: Download base standard portable artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: notdev-vpn-windows-standard-portable
+          run-id: ${{ inputs.base_smoke_run_id }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
+          path: delta-input/base/standard
+
+      - name: Download base Firefox portable artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: notdev-vpn-windows-firefox-portable
+          run-id: ${{ inputs.base_smoke_run_id }}
+          repository: ${{ inputs.source_repository }}
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
+          path: delta-input/base/firefox
+
+      - name: Build file-level delta installers
+        shell: pwsh
+        run: |
+          $baseVersion = '${{ inputs.base_version }}'
+          $version = '${{ inputs.version }}'
+          if ($baseVersion -notmatch '^\d+\.\d+\.\d+        shell: pwsh
+        run: |
+          $version = '${{ inputs.version }}'
+          $baseVersion = '${{ inputs.base_version }}'
+          $expected = @(
+            "notdev-vpn-windows-x64-v.$version.exe",
+            "notdev-vpn-windows-x64+F-v.$version.exe"
+          )
+          $deltaNames = @(
+            "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.exe",
+            "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.exe"
+          )
+          foreach ($name in $deltaNames) {
+            $deltaPath = Join-Path 'delta-output' $name
+            if (Test-Path -LiteralPath $deltaPath) { Copy-Item -LiteralPath $deltaPath -Destination 'release-assets'; $expected += $name }
+            else { Write-Warning "Delta package missing for $name; updater will fall back to the full installer." }
+          }
+          foreach ($name in $expected) {
+            $file = Join-Path 'release-assets' $name
+            if (!(Test-Path -LiteralPath $file)) { throw "Required release asset is missing: $name" }
+            if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Release asset is empty: $name" }
+          }
+          $manifest = foreach ($name in $expected) {
+            $hash = (Get-FileHash -Algorithm SHA256 (Join-Path 'release-assets' $name)).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $manifest | Set-Content -Path 'release-assets/SHA256SUMS.txt' -Encoding ascii
+          Get-ChildItem release-assets | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Upload assembled release assets for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: notdev-vpn-release-assets-v${{ inputs.version }}
+          path: release-assets/*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish one shared GitHub Release
+    needs: assemble
+    # This workflow may be copied to the release repository later; never publish from the dev repo.
+    if: ${{ inputs.publish == 'yes' && github.repository == 'NottDevv/NotDev-VPN' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: notdev-vpn-release-assets-v${{ inputs.version }}
+          path: release-assets
+
+      - name: Prevent accidental replacement of an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ inputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release v${{ inputs.version }} already exists; refusing to overwrite it."
+            exit 1
+          fi
+
+      - name: Create the single shared release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: NotDev VPN v${{ inputs.version }}
+          body: ${{ inputs.release_notes }}
+          draft: false
+          prerelease: false
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+) { throw "Base version must be numeric X.Y.Z." }
+          $standardBase = Join-Path (Get-Location) 'delta-input/base/standard/NotDev VPN'
+          $standardCurrent = Join-Path (Get-Location) 'delta-input/current/standard/NotDev VPN'
+          $firefoxBase = Join-Path (Get-Location) 'delta-input/base/firefox/NotDev VPN Firefox'
+          $firefoxCurrent = Join-Path (Get-Location) 'delta-input/current/firefox/NotDev VPN Firefox'
+          foreach ($payloadPath in @($standardBase, $standardCurrent, $firefoxBase, $firefoxCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $standardBase -CurrentDirectory $standardCurrent -Version $version -BaseVersion $baseVersion -Product standard -ProductName 'NotDev VPN' -AppExe 'NotDev-VPN.exe' -InstallDir 'NotDev VPN' -AppId 'D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121' -InstallerBase "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta"
+          if ($LASTEXITCODE -ne 0) { throw "Standard delta installer build failed." }
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $firefoxBase -CurrentDirectory $firefoxCurrent -Version $version -BaseVersion $baseVersion -Product firefox -ProductName 'NotDev VPN + Firefox' -AppExe 'NotDev-VPN-Firefox.exe' -InstallDir 'NotDev VPN Firefox' -AppId '8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138' -InstallerBase "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta"
+          if ($LASTEXITCODE -ne 0) { throw "Firefox delta installer build failed." }
       - name: Verify asset names and generate SHA-256 manifest
         shell: pwsh
         run: |
