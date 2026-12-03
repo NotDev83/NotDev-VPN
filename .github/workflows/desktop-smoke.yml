@@ -366,7 +366,7 @@ jobs:
         shell: pwsh
         run: pwsh -NoProfile -File scripts/build_firefox_core.ps1 -ReleaseDirectory "build/windows/x64/runner/Release"
 
-      - name: Build BPB native helpers
+      - name: Build NotDev native helpers
         shell: bash
         run: |
           cd xray
