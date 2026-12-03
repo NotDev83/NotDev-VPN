@@ -26,7 +26,7 @@ class UpdateChecker {
   static const repository = 'bia-pain-bache/BPB-VPN';
   static const _latest = 'https://api.github.com/repos/$repository/releases/latest';
   static const desktopRepository = 'NottDevv/NotDev-VPN';
-  static const _desktopReleases = 'https://api.github.com/repos/$desktopRepository/releases?per_page=100';
+  static const _desktopLatest = 'https://api.github.com/repos/$desktopRepository/releases/latest';
 
   final http.Client client;
   const UpdateChecker(this.client);
@@ -56,33 +56,6 @@ class UpdateChecker {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _desktopReleaseList() async {
-    final http.Response res;
-    try {
-      res = await client.get(
-        Uri.parse(_desktopReleases),
-        headers: {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 20));
-    } catch (e) {
-      throw UpdateException("Can't reach GitHub: $e");
-    }
-    if (res.statusCode == 404) {
-      throw const UpdateException(
-        'GitHub returned 404. The repository may be private or have no published releases; update status is unknown.',
-      );
-    }
-    if (res.statusCode != 200) {
-      throw UpdateException('GitHub answered HTTP ${res.statusCode}');
-    }
-    try {
-      final decoded = jsonDecode(res.body);
-      if (decoded is! List) throw const FormatException('Expected a release list');
-      return decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-    } catch (_) {
-      throw const UpdateException('Unexpected answer from GitHub releases list');
-    }
-  }
-
   Future<AppUpdate?> check({required String installed, required List<String> abis}) async {
     final json = await _latestRelease(_latest);
     final version = '${json['tag_name'] ?? ''}'.replaceFirst(RegExp('^v'), '');
@@ -104,45 +77,21 @@ class UpdateChecker {
     );
   }
 
-  /// Windows: selects the latest release for this product, compares semantic version and build,
-  /// then downloads only the matching product's installer.
+  /// Windows products share one vX.Y.Z release and select their own installer asset.
+  /// Product suffixes and CI build numbers are display metadata, not version components.
   Future<AppUpdate?> checkDesktop({required String installed}) async {
-    final releases = await _desktopReleaseList();
-    final prefix = desktopReleaseTagPrefix;
-    Map<String, dynamic>? selectedRelease;
-    ({String version, int build})? selectedVersion;
+    final json = await _latestRelease(_desktopLatest);
+    if (json['draft'] == true || json['prerelease'] == true) return null;
 
-    for (final release in releases) {
-      if (release['draft'] == true || release['prerelease'] == true) continue;
-      final tag = '${release['tag_name'] ?? ''}';
-      if (!tag.startsWith('${prefix}v')) continue;
-      final parseTag = tag.substring(prefix.length);
-      final parsed = parseDesktopVersion(parseTag);
-      if (parsed == null) continue;
-      final current = selectedVersion;
-      if (current == null ||
-          compareVersions(parsed.version, current.version) > 0 ||
-          (compareVersions(parsed.version, current.version) == 0 && parsed.build > current.build)) {
-        selectedRelease = release;
-        selectedVersion = parsed;
-      }
+    final tag = '${json['tag_name'] ?? ''}';
+    final latestVersion = parseDesktopVersion(tag);
+    final currentVersion = parseDesktopVersion(installed);
+    if (latestVersion == null || currentVersion == null) {
+      throw const UpdateException('The installed or published desktop version has an unsupported format.');
     }
+    if (compareVersions(latestVersion, currentVersion) <= 0) return null;
 
-    final json = selectedRelease;
-    final latest = selectedVersion;
-    if (json == null || latest == null) {
-      throw UpdateException('No published ${isFirefoxProduct ? 'Firefox' : 'standard'} desktop release was found.');
-    }
-
-    final current = parseDesktopVersion(installed);
-    if (current == null) {
-      throw const UpdateException('The installed desktop version has an unsupported format.');
-    }
-    final comparison = compareVersions(latest.version, current.version);
-    final isNewer = comparison > 0 || (comparison == 0 && latest.build > current.build);
-    if (!isNewer) return null;
-
-    final installerName = desktopInstallerAssetName(latest.version);
+    final installerName = desktopInstallerAssetName(latestVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
     final installer = assets
         .where((a) => a['name'] == installerName)
@@ -154,21 +103,21 @@ class UpdateChecker {
       );
     }
     return AppUpdate(
-      version: '${latest.version} Build ${latest.build}',
+      version: latestVersion,
       notes: _shortReleaseNotes('${json['body'] ?? ''}'),
       pageUrl: '${json['html_url'] ?? 'https://github.com/$desktopRepository/releases'}',
       apkUrl: installer,
     );
   }
 
-  /// Accepts tags such as v1.2.2-build.353 and installed strings such as 1.2.2 Build 353.
-  static ({String version, int build})? parseDesktopVersion(String value) {
+  /// Accepts the shared release tag vX.Y.Z and installed labels such as
+  /// X.Y.Z, X.Y.Z F, or X.Y.Z Build N.
+  static String? parseDesktopVersion(String value) {
     final match = RegExp(
-      r'^v?(\d+\.\d+\.\d+)(?:[- ]build[. ]?(\d+))?$',
+      r'^v?(\d+\.\d+\.\d+)(?:\s+F)?(?:[- ]build[. ]?\d+)?$',
       caseSensitive: false,
     ).firstMatch(value.trim());
-    if (match == null) return null;
-    return (version: match.group(1)!, build: int.tryParse(match.group(2) ?? '') ?? 0);
+    return match?.group(1);
   }
 
   static String _shortReleaseNotes(String body) {
@@ -194,10 +143,13 @@ class UpdateChecker {
   }
 }
 
-/// Compares "X.Y.Z" versions numerically (missing or non-numeric parts count as 0); anything
-/// after a "+" or "-" (build number, pre-release) is ignored.
+/// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.
 int compareVersions(String a, String b) {
-  List<int> parts(String v) => v.split(RegExp(r'[+-]')).first.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  List<int> parts(String v) {
+    final match = RegExp(r'\d+\.\d+\.\d+').firstMatch(v);
+    if (match == null) return [0, 0, 0];
+    return match.group(0)!.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  }
   final pa = parts(a), pb = parts(b);
   for (var i = 0; i < 3; i++) {
     final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
