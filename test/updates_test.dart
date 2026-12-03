@@ -68,7 +68,7 @@ void main() {
           'body': '## Release Notes\n- One shared release for both desktop products',
           'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2',
           'assets': [
-            {'name': standardName, 'browser_download_url': 'https://example.invalid/$standardName', 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},
+            {'name': standardName, 'browser_download_url': 'https://example.invalid/$standardName', 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
             {'name': firefoxName, 'browser_download_url': selectedUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},
           ],
         }),
@@ -81,6 +81,7 @@ void main() {
     expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2');
     expect(update.apkUrl, selectedUrl);
     expect(update.sha256, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(update.size, 2048);
     expect(update.notes, '• One shared release for both desktop products');
   });
 
