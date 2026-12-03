@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'hover_animated_icon.dart';
 
 import '../state/app_state.dart';
 import '../product.dart';
+import 'update_dialogs.dart';
 import '../services/vpn_channel.dart';
 import 'config_view_page.dart';
 import 'connection_card.dart';
@@ -25,10 +27,46 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _connectionCardKey = GlobalKey<ConnectionCardState>();
+  AppState? _listenedState;
+  String? _promptedUpdateVersion;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final state = AppScope.of(context);
+    if (!identical(_listenedState, state)) {
+      _listenedState?.removeListener(_onAppStateChanged);
+      _listenedState = state;
+      state.addListener(_onAppStateChanged);
+    }
+    _maybeShowUpdate(state);
+  }
+
+  void _onAppStateChanged() {
+    final state = _listenedState;
+    if (state != null && mounted) _maybeShowUpdate(state);
+  }
+
+  void _maybeShowUpdate(AppState state) {
+    final update = state.availableUpdate;
+    if (update == null || _promptedUpdateVersion == update.version) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _promptedUpdateVersion = update.version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showUpdateAvailableDialog(context, state, update));
+    });
+  }
+
+  @override
+  void dispose() {
+    _listenedState?.removeListener(_onAppStateChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    _maybeShowUpdate(state);
     final gap = defaultTargetPlatform == TargetPlatform.windows ? 6.0 : 16.0;
 
     Future<void> applyPendingChanges() async {
