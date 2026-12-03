@@ -35,7 +35,7 @@ jobs:
           - platform: windows
             os: windows-latest
             product: firefox
-            product_name: "NotDev VPN + Firefox"
+            product_name: "NotDev VPN"
             executable_name: "NotDev-VPN-Firefox"
             install_dir: "NotDev VPN Firefox"
             app_id: "8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138"
@@ -96,28 +96,10 @@ jobs:
           $path = "windows/runner/main.cpp"
           $source = Get-Content $path -Raw
           $source = $source.Replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(680, 656);')
-          $adminHelper = @'
-          #pragma comment(lib, "Advapi32.lib")
-          bool IsBpbAdministrator() {
-            BOOL isAdmin = FALSE;
-            PSID adminGroup = nullptr;
-            SID_IDENTIFIER_AUTHORITY authority = SECURITY_NT_AUTHORITY;
-            if (AllocateAndInitializeSid(&authority, 2, SECURITY_BUILTIN_DOMAIN_RID,
-                DOMAIN_ALIAS_RID_ADMINS, 0, 0, 0, 0, 0, 0, &adminGroup)) {
-              CheckTokenMembership(nullptr, adminGroup, &isAdmin);
-              FreeSid(adminGroup);
-            }
-            return isAdmin == TRUE;
-          }
-          '@
-          $source = [regex]::Replace($source, '(?m)^int APIENTRY',
-            ($adminHelper + [Environment]::NewLine + 'int APIENTRY'), 1)
-          $windowTitle = '${{ matrix.product_name }} - v.${{ steps.app_version.outputs.version }} - Build ${{ github.run_number }}'
-          $adminTitle = '${{ matrix.product_name }} - v.${{ steps.app_version.outputs.version }} - Build ${{ github.run_number }} - ADMIN'
-          $replacement = 'const wchar_t* window_title = IsBpbAdministrator() ? L"' + $adminTitle + '" : L"' + $windowTitle + '";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))'
+          $windowTitle = 'NotDev VPN v${{ steps.app_version.outputs.version }}'
+          $replacement = 'const wchar_t* window_title = L"' + $windowTitle + '";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))'
           $source = $source.Replace('if (!window.Create(L"bpb", origin, size))', $replacement)
           if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or
-              $source -notmatch 'bool IsBpbAdministrator\(' -or
               !$source.Contains($windowTitle)) {
             throw "Could not apply product-specific Windows window identity/size patch."
           }
