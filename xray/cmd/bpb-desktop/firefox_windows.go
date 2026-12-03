@@ -57,7 +57,7 @@ func firefoxDataDirectory() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("locate the Windows user data folder: %w", err)
 	}
-	return filepath.Join(base, "NotDev VPN", "Firefox VPN"), nil
+	return filepath.Join(base, "NotDev VPN Firefox", "Firefox VPN"), nil
 }
 
 func firefoxDashboardAddress() (string, int, error) {
