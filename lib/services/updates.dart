@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:pointycastle/digests/sha256.dart';
 
 import '../product.dart';
 
@@ -10,8 +13,31 @@ class AppUpdate {
   final String notes;
   final String pageUrl;
   final String? apkUrl;
+  final String? sha256;
 
-  const AppUpdate({required this.version, required this.notes, required this.pageUrl, this.apkUrl});
+  const AppUpdate({
+    required this.version,
+    required this.notes,
+    required this.pageUrl,
+    this.apkUrl,
+    this.sha256,
+  });
+}
+
+class UpdateDownloadProgress {
+  final int receivedBytes;
+  final int? totalBytes;
+  final double bytesPerSecond;
+
+  const UpdateDownloadProgress({
+    required this.receivedBytes,
+    required this.totalBytes,
+    required this.bytesPerSecond,
+  });
+
+  double? get fraction => totalBytes == null || totalBytes! <= 0
+      ? null
+      : (receivedBytes / totalBytes!).clamp(0.0, 1.0);
 }
 
 class UpdateException implements Exception {
@@ -93,20 +119,25 @@ class UpdateChecker {
 
     final installerName = desktopInstallerAssetName(latestVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    final installer = assets
-        .where((a) => a['name'] == installerName)
-        .map((a) => '${a['browser_download_url']}')
-        .firstOrNull;
+    final installerAsset = assets.where((a) => a['name'] == installerName).firstOrNull;
+    final installer = installerAsset == null
+        ? null
+        : '${installerAsset['browser_download_url']}';
     if (installer == null || installer.isEmpty || installer == 'null') {
       throw UpdateException(
         'A newer desktop release exists, but its matching installer ($installerName) is not attached yet.',
       );
     }
+    final rawDigest = '${installerAsset?['digest'] ?? ''}'.trim();
+    final digest = rawDigest.startsWith('sha256:')
+        ? rawDigest.substring('sha256:'.length).toLowerCase()
+        : rawDigest.toLowerCase();
     return AppUpdate(
       version: latestVersion,
       notes: _shortReleaseNotes('${json['body'] ?? ''}'),
       pageUrl: '${json['html_url'] ?? 'https://github.com/$desktopRepository/releases'}',
       apkUrl: installer,
+      sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
     );
   }
 
@@ -140,6 +171,90 @@ class UpdateChecker {
       if (bullets.length == 3) break;
     }
     return bullets.map((item) => '• $item').join('\n');
+  }
+}
+
+/// Downloads the matching installer to the current Windows user's Downloads folder.
+/// A verified SHA-256 digest is mandatory before the file is made available for installation.
+class UpdateDownloader {
+  final http.Client client;
+  const UpdateDownloader(this.client);
+
+  Future<File> download(
+    AppUpdate update, {
+    required void Function(UpdateDownloadProgress progress) onProgress,
+  }) async {
+    final url = update.apkUrl;
+    final expectedDigest = update.sha256;
+    if (url == null || url.isEmpty) {
+      throw const UpdateException('The installer download URL is missing.');
+    }
+    if (expectedDigest == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      throw const UpdateException('GitHub did not provide a valid SHA-256 digest for this installer.');
+    }
+    final home = Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) {
+      throw const UpdateException('Could not resolve the current Windows user profile.');
+    }
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    await downloads.create(recursive: true);
+    final target = File('${downloads.path}${Platform.pathSeparator}${desktopInstallerAssetName(update.version)}');
+    final temporary = File('${target.path}.part');
+    if (await temporary.exists()) await temporary.delete();
+
+    final request = http.Request('GET', Uri.parse(url));
+    final http.StreamedResponse response;
+    try {
+      response = await client.send(request).timeout(const Duration(seconds: 30));
+    } catch (e) {
+      throw UpdateException('Could not start the installer download: $e');
+    }
+    if (response.statusCode != 200) {
+      throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
+    }
+
+    final total = response.contentLength;
+    final stopwatch = Stopwatch()..start();
+    var received = 0;
+    final digest = SHA256Digest();
+    digest.reset();
+    RandomAccessFile? output;
+    try {
+      output = await temporary.open(mode: FileMode.write);
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await output.writeFrom(chunk);
+        digest.update(chunk, 0, chunk.length);
+        received += chunk.length;
+        onProgress(UpdateDownloadProgress(
+          receivedBytes: received,
+          totalBytes: total,
+          bytesPerSecond: received / (stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000),
+        ));
+      }
+      await output.flush();
+      await output.close();
+      output = null;
+
+      final digestBytes = Uint8List(digest.digestSize);
+      digest.doFinal(digestBytes, 0);
+      final actualDigest = digestBytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+      if (actualDigest != expectedDigest) {
+        throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
+      }
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+      onProgress(UpdateDownloadProgress(
+        receivedBytes: received,
+        totalBytes: total,
+        bytesPerSecond: received / (stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000),
+      ));
+      return target;
+    } catch (e) {
+      try { await output?.close(); } catch (_) {}
+      if (await temporary.exists()) await temporary.delete();
+      if (e is UpdateException) rethrow;
+      throw UpdateException('Installer download failed: $e');
+    }
   }
 }
 
