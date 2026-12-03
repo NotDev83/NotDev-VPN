@@ -1818,7 +1818,7 @@ try {
       }
       if (await logFile.exists()) await logFile.delete();
       await logFile.writeAsString(
-        '[$ {DateTime.now().toIso8601String()}] App prepared Delta helper for PID $currentPid.\\n'.replaceFirst(r'$ ', r'$'),
+        '[${DateTime.now().toIso8601String()}] App prepared Delta helper for PID $currentPid.\n',
         flush: true,
       );
 
