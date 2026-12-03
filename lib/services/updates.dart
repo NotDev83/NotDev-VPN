@@ -109,7 +109,7 @@ class UpdateChecker {
   }
 
   /// Windows products share one vX.Y.Z release and select their own installer asset.
-  /// Product suffixes and CI build numbers are display metadata, not version components.
+  /// NotDev D/ND revision suffixes are recognized for comparison; F is a product label.
   Future<AppUpdate?> checkDesktop({required String installed}) async {
     final json = await _latestRelease(_desktopLatest);
     if (json['draft'] == true || json['prerelease'] == true) return null;
