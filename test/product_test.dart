@@ -2,19 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bpb/product.dart';
 
 void main() {
-  test('compile-time product identity selects isolated release metadata', () {
+  test('compile-time product identity selects version labels and installer assets', () {
     if (isFirefoxProduct) {
       expect(appProductName, 'NotDev VPN + Firefox');
       expect(appDataDirectoryName, 'NotDev VPN Firefox');
-      expect(desktopReleaseTagPrefix, 'firefox-');
+      expect(appVersionLabel, '1.3.2 F');
+      expect(productVersionLabel('1.3.2 Build 749'), '1.3.2 F');
       expect(
         desktopInstallerAssetName('1.3.2'),
-        'notdev-vpn-windows-x64+firefox-v.1.3.2.exe',
+        'notdev-vpn-windows-x64+F-v.1.3.2.exe',
       );
     } else {
       expect(appProductName, 'NotDev VPN');
       expect(appDataDirectoryName, 'NotDev VPN');
-      expect(desktopReleaseTagPrefix, '');
+      expect(appVersionLabel, '1.3.2');
+      expect(productVersionLabel('1.3.2 Build 749'), '1.3.2');
       expect(
         desktopInstallerAssetName('1.3.2'),
         'notdev-vpn-windows-x64-v.1.3.2.exe',
