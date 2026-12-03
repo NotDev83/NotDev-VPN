@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:pointycastle/export.dart';
 
 import 'windows_browser_dialer.dart';
+import '../product.dart';
 
 import 'mitm_ca.dart';
 
@@ -1114,9 +1115,8 @@ if (\$match) { 'true' } else { 'false' }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       // Keep this in sync with the version field in pubspec.yaml until a desktop
       // release channel supplies package metadata.
-      const version = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '1.3.0');
       return (
-        version: version,
+        version: appVersionLabel,
         abis: const <String>[],
       );
     }
