@@ -1817,6 +1817,10 @@ try {
         throw const UpdateException('Could not write the Delta update helper script.');
       }
       if (await logFile.exists()) await logFile.delete();
+      await logFile.writeAsString(
+        '[$ {DateTime.now().toIso8601String()}] App prepared Delta helper for PID $currentPid.\\n'.replaceFirst(r'$ ', r'$'),
+        flush: true,
+      );
 
       // Use an absolute executable path and pass the real parent PID as a numeric argument.
       // The helper logs every stage to %TEMP% so a failed detached launch is diagnosable.
