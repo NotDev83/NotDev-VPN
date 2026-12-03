@@ -434,11 +434,19 @@ class _SpeedMetric extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
-    const numberWidth = 48.0;
     const iconSize = 16.0;
-    const iconGap = 8.0; // Two visual spaces between the icon and the number slot.
+    const iconGap = 8.0; // Two visual spaces before the widest possible number.
     const unitGap = 4.0;
     const unitWidth = 34.0;
+
+    // Reserve exactly the width needed by the longest displayed value (555/55).
+    // The value itself is centered in this area; the unit never affects its center.
+    final numberPainter = TextPainter(
+      text: TextSpan(text: '555.55', style: valueStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final numberWidth = numberPainter.width;
 
     return Container(
       height: 58,
@@ -459,8 +467,7 @@ class _SpeedMetric extends StatelessWidget {
             child: Stack(
               textDirection: TextDirection.ltr,
               children: [
-                // The fixed numeric slot is centered in the card. Right alignment
-                // keeps its rightmost digit anchored as additional digits grow left.
+                // The numeric value is centered on the center of the whole card.
                 Positioned(
                   left: centerX - numberWidth / 2,
                   top: 0,
@@ -472,11 +479,11 @@ class _SpeedMetric extends StatelessWidget {
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.center,
                     style: valueStyle,
                   ),
                 ),
-                // The unit has its own fixed slot, independent of the current number.
+                // Fixed unit position: one constant gap after the widest number.
                 Positioned(
                   left: centerX + numberWidth / 2 + unitGap,
                   top: 0,
@@ -492,8 +499,7 @@ class _SpeedMetric extends StatelessWidget {
                     ),
                   ),
                 ),
-                // The icon is fixed to the left of the full number slot, not
-                // centered in a separate half-card.
+                // Fixed icon position, measured from the widest number's left edge.
                 Positioned(
                   left: centerX - numberWidth / 2 - iconGap - iconSize,
                   top: 0,
