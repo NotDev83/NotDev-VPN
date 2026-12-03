@@ -418,6 +418,14 @@ class _WavingCountryFlagState extends State<_WavingCountryFlag>
   );
 }
 
+// Places the icon at the midpoint between the card's left edge and the
+// beginning of the reserved widest-number area.
+double _centeredIconLeft({
+  required double cardLeft,
+  required double numberStart,
+  required double iconWidth,
+}) => (cardLeft + numberStart) / 2 - iconWidth / 2;
+
 class _SpeedMetric extends StatelessWidget {
   final IconData icon;
   final int value;
@@ -441,7 +449,7 @@ class _SpeedMetric extends StatelessWidget {
     );
 
     const iconSize = 16.0;
-    const iconGap = 8.0; // Two visual spaces before the widest possible number.
+    const cardHorizontalPadding = 8.0;
     const unitGap = 4.0;
     const unitWidth = 34.0;
 
@@ -456,7 +464,7 @@ class _SpeedMetric extends StatelessWidget {
 
     return Container(
       height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: cardHorizontalPadding),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
         borderRadius: BorderRadius.circular(14),
@@ -507,7 +515,11 @@ class _SpeedMetric extends StatelessWidget {
                 ),
                 // Fixed icon position, measured from the widest number's left edge.
                 Positioned(
-                  left: centerX - numberWidth / 2 - iconGap - iconSize,
+                  left: _centeredIconLeft(
+                    cardLeft: -cardHorizontalPadding,
+                    numberStart: centerX - numberWidth / 2,
+                    iconWidth: iconSize,
+                  ),
                   top: 0,
                   bottom: 0,
                   width: iconSize,
