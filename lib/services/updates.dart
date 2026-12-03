@@ -291,17 +291,19 @@ class UpdateDownloader {
 /// Compares X.Y.Z numerically; display suffixes and build numbers are ignored.
 int compareVersions(String a, String b) {
   List<int> parts(String value) {
-    final match = RegExp(r'\d+\.\d+\.\d+').firstMatch(value);
+    final match = RegExp(r'\d+(?:\.\d+){0,2}').firstMatch(value);
     if (match == null) return [0, 0, 0];
-    return match.group(0)!.split('.').map((part) => int.tryParse(part) ?? 0).toList();
+    final segments = match.group(0)!.split('.');
+    return List<int>.generate(
+      3,
+      (index) => index < segments.length ? int.tryParse(segments[index]) ?? 0 : 0,
+    );
   }
 
   final left = parts(a);
   final right = parts(b);
   for (var index = 0; index < 3; index++) {
-    final x = index < left.length ? left[index] : 0;
-    final y = index < right.length ? right[index] : 0;
-    if (x != y) return x.compareTo(y);
+    if (left[index] != right[index]) return left[index].compareTo(right[index]);
   }
   return 0;
 }
