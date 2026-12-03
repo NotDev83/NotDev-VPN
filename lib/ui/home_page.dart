@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'hover_animated_icon.dart';
 
 import '../state/app_state.dart';
+import '../product.dart';
 import '../services/vpn_channel.dart';
 import 'config_view_page.dart';
 import 'connection_card.dart';
@@ -50,11 +51,11 @@ class _HomePageState extends State<HomePage> {
               fit: BoxFit.contain,
             ),
             const SizedBox(width: 6),
-            const Text.rich(
+            Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
-                    text: 'NotDev VPN',
+                    text: appProductName,
                     style: TextStyle(fontWeight: FontWeight.normal),
                   ),
                   TextSpan(
