@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cf_account.dart';
+import '../product.dart';
 import 'connection_health.dart';
 import '../models/settings.dart';
 import '../models/theme_color.dart';
@@ -53,7 +54,7 @@ class AppState extends ChangeNotifier {
   late String _portableNamespace;
   String get _aetherConfigDir {
     final base = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
-    return '$base${Platform.pathSeparator}NotDev VPN${Platform.pathSeparator}aether-$_portableNamespace';
+    return '$base${Platform.pathSeparator}$appDataDirectoryName${Platform.pathSeparator}aether-$_portableNamespace';
   }
   String get _secretAccountsKey => '$_kSecretAccounts.$_portableNamespace';
   final _secrets = const FlutterSecureStorage();
@@ -255,7 +256,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.worker => deployments.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
-        ConnectionMode.firefox => defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
         m,
