@@ -1137,7 +1137,6 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       }
       final account = Map<String, dynamic>.from(accounts.first as Map);
       accountId = account['id']?.toString();
-      final accountName = account['name']?.toString() ?? 'Cloudflare account';
       if (accountId == null || !RegExp(r'^[a-f0-9]{32}$').hasMatch(accountId)) {
         throw StateError('Cloudflare returned an invalid account identifier.');
       }
