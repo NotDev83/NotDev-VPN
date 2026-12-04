@@ -319,44 +319,20 @@ jobs:
           # packages, Normal/F Delta packages, then checksums and any remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-portable-v\..+\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-portable-v\..+\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-portable-v\..+\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-portable-v\..+\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
             $allAssets | Where-Object {
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-portable-v\..+\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-portable-v\..+\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-portable-v\..+\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-portable-v\..+\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
               $_.Name -ne 'SHA256SUMS.txt'
             } | Sort-Object Name
           )
