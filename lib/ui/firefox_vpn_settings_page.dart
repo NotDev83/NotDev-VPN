@@ -1243,7 +1243,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
         _message = null;
         _messageError = false;
       });
-      AppToast.show(context, 'Worker deployed successfully in $accountName. The API Token was not saved.');
+      AppToast.show(context, 'Worker deployed successfully\\nThe API Token was not saved');
     } catch (error) {
       if (uploaded && accountId != null && scriptName != null) {
         try {
