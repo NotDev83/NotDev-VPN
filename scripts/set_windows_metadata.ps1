@@ -11,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($ProductVersion)) {
     $ProductVersion = $versionMatches[0].Matches[0].Groups[1].Value
 }
 
-$baseVersionMatch = [regex]::Match($ProductVersion, '^(\d+\.\d+\.\d+)(?:-ND\d+)?(?:\s+F)?$')
+$baseVersionMatch = [regex]::Match($ProductVersion, '^(\d+\.\d+\.\d+)(?:-ND(\d+))?(?:\s+F)?$')
 if (!$baseVersionMatch.Success) {
     throw "ProductVersion must be X.Y.Z, X.Y.Z-NDn, optionally followed by F; got '$ProductVersion'."
 }
