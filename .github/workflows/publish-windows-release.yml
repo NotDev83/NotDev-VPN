@@ -7,10 +7,6 @@ on:
         description: Successful Desktop smoke build Run ID from main (both Windows and F must pass)
         required: true
         type: string
-      release_notes:
-        description: One shared Release Note for both editions
-        required: true
-        type: string
 
 permissions:
   actions: read
@@ -177,20 +173,45 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
+          $sourceSha = '${{ steps.build.outputs.source_sha }}'
           $tag = "v$version"
           gh release view $tag --repo NottDevv/NotDev-VPN *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
 
-          $notes = @'
-          ${{ inputs.release_notes }}
-          '@
-          $notes = $notes.Trim()
-          if ([string]::IsNullOrWhiteSpace($notes)) { throw "Release Notes cannot be empty." }
+          $noteLines = @(
+            "## NotDev VPN $version"
+            ""
+            "- Windows x64"
+            "- Normal and F editions are included in this single Release."
+            "- [Source build #${{ inputs.build_run_id }}](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id }})"
+            ""
+            "### What's changed"
+          )
+
+          # Reuse the previous Release's source commit to generate one combined changelog.
+          $previous = gh release view --repo NottDevv/NotDev-VPN --json body | ConvertFrom-Json
+          $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
+          if ($baseCommitMatch.Success) {
+            $baseSha = $baseCommitMatch.Groups[1].Value
+            $comparison = gh api "repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha" | ConvertFrom-Json
+            $messages = @($comparison.commits | ForEach-Object { ([string]$_.commit.message -split '\r?\n')[0] } | Where-Object { ![string]::IsNullOrWhiteSpace($_) })
+            if ($messages.Count -gt 0) {
+              foreach ($message in $messages) { $noteLines += "- $message" }
+            } else {
+              $noteLines += "- Updates included in source build #${{ inputs.build_run_id }}."
+            }
+          } else {
+            $noteLines += "- Updates included in source build #${{ inputs.build_run_id }}."
+          }
+
+          $noteLines += ""
+          $noteLines += "### Downloads"
+          foreach ($asset in (Get-ChildItem release-assets -File | Sort-Object Name)) {
+            $noteLines += "- **$($asset.Name)**"
+          }
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
-          $nl = [Environment]::NewLine
-          $header = "## NotDev VPN $version" + $nl + $nl + "- Windows x64" + $nl + "- Normal and F editions are included in this single Release." + $nl + "- [Source build #${{ inputs.build_run_id }}](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id }})" + $nl + $nl
-          Set-Content -LiteralPath $notesFile -Value ($header + $notes.Trim() + $nl) -Encoding utf8
+          $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
           $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
           gh release create $tag @files --repo NottDevv/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
           if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
