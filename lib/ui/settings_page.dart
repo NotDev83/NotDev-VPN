@@ -3155,7 +3155,7 @@ class _VersionTile extends StatelessWidget {
       builder: (context, snapshot) => ListTile(
         leading: const Icon(Symbols.info_rounded, color: Color(0xFF3B82F6)),
         title: const Text('Version'),
-        subtitle: Text(productVersionLabel(snapshot.data ?? appVersion)),
+        subtitle: Text(productVersionLabel(appVersion)),
         trailing: Builder(
           builder: (context) {
             final state = AppScope.of(context);
