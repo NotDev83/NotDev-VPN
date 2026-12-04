@@ -4,6 +4,8 @@ name: Desktop smoke build
 on:
   push:
     branches: [main, desktop/**, 'feature/**', 'integration/**']
+    paths-ignore:
+      - '.github/workflows/**'
   pull_request:
     branches: [main, 'desktop/**']
   workflow_dispatch:
