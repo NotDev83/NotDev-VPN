@@ -15,7 +15,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 1
+  NOTDEV_DEV_REVISION: 2
 
 permissions:
   contents: read
@@ -40,10 +40,10 @@ jobs:
             os: windows-latest
             product: firefox
             product_name: "NotDev VPN"
-            executable_name: "NotDev-VPN-Firefox"
+            executable_name: "NotDev-VPN"
             install_dir: "NotDev VPN Firefox"
             app_id: "8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138"
-            installer_base: "notdev-vpn-windows-x64+F"
+            installer_base: "notdev-vpn-windows-x64-edition2"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -64,8 +64,12 @@ jobs:
             $appVersion = "$baseVersion-ND$revision"
           }
           "base_version=$baseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $fileVersion = "$baseVersion-ND$revision"
+          $numericVersion = "$baseVersion.$revision"
           "version=$appVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Building ${{ matrix.product }}: upstream=$baseVersion; NotDev version=$appVersion."
+          "file_version=$fileVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "numeric_version=$numericVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building ${{ matrix.product }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
 
       - uses: subosito/flutter-action@v2
         with:
@@ -100,7 +104,7 @@ jobs:
       - name: Set Windows executable metadata
         if: matrix.platform == 'windows'
         shell: pwsh
-        run: pwsh -File scripts/set_windows_metadata.ps1 -ProductName "${{ matrix.product_name }}" -ProductVersion "${{ steps.app_version.outputs.version }}"
+        run: pwsh -File scripts/set_windows_metadata.ps1 -ProductName "${{ matrix.product_name }}" -ProductVersion "${{ steps.app_version.outputs.file_version }}"
 
       - name: Set product-specific Windows identity and compact window
         if: matrix.platform == 'windows'
@@ -326,7 +330,7 @@ jobs:
 
             $expected = @{
               ProductName = '${{ matrix.product_name }}'
-              ProductVersion = '${{ steps.app_version.outputs.version }}'
+              ProductVersion = '${{ steps.app_version.outputs.file_version }}'
               CompanyName = 'NotDev'
             }
             $forbidden = @('Comments', 'FileDescription', 'FileVersion')
@@ -428,8 +432,10 @@ jobs:
           $installDir = '${{ matrix.install_dir }}'
           $appId = '${{ matrix.app_id }}'
           $version = '${{ steps.app_version.outputs.version }}'
+          $fileVersion = '${{ steps.app_version.outputs.file_version }}'
+          $numericVersion = '${{ steps.app_version.outputs.numeric_version }}'
           $baseVersion = '${{ steps.app_version.outputs.base_version }}'
-          $installerBase = '${{ matrix.installer_base }}-v.' + $version
+          $installerBase = '${{ matrix.installer_base }}-v.' + $fileVersion
           $app = Join-Path $release $appExe
           if (!(Test-Path $app)) { throw "Expected Windows app executable not found: $app" }
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
@@ -456,10 +462,10 @@ jobs:
           SetupIconFile=windows\runner\resources\app_icon.ico
           VersionInfoCompany=NotDev
           VersionInfoProductName=$productName
-          VersionInfoProductVersion=$baseVersion.0
-          VersionInfoProductTextVersion=$version
-          VersionInfoVersion=$baseVersion.0
-          VersionInfoTextVersion=
+          VersionInfoProductVersion=$numericVersion
+          VersionInfoProductTextVersion=$fileVersion
+          VersionInfoVersion=$numericVersion
+          VersionInfoTextVersion=$numericVersion
           ArchitecturesAllowed=x64
           ArchitecturesInstallIn64BitMode=x64
           PrivilegesRequired=lowest
@@ -553,8 +559,8 @@ jobs:
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v4
         with:
-          name: notdev-vpn-windows-${{ matrix.product }}-installer
-          path: installer-output/${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.version }}.exe
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-f-installer' || 'notdev-vpn-windows-standard-installer' }}
+          path: installer-output/${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}.exe
           if-no-files-found: error
 
 # Keep this Windows smoke workflow push-triggerable for branch verification.
