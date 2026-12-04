@@ -8,6 +8,8 @@ on:
       - '.github/workflows/**'
   pull_request:
     branches: [main, 'desktop/**']
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
