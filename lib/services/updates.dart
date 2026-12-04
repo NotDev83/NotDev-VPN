@@ -204,16 +204,16 @@ class UpdateChecker {
     // that heading to Markdown so both current and legacy Releases are parsed.
     final normalizedBody = body
         .replaceAll(
-          RegExp(r'<summary[^>]*>\\s*What.?s changed\\s*</summary>', caseSensitive: false),
+          RegExp(r'<summary[^>]*>\s*What.?s changed\s*</summary>', caseSensitive: false),
           "## What's changed",
         )
         .replaceAll(RegExp(r'</?details[^>]*>', caseSensitive: false), '');
-    final lines = normalizedBody.split(RegExp(r'\\r?\\n'));
+    final lines = normalizedBody.split(RegExp(r'\r?\n'));
     var inNotes = false;
     final bullets = <String>[];
     for (final raw in lines) {
       final line = raw.trim();
-      if (RegExp(r'^#{1,6}\\s*(what.?s changed|release notes)\\s*
+      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*
 }
 
 /// Downloads the matching installer to the current Windows user's Downloads folder.
