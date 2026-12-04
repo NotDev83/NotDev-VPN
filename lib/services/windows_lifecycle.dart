@@ -102,6 +102,9 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
+    final elevated = await VpnChannel.isWindowsElevated();
+    final titleVersion = productVersionLabel(appVersion);
+    await windowManager.setTitle('$appProductName v$titleVersion${elevated ? ' - ADMIN' : ''}');
     await lifecycle._fitWindowToWorkArea();
     screenRetriever.addListener(lifecycle);
     await windowManager.setPreventClose(true);
