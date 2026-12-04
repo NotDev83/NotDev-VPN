@@ -309,7 +309,7 @@ class VpnChannel {
         .toList();
   }
 
-  static Future<bool> _isWindowsElevated() async {
+  static Future<bool> isWindowsElevated() async {
     final result = await Process.run('powershell.exe', [
       '-NoProfile',
       '-NonInteractive',
@@ -497,7 +497,7 @@ class VpnChannel {
         throw UnsupportedError('Per-app routing is not available on Windows yet.');
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
-      if (appMode == 'vpn' && !await _isWindowsElevated()) {
+      if (appMode == 'vpn' && !await isWindowsElevated()) {
         final executable = Platform.resolvedExecutable.replaceAll("'", "''");
         final script = "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--bpb-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
         final launch = await Process.run('powershell.exe', [
