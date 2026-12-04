@@ -3304,7 +3304,7 @@ class _UpdateTileState extends State<_UpdateTile> {
       if (!mounted) return;
       if (update == null) {
         AppToast.showSnackBar(context, 
-          const SnackBar(content: Text('NotDev VPN is up to date.')),
+          const SnackBar(content: Text('You're already on the latest version!')),
         );
       } else {
         await showUpdateAvailableDialog(context, state, update);
