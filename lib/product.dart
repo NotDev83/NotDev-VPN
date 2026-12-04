@@ -15,7 +15,21 @@ const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue
 const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '0');
 
 /// Product label shown in About and update UI. Build numbers are deliberately omitted.
-String get appVersionLabel => appVersion;
+String get appVersionLabel => appVersion.replaceFirst(RegExp(r'\s+F
+
+String productVersionLabel(String version) {
+  final match = RegExp(
+    r'^v?(\d+\.\d+\.\d+(?:-ND\d+)?(?:\s+F)?)',
+    caseSensitive: false,
+  ).firstMatch(version.trim());
+  return match?.group(1) ?? version;
+}
+
+/// Both products use one release tag; only the installer asset differs.
+String desktopInstallerAssetName(String version) => isFirefoxProduct
+    ? 'notdev-vpn-windows-x64-edition2-v.$version.exe'
+    : 'notdev-vpn-windows-x64-v.$version.exe';
+), '');
 
 String productVersionLabel(String version) {
   final match = RegExp(
