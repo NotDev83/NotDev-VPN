@@ -14,9 +14,10 @@ const String appDataDirectoryName = isFirefoxProduct ? 'NotDev VPN Firefox' : 'N
 const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '0.0.0');
 const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '0');
 
-/// Version label used by update comparison; the Firefox F marker is intentionally omitted.
-String get appVersionLabel => appVersion.replaceFirst(RegExp(r'\s+F
+/// Version used for update comparison. The Firefox marker is not part of version ordering.
+String get appVersionLabel => appVersion.replaceFirst(RegExp(r'\s+F$'), '');
 
+/// Preserve the complete product label for About and the Windows title bar.
 String productVersionLabel(String version) {
   final match = RegExp(
     r'^v?(\d+\.\d+\.\d+(?:-ND\d+)?(?:\s+F)?)',
@@ -25,21 +26,7 @@ String productVersionLabel(String version) {
   return match?.group(1) ?? version;
 }
 
-/// Both products use one release tag; only the installer asset differs.
+/// Both products use one release tag; installer asset names must remain distinct without a product marker.
 String desktopInstallerAssetName(String version) => isFirefoxProduct
     ? 'notdev-vpn-windows-x64-edition2-v.$version.exe'
-    : 'notdev-vpn-windows-x64-v.$version.exe';
-), '');
-
-String productVersionLabel(String version) {
-  final match = RegExp(
-    r'^v?(\d+\.\d+\.\d+(?:-ND\d+)?(?:\s+F)?)',
-    caseSensitive: false,
-  ).firstMatch(version.trim());
-  return match?.group(1) ?? version;
-}
-
-/// Both products use one release tag; only the installer asset differs.
-String desktopInstallerAssetName(String version) => isFirefoxProduct
-    ? 'notdev-vpn-windows-x64+F-v.$version.exe'
     : 'notdev-vpn-windows-x64-v.$version.exe';
