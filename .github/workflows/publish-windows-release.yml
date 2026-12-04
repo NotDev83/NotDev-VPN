@@ -16,6 +16,12 @@ jobs:
   release:
     name: Validate build, create full and Delta packages, publish Release
     runs-on: windows-latest
+    timeout-minutes: 45
+    concurrency:
+      group: notdev-vpn-release
+      cancel-in-progress: false
+    env:
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
       - name: Checkout release tooling
         uses: actions/checkout@v7
@@ -28,8 +34,9 @@ jobs:
           GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $sourceRepo = 'NottDevv/NotDev-VPN-Dev'
-          $runId = '${{ inputs.build_run_id }}'
+          $runId = $env:BUILD_RUN_ID
           if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
           $run = gh api "repos/$sourceRepo/actions/runs/$runId" | ConvertFrom-Json
@@ -93,6 +100,7 @@ jobs:
           path: target/portable-f
 
       - name: Assemble versioned full assets and prepare previous release
+        id: assemble
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         shell: pwsh
@@ -118,21 +126,37 @@ jobs:
           Compress-Archive -Path $normalPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-portable-v.$version.zip" -CompressionLevel NoCompression
           Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
 
-          $latest = gh release view --repo NottDevv/NotDev-VPN --json tagName,assets | ConvertFrom-Json
-          if ($null -ne $latest -and $latest.tagName) {
-            $baseTag = [string]$latest.tagName
+          $targetRepo = 'NottDevv/NotDev-VPN'
+          $releaseList = gh api "repos/$targetRepo/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "Could not list Releases in $targetRepo." }
+          $latest = @($releaseList | Where-Object { !$_.draft -and !$_.prerelease } | Select-Object -First 1)
+          $baseTag = ''
+          if ($latest.Count -gt 0) {
+            $baseTag = [string]$latest[0].tag_name
+            $latest = $latest[0]
             if ($baseTag -notmatch '^v?(\d+\.\d+\.\d+(?:-ND\d+)?)$') { throw "Latest release tag has an unsupported version format: $baseTag" }
             $baseVersion = $Matches[1]
             if ($baseVersion -eq $version) { throw "Version $version is already the latest published release." }
 
-            $assetNames = @($latest.assets | ForEach-Object { $_.name })
-            $normalBaseAsset = $assetNames | Where-Object { $_ -match '^notdev-vpn-windows-x64-portable-v\..+\.zip$' } | Select-Object -First 1
-            $fBaseAsset = $assetNames | Where-Object { $_ -match '^notdev-vpn-windows-x64(?:-f|\+F)-portable-v\..+\.zip$' } | Select-Object -First 1
-            if (!$normalBaseAsset -or !$fBaseAsset) { throw "Latest release $baseTag does not contain both Normal and F Portable packages; refusing to create incomplete Deltas." }
+            $escapedBaseVersion = [regex]::Escape($baseVersion)
+            $normalPattern = "^notdev-vpn-windows-x64-portable-v\.$escapedBaseVersion\.zip$"
+            $fPattern = "^notdev-vpn-windows-x64(?:-f|\+F)-portable-v\.$escapedBaseVersion\.zip$"
+            $assetNames = @($latest.assets | ForEach-Object { [string]$_.name })
+            $normalBaseMatches = @($assetNames | Where-Object { $_ -match $normalPattern })
+            $fBaseMatches = @($assetNames | Where-Object { $_ -match $fPattern })
+            if ($normalBaseMatches.Count -ne 1 -or $fBaseMatches.Count -ne 1) {
+              throw "Latest Release $baseTag must contain exactly one Normal and one F Portable asset for version $baseVersion; refusing to create incomplete Deltas."
+            }
+            $normalBaseAsset = $normalBaseMatches[0]
+            $fBaseAsset = $fBaseMatches[0]
 
             New-Item -ItemType Directory -Force base-release | Out-Null
-            gh release download $baseTag --repo NottDevv/NotDev-VPN --pattern '*portable*.zip' --dir base-release
-            if ($LASTEXITCODE -ne 0) { throw "Could not download Portable assets from base release $baseTag." }
+            gh release download $baseTag --repo $targetRepo --pattern $normalBaseAsset --pattern $fBaseAsset --dir base-release
+            if ($LASTEXITCODE -ne 0) { throw "Could not download both Portable assets from base Release $baseTag." }
+            foreach ($assetName in @($normalBaseAsset, $fBaseAsset)) {
+              $downloaded = Join-Path 'base-release' $assetName
+              if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Portable asset was not downloaded or is empty: $assetName" }
+            }
 
             New-Item -ItemType Directory -Force base/normal, base/f | Out-Null
             Expand-Archive -LiteralPath (Join-Path 'base-release' $normalBaseAsset) -DestinationPath base/normal -Force
@@ -148,12 +172,19 @@ jobs:
             pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fPortable -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "F Delta generation failed." }
 
-            foreach ($delta in Get-ChildItem delta-output -Filter '*.delta.zip' -File -ErrorAction SilentlyContinue) {
-              Copy-Item $delta.FullName release-assets
+            foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
+              $deltaPath = Join-Path 'delta-output' $deltaName
+              if (Test-Path -LiteralPath $deltaPath -PathType Leaf) {
+                if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
+                Copy-Item -LiteralPath $deltaPath -Destination release-assets
+              } else {
+                Write-Host "Delta omitted because it was not smaller than its full installer: $deltaName"
+              }
             }
           } else {
             Write-Host "No previous published Release exists. First release: full packages only; Delta packages are skipped."
           }
+          "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           $assets = Get-ChildItem release-assets -File
           if ($assets.Count -lt 4) { throw "Expected two installers and two Portable ZIPs; found $($assets.Count) files." }
@@ -170,10 +201,13 @@ jobs:
       - name: Publish one shared Release to NotDev-VPN
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          DEV_REPO_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
           $sourceSha = '${{ steps.build.outputs.source_sha }}'
+          $baseTag = '${{ steps.assemble.outputs.base_tag }}'
+          if ([string]::IsNullOrWhiteSpace($env:DEV_REPO_TOKEN)) { throw 'A source-repository read token is required to generate the Release Note.' }
           $tag = "v$version"
           gh release view $tag --repo NottDevv/NotDev-VPN *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
@@ -183,26 +217,45 @@ jobs:
             ""
             "- Windows x64"
             "- Normal and F editions are included in this single Release."
-            "- [Source build #${{ inputs.build_run_id }}](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id }})"
+            "- [Source build #$env:BUILD_RUN_ID](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/$env:BUILD_RUN_ID)"
             ""
             "### What's changed"
           )
 
-          # Reuse the previous Release's source commit to generate one combined changelog.
-          $previous = gh release view --repo NottDevv/NotDev-VPN --json body | ConvertFrom-Json
-          $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
-          if ($baseCommitMatch.Success) {
-            $baseSha = $baseCommitMatch.Groups[1].Value
-            $comparison = gh api "repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha" | ConvertFrom-Json
-            $messages = @($comparison.commits | ForEach-Object { ([string]$_.commit.message -split '\r?\n')[0] } | Where-Object { ![string]::IsNullOrWhiteSpace($_) })
-            if ($messages.Count -gt 0) {
-              foreach ($message in $messages) { $noteLines += "- $message" }
-            } else {
-              $noteLines += "- Updates included in source build #${{ inputs.build_run_id }}."
+          # Use a source-repository read token for the private-repository compare API.
+          $hasPreviousSourceCommit = $false
+          if (![string]::IsNullOrWhiteSpace($baseTag)) {
+            $previous = gh release view $baseTag --repo NottDevv/NotDev-VPN --json body | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "Could not read previous Release notes for $baseTag." }
+            $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
+            if ($baseCommitMatch.Success) {
+              $baseSha = $baseCommitMatch.Groups[1].Value
+              $headers = @{
+                Authorization = "Bearer $env:DEV_REPO_TOKEN"
+                Accept = 'application/vnd.github+json'
+                'X-GitHub-Api-Version' = '2022-11-28'
+              }
+              $messages = [System.Collections.Generic.List[string]]::new()
+              for ($page = 1; ; $page++) {
+                $uri = "https://api.github.com/repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha?per_page=100&page=$page"
+                $comparison = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers
+                if ($comparison.status -notin @('ahead', 'identical')) { throw "Source commit comparison is not a forward update (status: $($comparison.status))." }
+                $pageCommits = @($comparison.commits)
+                foreach ($commit in $pageCommits) {
+                  $message = ([string]$commit.commit.message -split '\r?\n')[0].Trim()
+                  if (![string]::IsNullOrWhiteSpace($message)) { $messages.Add($message) }
+                }
+                if ($pageCommits.Count -lt 100) { break }
+              }
+              if ($messages.Count -gt 0) {
+                foreach ($message in $messages) { $noteLines += "- $message" }
+              } else {
+                $noteLines += '- No new source commits since the previous Release.'
+              }
+              $hasPreviousSourceCommit = $true
             }
-          } else {
-            $noteLines += "- Updates included in source build #${{ inputs.build_run_id }}."
           }
+          if (!$hasPreviousSourceCommit) { $noteLines += "- Updates included in source build #$env:BUILD_RUN_ID." }
 
           $noteLines += ""
           $noteLines += "### Downloads"
@@ -211,7 +264,7 @@ jobs:
           }
 
           $noteLines += ""
-          $noteLines += "<!-- source-run-id: ${{ inputs.build_run_id }} -->"
+          $noteLines += "<!-- source-run-id: $env:BUILD_RUN_ID -->"
           $noteLines += "<!-- source-commit: $sourceSha -->"
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
