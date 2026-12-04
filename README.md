@@ -1,43 +1,72 @@
-# BPB VPN
+# NotDev VPN
 
-**One app. Multiple ways to stay connected.**
+**A Windows desktop VPN client forked from the BPB VPN project.**
 
-BPB brings highly customizable Cloudflare CDN connections, Psiphon, Tor and Serverless solutions together in one approachable VPN client powered by [Xray-core](https://xtls.github.io). Start with the guided setup, then choose a ready-to-use connection or fine-tune the details for your network.
+NotDev VPN brings the proxy, tunnelling and deployment capabilities of [BPB VPN](https://github.com/bia-pain-bache/BPB-VPN), an Android-focused project, to Windows through a native desktop interface. It is distributed as a Windows installer and a portable application.
 
-> Built for networks where ordinary connections may be restricted. Results depend on your network and configuration; no method can guarantee access everywhere.
+This is an independent Windows fork maintained by NotDev; it is not an official BPB release. Development has focused on adapting the project for Windows, improving reliability, fixing bugs and refining the desktop experience.
 
-## What makes BPB different?
+> VPN availability, connection quality and privacy depend on your network, server, configuration and local restrictions. No VPN can guarantee anonymity or uninterrupted access.
 
-- **Your own Cloudflare setup:** Deploy private Workers and Pages from the app using your own Cloudflare account. The guided wizard walks you through it.
-- **More than one route:** Choose VLESS, WARP, MASQUE or Serverless connections. Psiphon and Tor are also optimized, built in and can be combined with Serverless methods to bypass regular restrictions.
-- **Tunable for your network:** Adjust SNI and connection IPs, TLS fingerprints, TCP fragmentation, UDP obfuscation, DNS, routing and more DPI bypassing tricks without being locked into one preset.
-- **Find responsive endpoints:** Built-in **REAL** scanners help discover Cloudflare IPs and WARP/MASQUE endpoints. Results depend on your current network and selected settings.
-- **Useful everyday controls:** Per-app proxying, proxy-chain imports, connection logs, configuration sharing and customizable theme.
+## Features
 
-## Get started
+- VLESS / Cloudflare Workers connections.
+- WARP (WireGuard) and MASQUE support.
+- BPB and Aether core integration with separate core selection.
+- Alternative WARP/MASQUE registration methods and endpoint discovery.
+- Cloudflare and Aether endpoint scanners.
+- SSH, Tor, Psiphon and Serverless connection options.
+- Tor bridge retrieval, custom bridge management and bridge testing.
+- Exit-node selection, proxy chaining and region selection.
+- Advanced DNS options: Local DNS, Anti-Sanctions DNS and Fake DNS.
+- IPv6, MTU and LAN proxy sharing controls.
+- Routing presets for Iran, China and Russia, plus custom bypass, sanction and block rules.
+- In-app GeoIP and GeoSite asset updates.
+- Browser security features, including WebRTC leak protection and browser privacy guidance.
+- Companion browser extensions for Firefox and Microsoft Edge.
+- Live upload/download traffic and Worker Request usage statistics.
+- Public IP, Cloudflare IP, ping and connection-duration information.
+- Windows system-tray integration and in-app release update checking.
+- Light/dark/system themes, accent colors and adjustable font size.
+- Built-in fonts and support for custom TTF/OTF fonts.
+- Settings import, export and sharing.
 
-1. Download the latest Android APK from [Releases](https://github.com/bia-pain-bache/BPB-VPN/releases/latest).
-2. Open BPB and follow the setup wizard. BPB guides deployment in the app.
-3. Choose a connection and connect. Psiphon, Tor and Serverless are available without adding a Cloudflare account.
+Availability of individual protocols and options can vary with the selected connection type and bundled core version.
 
-Use the **universal APK** if you are unsure which download to choose. Release notes and checksums are included with each release.
+## Geo routing by country
 
-## Customize when you need to
+Choose one country in **Settings → Routing → Bypass rules**: Iran (the default), China or Russia. The initial Windows package includes Iran's `geoip.dat` and `geosite.dat` files in its `assets` folder. The app keeps one active pair and automatically selects the appropriate download source for the country you chose when you use **Update Geo**.
 
-Most users can begin with the defaults. If a connection needs adjustment, BPB brings the relevant controls together:
+- **Iran:** [Chocolate4U/Iran-v2ray-rules](https://github.com/Chocolate4U/Iran-v2ray-rules) — GeoIP and GeoSite.
+- **China:** [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) — GeoIP and GeoSite.
+- **Russia:** GeoIP from [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) (for the `geoip:ru` country tag), and GeoSite from [runetfreedom/russia-v2ray-rules-dat](https://github.com/runetfreedom/russia-v2ray-rules-dat) (for Russia-specific domain categories).
 
-- Choose or scan clean IPs, endpoints, Tor bridges, and tune SNI and TLS fingerprint settings.
-- Enable TCP fragmentation or UDP obfuscation where they help your network.
-- Configure traffic splitting (routing), DNS, IPv4/IPv6, or proxy only selected apps.
-- Import supported v2ray links or WireGuard configurations as chain proxies.
-- Review live connection logs and export or share settings with others.
+**Important:** After changing the selected country, you must run **Update Geo** once before relying on country-based routing. Until the matching files have been downloaded and verified, Geo-based routing rules are held back so the previous country's files are not used by mistake. Your custom domain/IP rules and the independent BitTorrent switch remain separate.
 
-These are options to experiment with no guarantee. The best settings vary by ISP, location and network conditions.
+## Download
 
-## Platform
+Get the latest Windows release from the [Releases page](https://github.com/NottDevv/NotDev-VPN/releases/latest).
 
-The VPN is only supported on **Android** for now. Other platform builds will be released one by one.
+- **Setup** — the standard Windows installer.
+- **Portable** — the application bundle, which can run without a conventional installation.
 
-## Open source
+## Windows editions
 
-BPB is licensed under the [GNU GPL v3.0](LICENSE). See [release notes](RELEASE_NOTES.md) for recent changes and [Issues](https://github.com/bia-pain-bache/BPB-VPN/issues) to report technical bugs or misconfigurations.
+NotDev VPN is available in two Windows editions:
+
+- **With Firefox VPN** — includes the integrated Firefox VPN connection option, in addition to the standard NotDev VPN features.
+- **Without Firefox VPN** — the standard, lighter edition without the Firefox VPN integration.
+
+Both editions share the same core desktop experience and the usual Windows connection options. Choose the edition that matches whether you want Firefox VPN built into the app.
+
+### About Firefox VPN
+
+The Firefox VPN integration adds a dedicated connection workflow based on the Firefox VPN service. It lets you manage your Firefox VPN account, choose an available region and view region latency from within NotDev VPN. You can also configure the Remote DNS and dashboard port, and optionally create and use a private Cloudflare Worker relay to help establish the connection. Worker deployment is initiated by the user and uses their own Cloudflare account. Availability and performance depend on the Firefox VPN service, account eligibility, region and network conditions.
+
+## Credits and acknowledgements
+
+NotDev VPN is a Windows desktop fork of [BPB VPN](https://github.com/bia-pain-bache/BPB-VPN). Sincere thanks to the BPB project and its contributors for creating and maintaining the original project and for making this work possible.
+
+Thanks also to the maintainers of the open-source projects and data sources used by this application. Please refer to the licenses and notices shipped with the application for applicable license terms.
+
+For bug reports and feature requests, use the [NotDev VPN issue tracker](https://github.com/NottDevv/NotDev-VPN/issues).
