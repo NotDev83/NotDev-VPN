@@ -3300,7 +3300,7 @@ class _UpdateTileState extends State<_UpdateTile> {
     final state = AppScope.read(context);
     setState(() => _checking = true);
     try {
-      final update = await state.checkForUpdate();
+      final update = await state.checkForUpdate(manual: true);
       if (!mounted) return;
       if (update == null) {
         AppToast.showSnackBar(context, 

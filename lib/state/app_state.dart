@@ -1640,7 +1640,7 @@ class AppState extends ChangeNotifier {
 
   /// Checks GitHub for a newer release: through the tunnel when connected (release downloads
   /// may be slow or blocked otherwise). Null when this is the latest.
-  Future<AppUpdate?> checkForUpdate() async {
+  Future<AppUpdate?> checkForUpdate({bool manual = false}) async {
     final info = await VpnChannel.appInfo();
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
     try {
@@ -1650,6 +1650,14 @@ class AppState extends ChangeNotifier {
           : await checker.check(installed: info.version, abis: info.abis);
       if (Platform.isWindows) {
         availableUpdate = update;
+        if (manual && update != null) {
+          // A manually opened update dialog also suppresses automatic prompts for 24 hours.
+          automaticUpdatePromptPending = false;
+          await _prefs.setInt(
+            _kLastAutomaticUpdatePrompt,
+            DateTime.now().millisecondsSinceEpoch,
+          );
+        }
         notifyListeners();
       }
       return update;
