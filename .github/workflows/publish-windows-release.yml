@@ -345,4 +345,3 @@ jobs:
           $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
           gh release create $tag @files --repo NottDevv/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
           if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
-  }
