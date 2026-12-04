@@ -14,7 +14,7 @@ const String appDataDirectoryName = isFirefoxProduct ? 'NotDev VPN Firefox' : 'N
 const String appVersion = String.fromEnvironment('BPB_APP_VERSION', defaultValue: '0.0.0');
 const String appBuildNumber = String.fromEnvironment('BPB_BUILD_NUMBER', defaultValue: '0');
 
-/// Product label shown in About and update UI. Build numbers are deliberately omitted.
+/// Version label used by update comparison; the Firefox F marker is intentionally omitted.
 String get appVersionLabel => appVersion.replaceFirst(RegExp(r'\s+F
 
 String productVersionLabel(String version) {
