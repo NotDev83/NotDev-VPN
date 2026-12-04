@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: Successful Desktop smoke build Run ID from main (both Windows and F must pass)
+        description: Successful Windows build Run ID from main (Normal and F must both pass)
         required: true
         type: string
 
@@ -40,6 +40,7 @@ jobs:
           if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
           $run = gh api "repos/$sourceRepo/actions/runs/$runId" | ConvertFrom-Json
+          if ($run.repository.full_name -ne $sourceRepo) { throw 'The supplied run does not belong to the NotDev development repository.' }
           if ($run.conclusion -ne 'success') { throw "Build $runId is not successful (conclusion: $($run.conclusion))." }
           if ($run.head_branch -ne 'main') { throw "Build $runId must originate from main (branch: $($run.head_branch))." }
 
@@ -105,16 +106,18 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $version = '${{ steps.build.outputs.version }}'
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'RELEASES_TOKEN is required to inspect the destination repository.' }
           New-Item -ItemType Directory -Force release-assets | Out-Null
 
-          $normalInstaller = Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe' | Select-Object -First 1
-          $fInstaller = Get-ChildItem target/installer-f -Recurse -File -Filter '*.exe' | Select-Object -First 1
-          if ($null -eq $normalInstaller -or $normalInstaller.Length -le 0) { throw "Normal installer artifact is missing or empty." }
-          if ($null -eq $fInstaller -or $fInstaller.Length -le 0) { throw "F installer artifact is missing or empty." }
+          $normalInstallers = @(Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe')
+          $fInstallers = @(Get-ChildItem target/installer-f -Recurse -File -Filter '*.exe')
+          if ($normalInstallers.Count -ne 1 -or $normalInstallers[0].Length -le 0) { throw "Expected exactly one non-empty Normal installer; found $($normalInstallers.Count)." }
+          if ($fInstallers.Count -ne 1 -or $fInstallers[0].Length -le 0) { throw "Expected exactly one non-empty F installer; found $($fInstallers.Count)." }
 
-          Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
-          Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+          Copy-Item $normalInstallers[0].FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+          Copy-Item $fInstallers[0].FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
           $normalPortable = Join-Path (Get-Location) 'target/portable-normal/NotDev VPN'
           $fPortable = Join-Path (Get-Location) 'target/portable-f/NotDev VPN F'
@@ -125,6 +128,9 @@ jobs:
 
           Compress-Archive -Path $normalPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-portable-v.$version.zip" -CompressionLevel NoCompression
           Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
+          foreach ($portableZip in @("release-assets/notdev-vpn-windows-x64-portable-v.$version.zip", "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip")) {
+            if (!(Test-Path -LiteralPath $portableZip -PathType Leaf) -or (Get-Item -LiteralPath $portableZip).Length -le 0) { throw "Portable archive was not created or is empty: $portableZip" }
+          }
 
           $targetRepo = 'NottDevv/NotDev-VPN'
           $releaseList = gh api "repos/$targetRepo/releases?per_page=100" | ConvertFrom-Json
@@ -204,13 +210,15 @@ jobs:
           DEV_REPO_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $version = '${{ steps.build.outputs.version }}'
           $sourceSha = '${{ steps.build.outputs.source_sha }}'
           $baseTag = '${{ steps.assemble.outputs.base_tag }}'
           if ([string]::IsNullOrWhiteSpace($env:DEV_REPO_TOKEN)) { throw 'A source-repository read token is required to generate the Release Note.' }
           $tag = "v$version"
-          gh release view $tag --repo NottDevv/NotDev-VPN *> $null
-          if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
+          $existingReleases = gh api "repos/NottDevv/NotDev-VPN/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify existing Releases in the destination repository.' }
+          if (@($existingReleases | Where-Object { $_.tag_name -eq $tag }).Count -gt 0) { throw "Release $tag already exists; refusing to overwrite it." }
 
           $noteLines = @(
             "## NotDev VPN $version"
