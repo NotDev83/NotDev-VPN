@@ -12,7 +12,7 @@ class LicensePageView extends StatelessWidget {
         title: const Text('License'),
         actions: [
           TextButton(
-            onPressed: () => showLicensePage(context: context, applicationName: 'BPB'),
+            onPressed: () => showLicensePage(context: context, applicationName: 'NotDev VPN'),
             child: const Text('Third-party'),
           ),
         ],
@@ -27,9 +27,10 @@ class LicensePageView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'BPB is free software: you can redistribute it and/or modify it under the terms of the '
+                  'NotDev VPN is free software: you can redistribute it and/or modify it under the terms of the '
                   'GNU General Public License as published by the Free Software Foundation, version 3. '
-                  'It includes code adapted from BPB-Worker-Panel (GPL-3.0) and uses Xray-core.',
+                  'It is a Windows desktop fork of BPB VPN and includes code adapted from '
+                  'BPB-Worker-Panel (GPL-3.0) and uses Xray-core.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const Divider(height: 32),
