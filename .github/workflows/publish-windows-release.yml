@@ -1,192 +1,196 @@
-name: Assemble unified Windows release assets
+name: NotDev VPN RELEASE
 
 on:
   workflow_dispatch:
     inputs:
-      source_repository:
-        description: Development repository containing the successful smoke-build artifacts
-        required: true
-        default: 'NottDevv/NotDev-VPN-Dev'
-        type: string
-      smoke_run_id:
-        description: Successful target smoke build run on main
-        required: true
-        type: string
-      base_smoke_run_id:
-        description: Successful base-version smoke build run on main
-        required: true
-        type: string
-      base_version:
-        description: Version represented by the base smoke run
-        required: true
-        type: string
-      version:
-        description: Target release version
+      build_run_id:
+        description: Successful Desktop smoke build Run ID from main (both Windows and F must pass)
         required: true
         type: string
       release_notes:
-        description: Shared release notes; mark F-only changes with [F]
+        description: One shared Release Note for both editions
         required: true
         type: string
-      publish:
-        description: Set yes only after explicit release approval
-        required: true
-        default: 'no'
-        type: choice
-        options:
-          - 'no'
-          - 'yes'
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 jobs:
-  assemble:
-    name: Verify builds and assemble full plus delta packages
+  release:
+    name: Validate build, create full and Delta packages, publish Release
     runs-on: windows-latest
     steps:
       - name: Checkout release tooling
         uses: actions/checkout@v7
+        with:
+          ref: main
 
-      - name: Validate versions and both smoke runs
+      - name: Validate successful build and resolve version
+        id: build
         env:
-          GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
         shell: pwsh
         run: |
-          $version = '${{ inputs.version }}'
-          $baseVersion = '${{ inputs.base_version }}'
-          foreach ($value in @($version, $baseVersion)) { if ($value -notmatch '^\d+\.\d+\.\d+(?:-ND\d+)?$') { throw "Version must be X.Y.Z or X.Y.Z-NDn: $value" } }
-          $targetId = '${{ inputs.smoke_run_id }}'
-          $baseId = '${{ inputs.base_smoke_run_id }}'
-          foreach ($runId in @($targetId, $baseId)) {
-            $run = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId" | ConvertFrom-Json
-            if ($run.conclusion -ne 'success' -or $run.head_branch -ne 'main') { throw "Smoke run $runId must be successful and originate from main." }
-            $jobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
-            foreach ($product in @('normal', 'firefox')) {
-              # "firefox" remains the internal matrix key; the Actions job is displayed as "F".
-              $jobLabel = if ($product -eq 'firefox') { 'F' } else { 'Windows' }
-              $job = $jobs.jobs | Where-Object { $_.name -like "$jobLabel (*" } | Select-Object -First 1
-              if ($null -eq $job -or $job.conclusion -ne 'success') { throw "$jobLabel job failed in smoke run $runId." }
-            }
-          }
-          if ($targetId -eq $baseId) { throw 'Target and base smoke run IDs must be different.' }
-          Write-Host "Verified both products in target run $targetId and base run $baseId."
+          $sourceRepo = 'NottDevv/NotDev-VPN-Dev'
+          $runId = '${{ inputs.build_run_id }'
+          if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
-      - name: Download target Normal installer
+          $run = gh api "repos/$sourceRepo/actions/runs/$runId" | ConvertFrom-Json
+          if ($run.conclusion -ne 'success') { throw "Build $runId is not successful (conclusion: $($run.conclusion))." }
+          if ($run.head_branch -ne 'main') { throw "Build $runId must originate from main (branch: $($run.head_branch))." }
+
+          $jobs = gh api "repos/$sourceRepo/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
+          $normalJob = $jobs.jobs | Where-Object { $_.name -match '^Windows \(' } | Select-Object -First 1
+          $fJob = $jobs.jobs | Where-Object { $_.name -match '^F \(' } | Select-Object -First 1
+          if ($null -eq $normalJob -or $normalJob.conclusion -ne 'success') { throw "Normal Windows build did not succeed in run $runId." }
+          if ($null -eq $fJob -or $fJob.conclusion -ne 'success') { throw "F build did not succeed in run $runId." }
+
+          $sha = $run.head_sha
+          $pubspec = gh api "repos/$sourceRepo/contents/pubspec.yaml?ref=$sha" -H "Accept: application/vnd.github.raw"
+          $workflow = gh api "repos/$sourceRepo/contents/.github/workflows/desktop-smoke.yml?ref=$sha" -H "Accept: application/vnd.github.raw"
+          $versionMatch = [regex]::Matches([string]$pubspec, '(?m)^version:\s*(\d+\.\d+\.\d+)(?:\+\d+)?\s*$')
+          if ($versionMatch.Count -ne 1) { throw "Could not resolve exactly one upstream version from pubspec.yaml at $sha." }
+          $revisionMatch = [regex]::Match([string]$workflow, '(?m)^\s+NOTDEV_DEV_REVISION:\s*(\d+)\s*$')
+          if (!$revisionMatch.Success -or [int]$revisionMatch.Groups[1].Value -lt 1) { throw "Could not resolve NOTDEV_DEV_REVISION from desktop-smoke.yml at $sha." }
+
+          $baseVersion = $versionMatch[0].Groups[1].Value
+          $version = "$baseVersion-ND$($revisionMatch.Groups[1].Value)"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "source_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Validated run $runId: Normal and F succeeded on main; release version is $version; source commit $sha."
+
+      - name: Download Normal installer artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-installer
-          run-id: ${{ inputs.smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: release-assets
+          run-id: ${{ inputs.build_run_id }
+          repository: NottDevv/NotDev-VPN-Dev
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          path: target/installer-normal
 
-      - name: Download target F installer
+      - name: Download F installer artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-installer
-          run-id: ${{ inputs.smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: release-assets
+          run-id: ${{ inputs.build_run_id }
+          repository: NottDevv/NotDev-VPN-Dev
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          path: target/installer-f
 
-      - name: Download target Normal portable payload
+      - name: Download Normal Portable artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-portable
-          run-id: ${{ inputs.smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/current/normal
+          run-id: ${{ inputs.build_run_id }
+          repository: NottDevv/NotDev-VPN-Dev
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          path: target/portable-normal
 
-      - name: Download target F portable payload
+      - name: Download F Portable artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-portable
-          run-id: ${{ inputs.smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/current/f
+          run-id: ${{ inputs.build_run_id }
+          repository: NottDevv/NotDev-VPN-Dev
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          path: target/portable-f
 
-      - name: Download base Normal portable payload
-        uses: actions/download-artifact@v7
-        with:
-          name: notdev-vpn-windows-x64-portable
-          run-id: ${{ inputs.base_smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/base/normal
-
-      - name: Download base F portable payload
-        uses: actions/download-artifact@v7
-        with:
-          name: notdev-vpn-windows-x64-f-portable
-          run-id: ${{ inputs.base_smoke_run_id }}
-          repository: ${{ inputs.source_repository }}
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/base/f
-
-      - name: Build file-level delta archives
-        shell: pwsh
-        run: |
-          $version = '${{ inputs.version }}'
-          $baseVersion = '${{ inputs.base_version }}'
-          $normalBase = 'delta-input/base/normal/NotDev VPN'
-          $normalCurrent = 'delta-input/current/normal/NotDev VPN'
-          $fBase = 'delta-input/base/f/NotDev VPN F'
-          $fCurrent = 'delta-input/current/f/NotDev VPN F'
-          foreach ($payloadPath in @($normalBase, $normalCurrent, $fBase, $fCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalCurrent -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Normal delta archive generation failed.' }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fCurrent -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'F delta archive generation failed.' }
-
-      - name: Verify assets and generate SHA-256 manifest
-        shell: pwsh
-        run: |
-          $version = '${{ inputs.version }}'
-          $baseVersion = '${{ inputs.base_version }}'
-          $expected = @("notdev-vpn-windows-x64-v.$version.exe", "notdev-vpn-windows-x64-f-v.$version.exe")
-          $deltaNames = @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")
-          foreach ($name in $deltaNames) { $path = Join-Path 'delta-output' $name; if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination 'release-assets'; $expected += $name } else { Write-Warning "No smaller delta produced for $name; full installer fallback remains available." } }
-          foreach ($name in $expected) { $file = Join-Path 'release-assets' $name; if (!(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -le 0) { throw "Required asset missing or empty: $name" } }
-          $manifest = foreach ($name in $expected) { $hash = (Get-FileHash -Algorithm SHA256 (Join-Path 'release-assets' $name)).Hash.ToLowerInvariant(); "$hash  $name" }
-          $manifest | Set-Content -Path 'release-assets/SHA256SUMS.txt' -Encoding ascii
-          Get-ChildItem release-assets | Select-Object Name, Length | Format-Table -AutoSize
-
-      - name: Upload assembled assets for review
-        uses: actions/upload-artifact@v6
-        with:
-          name: notdev-vpn-windows-x64-release-assets-v${{ inputs.version }}
-          path: release-assets/*
-          if-no-files-found: error
-          compression-level: 0
-
-  publish:
-    name: Publish one shared GitHub Release
-    needs: assemble
-    if: ${{ inputs.publish == 'yes' && github.repository == 'NottDevv/NotDev-VPN' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download verified release assets
-        uses: actions/download-artifact@v7
-        with:
-          name: notdev-vpn-windows-x64-release-assets-v${{ inputs.version }}
-          path: release-assets
-      - name: Prevent replacing an existing release
+      - name: Assemble versioned full assets and prepare previous release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }
+        shell: pwsh
         run: |
-          if gh release view "v${{ inputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.'; exit 1; fi
-      - name: Publish shared release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: v${{ inputs.version }}
-          name: NotDev VPN v${{ inputs.version }}
-          body: ${{ inputs.release_notes }}
-          draft: false
-          prerelease: false
-          files: release-assets/*
-          fail_on_unmatched_files: true
-          generate_release_notes: false
+          $version = '${{ steps.build.outputs.version }'
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+
+          $normalInstaller = Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe' | Select-Object -First 1
+          $fInstaller = Get-ChildItem target/installer-f -Recurse -File -Filter '*.exe' | Select-Object -First 1
+          if ($null -eq $normalInstaller -or $normalInstaller.Length -le 0) { throw "Normal installer artifact is missing or empty." }
+          if ($null -eq $fInstaller -or $fInstaller.Length -le 0) { throw "F installer artifact is missing or empty." }
+
+          Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+          Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+
+          $normalPortable = Join-Path (Get-Location) 'target/portable-normal/NotDev VPN'
+          $fPortable = Join-Path (Get-Location) 'target/portable-f/NotDev VPN F'
+          foreach ($folder in @($normalPortable, $fPortable)) {
+            if (!(Test-Path -LiteralPath $folder -PathType Container)) { throw "Expected portable payload folder is missing: $folder" }
+            if (!(Get-ChildItem -LiteralPath $folder -Force | Select-Object -First 1)) { throw "Portable payload is empty: $folder" }
+          }
+
+          Compress-Archive -Path $normalPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-portable-v.$version.zip" -CompressionLevel NoCompression
+          Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
+
+          $latest = gh release view --repo NottDevv/NotDev-VPN --json tagName,assets | ConvertFrom-Json
+          if ($null -ne $latest -and $latest.tagName) {
+            $baseTag = [string]$latest.tagName
+            if ($baseTag -notmatch '^v?(\d+\.\d+\.\d+(?:-ND\d+)?)$') { throw "Latest release tag has an unsupported version format: $baseTag" }
+            $baseVersion = $Matches[1]
+            if ($baseVersion -eq $version) { throw "Version $version is already the latest published release." }
+
+            $assetNames = @($latest.assets | ForEach-Object { $_.name })
+            $normalBaseAsset = $assetNames | Where-Object { $_ -match '^notdev-vpn-windows-x64-portable-v\..+\.zip$' } | Select-Object -First 1
+            $fBaseAsset = $assetNames | Where-Object { $_ -match '^notdev-vpn-windows-x64(?:-f|\+F)-portable-v\..+\.zip$' } | Select-Object -First 1
+            if (!$normalBaseAsset -or !$fBaseAsset) { throw "Latest release $baseTag does not contain both Normal and F Portable packages; refusing to create incomplete Deltas." }
+
+            New-Item -ItemType Directory -Force base-release | Out-Null
+            gh release download $baseTag --repo NottDevv/NotDev-VPN --pattern '*portable*.zip' --dir base-release
+            if ($LASTEXITCODE -ne 0) { throw "Could not download Portable assets from base release $baseTag." }
+
+            New-Item -ItemType Directory -Force base/normal, base/f | Out-Null
+            Expand-Archive -LiteralPath (Join-Path 'base-release' $normalBaseAsset) -DestinationPath base/normal -Force
+            Expand-Archive -LiteralPath (Join-Path 'base-release' $fBaseAsset) -DestinationPath base/f -Force
+            $normalBase = Join-Path (Get-Location) 'base/normal/NotDev VPN'
+            $fBase = Join-Path (Get-Location) 'base/f/NotDev VPN F'
+            foreach ($folder in @($normalBase, $fBase)) {
+              if (!(Test-Path -LiteralPath $folder -PathType Container)) { throw "Base Portable archive has an unexpected layout: $folder" }
+            }
+
+            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalPortable -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
+            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fPortable -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+            if ($LASTEXITCODE -ne 0) { throw "F Delta generation failed." }
+
+            foreach ($delta in Get-ChildItem delta-output -Filter '*.delta.zip' -File -ErrorAction SilentlyContinue) {
+              Copy-Item $delta.FullName release-assets
+            }
+          } else {
+            Write-Host "No previous published Release exists. First release: full packages only; Delta packages are skipped."
+          }
+
+          $assets = Get-ChildItem release-assets -File
+          if ($assets.Count -lt 4) { throw "Expected two installers and two Portable ZIPs; found $($assets.Count) files." }
+          foreach ($asset in $assets) {
+            if ($asset.Length -le 0) { throw "Empty release asset: $($asset.Name)" }
+          }
+          $manifest = foreach ($asset in $assets | Sort-Object Name) {
+            $hash = (Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($asset.Name)"
+          }
+          $manifest | Set-Content -Path release-assets/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem release-assets -File | Sort-Object Name | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Publish one shared Release to NotDev-VPN
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }
+        shell: pwsh
+        run: |
+          $version = '${{ steps.build.outputs.version }'
+          $tag = "v$version"
+          gh release view $tag --repo NottDevv/NotDev-VPN *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
+
+          $notes = @'
+          ${{ inputs.release_notes }
+          '@
+          $notes = $notes.Trim()
+          if ([string]::IsNullOrWhiteSpace($notes)) { throw "Release Notes cannot be empty." }
+
+          $notesFile = Join-Path (Get-Location) 'release-notes.md'
+          $nl = [Environment]::NewLine
+          $header = "## NotDev VPN $version" + $nl + $nl + "- Windows x64" + $nl + "- Normal and F editions are included in this single Release." + $nl + "- [Source build #${{ inputs.build_run_id }](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id })" + $nl + $nl
+          Set-Content -LiteralPath $notesFile -Value ($header + $notes.Trim() + $nl) -Encoding utf8
+          $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
+          gh release create $tag @files --repo NottDevv/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
