@@ -310,7 +310,6 @@ jobs:
           }
 
           $noteLines += ""
-          $noteLines += ""
           $noteLines += "<!-- source-run-id: $env:BUILD_RUN_ID -->"
           $noteLines += "<!-- source-commit: $sourceSha -->"
 
