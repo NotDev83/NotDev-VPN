@@ -250,7 +250,9 @@ jobs:
             "- Normal and F (With Firefox VPN) Editions are included."
             "- [Source build #$env:BUILD_RUN_ID](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/$env:BUILD_RUN_ID)"
             ""
-            "### What's changed"
+            "<details>"
+            "<summary>What's changed</summary>"
+            ""
           )
 
           # Reuse the proven approach from the legacy workflow: use the workflow token
@@ -308,6 +310,8 @@ jobs:
           } else {
             $noteLines += "- Updates included in source build #$env:BUILD_RUN_ID."
           }
+          $noteLines += ""
+          $noteLines += "</details>"
 
           $noteLines += ""
           $noteLines += "<!-- source-run-id: $env:BUILD_RUN_ID -->"
