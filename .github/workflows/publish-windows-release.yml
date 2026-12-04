@@ -177,11 +177,22 @@ jobs:
             New-Item -ItemType Directory -Force base/normal, base/f | Out-Null
             Expand-Archive -LiteralPath (Join-Path 'base-release' $normalBaseAsset) -DestinationPath base/normal -Force
             Expand-Archive -LiteralPath (Join-Path 'base-release' $fBaseAsset) -DestinationPath base/f -Force
-            $normalBase = Join-Path (Get-Location) 'base/normal/NotDev VPN'
-            $fBase = Join-Path (Get-Location) 'base/f/NotDev VPN F'
-            foreach ($folder in @($normalBase, $fBase)) {
-              if (!(Test-Path -LiteralPath $folder -PathType Container)) { throw "Base Portable archive has an unexpected layout: $folder" }
+            # Older Releases may use a different top-level folder name for the F
+            # Portable archive (for example, the historical +F package). Resolve
+            # each payload from its actual executable instead of assuming its folder name.
+            function Resolve-PortablePayloadRoot([string]$ArchiveRoot, [string]$ProductLabel) {
+              $executables = @(Get-ChildItem -LiteralPath $ArchiveRoot -Recurse -File -Filter 'NotDev-VPN.exe')
+              if ($executables.Count -ne 1) {
+                throw "$ProductLabel Portable archive must contain exactly one NotDev-VPN.exe; found $($executables.Count) under $ArchiveRoot."
+              }
+              $payloadRoot = $executables[0].Directory.FullName
+              if (!(Get-ChildItem -LiteralPath $payloadRoot -Force | Select-Object -First 1)) {
+                throw "$ProductLabel Portable payload is empty: $payloadRoot"
+              }
+              return $payloadRoot
             }
+            $normalBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/normal') 'Normal base'
+            $fBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/f') 'F base'
 
             pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalPortable -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
