@@ -210,6 +210,10 @@ jobs:
             $noteLines += "- **$($asset.Name)**"
           }
 
+          $noteLines += ""
+          $noteLines += "<!-- source-run-id: ${{ inputs.build_run_id }} -->"
+          $noteLines += "<!-- source-commit: $sourceSha -->"
+
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
           $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
