@@ -28,7 +28,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _connectionCardKey = GlobalKey<ConnectionCardState>();
   AppState? _listenedState;
-  String? _promptedUpdateVersion;
+  bool _showingAutomaticUpdatePrompt = false;
 
   @override
   void didChangeDependencies() {
@@ -48,12 +48,28 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _maybeShowUpdate(AppState state) {
-    final update = state.availableUpdate;
-    if (update == null || _promptedUpdateVersion == update.version) return;
+    if (!state.automaticUpdatePromptPending ||
+        state.availableUpdate == null ||
+        _showingAutomaticUpdatePrompt) {
+      return;
+    }
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    _promptedUpdateVersion = update.version;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(showUpdateAvailableDialog(context, state, update));
+    _showingAutomaticUpdatePrompt = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+        _showingAutomaticUpdatePrompt = false;
+        return;
+      }
+      final shouldShow = await state.consumeAutomaticUpdatePrompt();
+      if (!shouldShow || !mounted) {
+        _showingAutomaticUpdatePrompt = false;
+        return;
+      }
+      final update = state.availableUpdate;
+      if (update != null) {
+        await showUpdateAvailableDialog(context, state, update);
+      }
+      _showingAutomaticUpdatePrompt = false;
     });
   }
 
