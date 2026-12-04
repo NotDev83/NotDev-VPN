@@ -54,11 +54,11 @@ void main() {
   });
 
   test('both Windows products use one v1.3.2 release and choose their own asset', () async {
-    const standardName = 'notdev-vpn-windows-standard-v.1.3.2.exe';
-    const firefoxName = 'notdev-vpn-windows-f-v.1.3.2.exe';
-    final standardUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$standardName';
+    const normalName = 'notdev-vpn-windows-x64-v.1.3.2.exe';
+    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2.exe';
+    final normalUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$normalName';
     final firefoxUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$firefoxName';
-    final selectedUrl = isFirefoxProduct ? firefoxUrl : standardUrl;
+    final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
     final client = MockClient((req) async {
       expect(req.url.toString(), 'https://api.github.com/repos/NottDevv/NotDev-VPN/releases/latest');
       return http.Response(
@@ -69,7 +69,7 @@ void main() {
           'body': '## Release Notes\n- One shared release for both desktop products',
           'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2',
           'assets': [
-            {'name': standardName, 'browser_download_url': standardUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
+            {'name': normalName, 'browser_download_url': normalUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
             {'name': firefoxName, 'browser_download_url': firefoxUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
           ],
         }),

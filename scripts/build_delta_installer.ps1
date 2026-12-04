@@ -1,4 +1,4 @@
-param([string]$BaseDirectory,[string]$CurrentDirectory,[string]$Version,[string]$BaseVersion,[ValidateSet('standard','firefox')][string]$Product,[string]$DeltaFileName,[string]$FullInstallerPath)
+param([string]$BaseDirectory,[string]$CurrentDirectory,[string]$Version,[string]$BaseVersion,[ValidateSet('normal','firefox')][string]$Product,[string]$DeltaFileName,[string]$FullInstallerPath)
 $ErrorActionPreference='Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:-ND\d+)?
 $base=(Resolve-Path $BaseDirectory).Path; $current=(Resolve-Path $CurrentDirectory).Path

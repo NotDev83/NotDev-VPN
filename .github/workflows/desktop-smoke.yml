@@ -23,19 +23,19 @@ permissions:
 
 jobs:
   desktop:
-    name: ${{ matrix.product == 'firefox' && 'F' || matrix.product }} (${{ matrix.platform }}, ${{ matrix.os }})
+    name: ${{ matrix.product == 'firefox' && 'F' || 'Windows' }} (${{ matrix.platform }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: windows
             os: windows-latest
-            product: standard
+            product: normal
             product_name: "NotDev VPN"
             executable_name: "NotDev-VPN"
             install_dir: "NotDev VPN"
             app_id: "D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121"
-            installer_base: "notdev-vpn-windows-standard"
+            installer_base: "notdev-vpn-windows-x64"
           - platform: windows
             os: windows-latest
             product: firefox
@@ -43,7 +43,7 @@ jobs:
             executable_name: "NotDev-VPN"
             install_dir: "NotDev VPN F"
             app_id: "8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138"
-            installer_base: "notdev-vpn-windows-f"
+            installer_base: "notdev-vpn-windows-x64-f"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -69,7 +69,7 @@ jobs:
           "version=$appVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "file_version=$fileVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "numeric_version=$numericVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Building ${{ matrix.product == 'firefox' && 'F' || matrix.product }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
+          Write-Host "Building ${{ matrix.product == 'firefox' && 'F' || 'Windows' }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
 
       - uses: subosito/flutter-action@v2.23.0
         with:
@@ -545,7 +545,7 @@ jobs:
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-f-portable' || 'notdev-vpn-windows-standard-portable' }}
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-portable' || 'notdev-vpn-windows-x64-portable' }}
           path: portable-output/
           if-no-files-found: error
           compression-level: 0
@@ -554,7 +554,7 @@ jobs:
         if: matrix.platform == 'windows'
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-f-installer' || 'notdev-vpn-windows-standard-installer' }}
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-installer' || 'notdev-vpn-windows-x64-installer' }}
           path: installer-output/${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}.exe
           if-no-files-found: error
 

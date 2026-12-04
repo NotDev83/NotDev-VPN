@@ -63,9 +63,9 @@ jobs:
             $run = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId" | ConvertFrom-Json
             if ($run.conclusion -ne 'success' -or $run.head_branch -ne 'main') { throw "Smoke run $runId must be successful and originate from main." }
             $jobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
-            foreach ($product in @('standard', 'firefox')) {
+            foreach ($product in @('normal', 'firefox')) {
               # "firefox" remains the internal matrix key; the Actions job is displayed as "F".
-              $jobLabel = if ($product -eq 'firefox') { 'F' } else { $product }
+              $jobLabel = if ($product -eq 'firefox') { 'F' } else { 'Windows' }
               $job = $jobs.jobs | Where-Object { $_.name -like "$jobLabel (*" } | Select-Object -First 1
               if ($null -eq $job -or $job.conclusion -ne 'success') { throw "$jobLabel job failed in smoke run $runId." }
             }
@@ -73,10 +73,10 @@ jobs:
           if ($targetId -eq $baseId) { throw 'Target and base smoke run IDs must be different.' }
           Write-Host "Verified both products in target run $targetId and base run $baseId."
 
-      - name: Download target Standard installer
+      - name: Download target Normal installer
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-standard-installer
+          name: notdev-vpn-windows-x64-installer
           run-id: ${{ inputs.smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
@@ -85,43 +85,43 @@ jobs:
       - name: Download target F installer
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-f-installer
+          name: notdev-vpn-windows-x64-f-installer
           run-id: ${{ inputs.smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: release-assets
 
-      - name: Download target Standard portable payload
+      - name: Download target Normal portable payload
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-standard-portable
+          name: notdev-vpn-windows-x64-portable
           run-id: ${{ inputs.smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/current/standard
+          path: delta-input/current/normal
 
       - name: Download target F portable payload
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-f-portable
+          name: notdev-vpn-windows-x64-f-portable
           run-id: ${{ inputs.smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: delta-input/current/f
 
-      - name: Download base Standard portable payload
+      - name: Download base Normal portable payload
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-standard-portable
+          name: notdev-vpn-windows-x64-portable
           run-id: ${{ inputs.base_smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
-          path: delta-input/base/standard
+          path: delta-input/base/normal
 
       - name: Download base F portable payload
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-windows-f-portable
+          name: notdev-vpn-windows-x64-f-portable
           run-id: ${{ inputs.base_smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
@@ -132,14 +132,14 @@ jobs:
         run: |
           $version = '${{ inputs.version }}'
           $baseVersion = '${{ inputs.base_version }}'
-          $standardBase = 'delta-input/base/standard/NotDev VPN'
-          $standardCurrent = 'delta-input/current/standard/NotDev VPN'
+          $normalBase = 'delta-input/base/normal/NotDev VPN'
+          $normalCurrent = 'delta-input/current/normal/NotDev VPN'
           $fBase = 'delta-input/base/f/NotDev VPN F'
           $fCurrent = 'delta-input/current/f/NotDev VPN F'
-          foreach ($payloadPath in @($standardBase, $standardCurrent, $fBase, $fCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $standardBase -CurrentDirectory $standardCurrent -Version $version -BaseVersion $baseVersion -Product standard -DeltaFileName "notdev-vpn-windows-standard-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-standard-v.$version.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Standard delta archive generation failed.' }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fCurrent -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-f-v.$version.exe"
+          foreach ($payloadPath in @($normalBase, $normalCurrent, $fBase, $fCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalCurrent -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Normal delta archive generation failed.' }
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fCurrent -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'F delta archive generation failed.' }
 
       - name: Verify assets and generate SHA-256 manifest
@@ -147,8 +147,8 @@ jobs:
         run: |
           $version = '${{ inputs.version }}'
           $baseVersion = '${{ inputs.base_version }}'
-          $expected = @("notdev-vpn-windows-standard-v.$version.exe", "notdev-vpn-windows-f-v.$version.exe")
-          $deltaNames = @("notdev-vpn-windows-standard-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-f-v.$version-from-v.$baseVersion.delta.zip")
+          $expected = @("notdev-vpn-windows-x64-v.$version.exe", "notdev-vpn-windows-x64-f-v.$version.exe")
+          $deltaNames = @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")
           foreach ($name in $deltaNames) { $path = Join-Path 'delta-output' $name; if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination 'release-assets'; $expected += $name } else { Write-Warning "No smaller delta produced for $name; full installer fallback remains available." } }
           foreach ($name in $expected) { $file = Join-Path 'release-assets' $name; if (!(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -le 0) { throw "Required asset missing or empty: $name" } }
           $manifest = foreach ($name in $expected) { $hash = (Get-FileHash -Algorithm SHA256 (Join-Path 'release-assets' $name)).Hash.ToLowerInvariant(); "$hash  $name" }
@@ -158,7 +158,7 @@ jobs:
       - name: Upload assembled assets for review
         uses: actions/upload-artifact@v6
         with:
-          name: notdev-vpn-release-assets-v${{ inputs.version }}
+          name: notdev-vpn-windows-x64-release-assets-v${{ inputs.version }}
           path: release-assets/*
           if-no-files-found: error
           compression-level: 0
@@ -172,7 +172,7 @@ jobs:
       - name: Download verified release assets
         uses: actions/download-artifact@v7
         with:
-          name: notdev-vpn-release-assets-v${{ inputs.version }}
+          name: notdev-vpn-windows-x64-release-assets-v${{ inputs.version }}
           path: release-assets
       - name: Prevent replacing an existing release
         env:

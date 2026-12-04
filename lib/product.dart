@@ -1,7 +1,7 @@
 /// Compile-time product selection shared by UI, storage and update handling.
 ///
-/// Build with --dart-define=NOTDEV_PRODUCT=standard or NOTDEV_PRODUCT=firefox.
-const String appProduct = String.fromEnvironment('NOTDEV_PRODUCT', defaultValue: 'standard');
+/// Build with --dart-define=NOTDEV_PRODUCT=normal or NOTDEV_PRODUCT=firefox.
+const String appProduct = String.fromEnvironment('NOTDEV_PRODUCT', defaultValue: 'normal');
 
 const bool isFirefoxProduct = appProduct == 'firefox';
 
@@ -28,5 +28,5 @@ String productVersionLabel(String version) {
 
 /// Both products use one release tag; installer asset names must remain distinct without a product marker.
 String desktopInstallerAssetName(String version) => isFirefoxProduct
-    ? 'notdev-vpn-windows-f-v.$version.exe'
-    : 'notdev-vpn-windows-standard-v.$version.exe';
+    ? 'notdev-vpn-windows-x64-f-v.$version.exe'
+    : 'notdev-vpn-windows-x64-v.$version.exe';

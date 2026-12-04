@@ -3,7 +3,7 @@ import 'package:bpb/services/updates.dart';
 
 void main() {
   group('NotDev desktop development versions', () {
-    test('parses Standard ND revisions', () {
+    test('parses normal-product ND revisions', () {
       expect(UpdateChecker.parseDesktopVersion('1.3.2-ND1'), '1.3.2-ND1');
       expect(UpdateChecker.parseDesktopVersion('v1.3.2-ND12'), '1.3.2-ND12');
     });
