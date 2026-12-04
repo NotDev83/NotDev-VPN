@@ -494,7 +494,8 @@ class AppState extends ChangeNotifier {
     _portableNamespace = hash.toRadixString(16).padLeft(8, '0');
     // Move the existing F-edition Aether data folder to its neutral name once.
     // This preserves saved Core settings while removing the old product label.
-    if (Platform.isWindows && isFirefoxProduct) {
+    if (Platform.isWindows && isFirefoxProduct && executablePathForTesting == null) {
+      // Unit tests must not inspect or move folders in the runner's real LocalAppData.
       final localAppData = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
       final oldDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN Firefox');
       final newDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN F');
