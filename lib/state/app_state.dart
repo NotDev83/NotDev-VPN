@@ -45,6 +45,7 @@ class AppState extends ChangeNotifier {
   static const _kProfile = 'profile';
   static const _kDevice = 'device';
   static const _kLastUpdateCheck = 'updates.lastCheckedAt';
+  static const _kLastAutomaticUpdatePrompt = 'updates.lastAutomaticPromptAt';
   static const _kSecretAccounts = 'cloudflareAccounts';
   static const _kGeoAssetsUpdatedAt = 'geoAssetsUpdatedAt';
   static const _kGeoAssetsCountry = 'geoAssetsCountry';
@@ -232,6 +233,7 @@ class AppState extends ChangeNotifier {
   Timer? _lanTimer;
   Timer? _updateCheckTimer;
   bool _checkingForUpdate = false;
+  bool automaticUpdatePromptPending = false;
   AppUpdate? availableUpdate;
   bool updateDownloading = false;
   UpdateDownloadProgress? updateDownloadProgress;
@@ -1668,15 +1670,37 @@ class AppState extends ChangeNotifier {
     _checkingForUpdate = true;
     notifyListeners();
     try {
-      await checkForUpdate();
+      final update = await checkForUpdate();
+      if (update != null) {
+        final lastPrompt = _prefs.getInt(_kLastAutomaticUpdatePrompt) ?? 0;
+        final promptCooldown = const Duration(hours: 24).inMilliseconds;
+        if (lastPrompt == 0 || now - lastPrompt >= promptCooldown) {
+          automaticUpdatePromptPending = true;
+        }
+      }
     } catch (_) {
       // A network/API failure is not an "up to date" result; the next scheduled check retries it.
     } finally {
-      // Record the attempt so a missing release or temporary outage is not queried on every launch.
+      // Record the check attempt so a missing release or temporary outage is not queried on every launch.
       await _prefs.setInt(_kLastUpdateCheck, now);
       _checkingForUpdate = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Claims an automatic update prompt exactly once and starts its 24-hour cooldown.
+  /// Manual checks deliberately do not use this gate.
+  Future<bool> consumeAutomaticUpdatePrompt() async {
+    if (!automaticUpdatePromptPending || availableUpdate == null || _disposed) {
+      return false;
+    }
+    automaticUpdatePromptPending = false;
+    await _prefs.setInt(
+      _kLastAutomaticUpdatePrompt,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    if (!_disposed) notifyListeners();
+    return true;
   }
 
   Future<File> downloadUpdate(AppUpdate update) async {
