@@ -1915,7 +1915,7 @@ try {
           '-Product',
           appProduct,
           '-BaseVersion',
-          appVersion,
+          UpdateChecker.parseDesktopVersion(appVersion) ?? appVersion,
           '-TargetVersion',
           downloadedUpdateVersion ?? appVersion,
           '-LogPath',
