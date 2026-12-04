@@ -310,14 +310,18 @@ class VpnChannel {
   }
 
   static Future<bool> isWindowsElevated() async {
-    final result = await Process.run('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      r'([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
-    ]);
-    return result.exitCode == 0 &&
-        result.stdout.toString().trim().toLowerCase() == 'true';
+    try {
+      final result = await Process.run('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        r'([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
+      ]);
+      return result.exitCode == 0 &&
+          result.stdout.toString().trim().toLowerCase() == 'true';
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> _startWindows({
