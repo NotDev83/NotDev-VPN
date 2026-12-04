@@ -24,13 +24,7 @@ String productVersionLabel(String version) {
     caseSensitive: false,
   ).firstMatch(version.trim());
   final label = match?.group(1) ?? version;
-  if (!isFirefoxProduct || RegExp(r'\s+F
-
-/// Both products use one release tag; installer asset names must remain distinct without a product marker.
-String desktopInstallerAssetName(String version) => isFirefoxProduct
-    ? 'notdev-vpn-windows-x64-f-v.$version.exe'
-    : 'notdev-vpn-windows-x64-v.$version.exe';
-, caseSensitive: false).hasMatch(label)) {
+  if (!isFirefoxProduct || RegExp(r'\s+F$', caseSensitive: false).hasMatch(label)) {
     return label;
   }
   return '$label F';
