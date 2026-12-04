@@ -232,7 +232,7 @@ jobs:
       - name: Publish one shared Release to NotDev-VPN
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          DEV_REPO_TOKEN: ${{ github.token }}
+          DEV_REPO_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN }}
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
