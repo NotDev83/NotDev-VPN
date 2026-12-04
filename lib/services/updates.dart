@@ -213,7 +213,21 @@ class UpdateChecker {
     final bullets = <String>[];
     for (final raw in lines) {
       final line = raw.trim();
-      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*
+      if (RegExp(r'^#{1,6}\s*(what.?s changed|release notes)\s*$', caseSensitive: false).hasMatch(line)) {
+        inNotes = true;
+        continue;
+      }
+      if (inNotes && RegExp(r'^#{1,6}\s+').hasMatch(line)) break;
+      if (!inNotes || !RegExp(r'^[-*]\s+').hasMatch(line)) continue;
+      var item = line.replaceFirst(RegExp(r'^[-*]\s+'), '');
+      item = item.replaceAll(RegExp(r'[\x60*_]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (item.isEmpty) continue;
+      if (item.length > 112) item = '\${item.substring(0, 109).trimRight()}…';
+      bullets.add(item);
+      if (bullets.length == 3) break;
+    }
+    return bullets.map((item) => '• $item').join('\n');
+  }
 }
 
 /// Downloads the matching installer to the current Windows user's Downloads folder.
