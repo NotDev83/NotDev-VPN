@@ -55,7 +55,7 @@ void main() {
 
   test('both Windows products use one v1.3.2 release and choose their own asset', () async {
     final standardName = 'notdev-vpn-windows-x64-v.1.3.2.exe';
-    final firefoxName = 'notdev-vpn-windows-x64+F-v.1.3.2.exe';
+    final firefoxName = 'notdev-vpn-windows-x64-edition2-v.1.3.2.exe';
     final standardUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$standardName';
     final firefoxUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : standardUrl;
