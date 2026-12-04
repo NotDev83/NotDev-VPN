@@ -492,6 +492,16 @@ class AppState extends ChangeNotifier {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
     }
     _portableNamespace = hash.toRadixString(16).padLeft(8, '0');
+    // Move the existing F-edition Aether data folder to its neutral name once.
+    // This preserves saved Core settings while removing the old product label.
+    if (Platform.isWindows && isFirefoxProduct) {
+      final localAppData = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+      final oldDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN Firefox');
+      final newDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN F');
+      if (!await newDataDir.exists() && await oldDataDir.exists()) {
+        await oldDataDir.rename(newDataDir.path);
+      }
+    }
     VpnChannel.configureAetherLogPath(_aetherConfigDir);
     SharedPreferences.setPrefix('bpb_$_portableNamespace.');
     _prefs = await SharedPreferences.getInstance();

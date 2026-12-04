@@ -15,7 +15,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 2
+  NOTDEV_DEV_REVISION: 1
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   desktop:
-    name: ${{ matrix.product }} (${{ matrix.platform }}, ${{ matrix.os }})
+    name: ${{ matrix.product == 'firefox' && 'F' || matrix.product }} (${{ matrix.platform }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,18 +35,18 @@ jobs:
             executable_name: "NotDev-VPN"
             install_dir: "NotDev VPN"
             app_id: "D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121"
-            installer_base: "notdev-vpn-windows-x64"
+            installer_base: "notdev-vpn-windows-standard"
           - platform: windows
             os: windows-latest
             product: firefox
             product_name: "NotDev VPN"
             executable_name: "NotDev-VPN"
-            install_dir: "NotDev VPN Firefox"
+            install_dir: "NotDev VPN F"
             app_id: "8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138"
-            installer_base: "notdev-vpn-windows-x64-edition2"
+            installer_base: "notdev-vpn-windows-f"
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Resolve upstream and NotDev development versions
         id: app_version
         shell: pwsh
@@ -69,21 +69,14 @@ jobs:
           "version=$appVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "file_version=$fileVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "numeric_version=$numericVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Building ${{ matrix.product }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
+          Write-Host "Building ${{ matrix.product == 'firefox' && 'F' || matrix.product }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: 3.47.7
           channel: stable
           cache: true
-
-      - name: Cache Flutter/Dart package dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
+          pub-cache: true
 
       - name: Install Linux desktop build dependencies
         if: matrix.platform == 'linux'
@@ -143,9 +136,10 @@ jobs:
         run: flutter pub get
 
       - name: Install Node.js for Cloudflare Worker bundling
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
+          package-manager-cache: false
 
       - name: Build the bundled Cloudflare Worker asset
         working-directory: worker
@@ -181,7 +175,7 @@ jobs:
         shell: bash
         run: |
           if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
-            flutter test --no-pub --dart-define=BPB_PRODUCT=${{ matrix.product }} "--dart-define=BPB_APP_VERSION=${{ steps.app_version.outputs.version }}"
+            flutter test --no-pub --dart-define=NOTDEV_PRODUCT=${{ matrix.product }} "--dart-define=NOTDEV_APP_VERSION=${{ steps.app_version.outputs.version }}"
           else
             echo "No project test files yet; skipping test suite."
           fi
@@ -195,7 +189,7 @@ jobs:
           Remove-Item -Force -ErrorAction SilentlyContinue NotDev-VPN.iss
 
       - name: Compile desktop shell
-        run: flutter build ${{ matrix.platform }} --release --no-pub --dart-define=BPB_PRODUCT=${{ matrix.product }} "--dart-define=BPB_APP_VERSION=${{ steps.app_version.outputs.version }}" --dart-define=BPB_BUILD_NUMBER=${{ github.run_number }}
+        run: flutter build ${{ matrix.platform }} --release --no-pub --dart-define=NOTDEV_PRODUCT=${{ matrix.product }} "--dart-define=NOTDEV_APP_VERSION=${{ steps.app_version.outputs.version }}" --dart-define=NOTDEV_BUILD_NUMBER=${{ github.run_number }}
 
       - name: Verify embedded Windows resources and metadata
         if: matrix.platform == 'windows'
@@ -367,12 +361,12 @@ jobs:
           Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=${{ matrix.product_name }}; ProductVersion=${{ steps.app_version.outputs.file_version }}; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
 
       - name: Install Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: xray/go.mod
           cache-dependency-path: xray/go.sum
 
-      - name: Build pinned Firefox VPN core (Windows only)
+      - name: Build optional VPN core (Windows only)
         if: matrix.platform == 'windows' && matrix.product == 'firefox'
         shell: pwsh
         run: pwsh -NoProfile -File scripts/build_firefox_core.ps1 -ReleaseDirectory "build/windows/x64/runner/Release"
@@ -465,8 +459,8 @@ jobs:
           VersionInfoProductTextVersion=$fileVersion
           VersionInfoVersion=$numericVersion
           VersionInfoTextVersion=$numericVersion
-          ArchitecturesAllowed=x64
-          ArchitecturesInstallIn64BitMode=x64
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
           PrivilegesRequired=lowest
           CloseApplications=yes
           UninstallDisplayIcon={app}\$appExe
@@ -549,16 +543,16 @@ jobs:
 
       - name: Package Windows portable application
         if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: notdev-vpn-windows-${{ matrix.product }}-portable
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-f-portable' || 'notdev-vpn-windows-standard-portable' }}
           path: portable-output/
           if-no-files-found: error
           compression-level: 0
 
       - name: Package Windows installer
         if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-f-installer' || 'notdev-vpn-windows-standard-installer' }}
           path: installer-output/${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}.exe
