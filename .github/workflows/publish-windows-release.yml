@@ -56,7 +56,7 @@ jobs:
         run: |
           $version = '${{ inputs.version }}'
           $baseVersion = '${{ inputs.base_version }}'
-          foreach ($value in @($version, $baseVersion)) { if ($value -notmatch '^\d+\.\d+\.\d+$') { throw "Version must be numeric X.Y.Z: $value" } }
+          foreach ($value in @($version, $baseVersion)) { if ($value -notmatch '^\d+\.\d+\.\d+(?:-ND\d+)?$') { throw "Version must be X.Y.Z or X.Y.Z-NDn: $value" } }
           $targetId = '${{ inputs.smoke_run_id }}'
           $baseId = '${{ inputs.base_smoke_run_id }}'
           foreach ($runId in @($targetId, $baseId)) {
@@ -83,7 +83,7 @@ jobs:
       - name: Download target Firefox installer
         uses: actions/download-artifact@v4
         with:
-          name: notdev-vpn-windows-firefox-installer
+          name: notdev-vpn-windows-f-installer
           run-id: ${{ inputs.smoke_run_id }}
           repository: ${{ inputs.source_repository }}
           github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
@@ -137,7 +137,7 @@ jobs:
           foreach ($payloadPath in @($standardBase, $standardCurrent, $firefoxBase, $firefoxCurrent)) { if (!(Test-Path -LiteralPath $payloadPath)) { throw "Portable payload root missing: $payloadPath" } }
           pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $standardBase -CurrentDirectory $standardCurrent -Version $version -BaseVersion $baseVersion -Product standard -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Standard delta archive generation failed.' }
-          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $firefoxBase -CurrentDirectory $firefoxCurrent -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64+F-v.$version.exe"
+          pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $firefoxBase -CurrentDirectory $firefoxCurrent -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-edition2-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-edition2-v.$version.exe"
           if ($LASTEXITCODE -ne 0) { throw 'Firefox delta archive generation failed.' }
 
       - name: Verify assets and generate SHA-256 manifest
