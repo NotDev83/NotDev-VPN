@@ -1885,9 +1885,17 @@ try {
 
       // Use an absolute executable path and pass the real parent PID as a numeric argument.
       // The helper logs every stage to %TEMP% so a failed detached launch is diagnosable.
+      // Start PowerShell through cmd.exe's START command. This creates a separate
+      // Windows process that is not tied to Flutter's process lifetime; the helper
+      // then waits for this app's PID before applying the Delta package.
       final helperProcess = await Process.start(
-        powershell.path,
+        Platform.environment['COMSPEC'] ?? r'C:\Windows\System32\cmd.exe',
         [
+          '/c',
+          'start',
+          '""',
+          '/b',
+          powershell.path,
           '-NoProfile',
           '-NonInteractive',
           '-WindowStyle',
@@ -1916,8 +1924,13 @@ try {
         mode: ProcessStartMode.detached,
       );
       if (helperProcess.pid <= 0) {
-        throw const UpdateException('Windows did not start the Delta update helper.');
+        throw const UpdateException('Windows could not start the Delta update launcher.');
       }
+      await logFile.writeAsString(
+        '[${DateTime.now().toIso8601String()}] Delta launcher handed off to cmd.exe (PID ${helperProcess.pid}).\\n',
+        mode: FileMode.append,
+        flush: true,
+      );
       exit(0);
     }
 
