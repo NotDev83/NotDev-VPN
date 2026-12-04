@@ -29,11 +29,11 @@ jobs:
       - name: Validate successful build and resolve version
         id: build
         env:
-          GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          GH_TOKEN: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
         shell: pwsh
         run: |
           $sourceRepo = 'NottDevv/NotDev-VPN-Dev'
-          $runId = '${{ inputs.build_run_id }'
+          $runId = '${{ inputs.build_run_id }}'
           if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
           $run = gh api "repos/$sourceRepo/actions/runs/$runId" | ConvertFrom-Json
@@ -64,44 +64,44 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-installer
-          run-id: ${{ inputs.build_run_id }
+          run-id: ${{ inputs.build_run_id }}
           repository: NottDevv/NotDev-VPN-Dev
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: target/installer-normal
 
       - name: Download F installer artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-installer
-          run-id: ${{ inputs.build_run_id }
+          run-id: ${{ inputs.build_run_id }}
           repository: NottDevv/NotDev-VPN-Dev
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: target/installer-f
 
       - name: Download Normal Portable artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-portable
-          run-id: ${{ inputs.build_run_id }
+          run-id: ${{ inputs.build_run_id }}
           repository: NottDevv/NotDev-VPN-Dev
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: target/portable-normal
 
       - name: Download F Portable artifact
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-portable
-          run-id: ${{ inputs.build_run_id }
+          run-id: ${{ inputs.build_run_id }}
           repository: NottDevv/NotDev-VPN-Dev
-          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }
+          github-token: ${{ secrets.DEV_REPO_READ_TOKEN || github.token }}
           path: target/portable-f
 
       - name: Assemble versioned full assets and prepare previous release
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         shell: pwsh
         run: |
-          $version = '${{ steps.build.outputs.version }'
+          $version = '${{ steps.build.outputs.version }}'
           New-Item -ItemType Directory -Force release-assets | Out-Null
 
           $normalInstaller = Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe' | Select-Object -First 1
@@ -173,23 +173,23 @@ jobs:
 
       - name: Publish one shared Release to NotDev-VPN
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         shell: pwsh
         run: |
-          $version = '${{ steps.build.outputs.version }'
+          $version = '${{ steps.build.outputs.version }}'
           $tag = "v$version"
           gh release view $tag --repo NottDevv/NotDev-VPN *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
 
           $notes = @'
-          ${{ inputs.release_notes }
+          ${{ inputs.release_notes }}
           '@
           $notes = $notes.Trim()
           if ([string]::IsNullOrWhiteSpace($notes)) { throw "Release Notes cannot be empty." }
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $nl = [Environment]::NewLine
-          $header = "## NotDev VPN $version" + $nl + $nl + "- Windows x64" + $nl + "- Normal and F editions are included in this single Release." + $nl + "- [Source build #${{ inputs.build_run_id }](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id })" + $nl + $nl
+          $header = "## NotDev VPN $version" + $nl + $nl + "- Windows x64" + $nl + "- Normal and F editions are included in this single Release." + $nl + "- [Source build #${{ inputs.build_run_id }}](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/${{ inputs.build_run_id }})" + $nl + $nl
           Set-Content -LiteralPath $notesFile -Value ($header + $notes.Trim() + $nl) -Encoding utf8
           $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
           gh release create $tag @files --repo NottDevv/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
