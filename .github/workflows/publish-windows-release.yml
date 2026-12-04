@@ -64,8 +64,10 @@ jobs:
             if ($run.conclusion -ne 'success' -or $run.head_branch -ne 'main') { throw "Smoke run $runId must be successful and originate from main." }
             $jobs = gh api "repos/${{ inputs.source_repository }}/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
             foreach ($product in @('standard', 'firefox')) {
-              $job = $jobs.jobs | Where-Object { $_.name -like "$product (*" } | Select-Object -First 1
-              if ($null -eq $job -or $job.conclusion -ne 'success') { throw "$product job failed in smoke run $runId." }
+              # "firefox" remains the internal matrix key; the Actions job is displayed as "F".
+              $jobLabel = if ($product -eq 'firefox') { 'F' } else { $product }
+              $job = $jobs.jobs | Where-Object { $_.name -like "$jobLabel (*" } | Select-Object -First 1
+              if ($null -eq $job -or $job.conclusion -ne 'success') { throw "$jobLabel job failed in smoke run $runId." }
             }
           }
           if ($targetId -eq $baseId) { throw 'Target and base smoke run IDs must be different.' }
