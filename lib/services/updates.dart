@@ -199,6 +199,7 @@ class UpdateChecker {
     return revision == null ? base : '$base-ND$revision';
   }
 
+  // Keep the update dialog concise while supporting the Release workflow's HTML wrapper.
   static String _shortReleaseNotes(String body) {
     // Release workflow wraps the changelog in <details>/<summary>; normalize
     // that heading to Markdown so both current and legacy Releases are parsed.
