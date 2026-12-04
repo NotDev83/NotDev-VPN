@@ -497,7 +497,7 @@ jobs:
           Type: files; Name: "{app}\NotDev-Tray-Connected.ico"
           Type: files; Name: "{app}\NotDev-Taskbar.ico"
           [UninstallDelete]
-          Type: filesandordirs; Name: "{localappdata}\\$installDir"
+          Type: filesandordirs; Name: "{localappdata}\$installDir"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
