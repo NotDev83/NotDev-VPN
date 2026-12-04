@@ -443,7 +443,7 @@ jobs:
           $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
           $script = @"
           #define MyAppName "$productName"
-          #define MyAppVersion "$version"
+          #define MyAppVersion "$fileVersion"
           #define SourceDir "build/windows/x64/runner/Release"
           [Setup]
           AppId={{$appId}
