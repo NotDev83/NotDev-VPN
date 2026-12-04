@@ -268,23 +268,31 @@ jobs:
                 'X-GitHub-Api-Version' = '2022-11-28'
               }
               $messages = [System.Collections.Generic.List[string]]::new()
-              for ($page = 1; ; $page++) {
-                $uri = "https://api.github.com/repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha?per_page=100&page=$page"
-                $comparison = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers
-                if ($comparison.status -notin @('ahead', 'identical')) { throw "Source commit comparison is not a forward update (status: $($comparison.status))." }
-                $pageCommits = @($comparison.commits)
-                foreach ($commit in $pageCommits) {
-                  $message = ([string]$commit.commit.message -split '\r?\n')[0].Trim()
-                  if (![string]::IsNullOrWhiteSpace($message)) { $messages.Add($message) }
+              $compareSucceeded = $false
+              try {
+                for ($page = 1; ; $page++) {
+                  $uri = "https://api.github.com/repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha?per_page=100&page=$page"
+                  $comparison = Invoke-RestMethod -Method Get -Uri $uri -Headers $headers -ErrorAction Stop
+                  if ($comparison.status -notin @('ahead', 'identical')) { throw "Source commit comparison is not a forward update (status: $($comparison.status))." }
+                  $pageCommits = @($comparison.commits)
+                  foreach ($commit in $pageCommits) {
+                    $message = ([string]$commit.commit.message -split '\r?\n')[0].Trim()
+                    if (![string]::IsNullOrWhiteSpace($message)) { $messages.Add($message) }
+                  }
+                  if ($pageCommits.Count -lt 100) { break }
                 }
-                if ($pageCommits.Count -lt 100) { break }
+                $compareSucceeded = $true
+              } catch {
+                Write-Warning "Could not compare source commits ($($_.Exception.Message)). Release notes will use a safe build-based fallback."
               }
-              if ($messages.Count -gt 0) {
-                foreach ($message in $messages) { $noteLines += "- $message" }
-              } else {
-                $noteLines += '- No new source commits since the previous Release.'
+              if ($compareSucceeded) {
+                if ($messages.Count -gt 0) {
+                  foreach ($message in $messages) { $noteLines += "- $message" }
+                } else {
+                  $noteLines += '- No new source commits since the previous Release.'
+                }
+                $hasPreviousSourceCommit = $true
               }
-              $hasPreviousSourceCommit = $true
             }
           }
           if (!$hasPreviousSourceCommit) { $noteLines += "- Updates included in source build #$env:BUILD_RUN_ID." }
