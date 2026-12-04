@@ -39,19 +39,25 @@ jobs:
           $runId = $env:BUILD_RUN_ID
           if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
-          $run = gh api "repos/$sourceRepo/actions/runs/$runId" | ConvertFrom-Json
+          $runJson = gh api "repos/$sourceRepo/actions/runs/$runId"
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve build run $runId from $sourceRepo." }
+          $run = $runJson | ConvertFrom-Json
           if ($run.conclusion -ne 'success') { throw "Build $runId is not successful (conclusion: $($run.conclusion))." }
           if ($run.head_branch -ne 'main') { throw "Build $runId must originate from main (branch: $($run.head_branch))." }
 
-          $jobs = gh api "repos/$sourceRepo/actions/runs/$runId/jobs?per_page=100" | ConvertFrom-Json
+          $jobsJson = gh api "repos/$sourceRepo/actions/runs/$runId/jobs?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve jobs for build run $runId." }
+          $jobs = $jobsJson | ConvertFrom-Json
           $normalJob = $jobs.jobs | Where-Object { $_.name -match '^Windows \(' } | Select-Object -First 1
           $fJob = $jobs.jobs | Where-Object { $_.name -match '^F \(' } | Select-Object -First 1
           if ($null -eq $normalJob -or $normalJob.conclusion -ne 'success') { throw "Normal Windows build did not succeed in run $runId." }
           if ($null -eq $fJob -or $fJob.conclusion -ne 'success') { throw "F build did not succeed in run $runId." }
 
           $sha = $run.head_sha
-          $pubspec = gh api "repos/$sourceRepo/contents/pubspec.yaml?ref=$sha" -H "Accept: application/vnd.github.raw"
-          $workflow = gh api "repos/$sourceRepo/contents/.github/workflows/desktop-smoke.yml?ref=$sha" -H "Accept: application/vnd.github.raw"
+          $pubspec = gh api "repos/$sourceRepo/contents/pubspec.yaml?ref=$sha" -H "Accept: application/vnd.github.raw" | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve pubspec.yaml at source commit $sha." }
+          $workflow = gh api "repos/$sourceRepo/contents/.github/workflows/desktop-smoke.yml?ref=$sha" -H "Accept: application/vnd.github.raw" | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve desktop-smoke.yml at source commit $sha." }
           $versionMatch = [regex]::Matches([string]$pubspec, '(?m)^version:\s*(\d+\.\d+\.\d+)(?:\+\d+)?\s*$')
           if ($versionMatch.Count -ne 1) { throw "Could not resolve exactly one upstream version from pubspec.yaml at $sha." }
           $revisionMatch = [regex]::Match([string]$workflow, '(?m)^\s+NOTDEV_DEV_REVISION:\s*(\d+)\s*$')
@@ -61,7 +67,7 @@ jobs:
           $version = "$baseVersion-ND$($revisionMatch.Groups[1].Value)"
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "source_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Validated run $runId: Normal and F succeeded on main; release version is $version; source commit $sha."
+          Write-Host "Validated run ${runId}: Normal and F succeeded on main; release version is $version; source commit $sha."
 
       - name: Download Normal installer artifact
         uses: actions/download-artifact@v7
@@ -127,8 +133,9 @@ jobs:
           Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
 
           $targetRepo = 'NottDevv/NotDev-VPN'
-          $releaseList = gh api "repos/$targetRepo/releases?per_page=100" | ConvertFrom-Json
+          $releaseJson = gh api "repos/$targetRepo/releases?per_page=100"
           if ($LASTEXITCODE -ne 0) { throw "Could not list Releases in $targetRepo." }
+          $releaseList = $releaseJson | ConvertFrom-Json
           $latest = @($releaseList | Where-Object { !$_.draft -and !$_.prerelease } | Select-Object -First 1)
           $baseTag = ''
           if ($latest.Count -gt 0) {
@@ -234,8 +241,9 @@ jobs:
           # Use a source-repository read token for the private-repository compare API.
           $hasPreviousSourceCommit = $false
           if (![string]::IsNullOrWhiteSpace($baseTag)) {
-            $previous = gh release view $baseTag --repo NottDevv/NotDev-VPN --json body | ConvertFrom-Json
+            $previousJson = gh release view $baseTag --repo NottDevv/NotDev-VPN --json body
             if ($LASTEXITCODE -ne 0) { throw "Could not read previous Release notes for $baseTag." }
+            $previous = $previousJson | ConvertFrom-Json
             $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
             if ($baseCommitMatch.Success) {
               $baseSha = $baseCommitMatch.Groups[1].Value
