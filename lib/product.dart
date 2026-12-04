@@ -17,17 +17,13 @@ const String appBuildNumber = String.fromEnvironment('NOTDEV_BUILD_NUMBER', defa
 /// Version used for update comparison. The F marker is not part of version ordering.
 String get appVersionLabel => appVersion.replaceFirst(RegExp(r'\s+F$'), '');
 
-/// Preserve the complete product label for About and the Windows title bar.
+/// Preserve an explicit product marker supplied by CI, without adding one to arbitrary labels.
 String productVersionLabel(String version) {
   final match = RegExp(
     r'^v?(\d+\.\d+\.\d+(?:-ND\d+)?(?:\s+F)?)',
     caseSensitive: false,
   ).firstMatch(version.trim());
-  final label = match?.group(1) ?? version;
-  if (!isFirefoxProduct || RegExp(r'\s+F$', caseSensitive: false).hasMatch(label)) {
-    return label;
-  }
-  return '$label F';
+  return match?.group(1) ?? version;
 }
 
 /// Both products use one release tag; installer asset names must remain distinct without a product marker.
