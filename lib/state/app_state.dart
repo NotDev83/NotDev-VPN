@@ -479,8 +479,14 @@ class AppState extends ChangeNotifier {
   Future<void> init({bool cleanStart = false, bool startLanTimer = true}) async {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
-    final executablePath =
+    var executablePath =
         (executablePathForTesting ?? Platform.resolvedExecutable).toLowerCase();
+    // Build 59 used this filename to derive the Firefox profile namespace. Keep
+    // that identity while the actual installed executable is renamed to NotDev-VPN.exe.
+    if (Platform.isWindows && isFirefoxProduct &&
+        File(executablePath).uri.pathSegments.last.toLowerCase() == 'notdev-vpn.exe') {
+      executablePath = '${File(executablePath).parent.path}${Platform.pathSeparator}notdev-vpn-firefox.exe';
+    }
     var hash = 0x811c9dc5;
     for (final unit in executablePath.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
