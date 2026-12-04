@@ -56,7 +56,7 @@ Future<void> showUpdateAvailableDialog(
                   const Icon(Symbols.arrow_forward_rounded, size: 22),
                   Expanded(
                     child: Text(
-                      productVersionLabel(update.version),
+                      productVersionLabel(isFirefoxProduct ? '${update.version} F' : update.version),
                       textAlign: TextAlign.center,
                       style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
