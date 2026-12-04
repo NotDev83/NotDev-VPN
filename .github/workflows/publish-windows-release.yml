@@ -180,10 +180,12 @@ jobs:
             # Older Releases may use a different top-level folder name for the F
             # Portable archive (for example, the historical +F package). Resolve
             # each payload from its actual executable instead of assuming its folder name.
-            function Resolve-PortablePayloadRoot([string]$ArchiveRoot, [string]$ProductLabel) {
-              $executables = @(Get-ChildItem -LiteralPath $ArchiveRoot -Recurse -File -Filter 'NotDev-VPN.exe')
+            function Resolve-PortablePayloadRoot([string]$ArchiveRoot, [string]$ProductLabel, [string[]]$ExecutableNames) {
+              $executables = @(Get-ChildItem -LiteralPath $ArchiveRoot -Recurse -File |
+                Where-Object { $ExecutableNames -contains $_.Name })
               if ($executables.Count -ne 1) {
-                throw "$ProductLabel Portable archive must contain exactly one NotDev-VPN.exe; found $($executables.Count) under $ArchiveRoot."
+                $expectedNames = $ExecutableNames -join ', '
+                throw "$ProductLabel Portable archive must contain exactly one supported executable ($expectedNames); found $($executables.Count) under $ArchiveRoot."
               }
               $payloadRoot = $executables[0].Directory.FullName
               if (!(Get-ChildItem -LiteralPath $payloadRoot -Force | Select-Object -First 1)) {
@@ -191,8 +193,10 @@ jobs:
               }
               return $payloadRoot
             }
-            $normalBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/normal') 'Normal base'
-            $fBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/f') 'F base'
+            $normalBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/normal') 'Normal base' @('NotDev-VPN.exe')
+            # The v1.3.2 F Portable archive predates the shared executable name and
+            # contains NotDev-VPN-Firefox.exe; newer F builds use NotDev-VPN.exe.
+            $fBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/f') 'F base' @('NotDev-VPN.exe', 'NotDev-VPN-Firefox.exe')
 
             pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalPortable -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
