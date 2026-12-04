@@ -145,8 +145,8 @@ jobs:
         run: |
           $version = '${{ inputs.version }}'
           $baseVersion = '${{ inputs.base_version }}'
-          $expected = @("notdev-vpn-windows-x64-v.$version.exe", "notdev-vpn-windows-x64+F-v.$version.exe")
-          $deltaNames = @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64+F-v.$version-from-v.$baseVersion.delta.zip")
+          $expected = @("notdev-vpn-windows-x64-v.$version.exe", "notdev-vpn-windows-x64-edition2-v.$version.exe")
+          $deltaNames = @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-edition2-v.$version-from-v.$baseVersion.delta.zip")
           foreach ($name in $deltaNames) { $path = Join-Path 'delta-output' $name; if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination 'release-assets'; $expected += $name } else { Write-Warning "No smaller delta produced for $name; full installer fallback remains available." } }
           foreach ($name in $expected) { $file = Join-Path 'release-assets' $name; if (!(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -le 0) { throw "Required asset missing or empty: $name" } }
           $manifest = foreach ($name in $expected) { $hash = (Get-FileHash -Algorithm SHA256 (Join-Path 'release-assets' $name)).Hash.ToLowerInvariant(); "$hash  $name" }
