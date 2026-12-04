@@ -350,14 +350,13 @@ jobs:
             }
 
             $fixed = [BpbWin32ResourceVerifier]::ReadFixedVersions($data)
-            if ($fixed[0] -ne 0 -or $fixed[1] -ne 0) {
-              throw "Fixed FILEVERSION must be 0.0.0.0; got $($fixed[0]),$($fixed[1])."
-            }
             $versionParts = '${{ steps.app_version.outputs.base_version }}'.Split('.')
-            $expectedProductHigh = ([uint32]$versionParts[0] -shl 16) -bor [uint32]$versionParts[1]
-            $expectedProductLow = ([uint32]$versionParts[2] -shl 16)
-            if ($fixed[2] -ne $expectedProductHigh -or $fixed[3] -ne $expectedProductLow) {
-              throw "Fixed PRODUCTVERSION must match ${{ steps.app_version.outputs.base_version }}.0; got $($fixed[0]),$($fixed[1]),$($fixed[2]),$($fixed[3])."
+            $revision = [uint32]${{ env.NOTDEV_DEV_REVISION }}
+            $expectedHigh = ([uint32]$versionParts[0] -shl 16) -bor [uint32]$versionParts[1]
+            $expectedLow = ([uint32]$versionParts[2] -shl 16) -bor $revision
+            if ($fixed[0] -ne $expectedHigh -or $fixed[1] -ne $expectedLow -or
+                $fixed[2] -ne $expectedHigh -or $fixed[3] -ne $expectedLow) {
+              throw "Fixed FILEVERSION and PRODUCTVERSION must both match ${{ steps.app_version.outputs.numeric_version }}; got $($fixed -join ',')."
             }
           }
           finally {
@@ -365,7 +364,7 @@ jobs:
           }
 
           Write-Host "Verified embedded ${{ matrix.product_name }} EXE resources: $groupIconCount icon group(s), $iconImageCount icon image(s)."
-          Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=${{ matrix.product_name }}; ProductVersion=${{ steps.app_version.outputs.version }}; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
+          Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=${{ matrix.product_name }}; ProductVersion=${{ steps.app_version.outputs.file_version }}; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
 
       - name: Install Go
         uses: actions/setup-go@v5
@@ -497,6 +496,8 @@ jobs:
           Type: files; Name: "{app}\NotDev-Tray.ico"
           Type: files; Name: "{app}\NotDev-Tray-Connected.ico"
           Type: files; Name: "{app}\NotDev-Taskbar.ico"
+          [UninstallDelete]
+          Type: filesandordirs; Name: "{localappdata}\\$installDir"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
@@ -524,12 +525,12 @@ jobs:
           )
           if ($setupCompany -ne "NotDev" -or
               $setupProduct -ne $productName -or
-              $setupProductVersion -ne $version -or
-              $setupFileVersion -ne "" -or
-              ($fileVersionParts -join ".") -ne "$baseVersion.0") {
+              $setupProductVersion -ne $fileVersion -or
+              $setupFileVersion -ne $numericVersion -or
+              ($fileVersionParts -join ".") -ne $numericVersion) {
             throw "Setup metadata mismatch: Company='$setupCompany', Product='$setupProduct', ProductVersion='$setupProductVersion', FileVersionText='$setupFileVersion', NumericFileVersion='$($fileVersionParts -join '.')'"
           }
-          Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=$productName, ProductVersion=$version; FileVersion text field is empty; numeric FileVersion=$version.0."
+          Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=$productName, ProductVersion=$fileVersion; FileVersion=$numericVersion."
       - name: Verify clean public Windows payloads
         if: matrix.platform == 'windows'
         shell: pwsh
