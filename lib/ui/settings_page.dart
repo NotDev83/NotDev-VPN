@@ -33,7 +33,6 @@ import 'tor_bridges_page.dart';
 import 'tor_custom_bridges_pref.dart';
 import 'ssh_settings_page.dart';
 import 'statistics_page.dart';
-import 'hover_animated_icon.dart';
 import 'chip_menu.dart';
 
 class _BrowserPrivacyTile extends StatelessWidget {
@@ -1445,6 +1444,91 @@ class _ConnectionNode {
         sections = const [];
 }
 
+class _SettingsNavIcon extends StatefulWidget {
+  final Widget child;
+  final bool active;
+
+  const _SettingsNavIcon({required this.child, required this.active});
+
+  @override
+  State<_SettingsNavIcon> createState() => _SettingsNavIconState();
+}
+
+class _SettingsNavIconState extends State<_SettingsNavIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 1, end: 1.2).chain(
+        CurveTween(curve: Curves.easeOutBack),
+      ),
+      weight: 45,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 1.2, end: 1).chain(
+        CurveTween(curve: Curves.easeInOut),
+      ),
+      weight: 55,
+    ),
+  ]).animate(_controller);
+
+  late final Animation<double> _rotation = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 0, end: 0.09).chain(
+        CurveTween(curve: Curves.easeOutBack),
+      ),
+      weight: 45,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 0.09, end: 0).chain(
+        CurveTween(curve: Curves.easeInOut),
+      ),
+      weight: 55,
+    ),
+  ]).animate(_controller);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _play();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsNavIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) _play();
+  }
+
+  void _play() => _controller.forward(from: 0);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => _play(),
+    child: AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) => Transform.rotate(
+        angle: _rotation.value,
+        child: Transform.scale(scale: _scale.value, child: child),
+      ),
+    ),
+  );
+}
+
 class _SettingsNavigation {
   final List<_SettingsSectionEntry> rootSections;
   final List<_ConnectionNode> connectionItems;
@@ -1626,7 +1710,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
             child: Row(children: [
-              HoverAnimatedIcon(child: _sectionIconWidget(title, 18)),
+              _SettingsNavIcon(active: active, child: _sectionIconWidget(title, 18)),
               const SizedBox(width: 9),
               Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelLarge?.copyWith(

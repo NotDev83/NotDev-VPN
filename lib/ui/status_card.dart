@@ -338,17 +338,17 @@ class _Metrics extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.normal)),
           const SizedBox(width: 8),
-          Expanded(child: _Metric(icon: Symbols.timer_rounded, iconColor: _red, label: 'Duration',
+          Expanded(child: _Metric(icon: Symbols.timer_rounded, iconColor: const Color(0xFF29B6FF), label: 'Duration',
             value: Text(state.isConnected && since != null
               ? formatDuration(DateTime.now().difference(since)) : '—', textAlign: TextAlign.center))),
         ]),
         const SizedBox(height: 8),
         Row(textDirection: TextDirection.ltr, children: [
-          Expanded(child: _SpeedMetric(icon: Symbols.download_rounded, value: state.downSpeed, color: const Color(0xFF20D6A0))),
+          Expanded(child: _SpeedMetric(icon: Symbols.download_rounded, value: state.downSpeed, color: _green)),
           const SizedBox(width: 8),
           Expanded(child: _ConnectionTypeMetric()),
           const SizedBox(width: 8),
-          Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, value: state.upSpeed, color: const Color(0xFFFF4D5A))),
+          Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, value: state.upSpeed, color: _red)),
         ]),
       ],
     );
