@@ -1986,9 +1986,16 @@ try {
       '[${DateTime.now().toIso8601String()}] App prepared full-update launcher for PID $currentPid.\n',
       flush: true,
     );
+    // Use the same detached Windows launcher as Delta. cmd.exe START creates
+    // an independent PowerShell process that survives the app exiting below.
     final helperProcess = await Process.start(
-      powershell.path,
+      Platform.environment['COMSPEC'] ?? r'C:\Windows\System32\cmd.exe',
       [
+        '/c',
+        'start',
+        '""',
+        '/b',
+        powershell.path,
         '-NoProfile',
         '-NonInteractive',
         '-WindowStyle',
@@ -2007,9 +2014,14 @@ try {
       mode: ProcessStartMode.detached,
     );
     if (helperProcess.pid <= 0) {
-      throw const UpdateException('Windows did not start the full-update helper.');
+      throw const UpdateException('Windows could not start the Full update launcher.');
     }
-    // The detached helper waits for this exact process to exit before launching Setup.
+    await logFile.writeAsString(
+      '[${DateTime.now().toIso8601String()}] Full launcher handed off to cmd.exe (PID ${helperProcess.pid}).\\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+    // The helper waits for this exact process to exit before launching Setup.
     exit(0);
   }
 
