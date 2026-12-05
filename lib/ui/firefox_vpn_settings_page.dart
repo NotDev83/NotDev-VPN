@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:country_flags/country_flags.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +13,7 @@ import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'firefox_signin_dialog.dart';
+import 'flag_text.dart';
 
 class FirefoxVpnSettingsPage extends StatefulWidget {
   final void Function(String? title, IconData? icon, VoidCallback? back)? onSubpageChanged;
@@ -188,8 +188,8 @@ class _FirefoxSubPage extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 620),
             child: wrapChildInCard
                 ? Card(
-                    margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                    color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -432,7 +432,7 @@ class _FirefoxAccountCard extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.62,
       child: Card(
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Column(
@@ -718,7 +718,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
-                CountryFlag.fromCountryCode(code, theme: const ImageTheme(width: 26, height: 18)),
+                CountryFlagImage(countryCode: code, width: 26, height: 18),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -769,10 +769,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
           value: code.toLowerCase(),
           child: Row(
             children: [
-              CountryFlag.fromCountryCode(
-                code,
-                theme: const ImageTheme(width: 26, height: 18),
-              ),
+              CountryFlagImage(countryCode: code, width: 26, height: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(name, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis),

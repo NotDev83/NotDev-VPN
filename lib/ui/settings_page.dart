@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -993,7 +994,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
 
           const SectionHeader('Statistics'),
-          const StatisticsPanel(),
+          const StatisticsPanel(settingsContext: true),
           const SizedBox(height: 16),
 
           const SectionHeader('Import / Export'),
@@ -1746,9 +1747,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       VoidCallback onTap, ThemeData theme) {
     final color = _iconColor(title);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: theme.colorScheme.surface.withValues(alpha: 0.88),
+      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 10),
+      child: CardBorderStyleOverlay(
+        style: AppScope.of(context).device.settingsCardBorderStyle,
+        radius: 13,
+        strokeWidth: 0.8,
+        child: Material(
+        color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
         borderRadius: BorderRadius.circular(13),
         child: InkWell(
           mouseCursor: WidgetStateMouseCursor.clickable,
@@ -1776,6 +1781,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurfaceVariant),
             ]),
           ),
+        ),
         ),
       ),
     );
@@ -1805,6 +1811,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   @override
   Widget build(BuildContext context) {
     final navigation = _navigation();
+    final state = AppScope.of(context);
     final theme = Theme.of(context);
     final connectionSelected = _selectedId.startsWith('connection::');
     final rootSelected = navigation.rootSections.where((s) => s.id == _selectedId).firstOrNull;
@@ -1857,11 +1864,17 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(_choiceCard(context, 'Font & Typography', 'Select a built-in or custom typeface and adjust text size', () {
           setState(() => _appearanceSubsection = 'font');
         }, theme));
+        children.add(_choiceCard(context, 'Card Border Style', 'Choose the border appearance of home, settings and side-panel cards', () {
+          setState(() => _appearanceSubsection = 'cardBorders');
+        }, theme));
       } else if (_appearanceSubsection == 'theme') {
         children.add(_pageHeader('Theme Options', _back, theme, icon: Symbols.palette_rounded));
         children.add(const SettingsCard(children: [_ThemeModeTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const SettingsCard(children: [_ThemeColorTile()]));
+      } else if (_appearanceSubsection == 'cardBorders') {
+        children.add(_pageHeader('Card Border Style', _back, theme, icon: Icons.border_all_rounded));
+        children.add(const _CardBorderStyleSettings());
       } else {
         children.add(_pageHeader('Font Selection', _back, theme, icon: Symbols.font_download_rounded));
         children.add(const SettingsCard(children: [_UserFontTile()]));
@@ -1954,6 +1967,17 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   minVerticalPadding: 4,
                   iconColor: contentIconColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                cardTheme: theme.cardTheme.copyWith(
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
+                  shape: StyledCardShape(
+                    style: state.device.settingsCardBorderStyle,
+                    glowColor: theme.colorScheme.primary,
+                    gradientColor: theme.colorScheme.tertiary,
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide.none,
+                  ),
                 ),
                 filledButtonTheme: FilledButtonThemeData(
                   style: FilledButton.styleFrom(
@@ -2234,7 +2258,10 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                           ? const Color(0x3316A34A)
                           : null,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      onSelected: (_) => setState(() => _selectedFamily = entry.key),
+                      onSelected: (_) {
+                         setState(() => _selectedFamily = entry.key);
+                         unawaited(_apply());
+                       },
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -2253,7 +2280,10 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                   placeholder: 'Select from Fonts folder',
                   width: 280,
                   expand: true,
-                  onSelected: (value) => setState(() => _selectedFamily = value),
+                  onSelected: (value) {
+                     setState(() => _selectedFamily = value);
+                     unawaited(_apply());
+                   },
                   enabled: fonts.isNotEmpty,
                 ),
               ),
@@ -2280,17 +2310,128 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
             'Place .ttf or .otf files in the Fonts folder inside the app directory.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF173B70), foregroundColor: Colors.white),
-              onPressed: _selectedFamily == null ? null : _apply,
-              icon: const Icon(Symbols.check_rounded, size: 18),
-              label: const Text('Apply'),
-            ),
-          ),
+          const SizedBox(height: 4),
         ],
       ),
+    );
+  }
+}
+
+/// Three independent, immediately saved border-style preferences.
+class _CardBorderStyleSettings extends StatelessWidget {
+  const _CardBorderStyleSettings();
+
+  Widget _section(
+    BuildContext context, {
+    required String title,
+    required String description,
+    required String path,
+    required String selected,
+  }) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    Widget option(String label, String value) {
+      final active = selected == value;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Material(
+            color: active
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+              side: BorderSide(
+                color: active
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outlineVariant,
+                width: active ? 1.1 : 0.7,
+              ),
+            ),
+            child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              borderRadius: BorderRadius.circular(9),
+              onTap: () => state.write(path, value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: active
+                          ? theme.colorScheme.onSecondaryContainer
+                          : theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SettingsCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.normal,
+              )),
+              const SizedBox(height: 4),
+              Text(description, style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              )),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  option('Classic', 'classic'),
+                  option('Glow', 'glow'),
+                  option('Gradient', 'gradient'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final device = AppScope.of(context).device;
+    return Column(
+      children: [
+        _section(
+          context,
+          title: 'Home Cards',
+          description: 'Cards shown on the main dashboard.',
+          path: 'device.theme.homeCardBorderStyle',
+          selected: device.homeCardBorderStyle,
+        ),
+        const SizedBox(height: 12),
+        _section(
+          context,
+          title: 'Settings Cards',
+          description: 'Cards throughout the right-hand settings pages.',
+          path: 'device.theme.settingsCardBorderStyle',
+          selected: device.settingsCardBorderStyle,
+        ),
+        const SizedBox(height: 12),
+        _section(
+          context,
+          title: 'Side Panel',
+          description: 'The Connections side panel and its border.',
+          path: 'device.theme.sidePanelBorderStyle',
+          selected: device.sidePanelBorderStyle,
+        ),
+      ],
     );
   }
 }

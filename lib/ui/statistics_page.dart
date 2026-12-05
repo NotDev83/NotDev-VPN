@@ -31,23 +31,36 @@ class StatisticsPage extends StatelessWidget {
 /// The same statistics cards can be embedded in the home dashboard or opened
 /// from Settings. The cards themselves keep one shared implementation.
 class StatisticsPanel extends StatelessWidget {
-  const StatisticsPanel({super.key});
+  final bool settingsContext;
+  const StatisticsPanel({super.key, this.settingsContext = false});
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final borderStyle = settingsContext
+        ? state.device.settingsCardBorderStyle
+        : state.device.homeCardBorderStyle;
+    Widget styledCard(Widget child) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: settingsContext ? 12 : 0),
+      child: CardBorderStyleOverlay(
+        style: borderStyle,
+        radius: kHeroRadius,
+        strokeWidth: 0.75,
+        child: child,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TrafficCard(
+        styledCard(_TrafficCard(
           download: state.allTimeDown,
           upload: state.allTimeUp,
           total: state.allTimeDown + state.allTimeUp,
-        ),
+        )),
         const SizedBox(height: 12),
-        _WorkerRequestCard(),
+        styledCard(_WorkerRequestCard()),
         const SizedBox(height: 12),
-        if (isFirefoxProduct) const _FirefoxUsageCard(),
+        if (isFirefoxProduct) styledCard(const _FirefoxUsageCard()),
       ],
     );
   }
@@ -66,7 +79,7 @@ class _TrafficCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
@@ -169,7 +182,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
     final error = account == null ? null : active ? state.usageError : state.usageErrorsByAccount[account.id];
     return Card(
       margin: EdgeInsets.zero, elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
       shape: roundedShape(kHeroRadius,
         side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
@@ -321,7 +334,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
         : percent > 75 ? const Color(0xFFF0B429) : const Color(0xFF16A34A);
     return Card(
       margin: EdgeInsets.zero, elevation: 0,
-      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.84),
+      color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
       shape: roundedShape(kHeroRadius, side: BorderSide(
         color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),

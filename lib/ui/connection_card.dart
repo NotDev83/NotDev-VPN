@@ -85,7 +85,11 @@ class ConnectionCardState extends State<ConnectionCard> {
             offset: const Offset(12, 68),
             child: TapRegion(
               groupId: kConnectionMenuTapRegionGroup,
-              child: Material(
+              child: CardBorderStyleOverlay(
+                style: state.device.sidePanelBorderStyle,
+                radius: kHeroRadius,
+                strokeWidth: 0.9,
+                child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
               shape: roundedShape(kHeroRadius,
@@ -171,6 +175,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                 ),
               ),
               ),
+                ),
             ),
           ),
         ],
@@ -209,53 +214,62 @@ class ConnectionCardState extends State<ConnectionCard> {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return TapRegion(
       groupId: kConnectionMenuTapRegionGroup,
       onTapOutside: (_) => collapse(),
       child: CompositedTransformTarget(
-      link: _link,
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        shape: roundedShape(kHeroRadius,
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),
-        color: scheme.surfaceContainer.withValues(alpha: 0.72),
-        elevation: 0,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          onTap: _togglePanel,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Symbols.wifi_tethering_rounded, color: Color(0xFF0EA5E9), size: 21),
+        link: _link,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: CardBorderStyleOverlay(
+            style: state.device.homeCardBorderStyle,
+            radius: kHeroRadius,
+            strokeWidth: 0.75,
+            child: Card(
+              margin: EdgeInsets.zero,
+              shape: roundedShape(kHeroRadius,
+                side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),
+              color: scheme.surfaceContainer.withValues(alpha: 0.72),
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: _togglePanel,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36, height: 36,
+                        decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Symbols.wifi_tethering_rounded, color: Color(0xFF0EA5E9), size: 21),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Connections',
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+                          Text('Configure How to Connect and Routing Options',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        ],
+                      )),
+                      const SizedBox(width: 8),
+                      Icon(_panelEntry == null ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
+                        color: scheme.onSurfaceVariant),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Connections',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
-                    Text('Configure How to Connect and Routing Options',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                  ],
-                )),
-                const SizedBox(width: 8),
-                Icon(_panelEntry == null ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
-                  color: scheme.onSurfaceVariant),
-              ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

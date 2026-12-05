@@ -212,14 +212,17 @@ class _ResetCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     // Same layout as the noise cards: a 48 px title row, then the fields.
     return Card(
-      margin: const EdgeInsets.only(bottom: 24),
-      shape: roundedShape(
-        kHeroRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      shape: StyledCardShape(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: scheme.primary,
+              gradientColor: scheme.tertiary,
+              borderRadius: BorderRadius.circular(kHeroRadius),
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.75),
+                width: 0.75,
+              ),
+            ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
         child: Column(
@@ -396,14 +399,17 @@ class _NoiseCard extends StatelessWidget {
     final digits = [FilteringTextInputFormatter.digitsOnly];
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      shape: roundedShape(
-        kHeroRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      shape: StyledCardShape(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: scheme.primary,
+              gradientColor: scheme.tertiary,
+              borderRadius: BorderRadius.circular(kHeroRadius),
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.75),
+                width: 0.75,
+              ),
+            ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
         child: Column(

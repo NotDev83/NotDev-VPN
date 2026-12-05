@@ -3,6 +3,40 @@ import 'package:bpb/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('card border styles default to Classic and persist independently', () {
+    const defaults = DeviceSettings();
+    expect(
+      [
+        defaults.homeCardBorderStyle,
+        defaults.settingsCardBorderStyle,
+        defaults.sidePanelBorderStyle,
+      ],
+      ['classic', 'classic', 'classic'],
+    );
+
+    final configured = DeviceSettings.fromJson({
+      'theme': {
+        'homeCardBorderStyle': 'glow',
+        'settingsCardBorderStyle': 'gradient',
+        'sidePanelBorderStyle': 'classic',
+      },
+    });
+    final restored = DeviceSettings.fromJson(configured.toSparseJson());
+    expect(
+      [
+        restored.homeCardBorderStyle,
+        restored.settingsCardBorderStyle,
+        restored.sidePanelBorderStyle,
+      ],
+      ['glow', 'gradient', 'classic'],
+    );
+
+    final invalid = DeviceSettings.fromJson({
+      'theme': {'homeCardBorderStyle': 'invalid'},
+    });
+    expect(invalid.homeCardBorderStyle, 'classic');
+  });
+
   test('Geo routing defaults to Iran and tracks the installed country separately', () {
     final defaults = Profile.fromJson({});
     expect(defaults.routing.geoCountry, 'iran');

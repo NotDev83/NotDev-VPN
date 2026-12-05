@@ -431,8 +431,11 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
           const SectionHeader('Scan settings'),
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 12),
-            shape: roundedShape(
-              kHeroRadius,
+            shape: StyledCardShape(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: scheme.primary,
+              gradientColor: scheme.tertiary,
+              borderRadius: BorderRadius.circular(kHeroRadius),
               side: BorderSide(
                 color: scheme.outlineVariant.withValues(alpha: 0.75),
                 width: 0.75,

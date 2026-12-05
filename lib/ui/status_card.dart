@@ -190,57 +190,143 @@ class _StatusCardState extends State<StatusCard> {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: TapRegion(
-                groupId: kConnectionMenuTapRegionGroup,
+              groupId: kConnectionMenuTapRegionGroup,
+              child: _AnimatedStatusBorder(
+                color: fill,
                 child: SegmentedButton<AppMode>(
-                segments: [
-                  ButtonSegment<AppMode>(
-                    value: AppMode.proxy,
-                    label: const Text('Proxy'),
-                    icon: const Icon(Symbols.swap_horiz_rounded),
-                  ),
-                  if (defaultTargetPlatform == TargetPlatform.windows)
-                    const ButtonSegment<AppMode>(
-                      value: AppMode.systemProxy,
-                      label: Text('System Proxy'),
-                      icon: Icon(Symbols.desktop_windows_rounded),
-                    )
-                  else
-                    const ButtonSegment<AppMode>(
-                      value: AppMode.vpn,
-                      label: Text('VPN mode'),
-                      icon: Icon(Symbols.shield_rounded),
+                  segments: [
+                    ButtonSegment<AppMode>(
+                      value: AppMode.proxy,
+                      label: const Text('Proxy'),
+                      icon: const Icon(Symbols.swap_horiz_rounded),
                     ),
-                  if (defaultTargetPlatform == TargetPlatform.windows)
-                    const ButtonSegment<AppMode>(
-                      value: AppMode.vpn,
-                      label: Text('TUN'),
-                      icon: Icon(Symbols.language_rounded),
+                    if (defaultTargetPlatform == TargetPlatform.windows)
+                      const ButtonSegment<AppMode>(
+                        value: AppMode.systemProxy,
+                        label: Text('System Proxy'),
+                        icon: Icon(Symbols.desktop_windows_rounded),
+                      )
+                    else
+                      const ButtonSegment<AppMode>(
+                        value: AppMode.vpn,
+                        label: Text('VPN mode'),
+                        icon: Icon(Symbols.shield_rounded),
+                      ),
+                    if (defaultTargetPlatform == TargetPlatform.windows)
+                      const ButtonSegment<AppMode>(
+                        value: AppMode.vpn,
+                        label: Text('TUN'),
+                        icon: Icon(Symbols.language_rounded),
+                      ),
+                  ],
+                  selected: {state.device.appMode},
+                  onSelectionChanged: state.isBusy
+                      ? null
+                      : (selection) => state.setAppMode(selection.first),
+                  showSelectedIcon: false,
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStateProperty.all(
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
-                ],
-                selected: {state.device.appMode},
-                onSelectionChanged: state.isBusy
-                    ? null
-                    : (selection) => state.setAppMode(selection.first),
-                showSelectedIcon: false,
-                style: ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  padding: WidgetStateProperty.all(
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: WidgetStateProperty.all(const StadiumBorder()),
+                    side: WidgetStateProperty.all(
+                      BorderSide(color: fill, width: 1),
+                    ),
                   ),
-                  shape: WidgetStateProperty.all(
-                    const StadiumBorder(),
-                  ),
-                ),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+          ),
+          const SizedBox(height: 18),
             _Metrics(),
           ],
         ),
       ),
     );
   }
+}
+
+/// A status-coloured outline with a continuous luminous band travelling clockwise.
+class _AnimatedStatusBorder extends StatefulWidget {
+  final Color color;
+  final Widget child;
+
+  const _AnimatedStatusBorder({
+    required this.color,
+    required this.child,
+  });
+
+  @override
+  State<_AnimatedStatusBorder> createState() => _AnimatedStatusBorderState();
+}
+
+class _AnimatedStatusBorderState extends State<_AnimatedStatusBorder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _rotation,
+    child: widget.child,
+    builder: (context, child) => CustomPaint(
+      foregroundPainter: _StatusBorderPainter(
+        color: widget.color,
+        phase: _rotation.value,
+      ),
+      child: child,
+    ),
+  );
+}
+
+class _StatusBorderPainter extends CustomPainter {
+  final Color color;
+  final double phase;
+
+  const _StatusBorderPainter({required this.color, required this.phase});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 1 || size.height <= 1) return;
+    final rect = Offset(0.6, 0.6) & Size(size.width - 1.2, size.height - 1.2);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)));
+    final highlight = Color.lerp(color, Colors.white, 0.62)!;
+    final gradient = SweepGradient(
+      startAngle: -math.pi / 2,
+      endAngle: math.pi * 1.5,
+      colors: [
+        color.withValues(alpha: 0.02),
+        color.withValues(alpha: 0.10),
+        highlight.withValues(alpha: 0.96),
+        color.withValues(alpha: 0.10),
+        color.withValues(alpha: 0.02),
+      ],
+      stops: const [0, 0.60, 0.70, 0.80, 1],
+      // Positive angular rotation moves clockwise in the canvas coordinate system.
+      transform: GradientRotation(2 * math.pi * phase),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..shader = gradient.createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _StatusBorderPainter oldDelegate) =>
+      color != oldDelegate.color || phase != oldDelegate.phase;
 }
 
 /// Connection metrics with compact download/upload cards aligned to My IP and Duration.
@@ -426,6 +512,7 @@ class _SpeedMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final theme = Theme.of(context);
     final kbps = value / 1024.0;
     final isMegabytes = kbps >= 1024.0;
@@ -454,7 +541,7 @@ class _SpeedMetric extends StatelessWidget {
     )..layout();
     final numberWidth = numberPainter.width;
 
-    return Container(
+    final card = Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: cardHorizontalPadding),
       decoration: BoxDecoration(
@@ -525,6 +612,12 @@ class _SpeedMetric extends StatelessWidget {
         },
       ),
     );
+    return CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      radius: 14,
+      strokeWidth: 0.7,
+      child: card,
+    );
   }
 }
 
@@ -563,7 +656,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
           fontSize: 10, height: 1.05, fontWeight: FontWeight.w700)),
     );
 
-    return Container(
+    final card = Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       decoration: BoxDecoration(
@@ -595,6 +688,12 @@ class _ConnectionTypeMetric extends StatelessWidget {
         ),
       ),
     );
+    return CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      radius: 14,
+      strokeWidth: 0.7,
+      child: card,
+    );
   }
 }
 
@@ -619,6 +718,7 @@ class _Metric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final theme = Theme.of(context);
     final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
@@ -675,7 +775,13 @@ class _Metric extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return content;
+    final styledContent = CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      radius: 14,
+      strokeWidth: 0.7,
+      child: content,
+    );
+    if (onTap == null) return styledContent;
     return TapRegion(
       groupId: kConnectionMenuTapRegionGroup,
       child: Tooltip(
@@ -684,7 +790,7 @@ class _Metric extends StatelessWidget {
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: content,
+        child: styledContent,
       ),
       ),
     );
@@ -818,8 +924,18 @@ class _PowerButtonState extends State<_PowerButton> {
           _PowerGlow(
             size: widget.size,
             color: fill,
+            strong: state.isConnected,
           ),
-          if (state.isConnected) _PowerPulse(size: widget.size),
+          if (state.isConnected)
+            Positioned.fill(
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: widget.size * 1.68,
+                maxHeight: widget.size * 1.68,
+                child: _PowerPulse(size: widget.size),
+              ),
+            ),
           if (busy)
             Positioned.fill(
               child: CircularProgressIndicator(
@@ -899,13 +1015,13 @@ class _PowerButtonState extends State<_PowerButton> {
                       curve: Curves.easeOutBack,
                       child: busy
                           ? _SpinningArtwork(
-                              asset: 'images/icon/Connecting.png',
+                              asset: 'images/icon/NotDev-connecting.png',
                               size: widget.size,
                             )
                           : Image.asset(
                               state.status == VpnStatus.connected
-                                  ? 'images/icon/Connected.png'
-                                  : 'images/icon/Disconnected.png',
+                                  ? 'images/icon/NotDev-connected.png'
+                                  : 'images/icon/NotDev-Disconnected.png',
                               width: widget.size,
                               height: widget.size,
                               fit: BoxFit.contain,
@@ -940,8 +1056,13 @@ class _PowerButtonState extends State<_PowerButton> {
 class _PowerGlow extends StatelessWidget {
   final double size;
   final Color color;
+  final bool strong;
 
-  const _PowerGlow({required this.size, required this.color});
+  const _PowerGlow({
+    required this.size,
+    required this.color,
+    required this.strong,
+  });
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -952,12 +1073,12 @@ class _PowerGlow extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: color.withValues(alpha: 0.30),
+            color: color.withValues(alpha: strong ? 0.36 : 0.30),
             blurRadius: 84,
             spreadRadius: 6,
           ),
           BoxShadow(
-            color: color.withValues(alpha: 0.15),
+            color: color.withValues(alpha: strong ? 0.19 : 0.15),
             blurRadius: 36,
             spreadRadius: 3,
           ),
@@ -967,7 +1088,7 @@ class _PowerGlow extends StatelessWidget {
   );
 }
 
-/// A restrained green pulse that expands a little, then fades completely.
+/// Three staggered green rings expand outward and fade as they move away.
 class _PowerPulse extends StatefulWidget {
   final double size;
   const _PowerPulse({required this.size});
@@ -991,39 +1112,56 @@ class _PowerPulseState extends State<_PowerPulse>
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: SizedBox(
-      width: widget.size + 48,
-      height: widget.size + 48,
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, _) {
-          final t = Curves.easeOut.transform(_pulse.value);
-          final diameter = widget.size * (1.025 + 0.30 * t);
-          final opacity = 0.34 * (1 - t);
-          return Center(
-            child: Container(
-              width: diameter,
-              height: diameter,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _green.withValues(alpha: opacity),
-                  width: 4.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _green.withValues(alpha: opacity * 0.42),
-                    blurRadius: 10 + 8 * t,
-                    spreadRadius: 1 + 2 * t,
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+    child: CustomPaint(
+      size: Size.square(widget.size * 1.68),
+      painter: _PowerPulsePainter(
+        buttonSize: widget.size,
+        progress: _pulse.value,
       ),
     ),
   );
+}
+
+class _PowerPulsePainter extends CustomPainter {
+  final double buttonSize;
+  final double progress;
+
+  const _PowerPulsePainter({
+    required this.buttonSize,
+    required this.progress,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    for (var i = 0; i < 3; i++) {
+      final t = (progress + i / 3) % 1;
+      final eased = Curves.easeOut.transform(t);
+      // The old ring travelled 0.30 button diameters; this doubles its travel.
+      final diameter = buttonSize * (1.025 + 0.60 * eased);
+      final opacity = 0.34 * (1 - t);
+      final rect = Rect.fromCircle(center: center, radius: diameter / 2);
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.8
+          ..color = _green.withValues(alpha: opacity * 0.42)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 + 4 * eased),
+      );
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.8
+          ..color = _green.withValues(alpha: opacity),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PowerPulsePainter oldDelegate) =>
+      progress != oldDelegate.progress || buttonSize != oldDelegate.buttonSize;
 }
 
 class _SpinningArtwork extends StatefulWidget {

@@ -266,14 +266,17 @@ class _FragmentCardState extends State<_FragmentCard> {
     final scheme = theme.colorScheme;
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      shape: roundedShape(
-        kHeroRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      shape: StyledCardShape(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: scheme.primary,
+              gradientColor: scheme.tertiary,
+              borderRadius: BorderRadius.circular(kHeroRadius),
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.75),
+                width: 0.75,
+              ),
+            ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
         child: Column(

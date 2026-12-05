@@ -41,6 +41,153 @@ RoundedSuperellipseBorder roundedShape(
   side: side,
 );
 
+/// Paints an optional decorative border over an existing card without changing
+/// its layout, dimensions, fill, or hit-testing.
+class CardBorderStyleOverlay extends StatelessWidget {
+  final String style;
+  final double radius;
+  final double strokeWidth;
+  final Widget child;
+
+  const CardBorderStyleOverlay({
+    super.key,
+    required this.style,
+    required this.radius,
+    required this.child,
+    this.strokeWidth = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (style == 'classic') return child;
+    final scheme = Theme.of(context).colorScheme;
+    return CustomPaint(
+      foregroundPainter: _CardBorderStylePainter(
+        style: style,
+        primary: scheme.primary,
+        secondary: scheme.tertiary,
+        radius: radius,
+        strokeWidth: strokeWidth,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Styles the app's superellipse-corner cards while preserving their existing geometry.
+class StyledCardShape extends RoundedSuperellipseBorder {
+  final String style;
+  final Color glowColor;
+  final Color gradientColor;
+
+  const StyledCardShape({
+    required this.style,
+    required this.glowColor,
+    required this.gradientColor,
+    super.borderRadius = BorderRadius.zero,
+    super.side = BorderSide.none,
+  });
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    super.paint(canvas, rect, textDirection: textDirection);
+    if (style == 'classic') return;
+    final width = side.width > 0 ? side.width : 1.0;
+    final path = getOuterPath(rect.deflate(width / 2), textDirection: textDirection);
+    if (style == 'glow') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 2
+          ..color = glowColor.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = glowColor.withValues(alpha: 0.95),
+      );
+    } else if (style == 'gradient') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 0.35
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [glowColor, gradientColor, glowColor],
+          ).createShader(rect),
+      );
+    }
+  }
+}
+
+class _CardBorderStylePainter extends CustomPainter {
+  final String style;
+  final Color primary;
+  final Color secondary;
+  final double radius;
+  final double strokeWidth;
+
+  const _CardBorderStylePainter({
+    required this.style,
+    required this.primary,
+    required this.secondary,
+    required this.radius,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= strokeWidth || size.height <= strokeWidth) return;
+    final rect = Offset(strokeWidth / 2, strokeWidth / 2) &
+        Size(size.width - strokeWidth, size.height - strokeWidth);
+    final path = roundedShape(radius).getOuterPath(rect);
+
+    if (style == 'glow') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 2
+          ..color = primary.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..color = primary.withValues(alpha: 0.95),
+      );
+    } else if (style == 'gradient') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 0.35
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [primary, secondary, primary],
+          ).createShader(rect),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardBorderStylePainter oldDelegate) =>
+      style != oldDelegate.style ||
+      primary != oldDelegate.primary ||
+      secondary != oldDelegate.secondary ||
+      radius != oldDelegate.radius ||
+      strokeWidth != oldDelegate.strokeWidth;
+}
+
 // endregion
 
 // region form spacing

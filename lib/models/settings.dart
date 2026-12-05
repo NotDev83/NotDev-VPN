@@ -1265,6 +1265,9 @@ class DeviceSettings {
   final String themeMode;
   final String fontFamily;
   final double fontScale;
+  final String homeCardBorderStyle;
+  final String settingsCardBorderStyle;
+  final String sidePanelBorderStyle;
 
   /// The selected deployment: `<account id>/<workers or pages>`; empty for the first one.
   final String deployment;
@@ -1313,6 +1316,9 @@ class DeviceSettings {
     this.themeMode = 'system',
     this.fontFamily = 'Tahoma',
     this.fontScale = 1.0,
+    this.homeCardBorderStyle = 'classic',
+    this.settingsCardBorderStyle = 'classic',
+    this.sidePanelBorderStyle = 'classic',
     this.deployment = '',
     this.setupDone = false,
   });
@@ -1413,6 +1419,9 @@ class DeviceSettings {
       themeMode: _str(theme['mode'], d.themeMode),
       fontFamily: _str(theme['fontFamily'], d.fontFamily),
       fontScale: ((j['fontScale'] is num ? (j['fontScale'] as num).toDouble() : d.fontScale).clamp(0.8, 1.3)).toDouble(),
+      homeCardBorderStyle: _choice(theme['homeCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.homeCardBorderStyle),
+      settingsCardBorderStyle: _choice(theme['settingsCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.settingsCardBorderStyle),
+      sidePanelBorderStyle: _choice(theme['sidePanelBorderStyle'], const {'classic', 'glow', 'gradient'}, d.sidePanelBorderStyle),
       deployment: _str(j['deployment'], d.deployment),
       setupDone: _bool(j['setupDone'], d.setupDone),
     );
@@ -1463,7 +1472,14 @@ class DeviceSettings {
       'chains': exitChains,
       'region': exitRegion,
     },
-    'theme': {'color': themeColor, 'mode': themeMode, 'fontFamily': fontFamily},
+    'theme': {
+      'color': themeColor,
+      'mode': themeMode,
+      'fontFamily': fontFamily,
+      'homeCardBorderStyle': homeCardBorderStyle,
+      'settingsCardBorderStyle': settingsCardBorderStyle,
+      'sidePanelBorderStyle': sidePanelBorderStyle,
+    },
     'fontScale': fontScale,
     'deployment': deployment,
     'setupDone': setupDone,

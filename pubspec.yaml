@@ -50,6 +50,9 @@ flutter:
     - images/icon/Connected.png
     - images/icon/Connecting.png
     - images/icon/Disconnected.png
+    - images/icon/NotDev-connected.png
+    - images/icon/NotDev-Disconnected.png
+    - images/icon/NotDev-connecting.png
     - images/icon/Serverless.png
     - images/icon/Warning.png
     # The status bar icon (android/…/drawable-*/ic_stat_vpn.png), for the home page title;

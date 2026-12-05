@@ -313,44 +313,52 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      shape: roundedShape(
-        kCardRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
-      elevation: 0,
-      color: scheme.surfaceContainer.withValues(alpha: 0.80),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: ListTileTheme.merge(
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: Platform.isWindows ? 8 : 10,
-            vertical: Platform.isWindows ? 4 : 10,
+    final borderStyle = AppScope.of(context).device.settingsCardBorderStyle;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: CardBorderStyleOverlay(
+        style: borderStyle,
+        radius: kCardRadius,
+        strokeWidth: 0.75,
+        child: Card(
+          margin: EdgeInsets.zero,
+          shape: roundedShape(
+            kCardRadius,
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.75),
+              width: 0.75,
+            ),
           ),
-          minTileHeight: Platform.isWindows ? 44 : 0,
-          minVerticalPadding: Platform.isWindows ? 4 : 10,
-          child: Column(
-            children: [
-              for (final (index, child) in children.indexed) ...[
-                child,
-                if (index < children.length - 1)
-                  Divider(
-                    height: 1,
-                    thickness: 0.75,
-                    color: Theme.of(context).colorScheme.outlineVariant
-                        .withValues(alpha: 0.75),
-                    indent: 16,
-                    endIndent: 16,
-                  ),
-              ],
-            ],
+          elevation: 0,
+          color: scheme.surfaceContainer.withValues(alpha: 0.80),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ListTileTheme.merge(
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: Platform.isWindows ? 8 : 10,
+                vertical: Platform.isWindows ? 4 : 10,
+              ),
+              minTileHeight: Platform.isWindows ? 44 : 0,
+              minVerticalPadding: Platform.isWindows ? 4 : 10,
+              child: Column(
+                children: [
+                  for (final (index, child) in children.indexed) ...[
+                    child,
+                    if (index < children.length - 1)
+                      Divider(
+                        height: 1,
+                        thickness: 0.75,
+                        color: scheme.outlineVariant.withValues(alpha: 0.75),
+                        indent: 16,
+                        endIndent: 16,
+                      ),
+                  ],
+                ],
+              ),
+              titleTextStyle: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
-          titleTextStyle: Theme.of(context).textTheme.titleMedium,
         ),
       ),
     );

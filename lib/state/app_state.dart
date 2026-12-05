@@ -663,7 +663,9 @@ class AppState extends ChangeNotifier {
     if (path.startsWith('device.')) {
       _setDevice(
         device.updated(path.substring(7), value),
-        reconnect: !path.startsWith('device.theme.'),
+        // Appearance-only preferences are persisted immediately and never request
+        // a VPN reconnect or create the main-window Apply banner.
+        reconnect: !path.startsWith('device.theme.') && path != 'device.fontScale',
         connectionSelection: path == 'device.appMode' ||
             path.startsWith('device.connection.') ||
             path.startsWith('device.exit.') ||
