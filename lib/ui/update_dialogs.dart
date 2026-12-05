@@ -215,7 +215,7 @@ Future<void> showUpdateDownloadDialog(
                   if (dialogContext.mounted) Navigator.of(dialogContext).pop(false);
                 },
                 child: const Text('Cancel'),
-              )
+              ),
             else ...[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),

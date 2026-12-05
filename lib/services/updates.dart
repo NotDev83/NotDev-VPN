@@ -238,6 +238,7 @@ class UpdateDownloadControl {
   bool isPaused = false;
   bool isCancelled = false;
   final Set<StreamSubscription<List<int>>> _subscriptions = {};
+  final Set<void Function()> _cancelHandlers = {};
   final void Function()? onCancel;
 
   UpdateDownloadControl({this.onCancel});
@@ -267,6 +268,15 @@ class UpdateDownloadControl {
     _subscriptions.remove(subscription);
   }
 
+  void addCancelHandler(void Function() handler) {
+    _cancelHandlers.add(handler);
+    if (isCancelled) handler();
+  }
+
+  void removeCancelHandler(void Function() handler) {
+    _cancelHandlers.remove(handler);
+  }
+
   void ensureActive() {
     if (isCancelled) {
       throw const UpdateException('Update download was cancelled.');
@@ -276,6 +286,10 @@ class UpdateDownloadControl {
   Future<void> cancel() async {
     if (isCancelled) return;
     isCancelled = true;
+    for (final handler in _cancelHandlers.toList()) {
+      handler();
+    }
+    _cancelHandlers.clear();
     onCancel?.call();
     await Future.wait(_subscriptions.map((subscription) => subscription.cancel()));
     _subscriptions.clear();
@@ -427,6 +441,13 @@ class UpdateDownloader {
     final completed = Completer<void>();
     var pendingWrites = Future<void>.value();
     late final StreamSubscription<List<int>> subscription;
+    void handleCancel() {
+      if (!completed.isCompleted) {
+        completed.completeError(const UpdateException('Update download was cancelled.'));
+      }
+    }
+
+    control.addCancelHandler(handleCancel);
     subscription = stream.listen(
       (chunk) {
         pendingWrites = pendingWrites.then((_) async {
@@ -449,6 +470,7 @@ class UpdateDownloader {
       await pendingWrites;
       control.ensureActive();
     } finally {
+      control.removeCancelHandler(handleCancel);
       control.detach(subscription);
       await subscription.cancel();
     }

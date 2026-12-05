@@ -64,7 +64,7 @@ void main() {
       try {
         final file = await UpdateDownloader(client).download(
           const AppUpdate(
-            version: '1.3.2-ND11',
+            version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
             apkUrl: 'https://updates.example.test/file.exe',
@@ -102,7 +102,7 @@ void main() {
       try {
         final file = await UpdateDownloader(client).download(
           const AppUpdate(
-            version: '1.3.2-ND11',
+            version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
             apkUrl: 'https://updates.example.test/file.exe',
@@ -140,7 +140,7 @@ void main() {
       try {
         final file = await UpdateDownloader(client).download(
           const AppUpdate(
-            version: '1.3.2-ND11',
+            version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
             apkUrl: 'https://updates.example.test/file.exe',
@@ -178,7 +178,7 @@ void main() {
       try {
         final file = await UpdateDownloader(client).download(
           const AppUpdate(
-            version: '1.3.2-ND11',
+            version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
             apkUrl: 'https://updates.example.test/file.exe',
