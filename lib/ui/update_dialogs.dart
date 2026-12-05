@@ -201,26 +201,41 @@ Future<void> showUpdateDownloadDialog(
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Close'),
-            ),
-            if (error != null)
-              FilledButton(
-                onPressed: state.updateDownloading
-                    ? null
-                    : () => unawaited(state.downloadUpdate(update, useDelta: useDelta).then<void>((_) {}, onError: (Object _) {})),
-                child: const Text('Retry'),
+            if (state.updateDownloading)
+              TextButton(
+                onPressed: state.updateDownloadPaused
+                    ? state.resumeUpdateDownload
+                    : state.pauseUpdateDownload,
+                child: Text(state.updateDownloadPaused ? 'Resume' : 'Pause'),
               ),
-            if (complete)
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A36A),
-                  foregroundColor: Colors.white,
+            if (state.updateDownloading)
+              TextButton(
+                onPressed: () async {
+                  await state.cancelUpdateDownload();
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop(false);
+                },
+                child: const Text('Cancel'),
+              )
+            else ...[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Close'),
+              ),
+              if (error != null)
+                FilledButton(
+                  onPressed: () => unawaited(state.downloadUpdate(update, useDelta: useDelta).then<void>((_) {}, onError: (Object _) {})),
+                  child: const Text('Retry'),
                 ),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Install'),
-              ),
+              if (complete)
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A36A),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('Install'),
+                ),
+            ],
           ],
         );
       },

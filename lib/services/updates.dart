@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -233,6 +234,54 @@ class UpdateChecker {
 
 /// Downloads the matching installer to the current Windows user's Downloads folder.
 /// A verified SHA-256 digest is mandatory before the file is made available for installation.
+class UpdateDownloadControl {
+  bool isPaused = false;
+  bool isCancelled = false;
+  final Set<StreamSubscription<List<int>>> _subscriptions = {};
+  final void Function()? onCancel;
+
+  UpdateDownloadControl({this.onCancel});
+
+  void pause() {
+    if (isPaused || isCancelled) return;
+    isPaused = true;
+    for (final subscription in _subscriptions) {
+      subscription.pause();
+    }
+  }
+
+  void resume() {
+    if (!isPaused || isCancelled) return;
+    isPaused = false;
+    for (final subscription in _subscriptions) {
+      subscription.resume();
+    }
+  }
+
+  void attach(StreamSubscription<List<int>> subscription) {
+    _subscriptions.add(subscription);
+    if (isPaused) subscription.pause();
+  }
+
+  void detach(StreamSubscription<List<int>> subscription) {
+    _subscriptions.remove(subscription);
+  }
+
+  void ensureActive() {
+    if (isCancelled) {
+      throw const UpdateException('Update download was cancelled.');
+    }
+  }
+
+  Future<void> cancel() async {
+    if (isCancelled) return;
+    isCancelled = true;
+    onCancel?.call();
+    await Future.wait(_subscriptions.map((subscription) => subscription.cancel()));
+    _subscriptions.clear();
+  }
+}
+
 class UpdateDownloader {
   final http.Client client;
   const UpdateDownloader(this.client);
@@ -242,7 +291,10 @@ class UpdateDownloader {
   Future<File> download(
     AppUpdate update, {
     required void Function(UpdateDownloadProgress progress) onProgress,
+    UpdateDownloadControl? control,
   }) async {
+    final downloadControl = control ?? UpdateDownloadControl();
+    downloadControl.ensureActive();
     final url = update.apkUrl;
     final expectedDigest = update.sha256;
     if (url == null || url.isEmpty) {
@@ -288,6 +340,7 @@ class UpdateDownloader {
             uri,
             total,
             temporary.path,
+            control: downloadControl,
             onBytes: (count) {
               received += count;
               reportProgress(received, total);
@@ -322,13 +375,17 @@ class UpdateDownloader {
             throw UpdateException('Installer download failed with HTTP ' +
                 response.statusCode.toString() + '.');
           }
-          await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
-            await output.writeFrom(chunk);
-            final bytes = Uint8List.fromList(chunk);
-            digest.update(bytes, 0, bytes.length);
-            received += chunk.length;
-            reportProgress(received, total);
-          }
+          await _writeResponseStream(
+            response.stream,
+            output,
+            downloadControl,
+            onChunk: (chunk) {
+              final bytes = Uint8List.fromList(chunk);
+              digest.update(bytes, 0, bytes.length);
+              received += chunk.length;
+              reportProgress(received, total);
+            },
+          );
         }
         await output.flush();
       } finally {
@@ -361,6 +418,42 @@ class UpdateDownloader {
     }
   }
 
+  Future<void> _writeResponseStream(
+    Stream<List<int>> stream,
+    RandomAccessFile output,
+    UpdateDownloadControl control, {
+    required void Function(List<int> chunk) onChunk,
+  }) async {
+    final completed = Completer<void>();
+    var pendingWrites = Future<void>.value();
+    late final StreamSubscription<List<int>> subscription;
+    subscription = stream.listen(
+      (chunk) {
+        pendingWrites = pendingWrites.then((_) async {
+          control.ensureActive();
+          await output.writeFrom(chunk);
+          onChunk(chunk);
+        });
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!completed.isCompleted) completed.completeError(error, stack);
+      },
+      onDone: () {
+        if (!completed.isCompleted) completed.complete();
+      },
+      cancelOnError: false,
+    );
+    control.attach(subscription);
+    try {
+      await completed.future;
+      await pendingWrites;
+      control.ensureActive();
+    } finally {
+      control.detach(subscription);
+      await subscription.cancel();
+    }
+  }
+
   /// Uses HEAD to discover the size; actual 206 responses confirm range support.
   Future<int?> _contentLength(Uri uri) async {
     try {
@@ -376,6 +469,7 @@ class UpdateDownloader {
     Uri uri,
     int total,
     String temporaryPath, {
+    required UpdateDownloadControl control,
     required void Function(int count) onBytes,
   }) async {
     final ranges = List.generate(_parallelConnections, (index) {
@@ -389,7 +483,8 @@ class UpdateDownloader {
         final range = entry.value;
         final part = File(temporaryPath + '.chunk' + index.toString());
         if (await part.exists()) await part.delete();
-        await _downloadRange(uri, range.start, range.end, total, part, onBytes);
+        control.ensureActive();
+        await _downloadRange(uri, range.start, range.end, total, part, control, onBytes);
       }));
       return List.generate(_parallelConnections,
           (index) => File(temporaryPath + '.chunk' + index.toString()));
@@ -408,6 +503,7 @@ class UpdateDownloader {
     int end,
     int total,
     File destination,
+    UpdateDownloadControl control,
     void Function(int count) onBytes,
   ) async {
     final request = http.Request('GET', uri)
@@ -434,11 +530,15 @@ class UpdateDownloader {
     var written = 0;
     final output = await destination.open(mode: FileMode.write);
     try {
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
-        await output.writeFrom(chunk);
-        written += chunk.length;
-        onBytes(chunk.length);
-      }
+      await _writeResponseStream(
+        response.stream,
+        output,
+        control,
+        onChunk: (chunk) {
+          written += chunk.length;
+          onBytes(chunk.length);
+        },
+      );
       if (written != end - start + 1) throw const _RangeNotSupported();
       await output.flush();
     } finally {

@@ -236,6 +236,8 @@ class AppState extends ChangeNotifier {
   bool automaticUpdatePromptPending = false;
   AppUpdate? availableUpdate;
   bool updateDownloading = false;
+  bool updateDownloadPaused = false;
+  UpdateDownloadControl? _updateDownloadControl;
   UpdateDownloadProgress? updateDownloadProgress;
   String? downloadedUpdatePath;
   bool downloadedUpdateIsDelta = false;
@@ -1731,6 +1733,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
+    final downloadControl = UpdateDownloadControl(onCancel: client.close);
+    _updateDownloadControl = downloadControl;
+    updateDownloadPaused = false;
     try {
       final selectedUpdate = Platform.isWindows
           ? await UpdateChecker(client).checkDesktop(
@@ -1746,6 +1751,7 @@ class AppState extends ChangeNotifier {
       }
       final file = await UpdateDownloader(client).download(
         selectedUpdate,
+        control: downloadControl,
         onProgress: (progress) {
           updateDownloadProgress = progress;
           notifyListeners();
@@ -1760,9 +1766,33 @@ class AppState extends ChangeNotifier {
       rethrow;
     } finally {
       client.close();
+      if (identical(_updateDownloadControl, downloadControl)) {
+        _updateDownloadControl = null;
+      }
+      updateDownloadPaused = false;
       updateDownloading = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  void pauseUpdateDownload() {
+    if (!updateDownloading || updateDownloadPaused) return;
+    _updateDownloadControl?.pause();
+    updateDownloadPaused = true;
+    if (!_disposed) notifyListeners();
+  }
+
+  void resumeUpdateDownload() {
+    if (!updateDownloading || !updateDownloadPaused) return;
+    _updateDownloadControl?.resume();
+    updateDownloadPaused = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> cancelUpdateDownload() async {
+    final control = _updateDownloadControl;
+    if (control == null || !updateDownloading) return;
+    await control.cancel();
   }
 
   Future<void> installDownloadedUpdate() async {
