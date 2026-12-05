@@ -57,21 +57,21 @@ void main() {
     );
   });
 
-  test('both Windows products use one v1.3.2-ND10 release and choose their own asset', () async {
+  test('both Windows products use one v1.3.2-ND12 release and choose their own asset', () async {
     const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND10.exe';
     const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND10.exe';
-    final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$normalName';
-    final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$firefoxName';
+    final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$normalName';
+    final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
     final client = MockClient((req) async {
       expect(req.url.toString(), 'https://api.github.com/repos/NotDev83/NotDev-VPN/releases/latest');
       return http.Response(
         jsonEncode({
-          'tag_name': 'v1.3.2-ND10',
+          'tag_name': 'v1.3.2-ND12',
           'draft': false,
           'prerelease': false,
           'body': '## Release Notes\n- One shared release for both desktop products',
-          'html_url': 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND10',
+          'html_url': 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND12',
           'assets': [
             {'name': normalName, 'browser_download_url': normalUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
             {'name': firefoxName, 'browser_download_url': firefoxUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
@@ -80,7 +80,7 @@ void main() {
         200,
       );
     });
-    final installed = isFirefoxProduct ? '1.3.2-ND10 F' : '1.3.2-ND11';
+    final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
     expect(update!.version, '1.3.2-ND12');
     expect(update.pageUrl, 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND10');
@@ -93,12 +93,12 @@ void main() {
   test('Windows updater prefers the matching product delta asset', () async {
     final fullName = desktopInstallerAssetName('1.3.2-ND12');
     final deltaName = desktopDeltaInstallerAssetName('1.3.2-ND12', '1.3.2-ND11');
-    final fullUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$fullName';
-    final deltaUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$deltaName';
+    final fullUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$fullName';
+    final deltaUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$deltaName';
     const digest = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
     final client = MockClient((_) async => http.Response(
       jsonEncode({
-        'tag_name': 'v1.3.2-ND10',
+        'tag_name': 'v1.3.2-ND12',
         'draft': false,
         'prerelease': false,
         'assets': [
