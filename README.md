@@ -45,7 +45,7 @@ Choose one country in **Settings → Routing → Bypass rules**: Iran (the defau
 
 ## Download
 
-Get the latest Windows release from the [Releases page](https://github.com/NottDevv/NotDev-VPN/releases/latest).
+Get the latest Windows release from the [Releases page](https://github.com/NotDev83/NotDev-VPN/releases/latest).
 
 - **Setup** — the standard Windows installer.
 - **Portable** — the application bundle, which can run without a conventional installation.
@@ -69,4 +69,4 @@ NotDev VPN is a Windows desktop fork of [BPB VPN](https://github.com/bia-pain-ba
 
 Thanks also to the maintainers of the open-source projects and data sources used by this application. Please refer to the licenses and notices shipped with the application for applicable license terms.
 
-For bug reports and feature requests, use the [NotDev VPN issue tracker](https://github.com/NottDevv/NotDev-VPN/issues).
+For bug reports and feature requests, use the [NotDev VPN issue tracker](https://github.com/NotDev83/NotDev-VPN/issues).
