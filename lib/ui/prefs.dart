@@ -313,7 +313,10 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final borderStyle = AppScope.of(context).device.settingsCardBorderStyle;
+    final borderStyle =
+        context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier
+            ?.device.settingsCardBorderStyle ??
+        'classic';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: CardBorderStyleOverlay(
