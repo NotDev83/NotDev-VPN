@@ -1018,16 +1018,16 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Icons.desktop_windows_rounded, color: Color(0xFF1685D8)),
                 title: const Text('NotDev VPN Release Repo'),
-                subtitle: const Text('github.com/NottDevv/NotDev-VPN'),
+                subtitle: const Text('github.com/NotDev83/NotDev-VPN'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF1685D8)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/NotDev-VPN'),
+                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN'),
               ),
               ListTile(
                 leading: const Icon(Symbols.code_rounded, color: Color(0xFF8B5CF6)),
                 title: const Text('NotDev VPN Source Code'),
-                subtitle: const Text('github.com/NottDevv/NotDev-VPN-Dev'),
+                subtitle: const Text('github.com/NotDev83/NotDev-VPN-Dev'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NottDevv/NotDev-VPN-Dev'),
+                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN-Dev'),
               ),
               ListTile(
                 leading: const Icon(Symbols.code_rounded, color: Color(0xFF3B82F6)),
