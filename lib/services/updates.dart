@@ -237,6 +237,8 @@ class UpdateDownloader {
   final http.Client client;
   const UpdateDownloader(this.client);
 
+  static const _parallelConnections = 8;
+
   Future<File> download(
     AppUpdate update, {
     required void Function(UpdateDownloadProgress progress) onProgress,
@@ -254,41 +256,88 @@ class UpdateDownloader {
       throw const UpdateException('Could not resolve the current Windows user profile.');
     }
 
-    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    final downloads = Directory(home + Platform.pathSeparator + 'Downloads');
     await downloads.create(recursive: true);
-    final target = File('${downloads.path}${Platform.pathSeparator}${update.assetName ?? desktopInstallerAssetName(update.version)}');
-    final temporary = File('${target.path}.part');
+    final target = File(downloads.path + Platform.pathSeparator +
+        (update.assetName ?? desktopInstallerAssetName(update.version)));
+    final temporary = File(target.path + '.part');
     if (await temporary.exists()) await temporary.delete();
 
-    final response = await client.send(http.Request('GET', Uri.parse(url)))
-        .timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200) {
-      throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
-    }
-
-    final contentLength = response.contentLength;
-    final total = contentLength != null && contentLength > 0 ? contentLength : update.size;
+    final uri = Uri.parse(url);
     final stopwatch = Stopwatch()..start();
     var received = 0;
     final digest = SHA256Digest()..reset();
-    RandomAccessFile? output;
+    final partFiles = <File>[];
+
+    void reportProgress(int bytes, int? total) {
+      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+      onProgress(UpdateDownloadProgress(
+        receivedBytes: bytes,
+        totalBytes: total,
+        bytesPerSecond: bytes / elapsed,
+      ));
+    }
+
     try {
-      output = await temporary.open(mode: FileMode.write);
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
-        await output.writeFrom(chunk);
-        final bytes = Uint8List.fromList(chunk);
-        digest.update(bytes, 0, bytes.length);
-        received += chunk.length;
-        final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
-        onProgress(UpdateDownloadProgress(
-          receivedBytes: received,
-          totalBytes: total,
-          bytesPerSecond: received / elapsed,
-        ));
+      final total = await _contentLength(uri) ?? update.size;
+      var downloadedInParts = false;
+
+      if (total != null && total >= _parallelConnections) {
+        try {
+          partFiles.addAll(await _downloadRanges(
+            uri,
+            total,
+            temporary.path,
+            onBytes: (count) {
+              received += count;
+              reportProgress(received, total);
+            },
+          ));
+          downloadedInParts = true;
+        } on _RangeNotSupported {
+          for (final part in partFiles) {
+            if (await part.exists()) await part.delete();
+          }
+          partFiles.clear();
+          received = 0;
+          digest.reset();
+          reportProgress(0, total);
+        }
       }
-      await output.flush();
-      await output.close();
-      output = null;
+
+      final output = await temporary.open(mode: FileMode.write);
+      try {
+        if (downloadedInParts) {
+          for (final part in partFiles) {
+            await for (final chunk in part.openRead()) {
+              await output.writeFrom(chunk);
+              final bytes = Uint8List.fromList(chunk);
+              digest.update(bytes, 0, bytes.length);
+            }
+          }
+        } else {
+          final response = await client.send(http.Request('GET', uri))
+              .timeout(const Duration(seconds: 30));
+          if (response.statusCode != 200) {
+            throw UpdateException('Installer download failed with HTTP ' +
+                response.statusCode.toString() + '.');
+          }
+          await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+            await output.writeFrom(chunk);
+            final bytes = Uint8List.fromList(chunk);
+            digest.update(bytes, 0, bytes.length);
+            received += chunk.length;
+            reportProgress(received, total);
+          }
+        }
+        await output.flush();
+      } finally {
+        await output.close();
+      }
+
+      for (final part in partFiles) {
+        if (await part.exists()) await part.delete();
+      }
 
       final digestBytes = Uint8List(digest.digestSize);
       digest.doFinal(digestBytes, 0);
@@ -298,22 +347,108 @@ class UpdateDownloader {
       }
       if (await target.exists()) await target.delete();
       await temporary.rename(target.path);
-      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
-      onProgress(UpdateDownloadProgress(
-        receivedBytes: received,
-        totalBytes: total,
-        bytesPerSecond: received / elapsed,
-      ));
+      reportProgress(received, total);
       return target;
     } catch (error) {
-      try {
-        await output?.close();
-      } catch (_) {}
+      for (final part in partFiles) {
+        try {
+          if (await part.exists()) await part.delete();
+        } catch (_) {}
+      }
       if (await temporary.exists()) await temporary.delete();
       if (error is UpdateException) rethrow;
-      throw UpdateException('Installer download failed: $error');
+      throw UpdateException('Installer download failed: ' + error.toString());
     }
   }
+
+  /// Uses HEAD to discover the size; actual 206 responses confirm range support.
+  Future<int?> _contentLength(Uri uri) async {
+    try {
+      final response = await client.head(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      return int.tryParse(response.headers['content-length'] ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<File>> _downloadRanges(
+    Uri uri,
+    int total,
+    String temporaryPath, {
+    required void Function(int count) onBytes,
+  }) async {
+    final ranges = List.generate(_parallelConnections, (index) {
+      final start = (total * index) ~/ _parallelConnections;
+      final end = (total * (index + 1)) ~/ _parallelConnections - 1;
+      return (start: start, end: end);
+    });
+    try {
+      await Future.wait(ranges.asMap().entries.map((entry) async {
+        final index = entry.key;
+        final range = entry.value;
+        final part = File(temporaryPath + '.chunk' + index.toString());
+        if (await part.exists()) await part.delete();
+        await _downloadRange(uri, range.start, range.end, total, part, onBytes);
+      }));
+      return List.generate(_parallelConnections,
+          (index) => File(temporaryPath + '.chunk' + index.toString()));
+    } catch (_) {
+      for (var index = 0; index < _parallelConnections; index++) {
+        final part = File(temporaryPath + '.chunk' + index.toString());
+        if (await part.exists()) await part.delete();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _downloadRange(
+    Uri uri,
+    int start,
+    int end,
+    int total,
+    File destination,
+    void Function(int count) onBytes,
+  ) async {
+    final request = http.Request('GET', uri)
+      ..headers['Range'] = 'bytes=' + start.toString() + '-' + end.toString()
+      ..headers['Accept-Encoding'] = 'identity';
+    final response = await client.send(request).timeout(const Duration(seconds: 30));
+    if (response.statusCode != 206) {
+      final subscription = response.stream.listen((_) {});
+      await subscription.cancel();
+      throw const _RangeNotSupported();
+    }
+    final contentRange = response.headers['content-range'] ?? '';
+    final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+)$', caseSensitive: false)
+        .firstMatch(contentRange.trim());
+    if (match == null ||
+        int.parse(match.group(1)!) != start ||
+        int.parse(match.group(2)!) != end ||
+        int.parse(match.group(3)!) != total) {
+      final subscription = response.stream.listen((_) {});
+      await subscription.cancel();
+      throw const _RangeNotSupported();
+    }
+
+    var written = 0;
+    final output = await destination.open(mode: FileMode.write);
+    try {
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await output.writeFrom(chunk);
+        written += chunk.length;
+        onBytes(chunk.length);
+      }
+      if (written != end - start + 1) throw const _RangeNotSupported();
+      await output.flush();
+    } finally {
+      await output.close();
+    }
+  }
+}
+
+class _RangeNotSupported implements Exception {
+  const _RangeNotSupported();
 }
 
 /// Names a product-specific file-level delta installer for one exact base version.

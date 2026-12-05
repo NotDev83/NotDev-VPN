@@ -21,7 +21,7 @@ class WebRtcLeakProtection {
     _BrowserPolicy(
       key: _edgeKey,
       valueName: 'WebRtcLocalhostIpHandling',
-      value: 'DisableNonProxiedUdp',
+      value: 'disable_non_proxied_udp',
       ownershipKey: 'webrtcProtection.edgePolicyOwned',
     ),
   ];
@@ -78,7 +78,7 @@ class WebRtcLeakProtection {
       } else if (owned) {
         // Do not delete a value that has since been changed by the user/admin.
         if (current == policy.value) {
-          await Process.run(
+          final result = await Process.run(
             'reg.exe',
             [
               'delete',
@@ -91,6 +91,10 @@ class WebRtcLeakProtection {
             stdoutEncoding: systemEncoding,
             stderrEncoding: systemEncoding,
           );
+          // Keep ownership when deletion fails so a later disable can retry.
+          if (result.exitCode != 0 || await _read(policy) == policy.value) {
+            return false;
+          }
         }
         await preferences.remove(policy.ownershipKey);
       }
