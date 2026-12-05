@@ -376,7 +376,9 @@ class UpdateDownloader {
       try {
         if (downloadedInParts) {
           for (final part in partFiles) {
+            downloadControl.ensureActive();
             await for (final chunk in part.openRead()) {
+              downloadControl.ensureActive();
               await output.writeFrom(chunk);
               final bytes = Uint8List.fromList(chunk);
               digest.update(bytes, 0, bytes.length);
@@ -405,17 +407,21 @@ class UpdateDownloader {
         await output.close();
       }
 
+      downloadControl.ensureActive();
       for (final part in partFiles) {
         if (await part.exists()) await part.delete();
       }
 
+      downloadControl.ensureActive();
       final digestBytes = Uint8List(digest.digestSize);
       digest.doFinal(digestBytes, 0);
       final actualDigest = digestBytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
       if (actualDigest != expectedDigest) {
         throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
       }
+      downloadControl.ensureActive();
       if (await target.exists()) await target.delete();
+      downloadControl.ensureActive();
       await temporary.rename(target.path);
       reportProgress(received, total);
       return target;
@@ -470,8 +476,16 @@ class UpdateDownloader {
       control.ensureActive();
     } finally {
       control.removeCancelHandler(handleCancel);
-      control.detach(subscription);
-      await subscription.cancel();
+      try {
+        await subscription.cancel();
+      } finally {
+        control.detach(subscription);
+        // Stream errors and cancellation can complete before queued disk writes do.
+        // Drain the write queue before the caller closes the file.
+        try {
+          await pendingWrites;
+        } catch (_) {}
+      }
     }
   }
 
