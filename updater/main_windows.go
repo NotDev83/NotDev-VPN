@@ -492,7 +492,8 @@ func applyDelta(o options) error {
 }
 
 func safeInstallPath(root, relative string) (string, string, error) {
-	if strings.TrimSpace(relative) == "" || filepath.IsAbs(relative) || strings.Contains(relative, ":") || strings.ContainsRune(relative, 0) {
+	normalizedPath := strings.ReplaceAll(relative, "\\", "/")
+	if strings.TrimSpace(relative) == "" || strings.HasPrefix(normalizedPath, "/") || filepath.IsAbs(relative) || strings.Contains(relative, ":") || strings.ContainsRune(relative, 0) {
 		return "", "", fmt.Errorf("unsafe Delta path: %q", relative)
 	}
 	rel := filepath.Clean(filepath.FromSlash(relative))

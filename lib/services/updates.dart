@@ -301,7 +301,7 @@ class UpdateDownloader {
   final http.Client? _directFallbackClient;
   bool _usingDirectFallback = false;
 
-  const UpdateDownloader(this.client) : _directFallbackClient = null;
+  UpdateDownloader(this.client) : _directFallbackClient = null;
 
   UpdateDownloader.withDirectFallback(this.client)
       : _directFallbackClient = http.Client();
@@ -622,8 +622,64 @@ class UpdateDownloader {
           throw const _RangeNotSupported();
         }
         final contentRange = response.headers['content-range'] ?? '';
-        final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+)
-}
+        final trimmedRange = contentRange.trim();
+        final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+)').firstMatch(trimmedRange);
+        if (match == null ||
+            match.group(0) != trimmedRange ||
+            int.parse(match.group(1)!) != requestStart ||
+            int.parse(match.group(2)!) != end ||
+            int.parse(match.group(3)!) != total) {
+          await response.stream.drain<void>();
+          throw const _RangeNotSupported();
+        }
+
+        var written = 0;
+        final output = await destination.open(mode: FileMode.append);
+        try {
+          await _writeResponseStream(
+            response.stream,
+            output,
+            control,
+            onChunk: (chunk) {
+              written += chunk.length;
+              onBytes(chunk.length);
+            },
+          );
+          if (written != end - requestStart + 1) {
+            throw const SocketException('The server closed a partial update range.');
+          }
+          await output.flush();
+        } finally {
+          await output.close();
+        }
+        return;
+      } on _RangeNotSupported {
+        rethrow;
+      } on UpdateException {
+        rethrow;
+      } on SocketException {
+        if (_directFallbackClient != null && !_usingDirectFallback) {
+          _usingDirectFallback = true;
+          attempt = 0;
+          continue;
+        }
+        attempt++;
+        if (attempt >= 6) rethrow;
+        await Future<void>.delayed(Duration(seconds: attempt));
+      } catch (_) {
+        attempt++;
+        if (attempt >= 6) {
+          if (_directFallbackClient != null && !_usingDirectFallback) {
+            _usingDirectFallback = true;
+            attempt = 0;
+            continue;
+          }
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(seconds: attempt));
+      }
+    }
+  }
 
 class _RangeNotSupported implements Exception {
   const _RangeNotSupported();
