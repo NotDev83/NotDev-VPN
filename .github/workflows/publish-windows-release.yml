@@ -359,8 +359,11 @@ jobs:
                   }
                 }
                 if ($changeLines.Count -gt 0) {
-                  $detail = ($changeLines | Select-Object -Unique | Select-Object -First 5) -join '; '
-                  $changeGroups[$group].Add("$title — $detail")
+                  $formattedLines = @($title)
+                  foreach ($changeLine in ($changeLines | Select-Object -Unique | Select-Object -First 5)) {
+                    $formattedLines += "  - $changeLine"
+                  }
+                  $changeGroups[$group].Add(($formattedLines -join "`n"))
                 } else {
                   $changeGroups[$group].Add($title)
                 }
