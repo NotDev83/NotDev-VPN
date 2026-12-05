@@ -247,7 +247,7 @@ class _StatusCardState extends State<StatusCard> {
                             const StadiumBorder(),
                           ),
                           side: WidgetStateProperty.all(
-                            BorderSide(color: fill, width: 1),
+                            BorderSide(color: statusBorderColor, width: 1),
                           ),
                         ),
                       ),

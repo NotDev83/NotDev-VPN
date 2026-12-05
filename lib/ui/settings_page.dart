@@ -28,6 +28,7 @@ import 'license_page.dart';
 import 'noises_page.dart';
 import 'per_app_page.dart';
 import 'prefs.dart';
+import 'theme.dart';
 import 'routing_page.dart';
 import 'app_toast.dart';
 import 'tor_bridges_page.dart';
