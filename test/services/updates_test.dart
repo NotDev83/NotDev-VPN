@@ -185,6 +185,97 @@ void main() {
       }
     }, skip: userProfile == null || userProfile.isEmpty);
 
+    test('switches to direct networking when the VPN proxy disconnects', () async {
+      final profile = userProfile;
+      if (profile == null || profile.isEmpty) return;
+      const payload = <int>[97, 98, 99, 100, 101, 102, 103, 104];
+      const sha256 = '9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab';
+      final name = 'notdev-update-direct-fallback-test.exe';
+      final target = File('$profile\\Downloads\\$name');
+      final proxyClient = MockClient((_) async {
+        throw const SocketException('VPN proxy disconnected');
+      });
+      final directClient = MockClient((request) async {
+        final range = request.headers['range']!;
+        final match = RegExp(r'^bytes=([0-9]+)-([0-9]+)
+      final profile = userProfile;
+      if (profile == null || profile.isEmpty) return;
+      var regularGets = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'HEAD') {
+          return http.Response('', 200, headers: {'content-length': '8'});
+        }
+        if (request.headers.containsKey('range')) {
+          return http.Response.bytes(payload, 200);
+        }
+        regularGets++;
+        return http.Response.bytes(payload, 200);
+      });
+      final name = 'notdev-update-fallback-test.exe';
+      final target = File('$profile\\Downloads\\$name');
+      if (await target.exists()) await target.delete();
+      try {
+        final file = await UpdateDownloader(client).download(
+          AppUpdate(
+            version: '1.3.2-ND12',
+            notes: '',
+            pageUrl: '',
+            apkUrl: 'https://updates.example.test/file.exe',
+            sha256: sha256,
+            size: 8,
+            assetName: name,
+          ),
+          onProgress: (_) {},
+        );
+        expect(await file.readAsBytes(), payload);
+        expect(regularGets, 1);
+      } finally {
+        if (await target.exists()) await target.delete();
+        client.close();
+      }
+    }, skip: userProfile == null || userProfile.isEmpty);
+  });
+
+}
+).firstMatch(range)!;
+        final start = int.parse(match.group(1)!);
+        final end = int.parse(match.group(2)!);
+        return http.Response.bytes(
+          payload.sublist(start, end + 1),
+          206,
+          headers: {'content-range': 'bytes $start-$end/8'},
+        );
+      });
+      final downloader = UpdateDownloader.withFallbackClients(proxyClient, directClient);
+      try {
+        final file = await downloader.download(
+          AppUpdate(
+            version: '1.3.2-ND13',
+            notes: '',
+            pageUrl: '',
+            apkUrl: 'https://updates.example.test/direct-fallback.exe',
+            sha256: sha256,
+            size: 8,
+            assetName: name,
+          ),
+          onProgress: (_) {},
+        );
+        expect(await file.readAsBytes(), payload);
+      } finally {
+        proxyClient.close();
+        downloader.close();
+        for (final suffix in [
+          '',
+          '.part',
+          '.part.resume.json',
+          ...List.generate(8, (index) => '.part.chunk$index'),
+        ]) {
+          final file = File('${target.path}$suffix');
+          if (await file.exists()) await file.delete();
+        }
+      }
+    }, skip: userProfile == null || userProfile.isEmpty);
+
     test('falls back to a single stream when ranges are ignored', () async {
       final profile = userProfile;
       if (profile == null || profile.isEmpty) return;

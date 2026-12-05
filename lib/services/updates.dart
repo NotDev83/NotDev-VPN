@@ -306,6 +306,8 @@ class UpdateDownloader {
   UpdateDownloader.withDirectFallback(this.client)
       : _directFallbackClient = http.Client();
 
+  UpdateDownloader.withFallbackClients(this.client, this._directFallbackClient);
+
   http.Client get _activeClient =>
       _usingDirectFallback ? _directFallbackClient ?? client : client;
 
@@ -420,7 +422,7 @@ class UpdateDownloader {
             }
           }
         } else {
-          final response = await client.send(http.Request('GET', uri))
+          final response = await _activeClient.send(http.Request('GET', uri))
               .timeout(const Duration(seconds: 30));
           if (response.statusCode != 200) {
             throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');

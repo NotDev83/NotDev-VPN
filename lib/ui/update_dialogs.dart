@@ -168,6 +168,7 @@ Future<void> showUpdateDownloadDialog(
 
   final install = await result.future;
   entry.remove();
+  entry.dispose();
   if (install && context.mounted) {
     await showUpdateInstallDialog(context, state);
   }
