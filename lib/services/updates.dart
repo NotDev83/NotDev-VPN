@@ -322,11 +322,11 @@ class UpdateDownloader {
       throw const UpdateException('Could not resolve the current Windows user profile.');
     }
 
-    final downloads = Directory(home + Platform.pathSeparator + 'Downloads');
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
     await downloads.create(recursive: true);
     final target = File(downloads.path + Platform.pathSeparator +
         (update.assetName ?? desktopInstallerAssetName(update.version)));
-    final temporary = File(target.path + '.part');
+    final temporary = File('${target.path}.part');
     if (await temporary.exists()) await temporary.delete();
 
     final uri = Uri.parse(url);
@@ -386,8 +386,7 @@ class UpdateDownloader {
           final response = await client.send(http.Request('GET', uri))
               .timeout(const Duration(seconds: 30));
           if (response.statusCode != 200) {
-            throw UpdateException('Installer download failed with HTTP ' +
-                response.statusCode.toString() + '.');
+            throw UpdateException('Installer download failed with HTTP ${response.statusCode}.');
           }
           await _writeResponseStream(
             response.stream,
@@ -428,7 +427,7 @@ class UpdateDownloader {
       }
       if (await temporary.exists()) await temporary.delete();
       if (error is UpdateException) rethrow;
-      throw UpdateException('Installer download failed: ' + error.toString());
+      throw UpdateException('Installer download failed: $error');
     }
   }
 
@@ -503,16 +502,16 @@ class UpdateDownloader {
       await Future.wait(ranges.asMap().entries.map((entry) async {
         final index = entry.key;
         final range = entry.value;
-        final part = File(temporaryPath + '.chunk' + index.toString());
+        final part = File('${temporaryPath}.chunk$index');
         if (await part.exists()) await part.delete();
         control.ensureActive();
         await _downloadRange(uri, range.start, range.end, total, part, control, onBytes);
       }));
       return List.generate(_parallelConnections,
-          (index) => File(temporaryPath + '.chunk' + index.toString()));
+          (index) => File('${temporaryPath}.chunk$index'));
     } catch (_) {
       for (var index = 0; index < _parallelConnections; index++) {
-        final part = File(temporaryPath + '.chunk' + index.toString());
+        final part = File('${temporaryPath}.chunk$index');
         if (await part.exists()) await part.delete();
       }
       rethrow;
@@ -529,7 +528,7 @@ class UpdateDownloader {
     void Function(int count) onBytes,
   ) async {
     final request = http.Request('GET', uri)
-      ..headers['Range'] = 'bytes=' + start.toString() + '-' + end.toString()
+      ..headers['Range'] = 'bytes=$start-$end'
       ..headers['Accept-Encoding'] = 'identity';
     final response = await client.send(request).timeout(const Duration(seconds: 30));
     if (response.statusCode != 206) {
