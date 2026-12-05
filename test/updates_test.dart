@@ -80,9 +80,9 @@ void main() {
         200,
       );
     });
-    final installed = isFirefoxProduct ? '1.3.2-ND9 F' : '1.3.2-ND9';
+    final installed = isFirefoxProduct ? '1.3.2-ND9 F' : '1.3.2-ND10';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
-    expect(update!.version, '1.3.2-ND10');
+    expect(update!.version, '1.3.2-ND11');
     expect(update.pageUrl, 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND10');
     expect(update.apkUrl, selectedUrl);
     expect(update.sha256, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
@@ -91,8 +91,8 @@ void main() {
   });
 
   test('Windows updater prefers the matching product delta asset', () async {
-    final fullName = desktopInstallerAssetName('1.3.2-ND10');
-    final deltaName = desktopDeltaInstallerAssetName('1.3.2-ND10', '1.3.2-ND9');
+    final fullName = desktopInstallerAssetName('1.3.2-ND11');
+    final deltaName = desktopDeltaInstallerAssetName('1.3.2-ND11', '1.3.2-ND10');
     final fullUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$fullName';
     final deltaUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND10/$deltaName';
     const digest = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -108,7 +108,7 @@ void main() {
       }),
       200,
     ));
-    final installed = isFirefoxProduct ? '1.3.2-ND9 F' : '1.3.2-ND9';
+    final installed = isFirefoxProduct ? '1.3.2-ND9 F' : '1.3.2-ND10';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
     expect(update, isNotNull);
     expect(update!.assetName, deltaName);
