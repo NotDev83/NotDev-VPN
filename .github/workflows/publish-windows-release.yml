@@ -1,6 +1,10 @@
 name: NotDev VPN RELEASE
 
 on:
+  # Never run on pushes (including workflow edits); publishing is manual only.
+  push:
+    paths-ignore:
+      - '**'
   workflow_dispatch:
     inputs:
       build_run_id:
