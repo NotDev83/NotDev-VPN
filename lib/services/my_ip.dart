@@ -96,7 +96,6 @@ http.Client proxiedClient(int? proxyPort, {Duration connectTimeout = const Durat
   return IOClient(inner);
 }
 
-
 /// Parses the two-letter country code returned by ip-api.com.
 String? parseIpApiCountry(String body) {
   try {
@@ -105,73 +104,6 @@ String? parseIpApiCountry(String body) {
     return code != null && code.length == 2 && RegExp(r'^[A-Z]{2}').hasMatch(code)
         ? code
         : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Looks up only country codes for already-known exit IPs, preserving the original IP results.
-Future<Map<String, String>> fetchIpCountries(
-  Iterable<String> ips, {
-  required int proxyPort,
-}) async {
-  final uniqueIps = ips.toSet();
-  if (uniqueIps.isEmpty) return const {};
-  final client = proxiedClient(proxyPort);
-  final nocache = DateTime.now().millisecondsSinceEpoch;
-  try {
-    final results = await Future.wait(uniqueIps.map((ip) async {
-      try {
-        final uri = Uri.http('ip-api.com', '/json/$ip', {
-          'fields': 'countryCode',
-          'nocache': '$nocache',
-        });
-        final response = await client.get(uri).timeout(const Duration(seconds: 20));
-        if (response.statusCode != 200) return null;
-        final country = parseIpApiCountry(response.body);
-        return country == null ? null : MapEntry(ip, country);
-      } catch (_) {
-        return null;
-      }
-    }));
-    return {
-      for (final result in results)
-        if (result != null) result.key: result.value,
-    };
-  } finally {
-    client.close();
-  }
-}
-
-/// This phone's IPv4 address on a local network (Wi-Fi, hotspot, USB tethering), for
-/// devices using its proxy over LAN. Null when it's on none (e.g. mobile data only).
-Future<String?> lanIPv4() async {
-  // Lower is preferred; mobile data (rmnet/ccmni) and the VPN's own TUN aren't LANs.
-  int? rank(String name) => switch (name) {
-    _ when name.startsWith('wlan') => 0, // Wi-Fi
-    _ when name.startsWith('swlan') || name.startsWith('ap') => 1, // hotspot
-    _
-        when name.startsWith('rndis') ||
-            name.startsWith('usb') ||
-            name.startsWith('eth') =>
-      2, // tethering
-    _ => null,
-  };
-  try {
-    final found = <(int, String)>[
-      for (final i in await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-      ))
-        if (rank(i.name) case final r?)
-          for (final a in i.addresses)
-            if (!a.isLoopback && !a.isLinkLocal) (r, a.address),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    return found.firstOrNull?.$2;
-  } catch (_) {
-    return null;
-  }
-}
-).hasMatch(code) ? code : null;
   } catch (_) {
     return null;
   }

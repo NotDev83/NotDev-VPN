@@ -82,7 +82,7 @@ void main() {
       const name = 'notdev-update-direct-fallback-test.exe';
       final target = File('$profile\\Downloads\\$name');
       final proxyClient = MockClient((_) async {
-        throw const SocketException('VPN proxy disconnected');
+        throw http.ClientException('VPN proxy disconnected');
       });
       final directClient = MockClient((request) async {
         final range = request.headers['range']!;

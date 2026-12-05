@@ -666,88 +666,7 @@ class UpdateDownloader {
         attempt++;
         if (attempt >= 6) rethrow;
         await Future<void>.delayed(Duration(seconds: attempt));
-      } catch (_) {
-        attempt++;
-        if (attempt >= 6) {
-          if (_directFallbackClient != null && !_usingDirectFallback) {
-            _usingDirectFallback = true;
-            attempt = 0;
-            continue;
-          }
-          rethrow;
-        }
-        await Future<void>.delayed(Duration(seconds: attempt));
-      }
-    }
-  }
-
-class _RangeNotSupported implements Exception {
-  const _RangeNotSupported();
-}
-
-/// Names a product-specific file-level delta installer for one exact base version.
-String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
-    desktopInstallerAssetName(version).replaceFirst(
-      '.exe',
-      '-from-v.$fromVersion.delta.zip',
-    );
-
-/// Compares the numeric upstream version first, then the NotDev revision.
-/// An official X.Y.Z build is older than X.Y.Z-ND1; ND counters are compared numerically.
-/// Legacy "Build N" labels remain equivalent to X.Y.Z.
-int compareVersions(String a, String b) {
-  final leftVersion = UpdateChecker.parseDesktopVersion(a);
-  final rightVersion = UpdateChecker.parseDesktopVersion(b);
-  final versionPattern =
-      RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-ND(\d+))?$');
-  final left = versionPattern.firstMatch(leftVersion ?? '');
-  final right = versionPattern.firstMatch(rightVersion ?? '');
-  if (left == null || right == null) return 0;
-
-  for (var index = 1; index <= 3; index++) {
-    final comparison = int.parse(left.group(index)!)
-        .compareTo(int.parse(right.group(index)!));
-    if (comparison != 0) return comparison;
-  }
-  final leftRevision = int.tryParse(left.group(4) ?? '') ?? 0;
-  final rightRevision = int.tryParse(right.group(4) ?? '') ?? 0;
-  return leftRevision.compareTo(rightRevision);
-}
-, caseSensitive: false)
-            .firstMatch(contentRange.trim());
-        if (match == null ||
-            int.parse(match.group(1)!) != requestStart ||
-            int.parse(match.group(2)!) != end ||
-            int.parse(match.group(3)!) != total) {
-          await response.stream.drain<void>();
-          throw const _RangeNotSupported();
-        }
-
-        var written = 0;
-        final output = await destination.open(mode: FileMode.append);
-        try {
-          await _writeResponseStream(
-            response.stream,
-            output,
-            control,
-            onChunk: (chunk) {
-              written += chunk.length;
-              onBytes(chunk.length);
-            },
-          );
-          if (written != end - requestStart + 1) {
-            throw const SocketException('The server closed a partial update range.');
-          }
-          await output.flush();
-        } finally {
-          await output.close();
-        }
-        return;
-      } on _RangeNotSupported {
-        rethrow;
-      } on UpdateException {
-        rethrow;
-      } on SocketException {
+      } on http.ClientException {
         if (_directFallbackClient != null && !_usingDirectFallback) {
           _usingDirectFallback = true;
           attempt = 0;
@@ -770,7 +689,6 @@ int compareVersions(String a, String b) {
       }
     }
   }
-}
 
 class _RangeNotSupported implements Exception {
   const _RangeNotSupported();
