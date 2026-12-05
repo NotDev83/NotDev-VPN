@@ -1709,18 +1709,18 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-            child: _SettingsNavIcon(
-              active: active,
-              child: Row(children: [
-                _sectionIconWidget(title, 18),
-                const SizedBox(width: 9),
-                Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.normal,
-                  ))),
-              ]),
-            ),
+            child: Row(children: [
+              _SettingsNavIcon(
+                active: active,
+                child: _sectionIconWidget(title, 18),
+              ),
+              const SizedBox(width: 9),
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.normal,
+                ))),
+            ]),
           ),
         ),
       ),
