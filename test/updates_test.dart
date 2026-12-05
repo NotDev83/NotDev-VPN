@@ -24,6 +24,10 @@ http.Response androidRelease(String tag) => http.Response(
 );
 
 void main() {
+  test('Windows update checks use the new NotDev release repository', () {
+    expect(UpdateChecker.desktopRepository, 'NotDev83/NotDev-VPN');
+  });
+
   test('versions compare numerically and ignore product/build labels', () {
     expect(compareVersions('1.0.10', '1.0.9'), greaterThan(0));
     expect(compareVersions('1.2.0', '1.10.0'), lessThan(0));
