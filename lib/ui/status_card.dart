@@ -150,97 +150,110 @@ class _StatusCardState extends State<StatusCard> {
             ? scheme.onSurface
             : scheme.primary;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: roundedShape(kHeroRadius, side: BorderSide.none),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 16 : 24,
-          vertical: compact ? 16 : 24,
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 4),
-            TapRegion(
-              groupId: kConnectionMenuTapRegionGroup,
-              child: _PowerButton(size: buttonSize),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: CardBorderStyleOverlay(
+        style: state.device.homeCardBorderStyle,
+        radius: kHeroRadius,
+        strokeWidth: 0.75,
+        child: Card(
+          margin: EdgeInsets.zero,
+          color: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: roundedShape(kHeroRadius, side: BorderSide.none),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 16 : 24,
+              vertical: compact ? 16 : 24,
             ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-                color: titleColor,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 26),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: TapRegion(
-              groupId: kConnectionMenuTapRegionGroup,
-              child: _AnimatedStatusBorder(
-                color: fill,
-                child: SegmentedButton<AppMode>(
-                  segments: [
-                    ButtonSegment<AppMode>(
-                      value: AppMode.proxy,
-                      label: const Text('Proxy'),
-                      icon: const Icon(Symbols.swap_horiz_rounded),
-                    ),
-                    if (defaultTargetPlatform == TargetPlatform.windows)
-                      const ButtonSegment<AppMode>(
-                        value: AppMode.systemProxy,
-                        label: Text('System Proxy'),
-                        icon: Icon(Symbols.desktop_windows_rounded),
-                      )
-                    else
-                      const ButtonSegment<AppMode>(
-                        value: AppMode.vpn,
-                        label: Text('VPN mode'),
-                        icon: Icon(Symbols.shield_rounded),
+            child: Column(
+              children: [
+                const SizedBox(height: 4),
+                TapRegion(
+                  groupId: kConnectionMenuTapRegionGroup,
+                  child: _PowerButton(size: buttonSize),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: titleColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: TapRegion(
+                    groupId: kConnectionMenuTapRegionGroup,
+                    child: _AnimatedStatusBorder(
+                      color: fill,
+                      child: SegmentedButton<AppMode>(
+                        segments: [
+                          ButtonSegment<AppMode>(
+                            value: AppMode.proxy,
+                            label: const Text('Proxy'),
+                            icon: const Icon(Symbols.swap_horiz_rounded),
+                          ),
+                          if (defaultTargetPlatform == TargetPlatform.windows)
+                            const ButtonSegment<AppMode>(
+                              value: AppMode.systemProxy,
+                              label: Text('System Proxy'),
+                              icon: Icon(Symbols.desktop_windows_rounded),
+                            )
+                          else
+                            const ButtonSegment<AppMode>(
+                              value: AppMode.vpn,
+                              label: Text('VPN mode'),
+                              icon: Icon(Symbols.shield_rounded),
+                            ),
+                          if (defaultTargetPlatform == TargetPlatform.windows)
+                            const ButtonSegment<AppMode>(
+                              value: AppMode.vpn,
+                              label: Text('TUN'),
+                              icon: Icon(Symbols.language_rounded),
+                            ),
+                        ],
+                        selected: {state.device.appMode},
+                        onSelectionChanged: state.isBusy
+                            ? null
+                            : (selection) => state.setAppMode(selection.first),
+                        showSelectedIcon: false,
+                        style: ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          padding: WidgetStateProperty.all(
+                            const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                          shape: WidgetStateProperty.all(
+                            const StadiumBorder(),
+                          ),
+                          side: WidgetStateProperty.all(
+                            BorderSide(color: fill, width: 1),
+                          ),
+                        ),
                       ),
-                    if (defaultTargetPlatform == TargetPlatform.windows)
-                      const ButtonSegment<AppMode>(
-                        value: AppMode.vpn,
-                        label: Text('TUN'),
-                        icon: Icon(Symbols.language_rounded),
-                      ),
-                  ],
-                  selected: {state.device.appMode},
-                  onSelectionChanged: state.isBusy
-                      ? null
-                      : (selection) => state.setAppMode(selection.first),
-                  showSelectedIcon: false,
-                  style: ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    padding: WidgetStateProperty.all(
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    ),
-                    shape: WidgetStateProperty.all(const StadiumBorder()),
-                    side: WidgetStateProperty.all(
-                      BorderSide(color: fill, width: 1),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 18),
+                _Metrics(),
+              ],
             ),
           ),
-          const SizedBox(height: 18),
-            _Metrics(),
-          ],
         ),
       ),
     );
