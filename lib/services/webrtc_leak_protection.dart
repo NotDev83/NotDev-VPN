@@ -22,6 +22,7 @@ class WebRtcLeakProtection {
       key: _edgeKey,
       valueName: 'WebRtcLocalhostIpHandling',
       value: 'disable_non_proxied_udp',
+      legacyValues: ['DisableNonProxiedUdp'],
       ownershipKey: 'webrtcProtection.edgePolicyOwned',
     ),
   ];
@@ -43,7 +44,11 @@ class WebRtcLeakProtection {
 
       if (enabled) {
         if (current == policy.value) continue;
-        if (current != null) continue;
+        // Migrate only the old Edge value previously written by this app.
+        if (current != null &&
+            (!owned || !policy.legacyValues.contains(current))) {
+          continue;
+        }
 
         // Create the complete policy key even when Google/Chrome does not exist.
         final keyResult = await Process.run(
@@ -77,7 +82,8 @@ class WebRtcLeakProtection {
         }
       } else if (owned) {
         // Do not delete a value that has since been changed by the user/admin.
-        if (current == policy.value) {
+        if (current == policy.value || policy.legacyValues.contains(current)) {
+          final valueBeingRemoved = current;
           final result = await Process.run(
             'reg.exe',
             [
@@ -92,7 +98,7 @@ class WebRtcLeakProtection {
             stderrEncoding: systemEncoding,
           );
           // Keep ownership when deletion fails so a later disable can retry.
-          if (result.exitCode != 0 || await _read(policy) == policy.value) {
+          if (result.exitCode != 0 || await _read(policy) == valueBeingRemoved) {
             return false;
           }
         }
@@ -136,11 +142,13 @@ class _BrowserPolicy {
   final String valueName;
   final String value;
   final String ownershipKey;
+  final List<String> legacyValues;
 
   const _BrowserPolicy({
     required this.key,
     required this.valueName,
     required this.value,
     required this.ownershipKey,
+    this.legacyValues = const [],
   });
 }

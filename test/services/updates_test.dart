@@ -46,7 +46,7 @@ void main() {
         if (request.method == 'HEAD') {
           return http.Response('', 200, headers: {'content-length': '8'});
         }
-        final match = RegExp(r'^bytes=([0-9]+)-([0-9]+)$')
+        final match = RegExp(r'^bytes=(\d+)-(\d+))
             .firstMatch(request.headers['range'] ?? '');
         expect(match, isNotNull);
         rangeRequests++;
