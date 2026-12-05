@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $sourceRepo = 'NottDevv/NotDev-VPN-Dev'
+          $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
           $runId = $env:BUILD_RUN_ID
           if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
 
@@ -74,7 +74,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-installer
           run-id: ${{ inputs.build_run_id }}
-          repository: NottDevv/NotDev-VPN-Dev
+          repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/installer-normal
 
@@ -83,7 +83,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-f-installer
           run-id: ${{ inputs.build_run_id }}
-          repository: NottDevv/NotDev-VPN-Dev
+          repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/installer-f
 
@@ -92,7 +92,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-portable
           run-id: ${{ inputs.build_run_id }}
-          repository: NottDevv/NotDev-VPN-Dev
+          repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/portable-normal
 
@@ -101,7 +101,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-f-portable
           run-id: ${{ inputs.build_run_id }}
-          repository: NottDevv/NotDev-VPN-Dev
+          repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/portable-f
 
@@ -132,7 +132,7 @@ jobs:
           Compress-Archive -Path $normalPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-portable-v.$version.zip" -CompressionLevel NoCompression
           Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
 
-          $targetRepo = 'NottDevv/NotDev-VPN'
+          $targetRepo = 'NotDev83/NotDev-VPN'
           $releaseJson = gh api "repos/$targetRepo/releases?per_page=100"
           if ($LASTEXITCODE -ne 0) { throw "Could not list Releases in $targetRepo." }
           $releaseList = $releaseJson | ConvertFrom-Json
@@ -240,7 +240,7 @@ jobs:
           $baseTag = '${{ steps.assemble.outputs.base_tag }}'
           if ([string]::IsNullOrWhiteSpace($env:SOURCE_REPO_TOKEN)) { throw 'The workflow token is unavailable for source changelog generation.' }
           $tag = "v$version"
-          gh release view $tag --repo NottDevv/NotDev-VPN *> $null
+          gh release view $tag --repo NotDev83/NotDev-VPN *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
 
           $noteLines = @(
@@ -248,7 +248,7 @@ jobs:
             ""
             "- Windows x64"
             "- Normal and F (With Firefox VPN) Editions are included."
-            "- [Source build #$env:BUILD_RUN_ID](https://github.com/NottDevv/NotDev-VPN-Dev/actions/runs/$env:BUILD_RUN_ID)"
+            "- [Source build #$env:BUILD_RUN_ID](https://github.com/NotDev83/NotDev-VPN-Dev/actions/runs/$env:BUILD_RUN_ID)"
             ""
             "<details>"
             "<summary>What's changed</summary>"
@@ -261,7 +261,7 @@ jobs:
           $sourceChanges = @()
           $baseSha = ''
           if (![string]::IsNullOrWhiteSpace($baseTag)) {
-            $previousJson = gh release view $baseTag --repo NottDevv/NotDev-VPN --json body
+            $previousJson = gh release view $baseTag --repo NotDev83/NotDev-VPN --json body
             if ($LASTEXITCODE -ne 0) { throw "Could not read previous Release notes for $baseTag." }
             $previous = $previousJson | ConvertFrom-Json
             $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
@@ -272,7 +272,7 @@ jobs:
           try {
             $env:GH_TOKEN = $env:SOURCE_REPO_TOKEN
             if (![string]::IsNullOrWhiteSpace($baseSha) -and $baseSha -ne $sourceSha) {
-              $compareJson = gh api "repos/NottDevv/NotDev-VPN-Dev/compare/$baseSha...$sourceSha"
+              $compareJson = gh api "repos/NotDev83/NotDev-VPN-Dev/compare/$baseSha...$sourceSha"
               if ($LASTEXITCODE -eq 0) {
                 $comparison = $compareJson | ConvertFrom-Json
                 if ($comparison.status -in @('ahead', 'identical')) {
@@ -292,7 +292,7 @@ jobs:
             # First Release, or a previous Release without source metadata:
             # use the actual commit message from the selected successful build.
             if (!$hasPreviousSourceCommit) {
-              $commitJson = gh api "repos/NottDevv/NotDev-VPN-Dev/commits/$sourceSha"
+              $commitJson = gh api "repos/NotDev83/NotDev-VPN-Dev/commits/$sourceSha"
               if ($LASTEXITCODE -eq 0) {
                 $commit = $commitJson | ConvertFrom-Json
                 $message = ([string]$commit.commit.message -split '\r?\n')[0].Trim()
@@ -343,5 +343,5 @@ jobs:
           $files = @($orderedAssets | ForEach-Object { $_.FullName })
           Write-Host "Release asset upload order:"
           $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo NottDevv/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
+          gh release create $tag @files --repo NotDev83/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
           if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
