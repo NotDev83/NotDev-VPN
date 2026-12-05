@@ -1806,8 +1806,35 @@ class AppState extends ChangeNotifier {
       await helper.writeAsString(r'''
 param([int]$TargetPid,[string]$PackagePath,[string]$InstallDirectory,[string]$AppExe,[string]$Product,[string]$BaseVersion,[string]$TargetVersion,[string]$LogPath)
 $ErrorActionPreference='Stop'
+function Set-UpdateConsole {
+  try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NotDevUpdateConsole {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
+}
+'@
+    $screenWidth = [NotDevUpdateConsole]::GetSystemMetrics(0)
+    $screenHeight = [NotDevUpdateConsole]::GetSystemMetrics(1)
+    $window = [NotDevUpdateConsole]::GetConsoleWindow()
+    if ($window -ne [IntPtr]::Zero -and $screenWidth -gt 0 -and $screenHeight -gt 0) {
+      $width = [Math]::Max(640, [int]($screenWidth * 0.5))
+      $height = [Math]::Max(400, [int]($screenHeight * 0.5))
+      $x = [int](($screenWidth - $width) / 2)
+      $y = [int](($screenHeight - $height) / 2)
+      [void][NotDevUpdateConsole]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $width, $height, 0x0014)
+    }
+    $Host.UI.RawUI.WindowTitle = 'NotDev VPN - Updating'
+  } catch {}
+}
+Set-UpdateConsole
+
 function Write-DeltaLog([string]$Message) {
   try { Add-Content -LiteralPath $LogPath -Value "[$(Get-Date -Format o)] $Message" -Encoding UTF8 } catch {}
+  Write-Host $Message
 }
 Write-DeltaLog "Helper started. Helper PID=$PID; target PID=$TargetPid; product=$Product; base=$BaseVersion; target=$TargetVersion."
 while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }
@@ -1852,8 +1879,10 @@ try {
   }
   foreach ($relative in $manifest.deletedFiles) { if (Test-Path -LiteralPath (SafePath ([string]$relative))) {throw "Deleted file remains: $relative"} }
   Write-DeltaLog "Delta payload applied and all $(@($manifest.files).Count) target files verified."
+  Write-DeltaLog 'Starting the updated NotDev VPN application.'
   Start-Process -FilePath (Join-Path $InstallDirectory $AppExe) -WorkingDirectory $InstallDirectory
-  Write-DeltaLog 'Updated application relaunched successfully.'
+  Write-DeltaLog 'Updated application relaunched successfully. This update window will close automatically.'
+  Start-Sleep -Seconds 2
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
   exit 0
 } catch {
@@ -1894,12 +1923,9 @@ try {
           '/c',
           'start',
           '""',
-          '/b',
           powershell.path,
           '-NoProfile',
           '-NonInteractive',
-          '-WindowStyle',
-          'Hidden',
           '-ExecutionPolicy',
           'Bypass',
           '-File',
@@ -1956,8 +1982,35 @@ param(
   [Parameter(Mandatory=$true)][string]$LogPath
 )
 $ErrorActionPreference = 'Stop'
+function Set-UpdateConsole {
+  try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NotDevUpdateConsole {
+  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
+}
+'@
+    $screenWidth = [NotDevUpdateConsole]::GetSystemMetrics(0)
+    $screenHeight = [NotDevUpdateConsole]::GetSystemMetrics(1)
+    $window = [NotDevUpdateConsole]::GetConsoleWindow()
+    if ($window -ne [IntPtr]::Zero -and $screenWidth -gt 0 -and $screenHeight -gt 0) {
+      $width = [Math]::Max(640, [int]($screenWidth * 0.5))
+      $height = [Math]::Max(400, [int]($screenHeight * 0.5))
+      $x = [int](($screenWidth - $width) / 2)
+      $y = [int](($screenHeight - $height) / 2)
+      [void][NotDevUpdateConsole]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $width, $height, 0x0014)
+    }
+    $Host.UI.RawUI.WindowTitle = 'NotDev VPN - Updating'
+  } catch {}
+}
+Set-UpdateConsole
+
 function Write-UpdateLog([string]$Message) {
   try { Add-Content -LiteralPath $LogPath -Value "[$(Get-Date -Format o)] $Message" -Encoding UTF8 } catch {}
+  Write-Host $Message
 }
 try {
   Write-UpdateLog "Helper started. Helper PID=$PID; target PID=$TargetPid."
@@ -1968,8 +2021,10 @@ try {
   if (!(Test-Path -LiteralPath $InstallerPath -PathType Leaf)) {
     throw "Installer not found: $InstallerPath"
   }
+  Write-UpdateLog 'Launching the full installer.'
   Start-Process -FilePath $InstallerPath
-  Write-UpdateLog 'Full installer launched.'
+  Write-UpdateLog 'Full installer launched. This update window will close automatically.'
+  Start-Sleep -Seconds 2
 } catch {
   Write-UpdateLog "ERROR: $_"
   try {
@@ -1994,12 +2049,9 @@ try {
         '/c',
         'start',
         '""',
-        '/b',
         powershell.path,
         '-NoProfile',
         '-NonInteractive',
-        '-WindowStyle',
-        'Hidden',
         '-ExecutionPolicy',
         'Bypass',
         '-File',

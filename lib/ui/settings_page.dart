@@ -1516,15 +1516,12 @@ class _SettingsNavIconState extends State<_SettingsNavIcon>
   }
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => _play(),
-    child: AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) => Transform.rotate(
-        angle: _rotation.value,
-        child: Transform.scale(scale: _scale.value, child: child),
-      ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (context, child) => Transform.rotate(
+      angle: _rotation.value,
+      child: Transform.scale(scale: _scale.value, child: child),
     ),
   );
 }
@@ -1698,9 +1695,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   Widget _navTile(BuildContext context, String title, String id, bool active,
       ThemeData theme, VoidCallback onTap) {
+    final iconKey = GlobalKey<_SettingsNavIconState>();
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
-      child: Material(
+      child: MouseRegion(
+        onEnter: (_) => iconKey.currentState?._play(),
+        child: Material(
         color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
@@ -1711,6 +1711,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
             child: Row(children: [
               _SettingsNavIcon(
+                key: iconKey,
                 active: active,
                 child: _sectionIconWidget(title, 18),
               ),
@@ -1723,6 +1724,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             ]),
           ),
         ),
+      ),
       ),
     );
   }
