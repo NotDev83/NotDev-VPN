@@ -257,9 +257,14 @@ jobs:
             ""
           )
 
-          # Use the new development repository token for source commit metadata.
+          # Build user-facing Release Notes from merged PR descriptions, not only
+          # commit subjects. Squash merges often combine many changes into one commit.
           $hasPreviousSourceCommit = $false
-          $sourceChanges = @()
+          $changeGroups = @{
+            'Features' = [System.Collections.Generic.List[string]]::new()
+            'Improvements' = [System.Collections.Generic.List[string]]::new()
+            'Bug Fixes' = [System.Collections.Generic.List[string]]::new()
+          }
           $baseSha = ''
           if (![string]::IsNullOrWhiteSpace($baseTag)) {
             $previousJson = gh release view $baseTag --repo NotDev83/NotDev-VPN --json body
@@ -272,45 +277,113 @@ jobs:
           $releaseToken = $env:GH_TOKEN
           try {
             $env:GH_TOKEN = $sourceReadToken
+            $commits = @()
             if (![string]::IsNullOrWhiteSpace($baseSha) -and $baseSha -ne $sourceSha) {
               $compareJson = gh api "repos/$sourceRepo/compare/$baseSha...$sourceSha"
               if ($LASTEXITCODE -eq 0) {
                 $comparison = $compareJson | ConvertFrom-Json
                 if ($comparison.status -in @('ahead', 'identical')) {
-                  $sourceChanges = @($comparison.commits | ForEach-Object {
-                    $message = ([string]$_.commit.message -split '\r?\n')[0].Trim()
-                    if (![string]::IsNullOrWhiteSpace($message)) { "- $message" }
-                  })
+                  $commits = @($comparison.commits)
                   $hasPreviousSourceCommit = $true
                 } else {
-                  Write-Warning "Source comparison returned unexpected status '$($comparison.status)'; using the selected build commit message."
+                  Write-Warning "Source comparison returned unexpected status '$($comparison.status)'; using the selected build commit."
                 }
               } else {
-                Write-Warning "Source comparison failed; using the selected build commit message."
+                Write-Warning "Source comparison failed; using the selected build commit."
               }
             }
 
-            # First Release, or a previous Release without source metadata:
-            # use the actual commit message from the selected successful build.
             if (!$hasPreviousSourceCommit) {
               $commitJson = gh api "repos/$sourceRepo/commits/$sourceSha"
               if ($LASTEXITCODE -eq 0) {
-                $commit = $commitJson | ConvertFrom-Json
-                $message = ([string]$commit.commit.message -split '\r?\n')[0].Trim()
-                if (![string]::IsNullOrWhiteSpace($message)) { $sourceChanges = @("- $message") }
+                $commits = @($commitJson | ConvertFrom-Json)
               } else {
-                Write-Warning "Could not retrieve the selected build commit message."
+                Write-Warning "Could not retrieve the selected build commit."
+              }
+            }
+
+            $seenChanges = @{}
+            foreach ($sourceCommit in $commits) {
+              $commitSha = [string]$sourceCommit.sha
+              $pulls = @()
+              if (![string]::IsNullOrWhiteSpace($commitSha)) {
+                $pullsJson = gh api "repos/$sourceRepo/commits/$commitSha/pulls" -H "Accept: application/vnd.github+json"
+                if ($LASTEXITCODE -eq 0) {
+                  $pulls = @($pullsJson | ConvertFrom-Json)
+                }
+              }
+
+              $entries = @()
+              foreach ($pull in $pulls) {
+                $title = ([string]$pull.title).Trim()
+                if (![string]::IsNullOrWhiteSpace($title)) {
+                  $entries += [pscustomobject]@{
+                    Title = $title
+                    Body = [string]$pull.body
+                    Labels = (@($pull.labels | ForEach-Object { [string]$_.name }) -join ' ')
+                  }
+                }
+              }
+
+              if ($entries.Count -eq 0) {
+                $subject = ([string]$sourceCommit.commit.message -split '\r?\n')[0].Trim()
+                if (![string]::IsNullOrWhiteSpace($subject)) {
+                  $entries += [pscustomobject]@{ Title = $subject; Body = ''; Labels = '' }
+                }
+              }
+
+              foreach ($entry in $entries) {
+                $title = [regex]::Replace([string]$entry.Title, '\s+', ' ').Trim()
+                if ([string]::IsNullOrWhiteSpace($title) -or $seenChanges.ContainsKey($title.ToLowerInvariant())) { continue }
+                $seenChanges[$title.ToLowerInvariant()] = $true
+
+                $textToClassify = "$title $($entry.Labels)"
+                $group = 'Improvements'
+                if ($textToClassify -match '(?i)feature|add(ed|s)?|new |implement|support') {
+                  $group = 'Features'
+                } elseif ($textToClassify -match '(?i)fix|bug|crash|error|repair|resolve|prevent') {
+                  $group = 'Bug Fixes'
+                } elseif ($textToClassify -match '(?i)refactor|cleanup|docs?|test|ci|workflow|build|lint') {
+                  # Internal maintenance is intentionally not presented as a user-facing feature.
+                  continue
+                }
+
+                $changeLines = @()
+                foreach ($line in ([string]$entry.Body -split '\r?\n')) {
+                  $clean = $line.Trim()
+                  if ($clean -match '^(?:[-*+]\s+|\d+[.)]\s+)(.+)$') {
+                    $item = [regex]::Replace($Matches[1], '\s+', ' ').Trim()
+                    if ($item.Length -ge 12 -and $item -notmatch '(?i)^(test|tests|checklist|todo|n/?a)\b') {
+                      $changeLines += $item
+                    }
+                  }
+                }
+                if ($changeLines.Count -gt 0) {
+                  $detail = ($changeLines | Select-Object -Unique | Select-Object -First 5) -join '; '
+                  $changeGroups[$group].Add("$title — $detail")
+                } else {
+                  $changeGroups[$group].Add($title)
+                }
               }
             }
           } finally {
             $env:GH_TOKEN = $releaseToken
           }
 
-          if ($sourceChanges.Count -gt 0) {
-            $noteLines += $sourceChanges
-          } else {
-            $noteLines += "- Updates included in source build #$env:BUILD_RUN_ID."
+          $hasChanges = $false
+          foreach ($group in @('Features', 'Improvements', 'Bug Fixes')) {
+            if ($changeGroups[$group].Count -gt 0) {
+              $hasChanges = $true
+              $noteLines += "### $group"
+              foreach ($item in $changeGroups[$group]) { $noteLines += "- $item" }
+              $noteLines += ""
+            }
           }
+          if (!$hasChanges) {
+            $noteLines += "- Updates included in source build #$env:BUILD_RUN_ID."
+            $noteLines += ""
+          }
+
           $noteLines += ""
           $noteLines += "</details>"
 
