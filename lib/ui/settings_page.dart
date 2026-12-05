@@ -1448,7 +1448,7 @@ class _SettingsNavIcon extends StatefulWidget {
   final Widget child;
   final bool active;
 
-  const _SettingsNavIcon({required this.child, required this.active});
+  const _SettingsNavIcon({super.key, required this.child, required this.active});
 
   @override
   State<_SettingsNavIcon> createState() => _SettingsNavIconState();
