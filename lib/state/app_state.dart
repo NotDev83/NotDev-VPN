@@ -1879,9 +1879,54 @@ try {
   }
   foreach ($relative in $manifest.deletedFiles) { if (Test-Path -LiteralPath (SafePath ([string]$relative))) {throw "Deleted file remains: $relative"} }
   Write-DeltaLog "Delta payload applied and all $(@($manifest.files).Count) target files verified."
-  Write-DeltaLog 'Starting the updated NotDev VPN application.'
-  Start-Process -FilePath (Join-Path $InstallDirectory $AppExe) -WorkingDirectory $InstallDirectory
-  Write-DeltaLog 'Updated application relaunched successfully. This update window will close automatically.'
+  Write-DeltaLog 'Starting the updated NotDev VPN application in a detached process.'
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class NotDevDetachedLauncher {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  public struct STARTUPINFO {
+    public int cb;
+    public string lpReserved;
+    public string lpDesktop;
+    public string lpTitle;
+    public int dwX, dwY, dwXSize, dwYSize;
+    public int dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+    public short wShowWindow, cbReserved2;
+    public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PROCESS_INFORMATION {
+    public IntPtr hProcess, hThread;
+    public int dwProcessId, dwThreadId;
+  }
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool CreateProcess(string applicationName, StringBuilder commandLine,
+    IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles,
+    uint creationFlags, IntPtr environment, string currentDirectory,
+    ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
+  [DllImport("kernel32.dll", SetLastError=true)]
+  public static extern bool CloseHandle(IntPtr handle);
+}
+'@
+  $appPath = Join-Path $InstallDirectory $AppExe
+  $startup = New-Object NotDevDetachedLauncher+STARTUPINFO
+  $startup.cb = [Runtime.InteropServices.Marshal]::SizeOf($startup)
+  $processInfo = New-Object NotDevDetachedLauncher+PROCESS_INFORMATION
+  $commandLine = New-Object System.Text.StringBuilder(('"' + $appPath + '"'))
+  $creationFlags = 0x00000008 -bor 0x00000200
+  $started = [NotDevDetachedLauncher]::CreateProcess(
+    $appPath, $commandLine, [IntPtr]::Zero, [IntPtr]::Zero,
+    $false, $creationFlags, [IntPtr]::Zero, $InstallDirectory,
+    [ref]$startup, [ref]$processInfo)
+  if (!$started) {
+    $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    throw (New-Object ComponentModel.Win32Exception($win32Error))
+  }
+  [void][NotDevDetachedLauncher]::CloseHandle($processInfo.hThread)
+  [void][NotDevDetachedLauncher]::CloseHandle($processInfo.hProcess)
+  Write-DeltaLog "Updated application started independently (PID=$($processInfo.dwProcessId)). This update window will close automatically."
   Start-Sleep -Seconds 2
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
   exit 0
