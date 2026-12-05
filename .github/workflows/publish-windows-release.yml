@@ -50,7 +50,7 @@ jobs:
             if ([string]::IsNullOrWhiteSpace($env:SOURCE_REPO_TOKEN)) {
               throw "Build $runId was not found in $newRepo. Configure SOURCE_REPO_TOKEN to check $oldRepo."
             }
-            $env:GH_TOKEN = $sourceReadToken
+            $env:GH_TOKEN = $env:SOURCE_REPO_TOKEN
             $sourceRepo = $oldRepo
             $runJson = gh api "repos/$sourceRepo/actions/runs/$runId"
             if ($LASTEXITCODE -ne 0) { throw "Build $runId was not found or is inaccessible in either repository." }
@@ -287,7 +287,7 @@ jobs:
 
           $releaseToken = $env:GH_TOKEN
           try {
-            $env:GH_TOKEN = $env:SOURCE_REPO_TOKEN
+            $env:GH_TOKEN = $sourceReadToken
             if (![string]::IsNullOrWhiteSpace($baseSha) -and $baseSha -ne $sourceSha) {
               $compareJson = gh api "repos/$sourceRepo/compare/$baseSha...$sourceSha"
               if ($LASTEXITCODE -eq 0) {
