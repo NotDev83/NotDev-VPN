@@ -53,21 +53,21 @@ void main() {
     );
   });
 
-  test('both Windows products use one v1.3.2 release and choose their own asset', () async {
-    const normalName = 'notdev-vpn-windows-x64-v.1.3.2.exe';
-    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2.exe';
-    final normalUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$normalName';
-    final firefoxUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$firefoxName';
+  test('both Windows products use one v1.3.2-ND9 release and choose their own asset', () async {
+    const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND9.exe';
+    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND9.exe';
+    final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND9/$normalName';
+    final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND9/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
     final client = MockClient((req) async {
-      expect(req.url.toString(), 'https://api.github.com/repos/NottDevv/NotDev-VPN/releases/latest');
+      expect(req.url.toString(), 'https://api.github.com/repos/NotDev83/NotDev-VPN/releases/latest');
       return http.Response(
         jsonEncode({
-          'tag_name': 'v1.3.2',
+          'tag_name': 'v1.3.2-ND9',
           'draft': false,
           'prerelease': false,
           'body': '## Release Notes\n- One shared release for both desktop products',
-          'html_url': 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2',
+          'html_url': 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND9',
           'assets': [
             {'name': normalName, 'browser_download_url': normalUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
             {'name': firefoxName, 'browser_download_url': firefoxUrl, 'digest': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'size': 2048},
@@ -76,10 +76,10 @@ void main() {
         200,
       );
     });
-    final installed = isFirefoxProduct ? '1.3.1 F' : '1.3.1';
+    final installed = isFirefoxProduct ? '1.3.2-ND8 F' : '1.3.2-ND8';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
-    expect(update!.version, '1.3.2');
-    expect(update.pageUrl, 'https://github.com/NottDevv/NotDev-VPN/releases/tag/v1.3.2');
+    expect(update!.version, '1.3.2-ND9');
+    expect(update.pageUrl, 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND9');
     expect(update.apkUrl, selectedUrl);
     expect(update.sha256, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(update.size, 2048);
@@ -87,14 +87,14 @@ void main() {
   });
 
   test('Windows updater prefers the matching product delta asset', () async {
-    final fullName = desktopInstallerAssetName('1.3.2');
-    final deltaName = desktopDeltaInstallerAssetName('1.3.2', '1.3.1');
-    final fullUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$fullName';
-    final deltaUrl = 'https://github.com/NottDevv/NotDev-VPN/releases/download/v1.3.2/$deltaName';
+    final fullName = desktopInstallerAssetName('1.3.2-ND9');
+    final deltaName = desktopDeltaInstallerAssetName('1.3.2-ND9', '1.3.2-ND8');
+    final fullUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND9/$fullName';
+    final deltaUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND9/$deltaName';
     const digest = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
     final client = MockClient((_) async => http.Response(
       jsonEncode({
-        'tag_name': 'v1.3.2',
+        'tag_name': 'v1.3.2-ND9',
         'draft': false,
         'prerelease': false,
         'assets': [
@@ -104,7 +104,7 @@ void main() {
       }),
       200,
     ));
-    final installed = isFirefoxProduct ? '1.3.1 F' : '1.3.1';
+    final installed = isFirefoxProduct ? '1.3.2-ND8 F' : '1.3.2-ND8';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
     expect(update, isNotNull);
     expect(update!.assetName, deltaName);
@@ -117,14 +117,14 @@ void main() {
   test('no Windows update when the shared numeric version is equal', () async {
     final client = MockClient((_) async => http.Response(
       jsonEncode({
-        'tag_name': 'v1.3.2',
+        'tag_name': 'v1.3.2-ND9',
         'draft': false,
         'prerelease': false,
         'assets': [],
       }),
       200,
     ));
-    final installed = isFirefoxProduct ? '1.3.2 F' : '1.3.2 Build 749';
+    final installed = isFirefoxProduct ? '1.3.2-ND9 F' : '1.3.2-ND9 Build 749';
     expect(await UpdateChecker(client).checkDesktop(installed: installed), isNull);
   });
 
