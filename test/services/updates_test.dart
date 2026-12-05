@@ -82,6 +82,109 @@ void main() {
       }
     }, skip: userProfile == null || userProfile.isEmpty);
 
+    test('resumes a previously downloaded partial range', () async {
+      final profile = userProfile;
+      if (profile == null || profile.isEmpty) return;
+      const resumePayload = <int>[
+        97, 98, 99, 100, 101, 102, 103, 104,
+        105, 106, 107, 108, 109, 110, 111, 112,
+      ];
+      const resumeSha256 = 'f39dac6cbaba535e2c207cd0cd8f154974223c848f727f98b3564cea569b41cf';
+      final name = 'notdev-update-resume-test.exe';
+      final target = File('$profile\\Downloads\\$name');
+      final firstChunk = File('${target.path}.part.chunk0');
+      final metadata = File('${target.path}.part.resume.json');
+      await firstChunk.parent.create(recursive: true);
+      await firstChunk.writeAsBytes([resumePayload[0]]);
+      await metadata.writeAsString(
+        '{"url":"https://updates.example.test/resume.exe","sha256":"$resumeSha256","total":16}',
+      );
+      final requestedRanges = <String>[];
+      final client = MockClient((request) async {
+        if (request.method == 'HEAD') {
+          return http.Response('', 200, headers: {'content-length': '16'});
+        }
+        final range = request.headers['range']!;
+        requestedRanges.add(range);
+        final match = RegExp(r'^bytes=([0-9]+)-([0-9]+)
+      final profile = userProfile;
+      if (profile == null || profile.isEmpty) return;
+      var regularGets = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'HEAD') {
+          return http.Response('', 200, headers: {'content-length': '8'});
+        }
+        if (request.headers.containsKey('range')) {
+          return http.Response.bytes(payload, 200);
+        }
+        regularGets++;
+        return http.Response.bytes(payload, 200);
+      });
+      final name = 'notdev-update-fallback-test.exe';
+      final target = File('$profile\\Downloads\\$name');
+      if (await target.exists()) await target.delete();
+      try {
+        final file = await UpdateDownloader(client).download(
+          AppUpdate(
+            version: '1.3.2-ND12',
+            notes: '',
+            pageUrl: '',
+            apkUrl: 'https://updates.example.test/file.exe',
+            sha256: sha256,
+            size: 8,
+            assetName: name,
+          ),
+          onProgress: (_) {},
+        );
+        expect(await file.readAsBytes(), payload);
+        expect(regularGets, 1);
+      } finally {
+        if (await target.exists()) await target.delete();
+        client.close();
+      }
+    }, skip: userProfile == null || userProfile.isEmpty);
+  });
+
+}
+).firstMatch(range)!;
+        final start = int.parse(match.group(1)!);
+        final end = int.parse(match.group(2)!);
+        return http.Response.bytes(
+          resumePayload.sublist(start, end + 1),
+          206,
+          headers: {'content-range': 'bytes $start-$end/16'},
+        );
+      });
+      try {
+        final file = await UpdateDownloader(client).download(
+          AppUpdate(
+            version: '1.3.2-ND13',
+            notes: '',
+            pageUrl: '',
+            apkUrl: 'https://updates.example.test/resume.exe',
+            sha256: resumeSha256,
+            size: 16,
+            assetName: name,
+          ),
+          onProgress: (_) {},
+        );
+        expect(await file.readAsBytes(), resumePayload);
+        expect(requestedRanges, contains('bytes=1-1'));
+        expect(requestedRanges, isNot(contains('bytes=0-1')));
+      } finally {
+        client.close();
+        for (final suffix in [
+          '',
+          '.part',
+          '.part.resume.json',
+          ...List.generate(8, (index) => '.part.chunk$index'),
+        ]) {
+          final file = File('${target.path}$suffix');
+          if (await file.exists()) await file.delete();
+        }
+      }
+    }, skip: userProfile == null || userProfile.isEmpty);
+
     test('falls back to a single stream when ranges are ignored', () async {
       final profile = userProfile;
       if (profile == null || profile.isEmpty) return;

@@ -132,6 +132,7 @@ Future<void> showUpdateAvailableDialog(
   }
 }
 
+/// A non-modal root-overlay panel keeps the main application interactive during downloads.
 Future<void> showUpdateDownloadDialog(
   BuildContext context,
   AppState state,
@@ -139,111 +140,260 @@ Future<void> showUpdateDownloadDialog(
   bool useDelta = true,
 }) async {
   if (!state.updateDownloading && state.downloadedUpdatePath == null) {
-    unawaited(state.downloadUpdate(update, useDelta: useDelta).then<void>((_) {}, onError: (Object _) {}));
+    unawaited(
+      state.downloadUpdate(update, useDelta: useDelta).then<void>(
+        (_) {},
+        onError: (Object _) {},
+      ),
+    );
   }
 
-  final install = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => ListenableBuilder(
-      listenable: state,
-      builder: (context, _) {
-        final progress = state.updateDownloadProgress;
-        final complete = state.downloadedUpdatePath != null;
-        final fraction = progress?.fraction;
-        final percent = complete ? '100%' : fraction == null ? '—' : '${(fraction * 100).toStringAsFixed(0)}%';
-        final received = _formatBytes(progress?.receivedBytes ?? 0);
-        final total = progress?.totalBytes == null
-            ? '—'
-            : _formatBytes(progress!.totalBytes!);
-        final speed = _formatBytes((progress?.bytesPerSecond ?? 0).round());
-        final error = state.updateDownloadError;
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final result = Completer<bool>();
+  late final OverlayEntry entry;
+  void finish(bool install) {
+    if (!result.isCompleted) result.complete(install);
+  }
 
-        return AlertDialog(
-          title: Text(useDelta ? 'Downloading Delta Update' : 'Downloading Full Update'),
-          content: SizedBox(
-            width: 390,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: LinearProgressIndicator(
-                    value: complete ? 1 : fraction,
-                    minHeight: 11,
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(percent, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('$received / $total'),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text('Download speed: $speed/s'),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    error,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ],
-                if (complete) ...[
-                  const SizedBox(height: 12),
-                  const Text('Download complete. The installer is ready.'),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            if (state.updateDownloading)
-              TextButton(
-                onPressed: state.updateDownloadPaused
-                    ? state.resumeUpdateDownload
-                    : state.pauseUpdateDownload,
-                child: Text(state.updateDownloadPaused ? 'Resume' : 'Pause'),
-              ),
-            if (state.updateDownloading)
-              TextButton(
-                onPressed: () async {
-                  await state.cancelUpdateDownload();
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop(false);
-                },
-                child: const Text('Cancel'),
-              )
-            else ...[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Close'),
-              ),
-              if (error != null)
-                FilledButton(
-                  onPressed: () => unawaited(state.downloadUpdate(update, useDelta: useDelta).then<void>((_) {}, onError: (Object _) {})),
-                  child: const Text('Retry'),
-                ),
-              if (complete)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A36A),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: const Text('Install'),
-                ),
-            ],
-          ],
-        );
-      },
+  entry = OverlayEntry(
+    builder: (_) => _UpdateDownloadPanel(
+      state: state,
+      update: update,
+      useDelta: useDelta,
+      onInstall: () => finish(true),
+      onClose: () => finish(false),
     ),
   );
+  overlay.insert(entry);
 
-  if (install == true && context.mounted) {
+  final install = await result.future;
+  entry.remove();
+  if (install && context.mounted) {
     await showUpdateInstallDialog(context, state);
+  }
+}
+
+class _UpdateDownloadPanel extends StatefulWidget {
+  final AppState state;
+  final AppUpdate update;
+  final bool useDelta;
+  final VoidCallback onInstall;
+  final VoidCallback onClose;
+
+  const _UpdateDownloadPanel({
+    required this.state,
+    required this.update,
+    required this.useDelta,
+    required this.onInstall,
+    required this.onClose,
+  });
+
+  @override
+  State<_UpdateDownloadPanel> createState() => _UpdateDownloadPanelState();
+}
+
+class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
+  bool _minimized = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      right: 20,
+      bottom: 20,
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.state,
+          builder: (context, _) {
+            final state = widget.state;
+            final progress = state.updateDownloadProgress;
+            final complete = state.downloadedUpdatePath != null;
+            final downloading = state.updateDownloading;
+            final fraction = progress?.fraction;
+            final percent = complete
+                ? '100%'
+                : fraction == null
+                    ? '—'
+                    : '${(fraction * 100).toStringAsFixed(0)}%';
+            final received = _formatBytes(progress?.receivedBytes ?? 0);
+            final total = progress?.totalBytes == null
+                ? '—'
+                : _formatBytes(progress!.totalBytes!);
+            final speed = _formatBytes((progress?.bytesPerSecond ?? 0).round());
+            final error = state.updateDownloadError;
+            final title = widget.useDelta ? 'Downloading Delta Update' : 'Downloading Full Update';
+
+            if (_minimized) {
+              return Material(
+                elevation: 12,
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(28),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(() => _minimized = false),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          complete ? Icons.check_circle_rounded : Icons.download_rounded,
+                          color: complete
+                              ? const Color(0xFF16A36A)
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 9),
+                        Text(
+                          complete
+                              ? 'Update ready'
+                              : error != null
+                                  ? 'Download interrupted'
+                                  : 'Update · $percent',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.expand_less_rounded, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 390),
+              child: Material(
+                elevation: 16,
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            complete ? Icons.check_circle_rounded : Icons.download_rounded,
+                            color: complete
+                                ? const Color(0xFF16A36A)
+                                : Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              complete ? 'Update Ready' : title,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Minimize',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => setState(() => _minimized = true),
+                            icon: const Icon(Icons.minimize),
+                          ),
+                          if (!downloading)
+                            IconButton(
+                              tooltip: 'Close',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: widget.onClose,
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: LinearProgressIndicator(
+                          value: complete ? 1 : fraction,
+                          minHeight: 10,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(percent, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text('$received / $total'),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text('Download speed: $speed/s'),
+                      if (error != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          error,
+                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        ),
+                      ],
+                      if (complete) ...[
+                        const SizedBox(height: 10),
+                        const Text('Download complete. The verified update package is ready.'),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (downloading) ...[
+                            TextButton(
+                              onPressed: state.updateDownloadPaused
+                                  ? state.resumeUpdateDownload
+                                  : state.pauseUpdateDownload,
+                              child: Text(state.updateDownloadPaused ? 'Resume' : 'Pause'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await state.cancelUpdateDownload();
+                                widget.onClose();
+                              },
+                              child: const Text('Cancel'),
+                            ),
+                          ] else if (error != null) ...[
+                            TextButton(
+                              onPressed: widget.onClose,
+                              child: const Text('Close'),
+                            ),
+                            FilledButton(
+                              onPressed: () => unawaited(
+                                state.downloadUpdate(widget.update, useDelta: widget.useDelta).then<void>(
+                                  (_) {},
+                                  onError: (Object _) {},
+                                ),
+                              ),
+                              child: const Text('Retry'),
+                            ),
+                          ] else if (complete) ...[
+                            TextButton(
+                              onPressed: widget.onClose,
+                              child: const Text('Later'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A36A),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: widget.onInstall,
+                              child: const Text('Install'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -265,12 +415,12 @@ Future<void> showUpdateInstallDialog(BuildContext context, AppState state) async
               'Your settings and saved app data will be preserved.',
             ),
             const SizedBox(height: 12),
-            const Text('After you click Continue, the connection and background cores will shut down.'),
+            const Text('After you click Continue, the app hands control to the independent updater.'),
             if (installing) ...[
               const SizedBox(height: 16),
               const LinearProgressIndicator(),
               const SizedBox(height: 8),
-              const Text('Closing NotDev VPN and preparing the installer…'),
+              const Text('Closing NotDev VPN and handing off the update…'),
             ],
             if (error != null) ...[
               const SizedBox(height: 12),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
@@ -230,6 +231,7 @@ class AppState extends ChangeNotifier {
   bool _trafficSampleInProgress = false;
   bool _healthCheckInProgress = false;
   int _windowsVerificationToken = 0;
+  int _ipCountryRetryToken = 0;
   Timer? _lanTimer;
   Timer? _updateCheckTimer;
   bool _checkingForUpdate = false;
@@ -242,6 +244,7 @@ class AppState extends ChangeNotifier {
   String? downloadedUpdatePath;
   bool downloadedUpdateIsDelta = false;
   String? downloadedUpdateVersion;
+  String? downloadedUpdateSha256;
   String? updateDownloadError;
   Future<void>? _aetherProvisioning;
   Future<bool>? _aetherMasqueIdentityCheck;
@@ -626,6 +629,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _ipCountryRetryToken++;
     _stateSub?.cancel();
     _trafficTimer?.cancel();
     _healthTimer?.cancel();
@@ -879,6 +883,7 @@ class AppState extends ChangeNotifier {
       // Windows Xray can start before its outbound is usable. Keep the UI in CONNECTING
       // until an exit IP and a successful latency probe have both been obtained.
       final token = ++_windowsVerificationToken;
+      _ipCountryRetryToken++;
       status = VpnStatus.connecting;
       error = null;
       connectedAt = event.connectedAt;
@@ -894,6 +899,7 @@ class AppState extends ChangeNotifier {
     }
 
     _windowsVerificationToken++;
+    if (event.status != VpnStatus.connected) _ipCountryRetryToken++;
     final wasConnected = status == VpnStatus.connected;
     final sameSession = connectedAt != null && connectedAt == event.connectedAt;
     status = event.status;
@@ -953,23 +959,6 @@ class AppState extends ChangeNotifier {
       }
       var ips = await fetchMyIps(proxyPort: LocalProxy.port)
           .timeout(const Duration(seconds: 24));
-      // Aether can expose the exit IP a moment before the country lookup is ready.
-      // Retry only when a flag is missing; keep the first valid IP/country if the retry
-      // provider is still unavailable.
-      if (core == CoreType.aether &&
-          ((ips.other?.country?.isNotEmpty ?? false) == false ||
-              (ips.cloudflare?.country?.isNotEmpty ?? false) == false)) {
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-        if (token != _windowsVerificationToken) return;
-        final retry = await fetchMyIps(proxyPort: LocalProxy.port)
-            .timeout(const Duration(seconds: 24));
-        IpInfo? preferCountry(IpInfo? first, IpInfo? second) =>
-            second?.country?.isNotEmpty == true ? second : first ?? second;
-        ips = MyIps(
-          cloudflare: preferCountry(ips.cloudflare, retry.cloudflare),
-          other: preferCountry(ips.other, retry.other),
-        );
-      }
       if (mode == ConnectionMode.ssh) {
         VpnChannel.appendLog(
           '[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.',
@@ -989,6 +978,7 @@ class AppState extends ChangeNotifier {
       status = VpnStatus.connected;
       error = null;
       connectedAt = event.connectedAt ?? DateTime.now();
+      _scheduleMissingCountryRetry(ips, connectedAt!);
       _captureConnectedSelection();
       totalUp = totalDown = 0;
       _startTrafficTimer();
@@ -1023,6 +1013,61 @@ class AppState extends ChangeNotifier {
       if (token == _windowsVerificationToken) {
         loadingIps = false;
         notifyListeners();
+      }
+    }
+  }
+
+  void _scheduleMissingCountryRetry(MyIps initial, DateTime session) {
+    if (!_hasMissingIpCountry(initial)) return;
+    unawaited(_retryMissingIpCountries(session, _ipCountryRetryToken));
+  }
+
+  bool _hasMissingIpCountry(MyIps? ips) {
+    if (ips == null) return false;
+    return (ips.cloudflare != null && (ips.cloudflare!.country?.isNotEmpty ?? false) == false) ||
+        (ips.other != null && (ips.other!.country?.isNotEmpty ?? false) == false);
+  }
+
+  Future<void> _retryMissingIpCountries(DateTime session, int token) async {
+    for (var attempt = 0; attempt < 6; attempt++) {
+      if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+      if (!_hasMissingIpCountry(myIps)) return;
+      await Future<void>.delayed(const Duration(seconds: 10));
+      if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+
+      final current = myIps;
+      if (current == null) return;
+      final missingIps = <String>{
+        if (current.cloudflare != null && (current.cloudflare!.country?.isNotEmpty ?? false) == false)
+          current.cloudflare!.ip,
+        if (current.other != null && (current.other!.country?.isNotEmpty ?? false) == false)
+          current.other!.ip,
+      };
+      if (missingIps.isEmpty) return;
+      try {
+        final countries = await fetchIpCountries(
+          missingIps,
+          proxyPort: LocalProxy.port,
+        ).timeout(const Duration(seconds: 22));
+        if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+        final latest = myIps;
+        if (latest == null) return;
+        IpInfo? addCountry(IpInfo? info) {
+          if (info == null || info.country?.isNotEmpty == true) return info;
+          final country = countries[info.ip];
+          return country == null ? info : (ip: info.ip, country: country);
+        }
+        final updated = MyIps(
+          cloudflare: addCountry(latest.cloudflare),
+          other: addCountry(latest.other),
+        );
+        if (updated.cloudflare?.country != latest.cloudflare?.country ||
+            updated.other?.country != latest.other?.country) {
+          myIps = updated;
+          notifyListeners();
+        }
+      } catch (_) {
+        // Retry transient country-provider failures on the next 10-second interval.
       }
     }
   }
@@ -1730,10 +1775,17 @@ class AppState extends ChangeNotifier {
     downloadedUpdatePath = null;
     downloadedUpdateIsDelta = false;
     downloadedUpdateVersion = null;
+    downloadedUpdateSha256 = null;
     notifyListeners();
 
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
-    final downloadControl = UpdateDownloadControl(onCancel: client.close);
+    final downloader = isConnected
+        ? UpdateDownloader.withDirectFallback(client)
+        : UpdateDownloader(client);
+    final downloadControl = UpdateDownloadControl(onCancel: () {
+      client.close();
+      downloader.close();
+    });
     _updateDownloadControl = downloadControl;
     updateDownloadPaused = false;
     try {
@@ -1749,7 +1801,7 @@ class AppState extends ChangeNotifier {
       if (useDelta && Platform.isWindows && !selectedUpdate.isDelta) {
         throw const UpdateException('A Delta package for this exact installed version is not available. Choose Full Update.');
       }
-      final file = await UpdateDownloader(client).download(
+      final file = await downloader.download(
         selectedUpdate,
         control: downloadControl,
         onProgress: (progress) {
@@ -1760,11 +1812,13 @@ class AppState extends ChangeNotifier {
       downloadedUpdatePath = file.path;
       downloadedUpdateIsDelta = selectedUpdate.isDelta;
       downloadedUpdateVersion = selectedUpdate.version;
+      downloadedUpdateSha256 = selectedUpdate.sha256;
       return file;
     } catch (error) {
       updateDownloadError = error.toString();
       rethrow;
     } finally {
+      downloader.close();
       client.close();
       if (identical(_updateDownloadControl, downloadControl)) {
         _updateDownloadControl = null;
@@ -1796,359 +1850,104 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> installDownloadedUpdate() async {
-    final installerPath = downloadedUpdatePath;
-    if (installerPath == null || !await File(installerPath).exists()) {
-      throw const UpdateException('The verified installer file is not available.');
+    if (!Platform.isWindows) {
+      throw const UpdateException('The standalone updater is supported on Windows only.');
     }
-    if (isConnected || isBusy) {
-      await disconnect().timeout(const Duration(seconds: 30));
+    final packagePath = downloadedUpdatePath;
+    final expectedSha256 = downloadedUpdateSha256;
+    if (packagePath == null || !await File(packagePath).exists()) {
+      throw const UpdateException('The verified update package is not available.');
     }
-    await Future.wait([
-      ScannerChannel.shutdownDesktop(),
-      VpnChannel.shutdownWindows(),
-    ]);
-    // Give Windows time to release child-process handles and file locks.
-    await Future<void>.delayed(const Duration(seconds: 10));
-
-    if (downloadedUpdateIsDelta) {
-      final executable = executablePathForTesting ?? Platform.resolvedExecutable;
-      final installDirectory = File(executable).parent.path;
-      final executableName = executable.split(Platform.pathSeparator).last;
-      final currentPid = pid;
-      final tempDirectory = Directory.systemTemp;
-      final helper = File(
-        '${tempDirectory.path}${Platform.pathSeparator}notdev-delta-applier-$currentPid.ps1',
-      );
-      final logFile = File(
-        '${tempDirectory.path}${Platform.pathSeparator}notdev-delta-applier-$currentPid.log',
-      );
-      final windowsDirectory = Platform.environment['WINDIR'] ?? r'C:\Windows';
-      final powershell = File(
-        '$windowsDirectory${Platform.pathSeparator}System32${Platform.pathSeparator}WindowsPowerShell${Platform.pathSeparator}v1.0${Platform.pathSeparator}powershell.exe',
-      );
-      if (!await File(installerPath).exists()) {
-        throw const UpdateException('The downloaded Delta package disappeared before installation.');
-      }
-      if (!await powershell.exists()) {
-        throw UpdateException('Windows PowerShell was not found at ${powershell.path}.');
-      }
-
-      await helper.writeAsString(r'''
-param([int]$TargetPid,[string]$PackagePath,[string]$InstallDirectory,[string]$AppExe,[string]$Product,[string]$BaseVersion,[string]$TargetVersion,[string]$LogPath)
-$ErrorActionPreference='Stop'
-function Set-UpdateConsole {
-  try {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class NotDevUpdateConsole {
-  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
-}
-'@
-    $screenWidth = [NotDevUpdateConsole]::GetSystemMetrics(0)
-    $screenHeight = [NotDevUpdateConsole]::GetSystemMetrics(1)
-    $window = [NotDevUpdateConsole]::GetConsoleWindow()
-    if ($window -ne [IntPtr]::Zero -and $screenWidth -gt 0 -and $screenHeight -gt 0) {
-      $width = [Math]::Max(640, [int]($screenWidth * 0.5))
-      $height = [Math]::Max(400, [int]($screenHeight * 0.5))
-      $x = [int](($screenWidth - $width) / 2)
-      $y = [int](($screenHeight - $height) / 2)
-      [void][NotDevUpdateConsole]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $width, $height, 0x0014)
+    if (expectedSha256 == null ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha256)) {
+      throw const UpdateException('The verified update package hash is unavailable.');
     }
-    $Host.UI.RawUI.WindowTitle = 'NotDev VPN - Updating'
-  } catch {}
-}
-Set-UpdateConsole
 
-function Write-DeltaLog([string]$Message) {
-  try { Add-Content -LiteralPath $LogPath -Value "[$(Get-Date -Format o)] $Message" -Encoding UTF8 } catch {}
-  Write-Host $Message
-}
-Write-DeltaLog "Helper started. Helper PID=$PID; target PID=$TargetPid; product=$Product; base=$BaseVersion; target=$TargetVersion."
-while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }
-Write-DeltaLog 'Target application exited; beginning Delta validation.'
-$work=Join-Path $env:TEMP ('NotDevDelta-'+[guid]::NewGuid().ToString('N')); $extract=Join-Path $work 'package'; $backup=Join-Path $work 'backup'
-$journal=[System.Collections.Generic.List[object]]::new()
-function SafePath([string]$relative) {
-  if ([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or $relative.Contains(':') -or $relative -match '(^|[\\/])\.\.([\\/]|$)') { throw "Unsafe delta path: $relative" }
-  $root=[IO.Path]::GetFullPath($InstallDirectory).TrimEnd('\')+'\'; $full=[IO.Path]::GetFullPath((Join-Path $InstallDirectory $relative))
-  if (!$full.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { throw "Delta path escapes install directory: $relative" }
-  return $full
-}
-try {
-  if (!(Test-Path -LiteralPath $PackagePath)) { throw "Delta archive is missing: $PackagePath" }
-  New-Item -ItemType Directory -Force $extract,$backup | Out-Null
-  Expand-Archive -LiteralPath $PackagePath -DestinationPath $extract -Force
-  $manifestPath=Join-Path $extract 'manifest.json'
-  if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Delta manifest is missing.' }
-  $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-  if ($manifest.schemaVersion -ne 1 -or $manifest.product -ne $Product -or $manifest.fromVersion -ne $BaseVersion -or $manifest.toVersion -ne $TargetVersion) { throw 'Delta package does not match this product/version.' }
-  foreach ($item in $manifest.changedFiles) {
-    $source=Join-Path (Join-Path $extract 'payload') $item.path
-    if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing payload: $($item.path)" }
-    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256) { throw "Payload hash mismatch: $($item.path)" }
-    $null=SafePath $item.path
-  }
-  foreach ($relative in $manifest.deletedFiles) { $null=SafePath ([string]$relative) }
-  $changes=@($manifest.changedFiles | ForEach-Object {$_.path})+@($manifest.deletedFiles)
-  foreach ($relative in $changes) {
-    $dest=SafePath ([string]$relative); $existed=Test-Path -LiteralPath $dest -PathType Leaf; $backupPath=Join-Path $backup $relative
-    if ($existed) { $parent=Split-Path -Parent $backupPath; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}; Copy-Item -LiteralPath $dest -Destination $backupPath }
-    $journal.Add([pscustomobject]@{destination=$dest;backup=$backupPath;existed=$existed})
-  }
-  foreach ($item in $manifest.changedFiles) {
-    $dest=SafePath $item.path; $parent=Split-Path -Parent $dest; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}
-    Copy-Item -LiteralPath (Join-Path (Join-Path $extract 'payload') $item.path) -Destination $dest -Force
-  }
-  foreach ($relative in $manifest.deletedFiles) { $dest=SafePath ([string]$relative); if (Test-Path -LiteralPath $dest) {Remove-Item -LiteralPath $dest -Force} }
-  foreach ($item in $manifest.files) {
-    $dest=SafePath $item.path
-    if (!(Test-Path -LiteralPath $dest -PathType Leaf) -or (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $item.sha256) { throw "Post-update verification failed: $($item.path)" }
-  }
-  foreach ($relative in $manifest.deletedFiles) { if (Test-Path -LiteralPath (SafePath ([string]$relative))) {throw "Deleted file remains: $relative"} }
-  Write-DeltaLog "Delta payload applied and all $(@($manifest.files).Count) target files verified."
-  Write-DeltaLog 'Starting the updated NotDev VPN application in a detached process.'
-  Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class NotDevDetachedLauncher {
-  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
-  public struct STARTUPINFO {
-    public int cb;
-    public string lpReserved;
-    public string lpDesktop;
-    public string lpTitle;
-    public int dwX, dwY, dwXSize, dwYSize;
-    public int dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
-    public short wShowWindow, cbReserved2;
-    public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
-  }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct PROCESS_INFORMATION {
-    public IntPtr hProcess, hThread;
-    public int dwProcessId, dwThreadId;
-  }
-  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
-  public static extern bool CreateProcess(string applicationName, StringBuilder commandLine,
-    IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles,
-    uint creationFlags, IntPtr environment, string currentDirectory,
-    ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
-  [DllImport("kernel32.dll", SetLastError=true)]
-  public static extern bool CloseHandle(IntPtr handle);
-}
-'@
-  $appPath = Join-Path $InstallDirectory $AppExe
-  $startup = New-Object NotDevDetachedLauncher+STARTUPINFO
-  $startup.cb = [Runtime.InteropServices.Marshal]::SizeOf($startup)
-  $processInfo = New-Object NotDevDetachedLauncher+PROCESS_INFORMATION
-  $commandLine = New-Object System.Text.StringBuilder(('"' + $appPath + '"'))
-  $creationFlags = 0x00000008 -bor 0x00000200
-  $started = [NotDevDetachedLauncher]::CreateProcess(
-    $appPath, $commandLine, [IntPtr]::Zero, [IntPtr]::Zero,
-    $false, $creationFlags, [IntPtr]::Zero, $InstallDirectory,
-    [ref]$startup, [ref]$processInfo)
-  if (!$started) {
-    $win32Error = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-    throw (New-Object ComponentModel.Win32Exception($win32Error))
-  }
-  [void][NotDevDetachedLauncher]::CloseHandle($processInfo.hThread)
-  [void][NotDevDetachedLauncher]::CloseHandle($processInfo.hProcess)
-  Write-DeltaLog "Updated application started independently (PID=$($processInfo.dwProcessId)). This update window will close automatically."
-  Start-Sleep -Seconds 2
-  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-  exit 0
-} catch {
-  $failure=$_.Exception.Message
-  Write-DeltaLog "ERROR: $failure"
-  for ($i=$journal.Count-1;$i -ge 0;$i--) {
-    $entry=$journal[$i]
+    final executable = executablePathForTesting ?? Platform.resolvedExecutable;
+    final installDirectory = File(executable).parent.path;
+    final executableName = executable.substring(
+      executable.lastIndexOf(Platform.pathSeparator) + 1,
+    );
+    final updaterPath = '$installDirectory${Platform.pathSeparator}NotDev-Updater.exe';
+    if (!await File(updaterPath).exists()) {
+      throw UpdateException('The standalone updater was not found: $updaterPath');
+    }
+
+    final random = Random.secure();
+    final token = List.generate(
+      32,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    Socket? controlSocket;
+    final logPath =
+        '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-updater-$pid.log';
+    final mode = downloadedUpdateIsDelta ? 'delta' : 'full';
+    final baseVersion = UpdateChecker.parseDesktopVersion(appVersion) ?? appVersion;
+    final targetVersion = downloadedUpdateVersion ??
+        UpdateChecker.parseDesktopVersion(appVersion) ??
+        appVersion;
+    final arguments = [
+      '--pid', pid.toString(),
+      '--mode', mode,
+      '--package', packagePath,
+      '--install-dir', installDirectory,
+      '--app-exe', executableName,
+      '--product', appProduct,
+      '--base-version', baseVersion,
+      '--target-version', targetVersion,
+      '--sha256', expectedSha256,
+      '--log', logPath,
+      '--control-port', server.port.toString(),
+      '--token', token,
+    ];
+
     try {
-      if ($entry.existed) { $parent=Split-Path -Parent $entry.destination; if ($parent) {New-Item -ItemType Directory -Force $parent|Out-Null}; Copy-Item -LiteralPath $entry.backup -Destination $entry.destination -Force }
-      elseif (Test-Path -LiteralPath $entry.destination) {Remove-Item -LiteralPath $entry.destination -Force}
-    } catch { Write-DeltaLog "ROLLBACK ERROR: $_" }
-  }
-  Write-DeltaLog 'Rollback attempt finished; trying to reopen the application.'
-  Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-  try {Start-Process -FilePath (Join-Path $InstallDirectory $AppExe) -WorkingDirectory $InstallDirectory} catch {Write-DeltaLog "APP RESTART ERROR: $_"}
-  try {Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show("Delta update failed; rollback was attempted. $failure. Log: $LogPath",'NotDev VPN Update')|Out-Null} catch {}
-  exit 1
-}
-''', flush: true);
-
-      if (!await helper.exists() || (await helper.length()) == 0) {
-        throw const UpdateException('Could not write the Delta update helper script.');
-      }
-      if (await logFile.exists()) await logFile.delete();
-      await logFile.writeAsString(
-        '[${DateTime.now().toIso8601String()}] App prepared Delta helper for PID $currentPid.\n',
-        flush: true,
-      );
-
-      // Use an absolute executable path and pass the real parent PID as a numeric argument.
-      // The helper logs every stage to %TEMP% so a failed detached launch is diagnosable.
-      // Start PowerShell through cmd.exe's START command. This creates a separate
-      // Windows process that is not tied to Flutter's process lifetime; the helper
-      // then waits for this app's PID before applying the Delta package.
-      final helperProcess = await Process.start(
-        Platform.environment['COMSPEC'] ?? r'C:\Windows\System32\cmd.exe',
-        [
-          '/c',
-          'start',
-          '""',
-          powershell.path,
-          '-NoProfile',
-          '-NonInteractive',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-File',
-          helper.path,
-          '-TargetPid',
-          currentPid.toString(),
-          '-PackagePath',
-          installerPath,
-          '-InstallDirectory',
-          installDirectory,
-          '-AppExe',
-          executableName,
-          '-Product',
-          appProduct,
-          '-BaseVersion',
-          UpdateChecker.parseDesktopVersion(appVersion) ?? appVersion,
-          '-TargetVersion',
-          downloadedUpdateVersion ?? appVersion,
-          '-LogPath',
-          logFile.path,
-        ],
+      final updater = await Process.start(
+        updaterPath,
+        arguments,
+        workingDirectory: installDirectory,
         mode: ProcessStartMode.detached,
       );
-      if (helperProcess.pid <= 0) {
-        throw const UpdateException('Windows could not start the Delta update launcher.');
+      if (updater.pid <= 0) {
+        throw const UpdateException('Windows did not start the standalone updater.');
       }
-      await logFile.writeAsString(
-        '[${DateTime.now().toIso8601String()}] Delta launcher handed off to cmd.exe (PID ${helperProcess.pid}).\\n',
-        mode: FileMode.append,
-        flush: true,
-      );
-      exit(0);
+
+      // The independent updater asks the app to shut down over a one-time loopback channel.
+      controlSocket = await server.first.timeout(const Duration(seconds: 20));
+      final request = await utf8.decoder
+          .bind(controlSocket)
+          .transform(const LineSplitter())
+          .first
+          .timeout(const Duration(seconds: 10));
+      if (request != 'PREPARE $token') {
+        throw const UpdateException('The updater sent an invalid shutdown request.');
+      }
+
+      if (isConnected || isBusy) {
+        await disconnect().timeout(const Duration(seconds: 30));
+      }
+      await Future.wait([
+        ScannerChannel.shutdownDesktop(),
+        VpnChannel.shutdownWindows(),
+      ]);
+
+      controlSocket.write('READY\n');
+      await controlSocket.flush();
+    } catch (error) {
+      if (controlSocket != null) {
+        try {
+          controlSocket.write('ERROR\n');
+          await controlSocket.flush();
+        } catch (_) {}
+      }
+      throw UpdateException('Could not hand off the update to NotDev-Updater: $error');
+    } finally {
+      await server.close();
+      controlSocket?.destroy();
     }
 
-    final currentPid = pid;
-    final tempDirectory = Directory.systemTemp;
-    final helper = File(
-      '${tempDirectory.path}${Platform.pathSeparator}notdev-update-launcher-$currentPid.ps1',
-    );
-    final logFile = File(
-      '${tempDirectory.path}${Platform.pathSeparator}notdev-update-launcher-$currentPid.log',
-    );
-    final windowsDirectory = Platform.environment['WINDIR'] ?? r'C:\Windows';
-    final powershell = File(
-      '$windowsDirectory${Platform.pathSeparator}System32${Platform.pathSeparator}WindowsPowerShell${Platform.pathSeparator}v1.0${Platform.pathSeparator}powershell.exe',
-    );
-    if (!await powershell.exists()) {
-      throw UpdateException('Windows PowerShell was not found at ${powershell.path}.');
-    }
-    await helper.writeAsString(r'''
-param(
-  [Parameter(Mandatory=$true)][int]$TargetPid,
-  [Parameter(Mandatory=$true)][string]$InstallerPath,
-  [Parameter(Mandatory=$true)][string]$LogPath
-)
-$ErrorActionPreference = 'Stop'
-function Set-UpdateConsole {
-  try {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class NotDevUpdateConsole {
-  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
-}
-'@
-    $screenWidth = [NotDevUpdateConsole]::GetSystemMetrics(0)
-    $screenHeight = [NotDevUpdateConsole]::GetSystemMetrics(1)
-    $window = [NotDevUpdateConsole]::GetConsoleWindow()
-    if ($window -ne [IntPtr]::Zero -and $screenWidth -gt 0 -and $screenHeight -gt 0) {
-      $width = [Math]::Max(640, [int]($screenWidth * 0.5))
-      $height = [Math]::Max(400, [int]($screenHeight * 0.5))
-      $x = [int](($screenWidth - $width) / 2)
-      $y = [int](($screenHeight - $height) / 2)
-      [void][NotDevUpdateConsole]::SetWindowPos($window, [IntPtr]::Zero, $x, $y, $width, $height, 0x0014)
-    }
-    $Host.UI.RawUI.WindowTitle = 'NotDev VPN - Updating'
-  } catch {}
-}
-Set-UpdateConsole
-
-function Write-UpdateLog([string]$Message) {
-  try { Add-Content -LiteralPath $LogPath -Value "[$(Get-Date -Format o)] $Message" -Encoding UTF8 } catch {}
-  Write-Host $Message
-}
-try {
-  Write-UpdateLog "Helper started. Helper PID=$PID; target PID=$TargetPid."
-  while (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue) {
-    Start-Sleep -Seconds 1
-  }
-  Write-UpdateLog 'Target application exited.'
-  if (!(Test-Path -LiteralPath $InstallerPath -PathType Leaf)) {
-    throw "Installer not found: $InstallerPath"
-  }
-  Write-UpdateLog 'Launching the full installer.'
-  Start-Process -FilePath $InstallerPath
-  Write-UpdateLog 'Full installer launched. This update window will close automatically.'
-  Start-Sleep -Seconds 2
-} catch {
-  Write-UpdateLog "ERROR: $_"
-  try {
-    Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("NotDev VPN could not start the installer. See log: $LogPath",'NotDev VPN Update') | Out-Null
-  } catch {}
-  exit 1
-}
-''', flush: true);
-    if (!await helper.exists() || (await helper.length()) == 0) {
-      throw const UpdateException('Could not write the update launcher script.');
-    }
-    await logFile.writeAsString(
-      '[${DateTime.now().toIso8601String()}] App prepared full-update launcher for PID $currentPid.\n',
-      flush: true,
-    );
-    // Use the same detached Windows launcher as Delta. cmd.exe START creates
-    // an independent PowerShell process that survives the app exiting below.
-    final helperProcess = await Process.start(
-      Platform.environment['COMSPEC'] ?? r'C:\Windows\System32\cmd.exe',
-      [
-        '/c',
-        'start',
-        '""',
-        powershell.path,
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        helper.path,
-        '-TargetPid',
-        currentPid.toString(),
-        '-InstallerPath',
-        installerPath,
-        '-LogPath',
-        logFile.path,
-      ],
-      mode: ProcessStartMode.detached,
-    );
-    if (helperProcess.pid <= 0) {
-      throw const UpdateException('Windows could not start the Full update launcher.');
-    }
-    await logFile.writeAsString(
-      '[${DateTime.now().toIso8601String()}] Full launcher handed off to cmd.exe (PID ${helperProcess.pid}).\\n',
-      mode: FileMode.append,
-      flush: true,
-    );
-    // The helper waits for this exact process to exit before launching Setup.
+    // The updater waits for this process to exit before touching installed files or Setup.
     exit(0);
   }
 

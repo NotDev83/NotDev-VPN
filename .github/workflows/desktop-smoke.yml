@@ -19,7 +19,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 12
+  NOTDEV_DEV_REVISION: 13
 
 permissions:
   contents: read
@@ -204,6 +204,7 @@ jobs:
           $icon = "windows/runner/resources/app_icon.ico"
           $rc = Get-Content "windows/runner/Runner.rc" -Raw
           if (!(Test-Path $app)) { throw "Built NotDev executable not found: $app" }
+          if (!(Test-Path (Join-Path $release "NotDev-Updater.exe"))) { throw "Standalone updater executable is missing from the Windows payload." }
           if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
           if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
 
@@ -392,6 +393,15 @@ jobs:
           else
             GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
           fi
+
+      - name: Test and build the standalone Windows updater
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          cd updater
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go test
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui -s -w" -o ../build/windows/x64/runner/Release/NotDev-Updater.exe .
+          test -s ../build/windows/x64/runner/Release/NotDev-Updater.exe
 
       - name: Build the Windows Psiphon exit
         if: matrix.platform == 'windows'

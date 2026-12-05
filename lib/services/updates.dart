@@ -298,7 +298,18 @@ class UpdateDownloadControl {
 
 class UpdateDownloader {
   final http.Client client;
-  const UpdateDownloader(this.client);
+  final http.Client? _directFallbackClient;
+  bool _usingDirectFallback = false;
+
+  const UpdateDownloader(this.client) : _directFallbackClient = null;
+
+  UpdateDownloader.withDirectFallback(this.client)
+      : _directFallbackClient = http.Client();
+
+  http.Client get _activeClient =>
+      _usingDirectFallback ? _directFallbackClient ?? client : client;
+
+  void close() => _directFallbackClient?.close();
 
   static const _parallelConnections = 8;
 
@@ -327,7 +338,7 @@ class UpdateDownloader {
     final target = File(downloads.path + Platform.pathSeparator +
         (update.assetName ?? desktopInstallerAssetName(update.version)));
     final temporary = File('${target.path}.part');
-    if (await temporary.exists()) await temporary.delete();
+    final resumeMetadata = File('${temporary.path}.resume.json');
 
     final uri = Uri.parse(url);
     final stopwatch = Stopwatch()..start();
@@ -346,6 +357,30 @@ class UpdateDownloader {
 
     try {
       final total = await _contentLength(uri) ?? update.size;
+      final resumeIdentity = jsonEncode({
+        'url': uri.toString(),
+        'sha256': expectedDigest,
+        'total': total,
+      });
+      var resumeMatches = false;
+      if (await resumeMetadata.exists()) {
+        try {
+          final saved = jsonDecode(await resumeMetadata.readAsString());
+          resumeMatches = saved is Map &&
+              saved['url'] == uri.toString() &&
+              saved['sha256'] == expectedDigest &&
+              saved['total'] == total;
+        } catch (_) {
+          resumeMatches = false;
+        }
+      }
+      if (!resumeMatches) {
+        for (var index = 0; index < _parallelConnections; index++) {
+          final part = File('${temporary.path}.chunk$index');
+          if (await part.exists()) await part.delete();
+        }
+      }
+      await resumeMetadata.writeAsString(resumeIdentity, flush: true);
       var downloadedInParts = false;
 
       if (total != null && total >= _parallelConnections) {
@@ -411,12 +446,18 @@ class UpdateDownloader {
       for (final part in partFiles) {
         if (await part.exists()) await part.delete();
       }
+      if (await resumeMetadata.exists()) await resumeMetadata.delete();
 
       downloadControl.ensureActive();
       final digestBytes = Uint8List(digest.digestSize);
       digest.doFinal(digestBytes, 0);
       final actualDigest = digestBytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
       if (actualDigest != expectedDigest) {
+        for (var index = 0; index < _parallelConnections; index++) {
+          final part = File('${temporary.path}.chunk$index');
+          if (await part.exists()) await part.delete();
+        }
+        if (await resumeMetadata.exists()) await resumeMetadata.delete();
         throw const UpdateException('Installer SHA-256 verification failed. The downloaded file was rejected.');
       }
       downloadControl.ensureActive();
@@ -426,9 +467,15 @@ class UpdateDownloader {
       reportProgress(received, total);
       return target;
     } catch (error) {
-      for (final part in partFiles) {
+      if (downloadControl.isCancelled) {
+        for (var index = 0; index < _parallelConnections; index++) {
+          final part = File('${temporary.path}.chunk$index');
+          try {
+            if (await part.exists()) await part.delete();
+          } catch (_) {}
+        }
         try {
-          if (await part.exists()) await part.delete();
+          if (await resumeMetadata.exists()) await resumeMetadata.delete();
         } catch (_) {}
       }
       if (await temporary.exists()) await temporary.delete();
@@ -453,7 +500,7 @@ class UpdateDownloader {
     }
 
     control.addCancelHandler(handleCancel);
-    subscription = stream.listen(
+    subscription = stream.timeout(const Duration(seconds: 20)).listen(
       (chunk) {
         pendingWrites = pendingWrites.then((_) async {
           control.ensureActive();
@@ -492,7 +539,7 @@ class UpdateDownloader {
   /// Uses HEAD to discover the size; actual 206 responses confirm range support.
   Future<int?> _contentLength(Uri uri) async {
     try {
-      final response = await client.head(uri).timeout(const Duration(seconds: 20));
+      final response = await _activeClient.head(uri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return null;
       return int.tryParse(response.headers['content-length'] ?? '');
     } catch (_) {
@@ -517,16 +564,26 @@ class UpdateDownloader {
         final index = entry.key;
         final range = entry.value;
         final part = File('$temporaryPath.chunk$index');
-        if (await part.exists()) await part.delete();
+        var existing = await part.exists() ? await part.length() : 0;
+        final expectedLength = range.end - range.start + 1;
+        if (existing > expectedLength) {
+          await part.delete();
+          existing = 0;
+        }
+        onBytes(existing);
         control.ensureActive();
-        await _downloadRange(uri, range.start, range.end, total, part, control, onBytes);
+        if (existing < expectedLength) {
+          await _downloadRange(uri, range.start, range.end, total, part, control, onBytes);
+        }
       }));
       return List.generate(_parallelConnections,
           (index) => File('$temporaryPath.chunk$index'));
-    } catch (_) {
-      for (var index = 0; index < _parallelConnections; index++) {
-        final part = File('$temporaryPath.chunk$index');
-        if (await part.exists()) await part.delete();
+    } catch (error) {
+      if (error is _RangeNotSupported || control.isCancelled) {
+        for (var index = 0; index < _parallelConnections; index++) {
+          final part = File('$temporaryPath.chunk$index');
+          if (await part.exists()) await part.delete();
+        }
       }
       rethrow;
     }
@@ -541,43 +598,118 @@ class UpdateDownloader {
     UpdateDownloadControl control,
     void Function(int count) onBytes,
   ) async {
-    final request = http.Request('GET', uri)
-      ..headers['Range'] = 'bytes=$start-$end'
-      ..headers['Accept-Encoding'] = 'identity';
-    final response = await client.send(request).timeout(const Duration(seconds: 30));
-    if (response.statusCode != 206) {
-      final subscription = response.stream.listen((_) {});
-      await subscription.cancel();
-      throw const _RangeNotSupported();
-    }
-    final contentRange = response.headers['content-range'] ?? '';
-    final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+)$', caseSensitive: false)
-        .firstMatch(contentRange.trim());
-    if (match == null ||
-        int.parse(match.group(1)!) != start ||
-        int.parse(match.group(2)!) != end ||
-        int.parse(match.group(3)!) != total) {
-      final subscription = response.stream.listen((_) {});
-      await subscription.cancel();
-      throw const _RangeNotSupported();
-    }
+    var attempt = 0;
+    while (true) {
+      control.ensureActive();
+      var existing = await destination.exists() ? await destination.length() : 0;
+      final expectedLength = end - start + 1;
+      if (existing > expectedLength) {
+        await destination.delete();
+        existing = 0;
+      }
+      if (existing == expectedLength) return;
 
-    var written = 0;
-    final output = await destination.open(mode: FileMode.write);
-    try {
-      await _writeResponseStream(
-        response.stream,
-        output,
-        control,
-        onChunk: (chunk) {
-          written += chunk.length;
-          onBytes(chunk.length);
-        },
-      );
-      if (written != end - start + 1) throw const _RangeNotSupported();
-      await output.flush();
-    } finally {
-      await output.close();
+      final requestStart = start + existing;
+      final request = http.Request('GET', uri)
+        ..headers['Range'] = 'bytes=$requestStart-$end'
+        ..headers['Accept-Encoding'] = 'identity';
+      try {
+        final response = await _activeClient.send(request).timeout(const Duration(seconds: 30));
+        if (response.statusCode != 206) {
+          await response.stream.drain<void>();
+          throw const _RangeNotSupported();
+        }
+        final contentRange = response.headers['content-range'] ?? '';
+        final match = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+)
+}
+
+class _RangeNotSupported implements Exception {
+  const _RangeNotSupported();
+}
+
+/// Names a product-specific file-level delta installer for one exact base version.
+String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
+    desktopInstallerAssetName(version).replaceFirst(
+      '.exe',
+      '-from-v.$fromVersion.delta.zip',
+    );
+
+/// Compares the numeric upstream version first, then the NotDev revision.
+/// An official X.Y.Z build is older than X.Y.Z-ND1; ND counters are compared numerically.
+/// Legacy "Build N" labels remain equivalent to X.Y.Z.
+int compareVersions(String a, String b) {
+  final leftVersion = UpdateChecker.parseDesktopVersion(a);
+  final rightVersion = UpdateChecker.parseDesktopVersion(b);
+  final versionPattern =
+      RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-ND(\d+))?$');
+  final left = versionPattern.firstMatch(leftVersion ?? '');
+  final right = versionPattern.firstMatch(rightVersion ?? '');
+  if (left == null || right == null) return 0;
+
+  for (var index = 1; index <= 3; index++) {
+    final comparison = int.parse(left.group(index)!)
+        .compareTo(int.parse(right.group(index)!));
+    if (comparison != 0) return comparison;
+  }
+  final leftRevision = int.tryParse(left.group(4) ?? '') ?? 0;
+  final rightRevision = int.tryParse(right.group(4) ?? '') ?? 0;
+  return leftRevision.compareTo(rightRevision);
+}
+, caseSensitive: false)
+            .firstMatch(contentRange.trim());
+        if (match == null ||
+            int.parse(match.group(1)!) != requestStart ||
+            int.parse(match.group(2)!) != end ||
+            int.parse(match.group(3)!) != total) {
+          await response.stream.drain<void>();
+          throw const _RangeNotSupported();
+        }
+
+        var written = 0;
+        final output = await destination.open(mode: FileMode.append);
+        try {
+          await _writeResponseStream(
+            response.stream,
+            output,
+            control,
+            onChunk: (chunk) {
+              written += chunk.length;
+              onBytes(chunk.length);
+            },
+          );
+          if (written != end - requestStart + 1) {
+            throw const SocketException('The server closed a partial update range.');
+          }
+          await output.flush();
+        } finally {
+          await output.close();
+        }
+        return;
+      } on _RangeNotSupported {
+        rethrow;
+      } on UpdateException {
+        rethrow;
+      } on SocketException {
+        if (_directFallbackClient != null && !_usingDirectFallback) {
+          _usingDirectFallback = true;
+          attempt = 0;
+          continue;
+        }
+        attempt++;
+        if (attempt >= 6) rethrow;
+        await Future<void>.delayed(Duration(seconds: attempt));
+      } catch (_) {
+        attempt++;
+        if (attempt >= 6) {
+          if (_directFallbackClient != null && !_usingDirectFallback) {
+            _usingDirectFallback = true;
+            attempt = 0;
+            continue;
+          }
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(seconds: attempt));
+      }
     }
   }
 }
