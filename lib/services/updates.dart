@@ -618,7 +618,8 @@ class UpdateDownloader {
       try {
         final response = await _activeClient.send(request).timeout(const Duration(seconds: 30));
         if (response.statusCode != 206) {
-          await response.stream.drain<void>();
+          final subscription = response.stream.listen((_) {});
+          await subscription.cancel();
           throw const _RangeNotSupported();
         }
         final contentRange = response.headers['content-range'] ?? '';
@@ -629,7 +630,8 @@ class UpdateDownloader {
             int.parse(match.group(1)!) != requestStart ||
             int.parse(match.group(2)!) != end ||
             int.parse(match.group(3)!) != total) {
-          await response.stream.drain<void>();
+          final subscription = response.stream.listen((_) {});
+          await subscription.cancel();
           throw const _RangeNotSupported();
         }
 
