@@ -58,8 +58,8 @@ void main() {
   });
 
   test('both Windows products use one v1.3.2-ND12 release and choose their own asset', () async {
-    const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND10.exe';
-    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND10.exe';
+    const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND12.exe';
+    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND12.exe';
     final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$normalName';
     final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
@@ -83,7 +83,7 @@ void main() {
     final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
     expect(update!.version, '1.3.2-ND12');
-    expect(update.pageUrl, 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND10');
+    expect(update.pageUrl, 'https://github.com/NotDev83/NotDev-VPN/releases/tag/v1.3.2-ND12');
     expect(update.apkUrl, selectedUrl);
     expect(update.sha256, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(update.size, 2048);
@@ -108,7 +108,7 @@ void main() {
       }),
       200,
     ));
-    final installed = isFirefoxProduct ? '1.3.2-ND10 F' : '1.3.2-ND11';
+    final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
     final update = await UpdateChecker(client).checkDesktop(installed: installed);
     expect(update, isNotNull);
     expect(update!.assetName, deltaName);
