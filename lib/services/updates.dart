@@ -691,6 +691,7 @@ class UpdateDownloader {
       }
     }
   }
+}
 
 class _RangeNotSupported implements Exception {
   const _RangeNotSupported();
