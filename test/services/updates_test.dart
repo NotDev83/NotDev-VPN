@@ -63,7 +63,7 @@ void main() {
       if (await target.exists()) await target.delete();
       try {
         final file = await UpdateDownloader(client).download(
-          const AppUpdate(
+          AppUpdate(
             version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
@@ -101,7 +101,7 @@ void main() {
       if (await target.exists()) await target.delete();
       try {
         final file = await UpdateDownloader(client).download(
-          const AppUpdate(
+          AppUpdate(
             version: '1.3.2-ND12',
             notes: '',
             pageUrl: '',
