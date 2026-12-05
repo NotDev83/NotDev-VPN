@@ -149,6 +149,11 @@ class _StatusCardState extends State<StatusCard> {
         : state.status == VpnStatus.disconnected
             ? scheme.onSurface
             : scheme.primary;
+    final statusBorderColor = switch (state.status) {
+      VpnStatus.connected => _green,
+      VpnStatus.disconnected => _red,
+      _ => _connecting,
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -198,7 +203,7 @@ class _StatusCardState extends State<StatusCard> {
                   child: TapRegion(
                     groupId: kConnectionMenuTapRegionGroup,
                     child: _AnimatedStatusBorder(
-                      color: fill,
+                      color: statusBorderColor,
                       child: SegmentedButton<AppMode>(
                         segments: [
                           ButtonSegment<AppMode>(
