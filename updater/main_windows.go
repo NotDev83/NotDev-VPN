@@ -25,7 +25,10 @@ import (
 const (
 	detachedProcess       = 0x00000008
 	createNewProcessGroup = 0x00000200
+	wmClose               = 0x0010
 )
+
+const deltaProgressTitle = "NotDev VPN — Applying Update"
 
 type options struct {
 	worker        bool
@@ -111,7 +114,9 @@ func run() error {
 		}
 		return nil
 	}
+	startDeltaProgressWindow()
 	if err := applyDelta(o); err != nil {
+		closeDeltaProgressWindow()
 		_ = launchApp(o.installDir, o.appExe)
 		return err
 	}
@@ -484,6 +489,7 @@ func applyDelta(o options) error {
 		}
 	}
 	logf("Delta applied and all %d target files verified", len(manifest.Files))
+	closeDeltaProgressWindow()
 	if err := launchApp(installRoot, o.appExe); err != nil {
 		return rollback(fmt.Errorf("starting updated application: %w", err))
 	}
@@ -619,6 +625,41 @@ func launchApp(directory, executable string) error {
 	return nil
 }
 
+func startDeltaProgressWindow() {
+	go func() {
+		message, _ := syscall.UTF16PtrFromString("The update is being performed in the background.\nThe application will restart automatically when complete.\n\nPlease wait.")
+		title, _ := syscall.UTF16PtrFromString(deltaProgressTitle)
+		proc := syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
+		_, _, _ = proc.Call(0, uintptr(unsafe.Pointer(message)), uintptr(unsafe.Pointer(title)), 0x40|0x1000|0x40000)
+	}()
+	// Wait briefly for the standalone progress window to become visible.
+	find := syscall.NewLazyDLL("user32.dll").NewProc("FindWindowW")
+	title := mustUTF16(deltaProgressTitle)
+	for i := 0; i < 40; i++ {
+		window, _, _ := find.Call(0, uintptr(unsafe.Pointer(title)))
+		if window != 0 { return }
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func closeDeltaProgressWindow() {
+	title := mustUTF16(deltaProgressTitle)
+	find := syscall.NewLazyDLL("user32.dll").NewProc("FindWindowW")
+	post := syscall.NewLazyDLL("user32.dll").NewProc("PostMessageW")
+	for i := 0; i < 40; i++ {
+		window, _, _ := find.Call(0, uintptr(unsafe.Pointer(title)))
+		if window != 0 {
+			_, _, _ = post.Call(window, wmClose, 0, 0)
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func mustUTF16(value string) *uint16 {
+	ptr, _ := syscall.UTF16PtrFromString(value)
+	return ptr
+}
 func showError(message string) {
 	text, _ := syscall.UTF16PtrFromString("NotDev VPN could not complete the update.\n\n" + message)
 	title, _ := syscall.UTF16PtrFromString("NotDev VPN Updater")
