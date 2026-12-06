@@ -900,8 +900,15 @@ class _PingButton extends StatelessWidget {
   }
 }
 
-/// Big round power button. The icon points down while disconnected and flips up when
-/// connecting/connected; it glows when connected and shows a spinning ring while busy.
+/// Big round power button. All three source artworks are upright; the status effects
+/// stay outside the protected transparent icon circle.
+const _powerArtworkFilter = ColorFilter.matrix(<double>[
+  0.84, 0, 0, 0, 8,
+  0, 0.84, 0, 0, 8,
+  0, 0, 0.84, 0, 8,
+  0, 0, 0, 1, 0,
+]);
+
 class _PowerButton extends StatefulWidget {
   final double size;
   const _PowerButton({this.size = _button});
@@ -913,11 +920,6 @@ class _PowerButton extends StatefulWidget {
 class _PowerButtonState extends State<_PowerButton> {
   bool _pressed = false;
 
-  /// Icon rotation in turns. It only ever grows by half a turn, so the icon always
-  /// spins clockwise: down → up on connect, up → down on disconnect.
-  double? _turns;
-  bool? _up;
-
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -927,15 +929,6 @@ class _PowerButtonState extends State<_PowerButton> {
       VpnStatus.disconnected => _red,
       _ => _connecting,
     };
-    final up =
-        state.status == VpnStatus.connected ||
-        state.status == VpnStatus.connecting;
-    if (_up == null) {
-      _turns = up ? 0 : 0.5;
-    } else if (_up != up) {
-      _turns = _turns! + 0.5;
-    }
-    _up = up;
     const duration = Duration(milliseconds: 500);
 
     return Semantics(
@@ -997,6 +990,11 @@ class _PowerButtonState extends State<_PowerButton> {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   mouseCursor: WidgetStateMouseCursor.clickable,
+                  hoverColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  splashColor: Colors.transparent,
+                  // Keep the protected icon circle completely free of hover/splash tint.
                   // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
                   onTap: () {
                     if (state.status == VpnStatus.disconnected &&
@@ -1021,16 +1019,14 @@ class _PowerButtonState extends State<_PowerButton> {
                   },
                   onHighlightChanged: (v) => setState(() => _pressed = v),
                   child: Center(
-                    child: AnimatedRotation(
-                      turns: _turns!,
-                      duration: const Duration(milliseconds: 700),
-                      curve: Curves.easeOutBack,
-                      child: busy
-                          ? _SpinningArtwork(
-                              asset: 'images/icon/NotDev-connecting.png',
-                              size: widget.size,
-                            )
-                          : Image.asset(
+                    child: busy
+                        ? _SpinningArtwork(
+                            asset: 'images/icon/NotDev-connecting.png',
+                            size: widget.size,
+                          )
+                        : ColorFiltered(
+                            colorFilter: _powerArtworkFilter,
+                            child: Image.asset(
                               state.status == VpnStatus.connected
                                   ? 'images/icon/NotDev-connected.png'
                                   : 'images/icon/NotDev-Disconnected.png',
@@ -1051,7 +1047,7 @@ class _PowerButtonState extends State<_PowerButton> {
                                 color: Colors.white,
                               ),
                             ),
-                    ),
+                          ),
                   ),
                 ),
               ),
@@ -1216,11 +1212,14 @@ class _SpinningArtworkState extends State<_SpinningArtwork>
   @override
   Widget build(BuildContext context) => RotationTransition(
     turns: _rotation,
-    child: Image.asset(
-      widget.asset,
-      width: widget.size,
-      height: widget.size,
-      fit: BoxFit.contain,
+    child: ColorFiltered(
+      colorFilter: _powerArtworkFilter,
+      child: Image.asset(
+        widget.asset,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+      ),
     ),
   );
 }

@@ -1632,7 +1632,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Card(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  margin: const EdgeInsets.fromLTRB(8, 0, 8, 10),
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
                     padding: const EdgeInsets.all(16),

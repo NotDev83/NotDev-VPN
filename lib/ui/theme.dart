@@ -329,6 +329,7 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     cardTheme: CardThemeData(
       color: scheme.surfaceContainer.withValues(alpha: 0.84),
       shape: roundedShape(kSmallCardRadius),
+      clipBehavior: Clip.antiAlias,
     ),
     dialogTheme: DialogThemeData(shape: roundedShape(kDialogRadius)),
     // One style for every text and dropdown field. For filled fields instead of outlined:

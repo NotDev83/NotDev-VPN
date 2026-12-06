@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -90,7 +91,14 @@ class ConnectionCardState extends State<ConnectionCard> {
                 glowColor: cardGlowColor(state.device.sidePanelGlowColor, scheme.primary),
                 radius: kHeroRadius,
                 strokeWidth: state.device.sidePanelBorderStyle == 'classic' ? 0.9 : 1.25,
-                child: Material(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(kHeroRadius),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: state.device.settingsCardsGlass ? 14 : 0,
+                      sigmaY: state.device.settingsCardsGlass ? 14 : 0,
+                    ),
+                    child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.42 : 1),
               shape: roundedShape(kHeroRadius,
@@ -181,6 +189,8 @@ class ConnectionCardState extends State<ConnectionCard> {
                 ),
               ),
               ),
+                    ),
+                  ),
                 ),
             ),
           ),
