@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'theme.dart';
 import 'flag_text.dart';
+import '../models/settings.dart';
 import '../state/app_state.dart';
 
 /// Chip showing the selected value; tapping opens a menu with the selected item highlighted.
@@ -69,7 +70,7 @@ class ChipMenu<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final device = AppScope.of(context).device;
+    final device = context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.device ?? const DeviceSettings();
     final menuBorderColor = cardGlowColor(device.homeCardGlowColor, scheme.primary);
     // A few Android builds report a smaller (or zero) bottom view padding for
     // the menu overlay than the navigation bar actually occupies.

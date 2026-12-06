@@ -313,7 +313,7 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final device = AppScope.of(context).device;
+    final device = context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.device ?? const DeviceSettings();
     final borderStyle = device.settingsCardBorderStyle;
     final borderColor = cardGlowColor(device.settingsCardGlowColor, scheme.primary);
     return Padding(
