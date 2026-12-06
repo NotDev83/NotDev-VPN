@@ -49,7 +49,7 @@ void main() {
     final invalid = DeviceSettings.fromJson({
       'theme': {'homeCardBorderStyle': 'invalid'},
     });
-    expect(invalid.homeCardBorderStyle, 'classic');
+    expect(invalid.homeCardBorderStyle, 'glow');
   });
 
   test('Geo routing defaults to Iran and tracks the installed country separately', () {
