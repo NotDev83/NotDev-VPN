@@ -48,7 +48,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: _ScannerTestState(),
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -162,11 +163,16 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: _ScannerTestState(),
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
     );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
@@ -245,7 +251,8 @@ void main() {
       await tester.pumpWidget(
         AppScope(
           state: AppState(),
-          child: MaterialApp(home: CloudflareScannerPage(protocol: protocol)),
+          child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),home: CloudflareScannerPage(protocol: protocol)),
         ),
       );
       await tester.runAsync(
@@ -293,7 +300,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: AppState(),
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -371,7 +379,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: AppState(),
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -461,7 +470,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: AppState(),
-        child: const MaterialApp(
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),

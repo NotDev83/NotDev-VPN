@@ -24,6 +24,7 @@ void main() {
         AppScope(
           state: state,
           child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
             home: Scaffold(
               body: SizedBox(
                 width: 900,

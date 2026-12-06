@@ -16,7 +16,7 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['classic', 'classic', 'classic', '#8EDCFF', '#8EDCFF', '#8EDCFF', false, false],
+      ['glow', 'gradient', 'gradient', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
     );
 
     final configured = DeviceSettings.fromJson({

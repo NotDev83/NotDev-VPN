@@ -28,7 +28,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: state,
-        child: const MaterialApp(home: SettingsPage()),
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),home: SettingsPage()),
       ),
     );
     await tester.tap(find.text('About'));
@@ -57,7 +58,8 @@ void main() {
 
   testWidgets('unconfigured addresses disable their actions', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
         home: DonationPage(
           bep20Address: null,
           trc20Address: null,
@@ -104,7 +106,8 @@ void main() {
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),
         home: DonationPage(
           bep20Address: 'test-bep20-address',
           trc20Address: 'test-trc20-address',
@@ -150,7 +153,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const MaterialApp(home: DonationPage()));
+      await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),home: DonationPage()));
       await tester.tap(find.byTooltip('BEP-20 QR code'));
       await tester.pumpAndSettle();
 

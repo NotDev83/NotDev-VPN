@@ -39,7 +39,8 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         state: state,
-        child: const MaterialApp(home: SettingsPage()),
+        child: MaterialApp(
+          builder: (context, child) => TickerMode(enabled: false, child: child!),home: SettingsPage()),
       ),
     );
 
