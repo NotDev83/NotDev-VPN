@@ -59,7 +59,7 @@ void main() {
         );
       });
       final name = 'notdev-update-parallel-test.exe';
-      final target = File('$profile\\Downloads\\$name');
+      final target = File('$profile\\Downloads\\NotDev VPN\\$name');
       if (await target.exists()) await target.delete();
       try {
         final file = await UpdateDownloader(client).download(
@@ -97,7 +97,7 @@ void main() {
         return http.Response.bytes(payload, 200);
       });
       final name = 'notdev-update-fallback-test.exe';
-      final target = File('$profile\\Downloads\\$name');
+      final target = File('$profile\\Downloads\\NotDev VPN\\$name');
       if (await target.exists()) await target.delete();
       try {
         final file = await UpdateDownloader(client).download(

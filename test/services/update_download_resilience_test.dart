@@ -19,7 +19,7 @@ void main() {
       const digest = 'f39dac6cbaba535e2c207cd0cd8f154974223c848f727f98b3564cea569b41cf';
       const url = 'https://updates.example.test/resume.exe';
       const name = 'notdev-update-resume-test.exe';
-      final target = File('$profile\\Downloads\\$name');
+      final target = File('$profile\\Downloads\\NotDev VPN\\$name');
       final partialChunk = File('${target.path}.part.chunk0');
       final metadata = File('${target.path}.part.resume.json');
       await partialChunk.parent.create(recursive: true);
@@ -80,7 +80,7 @@ void main() {
       const payload = <int>[97, 98, 99, 100, 101, 102, 103, 104];
       const digest = '9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab';
       const name = 'notdev-update-direct-fallback-test.exe';
-      final target = File('$profile\\Downloads\\$name');
+      final target = File('$profile\\Downloads\\NotDev VPN\\$name');
       final proxyClient = MockClient((_) async {
         throw http.ClientException('VPN proxy disconnected');
       });
