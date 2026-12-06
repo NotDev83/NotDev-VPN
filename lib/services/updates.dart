@@ -335,7 +335,7 @@ class UpdateDownloader {
       throw const UpdateException('Could not resolve the current Windows user profile.');
     }
 
-    final downloads = Directory('$home${Platform.pathSeparator}Downloads');
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
     await downloads.create(recursive: true);
     final target = File(downloads.path + Platform.pathSeparator +
         (update.assetName ?? desktopInstallerAssetName(update.version)));

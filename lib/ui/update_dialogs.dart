@@ -200,7 +200,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
   Widget build(BuildContext context) {
     return Positioned(
       right: 20,
-      bottom: 20,
+      top: 104,
       child: SafeArea(
         child: ListenableBuilder(
           listenable: widget.state,
@@ -289,12 +289,6 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                                     fontWeight: FontWeight.w800,
                                   ),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Minimize',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => setState(() => _minimized = true),
-                            icon: const Icon(Icons.minimize),
                           ),
                           if (!downloading)
                             IconButton(
@@ -385,6 +379,14 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                             ),
                           ],
                         ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() => _minimized = true),
+                          icon: const Icon(Icons.minimize_rounded, size: 17),
+                          label: const Text('Minimize panel'),
+                        ),
                       ),
                     ],
                   ),
