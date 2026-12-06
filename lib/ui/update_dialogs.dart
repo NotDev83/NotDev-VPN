@@ -198,11 +198,10 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      right: 20,
-      top: 104,
+    return Positioned.fill(
       child: SafeArea(
-        child: ListenableBuilder(
+        child: Center(
+          child: ListenableBuilder(
           listenable: widget.state,
           builder: (context, _) {
             final state = widget.state;
@@ -394,6 +393,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
               ),
             );
           },
+          ),
         ),
       ),
     );

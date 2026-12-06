@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
 
@@ -1616,6 +1617,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
       _routingPage = null;
+      _appearanceSubsection = null;
       _selectedId = 'connection::home';
       _connectionGroup = null;
       _connectionSection = null;
@@ -1629,6 +1631,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
       _routingPage = null;
+      _appearanceSubsection = null;
       _selectedId = 'connection::group::$title';
       _connectionGroup = title;
       _connectionSection = null;
@@ -1642,6 +1645,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
       _routingPage = null;
+      _appearanceSubsection = null;
       _selectedId = section.id;
       _connectionGroup = group;
       _connectionSection = section.title;
@@ -1928,12 +1932,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                 _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
                 for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; _firefoxSubpageTitle = null; _firefoxSubpageIcon = null; _firefoxSubpageBack = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                 for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
                   _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; });
+                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; _firefoxSubpageTitle = null; _firefoxSubpageIcon = null; _firefoxSubpageBack = null; });
                     widget.onSectionChanged?.call(false);
                   }),
                   ],
@@ -2320,6 +2324,86 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
   }
 }
 
+class _GlowColorWheel extends StatelessWidget {
+  const _GlowColorWheel({required this.selectedColor, required this.onChanged});
+  final Color selectedColor;
+  final ValueChanged<Color> onChanged;
+
+  void _pick(Offset position, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final delta = position - center;
+    final radius = size.shortestSide / 2 - 5;
+    final hue = (math.atan2(delta.dy, delta.dx) * 180 / math.pi + 360) % 360;
+    final saturation = (delta.distance / radius).clamp(0.0, 1.0).toDouble();
+    onChanged(HSVColor.fromAHSV(1, hue, saturation, 1).toColor());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const size = Size.square(176);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTapDown: (details) => _pick(details.localPosition, size),
+          onPanDown: (details) => _pick(details.localPosition, size),
+          onPanUpdate: (details) => _pick(details.localPosition, size),
+          child: CustomPaint(size: size, painter: _GlowColorWheelPainter(selectedColor)),
+        ),
+        const SizedBox(height: 6),
+        Text('Drag on the wheel to choose a custom Glow color',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          )),
+      ],
+    );
+  }
+}
+
+class _GlowColorWheelPainter extends CustomPainter {
+  const _GlowColorWheelPainter(this.selectedColor);
+  final Color selectedColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - 5;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final hueWheel = SweepGradient(colors: const [
+      Color(0xFFFF0000), Color(0xFFFF00FF), Color(0xFF0000FF),
+      Color(0xFF00FFFF), Color(0xFF00FF00), Color(0xFFFFFF00),
+      Color(0xFFFF0000),
+    ]);
+    canvas.drawCircle(center, radius, Paint()..shader = hueWheel.createShader(rect));
+    final saturation = RadialGradient(
+      colors: const [Colors.white, Colors.transparent],
+      stops: const [0, 1],
+    );
+    canvas.drawCircle(center, radius, Paint()..shader = saturation.createShader(rect));
+
+    final hsv = HSVColor.fromColor(selectedColor);
+    final angle = hsv.hue * math.pi / 180;
+    final marker = center + Offset(math.cos(angle), math.sin(angle)) * (radius * hsv.saturation);
+    canvas.drawCircle(marker, 7, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = Colors.white);
+    canvas.drawCircle(marker, 7, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.black.withValues(alpha: 0.65));
+    canvas.drawCircle(marker, 4, Paint()..color = selectedColor);
+    canvas.drawCircle(center, radius, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.75));
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlowColorWheelPainter oldDelegate) =>
+      selectedColor != oldDelegate.selectedColor;
+}
+
 /// Three independent, immediately saved border-style and Glow-color preferences.
 class _CardBorderStyleSettings extends StatefulWidget {
   const _CardBorderStyleSettings();
@@ -2329,7 +2413,6 @@ class _CardBorderStyleSettings extends StatefulWidget {
 
 class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
   String? _expandedGlowSection;
-  static const _glowColors = <String>['#8EDCFF', '#B8F3FF', '#B9FFDA', '#E5D2FF', '#FFE2B8', '#FFC9D8', '#D7E5FF'];
 
   Widget _section(BuildContext context, {required String title, required String description, required String path, required String selected, required String colorPath, required String selectedColor}) {
     final state = AppScope.of(context);
@@ -2379,20 +2462,15 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
           const SizedBox(height: 14),
           Text('Pick Your Favorite Color', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500)),
           const SizedBox(height: 10),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final hex in _glowColors)
-              Tooltip(message: hex, child: InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                customBorder: const CircleBorder(),
-                onTap: () => state.write(colorPath, hex),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 31, height: 31,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: cardGlowColor(hex, theme.colorScheme.primary), border: Border.all(color: selectedColor == hex ? theme.colorScheme.onSurface : Colors.transparent, width: 2.2), boxShadow: [BoxShadow(color: cardGlowColor(hex, theme.colorScheme.primary).withValues(alpha: 0.42), blurRadius: selectedColor == hex ? 9 : 4)]),
-                  child: selectedColor == hex ? const Icon(Icons.check_rounded, color: Color(0xFF243044), size: 18) : null,
-                ),
-              )),
-          ]),
+          Center(
+            child: _GlowColorWheel(
+              selectedColor: activeColor,
+              onChanged: (color) => state.write(
+                colorPath,
+                '#' + (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase(),
+              ),
+            ),
+          ),
         ],
       ]),
     )]);
@@ -2463,20 +2541,36 @@ class _ThemeModeTile extends StatelessWidget {
   }
 }
 
-/// Two live, immediately persisted glass-surface groups; appearance-only and reconnect-free.
+/// One glass-theme card with two independent, immediately persisted controls.
 class _GlassCardSettings extends StatelessWidget {
   const _GlassCardSettings();
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    Widget toggle({required String title, required String subtitle, required bool value, required String path}) => SettingsCard(children: [
-      SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)), subtitle: Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)), value: value, onChanged: (next) => state.write(path, next)),
-    ]);
-    return Column(children: [
-      toggle(title: 'Home Cards', subtitle: 'Use a subtle transparent glass surface on dashboard cards.', value: state.device.homeCardsGlass, path: 'device.theme.homeCardsGlass'),
-      const SizedBox(height: 12),
-      toggle(title: 'Settings Cards + Side Panel', subtitle: 'Use the same glass surface on settings cards and the Connections side panel.', value: state.device.settingsCardsGlass, path: 'device.theme.settingsCardsGlass'),
+    return SettingsCard(children: [
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.blur_on_rounded),
+        title: Text('Glass Theme', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
+        subtitle: Text('Control the transparent surface style independently for each area.',
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      ),
+      SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Home Cards'),
+        subtitle: const Text('Use a subtle transparent glass surface on dashboard cards.'),
+        value: state.device.homeCardsGlass,
+        onChanged: (next) => state.write('device.theme.homeCardsGlass', next),
+      ),
+      SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Settings Cards + Side Panel'),
+        subtitle: const Text('Apply the glass surface to settings cards and the Connections side panel.'),
+        value: state.device.settingsCardsGlass,
+        onChanged: (next) => state.write('device.theme.settingsCardsGlass', next),
+      ),
     ]);
   }
 }

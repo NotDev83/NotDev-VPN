@@ -92,7 +92,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                 strokeWidth: 0.9,
                 child: Material(
               elevation: 18,
-              color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.72 : 1),
+              color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.42 : 1),
               shape: roundedShape(kHeroRadius,
                 side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9), width: 0.9)),
               clipBehavior: Clip.antiAlias,

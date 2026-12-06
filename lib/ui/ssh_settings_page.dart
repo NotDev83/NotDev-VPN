@@ -164,8 +164,8 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
       ),
       visualDensity: VisualDensity.compact,
       inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        isDense: false,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       ),
     );
     final form = Theme(

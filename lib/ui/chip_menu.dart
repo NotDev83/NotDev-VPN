@@ -99,7 +99,18 @@ class ChipMenu<T> extends StatelessWidget {
               style: ButtonStyle(
                 mouseCursor: WidgetStateMouseCursor.clickable,
                 shape: WidgetStatePropertyAll(roundedShape(11)),
-                backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? scheme.primary.withValues(alpha: 0.10) : null),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (v == selected) {
+                    return Color.lerp(
+                      scheme.surfaceContainerHighest,
+                      Colors.black,
+                      scheme.brightness == Brightness.dark ? 0.22 : 0.08,
+                    );
+                  }
+                  return states.contains(WidgetState.hovered)
+                      ? scheme.primary.withValues(alpha: 0.10)
+                      : null;
+                }),
                 foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
                 textStyle: WidgetStatePropertyAll(theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal)),
               ),
@@ -118,7 +129,7 @@ class ChipMenu<T> extends StatelessWidget {
                 }),
                 if (badges?.call(v) case final tags?)
                   for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
-                if (v == selected) ...[const SizedBox(width: 8), Icon(Icons.check_rounded, size: 17, color: scheme.primary)],
+
               ])),
             ),
           ),

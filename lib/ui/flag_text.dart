@@ -109,9 +109,9 @@ class _GlossyCountryFlag extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: [0, 0.38, 1],
                   colors: [
-                    Color(0x66FFFFFF),
+                    Color(0x35FFFFFF),
                     Color(0x00FFFFFF),
-                    Color(0x26000000),
+                    Color(0x10000000),
                   ],
                 ),
               ),
@@ -120,7 +120,7 @@ class _GlossyCountryFlag extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: radius,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.42),
+                  color: Colors.white.withValues(alpha: 0.62),
                   width: 0.55,
                 ),
               ),

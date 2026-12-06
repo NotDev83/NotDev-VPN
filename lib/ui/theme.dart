@@ -303,24 +303,27 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     ),
     useMaterial3: true,
     fontFamily: fontFamily,
-    listTileTheme: const ListTileThemeData(
-      contentPadding: EdgeInsets.symmetric(horizontal: 20),
+    hoverColor: scheme.primary.withValues(alpha: 0.08),
+    splashColor: scheme.primary.withValues(alpha: 0.10),
+    listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
       mouseCursor: WidgetStateMouseCursor.clickable,
+      shape: roundedShape(11),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
+      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
+      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
+      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
+      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable),
+      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     // Superellipse corners for every card and dialog.
     cardTheme: CardThemeData(

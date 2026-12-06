@@ -40,6 +40,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
             icon: Icons.tune_rounded,
@@ -50,6 +51,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           ),
         ),
         Card(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
             icon: Icons.person_outline_rounded,
@@ -60,6 +62,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           ),
         ),
         Card(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
             icon: Symbols.location_on_rounded,
@@ -70,6 +73,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           ),
         ),
         Card(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
             icon: Icons.cloud_outlined,
@@ -123,22 +127,37 @@ class _FirefoxNavigationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      minTileHeight: 44,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      leading: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.13),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: color, size: 18),
-      ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.normal)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded),
+    return InkWell(
+      borderRadius: BorderRadius.circular(13),
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Center(child: Icon(icon, color: color, size: 22)),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1599,15 +1618,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
 
   @override
   Widget build(BuildContext context) {
-    Widget settingCard(Widget child) => Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: child,
-      ),
-    );
-
+    final inputBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
     return _FirefoxSubPage(
       wrapChildInCard: false,
       child: _loading
@@ -1620,47 +1631,58 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                settingCard(
-                  TextField(
-                    controller: _remoteDns,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: 'Remote DNS',
-                      hintText: '1.1.1.1',
-                      prefixIcon: Icon(Icons.dns_rounded),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                Card(
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _remoteDns,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: 'Remote DNS',
+                            hintText: '1.1.1.1',
+                            prefixIcon: const Icon(Icons.dns_rounded),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                            border: inputBorder,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _port,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          decoration: InputDecoration(
+                            labelText: 'Local dashboard port',
+                            hintText: '11820',
+                            prefixIcon: const Icon(Icons.settings_ethernet_rounded),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                            border: inputBorder,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          initialValue: _helloSplit,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'TLS ClientHello fragmentation',
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                            border: inputBorder,
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'off', child: Text('Off')),
+                            DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                            DropdownMenuItem(value: 'sni', child: Text('SNI')),
+                            DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
+                            DropdownMenuItem(value: 'record', child: Text('TLS record')),
+                          ],
+                          onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                settingCard(
-                  TextField(
-                    controller: _port,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: 'Local dashboard port',
-                      hintText: '11820',
-                      prefixIcon: Icon(Icons.settings_ethernet_rounded),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
-                settingCard(
-                  DropdownButtonFormField<String>(
-                    initialValue: _helloSplit,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'TLS ClientHello fragmentation',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'off', child: Text('Off')),
-                      DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                      DropdownMenuItem(value: 'sni', child: Text('SNI')),
-                      DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
-                      DropdownMenuItem(value: 'record', child: Text('TLS record')),
-                    ],
-                    onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
                   ),
                 ),
                 Padding(
