@@ -398,7 +398,7 @@ class SwitchPref extends StatelessWidget {
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: Transform.scale(
-        scale: 0.5,
+        scale: 0.42,
         alignment: Alignment.centerRight,
         child: Switch(
           value: enabled,

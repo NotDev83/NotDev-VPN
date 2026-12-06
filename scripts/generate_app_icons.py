@@ -5,12 +5,15 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 ICON_DIR = ROOT / "images" / "icon"
 APP_SOURCE = ICON_DIR / "NotDev-Icon-all.png"
-TRAY_CONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Connect.png"
+TRAY_DISCONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Disconnected.png"
+TRAY_CONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Connected.png"
+TRAY_FIREFOX_CONNECTED_SOURCE = ICON_DIR / "NotDev-Tray-Connected-Firefox.png"
 
 # Windows shell / executable resources.
 ICO = ROOT / "windows" / "runner" / "resources" / "app_icon.ico"
 TRAY_ICO = ROOT / "windows" / "runner" / "resources" / "NotDev-Tray.ico"
 TRAY_CONNECTED_ICO = ROOT / "windows" / "runner" / "resources" / "NotDev-Tray-Connected.ico"
+TRAY_FIREFOX_CONNECTED_ICO = ROOT / "windows" / "runner" / "resources" / "NotDev-Tray-Connected-Firefox.ico"
 
 # Flutter still references these raster asset paths. Generate them from the
 # replacement PNG sources before pub get/analyze/build, rather than expecting old PNGs.
@@ -55,11 +58,13 @@ save_png(APP_SOURCE, APP_PNG)
 save_png(APP_SOURCE, TRAY_PNG)
 save_png(APP_SOURCE, LEGACY_FLUTTER_PNG)
 
-# Main app icon is used for EXE, installer, desktop shortcut, taskbar and
-# disconnected tray. The connected artwork is used only for connected tray.
+# Main app icon is used for EXE, installer, desktop shortcut and taskbar.
+# Tray artwork is generated independently for disconnected, normal connected,
+# and Firefox-connected states.
 save_ico(APP_SOURCE, ICO)
-save_ico(APP_SOURCE, TRAY_ICO, zoom=1.25)
+save_ico(TRAY_DISCONNECTED_SOURCE, TRAY_ICO, zoom=1.25)
 save_ico(TRAY_CONNECTED_SOURCE, TRAY_CONNECTED_ICO, zoom=1.25)
+save_ico(TRAY_FIREFOX_CONNECTED_SOURCE, TRAY_FIREFOX_CONNECTED_ICO, zoom=1.25)
 
 print(f"Generated Flutter app icon asset: {APP_PNG}")
 print(f"Generated Flutter tray icon asset: {TRAY_PNG}")
@@ -67,3 +72,4 @@ print(f"Generated Flutter status icon asset: {LEGACY_FLUTTER_PNG}")
 print(f"Generated executable / installer / shortcut / taskbar icon: {ICO}")
 print(f"Generated disconnected tray icon: {TRAY_ICO}")
 print(f"Generated connected tray icon: {TRAY_CONNECTED_ICO}")
+print(f"Generated Firefox-connected tray icon: {TRAY_FIREFOX_CONNECTED_ICO}")

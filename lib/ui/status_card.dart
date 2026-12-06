@@ -1028,7 +1028,9 @@ class _PowerButtonState extends State<_PowerButton> {
                             colorFilter: _powerArtworkFilter,
                             child: Image.asset(
                               state.status == VpnStatus.connected
-                                  ? 'images/icon/NotDev-connected.png'
+                                  ? (state.mode == ConnectionMode.firefox
+                                      ? 'images/icon/NotDev-Connected-Firefox.png'
+                                      : 'images/icon/NotDev-connected.png')
                                   : 'images/icon/NotDev-Disconnected.png',
                               width: widget.size,
                               height: widget.size,

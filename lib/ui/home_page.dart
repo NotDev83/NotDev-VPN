@@ -105,19 +105,19 @@ class _HomePageState extends State<HomePage> {
               fit: BoxFit.contain,
             ),
             const SizedBox(width: 6),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: appProductName,
-                    style: TextStyle(fontWeight: FontWeight.normal),
-                  ),
-                  TextSpan(
-                    text: ' (BPB)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
-                  ),
-                ],
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Color(0xFFFFA726), Color(0xFFE85D9E), Color(0xFF6C8CFF)],
+              ).createShader(bounds),
+              child: Text(
+                appProductName,
+                style: const TextStyle(fontWeight: FontWeight.normal),
               ),
+            ),
+            const Text(
+              ' (BPB)',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
             ),
           ],
         ),

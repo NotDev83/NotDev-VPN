@@ -28,7 +28,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   static WindowsLifecycle? _instance;
   bool _handlingClose = false;
   bool _exiting = false;
-  bool? _lastIconConnected;
+  String? _lastIconState;
   late final MenuItem _proxyMenuItem;
   late final MenuItem _systemProxyMenuItem;
   late final MenuItem _tunMenuItem;
@@ -61,15 +61,23 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
 
   /// Update both the notification-area icon and the window/taskbar icon on state changes.
   void _updateConnectionIcons() {
-    final connected = appState.isConnected;
-    if (_exiting || _lastIconConnected == connected) return;
-    _lastIconConnected = connected;
-    unawaited(_applyConnectionIcons(connected));
+    final iconState = !appState.isConnected
+        ? 'disconnected'
+        : appState.mode == ConnectionMode.firefox
+            ? 'firefox-connected'
+            : 'connected';
+    if (_exiting || _lastIconState == iconState) return;
+    _lastIconState = iconState;
+    unawaited(_applyConnectionIcons(iconState));
   }
 
-  Future<void> _applyConnectionIcons(bool connected) async {
+  Future<void> _applyConnectionIcons(String iconState) async {
     final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    final fileName = connected ? 'NotDev-Tray-Connected.ico' : 'NotDev-Tray.ico';
+    final fileName = switch (iconState) {
+      'firefox-connected' => 'NotDev-Tray-Connected-Firefox.ico',
+      'connected' => 'NotDev-Tray-Connected.ico',
+      _ => 'NotDev-Tray.ico',
+    };
     final icon = File('$executableDirectory${Platform.pathSeparator}$fileName');
     if (!await icon.exists()) return;
     try {
