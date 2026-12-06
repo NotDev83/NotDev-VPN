@@ -308,7 +308,8 @@ class SectionHeader extends StatelessWidget {
 /// Groups a section's fields in a card, with dividers between them.
 class SettingsCard extends StatelessWidget {
   final List<Widget> children;
-  const SettingsCard({required this.children, super.key});
+  final bool firefoxMetrics;
+  const SettingsCard({required this.children, this.firefoxMetrics = false, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -339,13 +340,13 @@ class SettingsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: ListTileTheme.merge(
               contentPadding: EdgeInsets.symmetric(
-                horizontal: Platform.isWindows ? 0 : 10,
-                vertical: Platform.isWindows ? 14 : 10,
+                horizontal: firefoxMetrics ? 0 : (Platform.isWindows ? 8 : 10),
+                vertical: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
               ),
-              minTileHeight: Platform.isWindows ? 68 : 0,
-              minVerticalPadding: Platform.isWindows ? 14 : 10,
+              minTileHeight: firefoxMetrics ? 68 : (Platform.isWindows ? 44 : 0),
+              minVerticalPadding: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
               child: IconTheme.merge(
-                data: const IconThemeData(size: 22),
+                data: IconThemeData(size: firefoxMetrics ? 22 : null),
                 child: Column(
                 children: [
                   for (final (index, child) in children.indexed) ...[
