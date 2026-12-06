@@ -1157,26 +1157,52 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
-  static Future<({int up, int down, int totalUp, int totalDown})> traffic() async {
+  static Future<({
+    int up, int down, int totalUp, int totalDown,
+    int vpnUp, int vpnDown, int directUp, int directDown,
+  })> traffic() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       final result = await _sendWindowsCommand({'command': 'traffic'});
-      var up = 0;
-      var down = 0;
+      var vpnUp = 0;
+      var vpnDown = 0;
+      var directUp = 0;
+      var directDown = 0;
+      const ignored = {'block', 'dns-out', 'exit'};
       for (final item in (result['traffic'] as String? ?? '').split(';')) {
         final fields = item.split(',');
         if (fields.length != 3) continue;
+        final tag = fields[0];
+        if (ignored.contains(tag) || tag.startsWith('chain-') || tag.startsWith('redirect-out-')) continue;
         final bytes = int.tryParse(fields[2]) ?? 0;
-        if (fields[1] == 'uplink') up += bytes;
-        if (fields[1] == 'downlink') down += bytes;
+        if (bytes <= 0) continue;
+        final direct = tag == 'direct';
+        if (fields[1] == 'uplink') {
+          if (direct) { directUp += bytes; } else { vpnUp += bytes; }
+        } else if (fields[1] == 'downlink') {
+          if (direct) { directDown += bytes; } else { vpnDown += bytes; }
+        }
       }
-      return (up: up, down: down, totalUp: up, totalDown: down);
+      final up = vpnUp + directUp;
+      final down = vpnDown + directDown;
+      return (
+        up: up, down: down, totalUp: up, totalDown: down,
+        vpnUp: vpnUp, vpnDown: vpnDown, directUp: directUp, directDown: directDown,
+      );
     }
     final m = await _methods.invokeMapMethod<String, int>('trafficStats');
+    final vpnUp = m?['proxyUp'] ?? 0;
+    final vpnDown = m?['proxyDown'] ?? 0;
+    final directUp = m?['directUp'] ?? 0;
+    final directDown = m?['directDown'] ?? 0;
     return (
-      up: m?['proxyUp'] ?? 0,
-      down: m?['proxyDown'] ?? 0,
-      totalUp: m?['proxyUpTotal'] ?? 0,
-      totalDown: m?['proxyDownTotal'] ?? 0,
+      up: vpnUp + directUp,
+      down: vpnDown + directDown,
+      totalUp: (m?['proxyUpTotal'] ?? 0) + (m?['directUpTotal'] ?? 0),
+      totalDown: (m?['proxyDownTotal'] ?? 0) + (m?['directDownTotal'] ?? 0),
+      vpnUp: vpnUp,
+      vpnDown: vpnDown,
+      directUp: directUp,
+      directDown: directDown,
     );
   }
 

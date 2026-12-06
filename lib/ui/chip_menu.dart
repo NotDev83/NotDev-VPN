@@ -102,9 +102,9 @@ class ChipMenu<T> extends StatelessWidget {
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (v == selected) {
                     return Color.lerp(
-                      scheme.surfaceContainerHighest,
-                      Colors.black,
-                      scheme.brightness == Brightness.dark ? 0.22 : 0.08,
+                      scheme.surfaceContainer,
+                      scheme.primary,
+                      scheme.brightness == Brightness.dark ? 0.38 : 0.22,
                     );
                   }
                   return states.contains(WidgetState.hovered)

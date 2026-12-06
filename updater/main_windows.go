@@ -16,7 +16,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -25,7 +27,22 @@ import (
 const (
 	detachedProcess       = 0x00000008
 	createNewProcessGroup = 0x00000200
+	wmDestroy             = 0x0002
+	wmPaint               = 0x000F
 	wmClose               = 0x0010
+	wmEraseBkgnd          = 0x0014
+	wmTimer               = 0x0113
+	wmUpdaterClose        = 0x8001
+	wsCaption             = 0x00C00000
+	wsSysMenu              = 0x00080000
+	wsVisible              = 0x10000000
+	dtCenter               = 0x00000001
+	dtVCenter              = 0x00000004
+	dtWordBreak            = 0x00000010
+	dtSingleLine           = 0x00000020
+	dtNoPrefix             = 0x00000800
+	smCxScreen             = 0
+	smCyScreen             = 1
 )
 
 const deltaProgressTitle = "NotDev VPN — Applying Update"
@@ -625,33 +642,255 @@ func launchApp(directory, executable string) error {
 	return nil
 }
 
+type winRect struct {
+	Left, Top, Right, Bottom int32
+}
+
+type winPaintStruct struct {
+	Hdc syscall.Handle
+	Erase int32
+	Paint winRect
+	Restore int32
+	IncUpdate int32
+	Reserved [32]byte
+}
+
+type winMsg struct {
+	Hwnd syscall.Handle
+	Message uint32
+	WParam uintptr
+	LParam uintptr
+	Time uint32
+	Pt struct{ X, Y int32 }
+	LPrivate uint32
+}
+
+type winClassEx struct {
+	Size uint32
+	Style uint32
+	WndProc uintptr
+	ClsExtra int32
+	WndExtra int32
+	Instance syscall.Handle
+	Icon syscall.Handle
+	Cursor syscall.Handle
+	Background syscall.Handle
+	MenuName *uint16
+	ClassName *uint16
+	IconSmall syscall.Handle
+}
+
+var (
+	deltaWindowMu sync.Mutex
+	deltaProgressWindow syscall.Handle
+	deltaProgressPhase uint32
+	deltaProgressClass = mustUTF16("NotDevVpnDeltaProgressWindow")
+	deltaProgressWndProc = syscall.NewCallback(deltaProgressWindowProc)
+)
+
 func startDeltaProgressWindow() {
-	go func() {
-		message, _ := syscall.UTF16PtrFromString("The update is being performed in the background.\nThe application will restart automatically when complete.\n\nPlease wait.")
-		title, _ := syscall.UTF16PtrFromString(deltaProgressTitle)
-		proc := syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
-		_, _, _ = proc.Call(0, uintptr(unsafe.Pointer(message)), uintptr(unsafe.Pointer(title)), 0x40|0x40000)
-	}()
-	// Wait briefly for the standalone progress window to become visible.
-	find := syscall.NewLazyDLL("user32.dll").NewProc("FindWindowW")
-	title := mustUTF16(deltaProgressTitle)
-	for i := 0; i < 40; i++ {
-		window, _, _ := find.Call(0, uintptr(unsafe.Pointer(title)))
-		if window != 0 { return }
-		time.Sleep(50 * time.Millisecond)
+	ready := make(chan struct{})
+	go runDeltaProgressWindow(ready)
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		logf("Timed out while opening the updater progress window")
 	}
 }
 
-func closeDeltaProgressWindow() {
+func runDeltaProgressWindow(ready chan<- struct{}) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	user32 := syscall.NewLazyDLL("user32.dll")
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	getModule := kernel32.NewProc("GetModuleHandleW")
+	registerClass := user32.NewProc("RegisterClassExW")
+	createWindow := user32.NewProc("CreateWindowExW")
+	showWindow := user32.NewProc("ShowWindow")
+	updateWindow := user32.NewProc("UpdateWindow")
+	getMessage := user32.NewProc("GetMessageW")
+	translateMessage := user32.NewProc("TranslateMessage")
+	dispatchMessage := user32.NewProc("DispatchMessageW")
+	setTimer := user32.NewProc("SetTimer")
+	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+
+	instance, _, _ := getModule.Call(0)
+	class := winClassEx{
+		Size: uint32(unsafe.Sizeof(winClassEx{})),
+		WndProc: deltaProgressWndProc,
+		Instance: syscall.Handle(instance),
+		ClassName: deltaProgressClass,
+	}
+	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
+		logf("Could not register updater progress window class: %v", err)
+		close(ready)
+		return
+	}
+
+	const width, height = 520, 292
+	screenW, _, _ := user32.NewProc("GetSystemMetrics").Call(smCxScreen)
+	screenH, _, _ := user32.NewProc("GetSystemMetrics").Call(smCyScreen)
+	x := (int(screenW) - width) / 2
+	y := (int(screenH) - height) / 2
+	if x < 0 { x = 0 }
+	if y < 0 { y = 0 }
 	title := mustUTF16(deltaProgressTitle)
-	find := syscall.NewLazyDLL("user32.dll").NewProc("FindWindowW")
-	post := syscall.NewLazyDLL("user32.dll").NewProc("PostMessageW")
-	for i := 0; i < 40; i++ {
-		window, _, _ := find.Call(0, uintptr(unsafe.Pointer(title)))
-		if window != 0 {
-			_, _, _ = post.Call(window, wmClose, 0, 0)
-			return
+	hwnd, _, err := createWindow.Call(
+		0,
+		uintptr(unsafe.Pointer(deltaProgressClass)),
+		uintptr(unsafe.Pointer(title)),
+		wsCaption|wsSysMenu|wsVisible,
+		uintptr(x), uintptr(y), width, height,
+		0, 0, instance, 0,
+	)
+	if hwnd == 0 {
+		logf("Could not create updater progress window: %v", err)
+		close(ready)
+		return
+	}
+	deltaWindowMu.Lock()
+	deltaProgressWindow = syscall.Handle(hwnd)
+	deltaWindowMu.Unlock()
+
+	dark := int32(1)
+	_, _, _ = dwm.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
+	_, _, _ = setTimer.Call(hwnd, 1, 90, 0)
+	_, _, _ = showWindow.Call(hwnd, 5)
+	_, _, _ = updateWindow.Call(hwnd)
+	close(ready)
+
+	var message winMsg
+	for {
+		result, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&message)), 0, 0, 0)
+		if int32(result) <= 0 {
+			break
 		}
+		_, _, _ = translateMessage.Call(uintptr(unsafe.Pointer(&message)))
+		_, _, _ = dispatchMessage.Call(uintptr(unsafe.Pointer(&message)))
+	}
+	deltaWindowMu.Lock()
+	if deltaProgressWindow == syscall.Handle(hwnd) {
+		deltaProgressWindow = 0
+	}
+	deltaWindowMu.Unlock()
+}
+
+func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uintptr {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	switch message {
+	case uintptr(wmEraseBkgnd):
+		return 1
+	case uintptr(wmTimer):
+		deltaProgressPhase = (deltaProgressPhase + 3) % 500
+		_, _, _ = user32.NewProc("InvalidateRect").Call(hwnd, 0, 1)
+		return 0
+	case uintptr(wmPaint):
+		paintDeltaProgressWindow(hwnd)
+		return 0
+	case uintptr(wmClose):
+		// The update is in progress. Do not let an accidental close interrupt its UI.
+		return 0
+	case uintptr(wmUpdaterClose):
+		_, _, _ = user32.NewProc("KillTimer").Call(hwnd, 1)
+		_, _, _ = user32.NewProc("DestroyWindow").Call(hwnd)
+		return 0
+	case uintptr(wmDestroy):
+		_, _, _ = user32.NewProc("PostQuitMessage").Call(0)
+		return 0
+	}
+	result, _, _ := user32.NewProc("DefWindowProcW").Call(hwnd, message, wParam, lParam)
+	return result
+}
+
+func paintDeltaProgressWindow(hwnd uintptr) {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	gdi32 := syscall.NewLazyDLL("gdi32.dll")
+	beginPaint := user32.NewProc("BeginPaint")
+	endPaint := user32.NewProc("EndPaint")
+	getClientRect := user32.NewProc("GetClientRect")
+	fillRect := user32.NewProc("FillRect")
+	createBrush := gdi32.NewProc("CreateSolidBrush")
+	deleteObject := gdi32.NewProc("DeleteObject")
+	setTextColor := gdi32.NewProc("SetTextColor")
+	setBkMode := gdi32.NewProc("SetBkMode")
+	createFont := gdi32.NewProc("CreateFontW")
+	selectObject := gdi32.NewProc("SelectObject")
+	drawText := user32.NewProc("DrawTextW")
+	roundRect := gdi32.NewProc("RoundRect")
+
+	var ps winPaintStruct
+	hdc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	if hdc == 0 {
+		return
+	}
+	defer endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	var client winRect
+	_, _, _ = getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
+	bg := createBrush.Call(colorRef(16, 20, 30))
+	fillRect.Call(hdc, uintptr(unsafe.Pointer(&client)), bg)
+	deleteObject.Call(bg)
+	_, _, _ = setBkMode.Call(hdc, 1)
+
+	drawBox := func(rect winRect, fill, border uint32, radius int32) {
+		brush, _, _ := createBrush.Call(uintptr(fill))
+		pen, _, _ := gdi32.NewProc("CreatePen").Call(0, 1, uintptr(border))
+		oldBrush, _, _ := selectObject.Call(hdc, brush)
+		oldPen, _, _ := selectObject.Call(hdc, pen)
+		roundRect.Call(hdc, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right), uintptr(rect.Bottom), uintptr(radius), uintptr(radius))
+		selectObject.Call(hdc, oldPen)
+		selectObject.Call(hdc, oldBrush)
+		deleteObject.Call(pen)
+		deleteObject.Call(brush)
+	}
+	draw := func(text string, rect winRect, color uint32, size int32, weight int32, flags uint32) {
+		ptr := mustUTF16(text)
+		face := mustUTF16("Segoe UI")
+		font, _, _ := createFont.Call(
+			uintptr(uint32(-size)), 0, 0, 0, uintptr(weight),
+			0, 0, 0, 1, 0, 0, 5, 0,
+			uintptr(unsafe.Pointer(face)),
+		)
+		oldFont, _, _ := selectObject.Call(hdc, font)
+		_, _, _ = setTextColor.Call(hdc, uintptr(color))
+		_, _, _ = drawText.Call(hdc, uintptr(unsafe.Pointer(ptr)), ^uintptr(0), uintptr(unsafe.Pointer(&rect)), uintptr(flags|dtNoPrefix))
+		selectObject.Call(hdc, oldFont)
+		deleteObject.Call(font)
+	}
+
+	drawBox(winRect{34, 30, 88, 84}, colorRef(22, 65, 55), colorRef(35, 155, 112), 16)
+	draw("↻", winRect{34, 31, 88, 83}, colorRef(100, 235, 180), 30, 600, dtCenter|dtVCenter|dtSingleLine)
+	draw("Applying your update", winRect{108, 34, client.Right - 28, 65}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
+	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{108, 69, client.Right - 30, 126}, colorRef(177, 188, 204), 13, 400, dtLeft|dtWordBreak)
+	drawBox(winRect{34, 164, client.Right - 34, 177}, colorRef(38, 48, 63), colorRef(48, 63, 81), 7)
+	barWidth := int32(88)
+	trackWidth := client.Right - 68
+	maxStart := trackWidth - barWidth
+	if maxStart < 1 { maxStart = 1 }
+	left := int32(34) + int32(deltaProgressPhase)%maxStart
+	drawBox(winRect{left, 164, left + barWidth, 177}, colorRef(34, 190, 132), colorRef(54, 220, 160), 7)
+	draw("Please wait while the update is being applied…", winRect{34, 198, client.Right - 34, 224}, colorRef(205, 213, 224), 13, 500, dtLeft|dtVCenter|dtSingleLine)
+	draw("Your settings and saved data are preserved.", winRect{34, 228, client.Right - 34, 250}, colorRef(126, 141, 160), 11, 400, dtLeft|dtVCenter|dtSingleLine)
+}
+
+func colorRef(red, green, blue byte) uint32 {
+	return uint32(red) | uint32(green)<<8 | uint32(blue)<<16
+}
+
+func closeDeltaProgressWindow() {
+	deltaWindowMu.Lock()
+	hwnd := deltaProgressWindow
+	deltaWindowMu.Unlock()
+	if hwnd == 0 {
+		return
+	}
+	post := syscall.NewLazyDLL("user32.dll").NewProc("PostMessageW")
+	_, _, _ = post.Call(uintptr(hwnd), wmUpdaterClose, 0, 0)
+	for i := 0; i < 40; i++ {
+		deltaWindowMu.Lock()
+		closed := deltaProgressWindow == 0
+		deltaWindowMu.Unlock()
+		if closed { return }
 		time.Sleep(50 * time.Millisecond)
 	}
 }

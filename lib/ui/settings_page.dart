@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1702,36 +1703,51 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   Widget _navTile(BuildContext context, String title, String id, bool active,
       ThemeData theme, VoidCallback onTap) {
     final iconKey = GlobalKey<_SettingsNavIconState>();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
-      child: MouseRegion(
-        onEnter: (_) => iconKey.currentState?._play(),
-        child: Material(
-        color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(9),
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          borderRadius: BorderRadius.circular(9),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-            child: Row(children: [
-              _SettingsNavIcon(
-                key: iconKey,
-                active: active,
-                child: _sectionIconWidget(title, 18),
+    final device = AppScope.of(context).device;
+    final dividerColor = cardGlowColor(device.sidePanelGlowColor, theme.colorScheme.primary);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: MouseRegion(
+            onEnter: (_) => iconKey.currentState?._play(),
+            child: Material(
+              color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                borderRadius: BorderRadius.circular(10),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+                  child: Row(children: [
+                    _SettingsNavIcon(
+                      key: iconKey,
+                      active: active,
+                      child: _sectionIconWidget(title, 18),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.normal,
+                      ))),
+                  ]),
+                ),
               ),
-              const SizedBox(width: 9),
-              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.normal,
-                ))),
-            ]),
+            ),
           ),
         ),
-      ),
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          child: Divider(
+            height: 7,
+            thickness: 0.65,
+            color: dividerColor.withValues(alpha: 0.24),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1755,6 +1771,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: 10),
       child: CardBorderStyleOverlay(
         style: AppScope.of(context).device.settingsCardBorderStyle,
+        glowColor: cardGlowColor(
+          AppScope.of(context).device.settingsCardGlowColor,
+          theme.colorScheme.primary,
+        ),
         radius: 13,
         strokeWidth: 0.8,
         child: Material(
@@ -1913,34 +1933,74 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           width: 204,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(15),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerLow,
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 12),
-                  children: [
-                for (final section in navigation.rootSections.where((s) => s.title == 'Global'))
-                  _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; });
-                    widget.onSectionChanged?.call(false);
-                  }),
-                _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
-                for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
-                  _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; _firefoxSubpageTitle = null; _firefoxSubpageIcon = null; _firefoxSubpageBack = null; });
-                    widget.onSectionChanged?.call(false);
-                  }),
-                for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
-                  _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                    setState(() { _routingPage = null; _selectedId = section.id; _connectionGroup = null; _connectionSection = null; _appearanceSubsection = null; _firefoxSubpageTitle = null; _firefoxSubpageIcon = null; _firefoxSubpageBack = null; });
-                    widget.onSectionChanged?.call(false);
-                  }),
-                  ],
+            child: CardBorderStyleOverlay(
+              style: state.device.sidePanelBorderStyle,
+              glowColor: cardGlowColor(state.device.sidePanelGlowColor, theme.colorScheme.primary),
+              radius: 15,
+              strokeWidth: 0.9,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: BackdropFilter(
+                  filter: state.device.settingsCardsGlass
+                      ? ui.ImageFilter.blur(sigmaX: 13, sigmaY: 13)
+                      : ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow.withValues(
+                        alpha: state.device.settingsCardsGlass ? 0.58 : 0.96,
+                      ),
+                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.88)),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 12),
+                      children: [
+                        for (final section in navigation.rootSections.where((s) => s.title == 'Global'))
+                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
+                            setState(() {
+                              _routingPage = null;
+                              _selectedId = section.id;
+                              _connectionGroup = null;
+                              _connectionSection = null;
+                              _appearanceSubsection = null;
+                              _firefoxSubpageTitle = null;
+                              _firefoxSubpageIcon = null;
+                              _firefoxSubpageBack = null;
+                            });
+                            widget.onSectionChanged?.call(false);
+                          }),
+                        _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
+                        for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
+                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
+                            setState(() {
+                              _routingPage = null;
+                              _selectedId = section.id;
+                              _connectionGroup = null;
+                              _connectionSection = null;
+                              _appearanceSubsection = null;
+                              _firefoxSubpageTitle = null;
+                              _firefoxSubpageIcon = null;
+                              _firefoxSubpageBack = null;
+                            });
+                            widget.onSectionChanged?.call(false);
+                          }),
+                        for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
+                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
+                            setState(() {
+                              _routingPage = null;
+                              _selectedId = section.id;
+                              _connectionGroup = null;
+                              _connectionSection = null;
+                              _appearanceSubsection = null;
+                              _firefoxSubpageTitle = null;
+                              _firefoxSubpageIcon = null;
+                              _firefoxSubpageBack = null;
+                            });
+                            widget.onSectionChanged?.call(false);
+                          }),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1977,10 +2037,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                 ),
                 cardTheme: theme.cardTheme.copyWith(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
+                  color: theme.colorScheme.surfaceContainer.withValues(
+                    alpha: state.device.settingsCardsGlass ? 0.58 : 0.80,
+                  ),
                   shape: StyledCardShape(
                     style: state.device.settingsCardBorderStyle,
-                    glowColor: theme.colorScheme.primary,
+                    glowColor: cardGlowColor(state.device.settingsCardGlowColor, theme.colorScheme.primary),
                     gradientColor: theme.colorScheme.tertiary,
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide.none,
@@ -2369,9 +2431,10 @@ class _GlowColorWheelPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.shortestSide / 2 - 5;
     final rect = Rect.fromCircle(center: center, radius: radius);
+    // Match HSV's clockwise hue direction: red → yellow → green → cyan → blue → magenta.
     final hueWheel = SweepGradient(colors: const [
-      Color(0xFFFF0000), Color(0xFFFF00FF), Color(0xFF0000FF),
-      Color(0xFF00FFFF), Color(0xFF00FF00), Color(0xFFFFFF00),
+      Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
+      Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF),
       Color(0xFFFF0000),
     ]);
     canvas.drawCircle(center, radius, Paint()..shader = hueWheel.createShader(rect));
@@ -2550,30 +2613,128 @@ class _GlassCardSettings extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     return SettingsCard(children: [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.blur_on_rounded),
-        title: Text('Glass Theme', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-        subtitle: Text('Control the transparent surface style independently for each area.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+        child: Row(children: [
+          Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.blur_on_rounded, color: theme.colorScheme.primary, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Glass Theme', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(
+                'Control the transparent surface style independently for each area.',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          )),
+        ]),
       ),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Home Cards'),
-        subtitle: const Text('Use a subtle transparent glass surface on dashboard cards.'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Divider(height: 20, thickness: 0.7, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65)),
+      ),
+      _GlassThemeToggle(
+        title: 'Home Cards',
+        subtitle: 'Use a subtle transparent glass surface on dashboard cards.',
         value: state.device.homeCardsGlass,
         onChanged: (next) => state.write('device.theme.homeCardsGlass', next),
       ),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Settings Cards + Side Panel'),
-        subtitle: const Text('Apply the glass surface to settings cards and the Connections side panel.'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Divider(height: 1, thickness: 0.7, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
+      _GlassThemeToggle(
+        title: 'Settings Cards + Side Panel',
+        subtitle: 'Apply the glass surface to settings cards and the Connections side panel.',
         value: state.device.settingsCardsGlass,
         onChanged: (next) => state.write('device.theme.settingsCardsGlass', next),
       ),
+      const SizedBox(height: 8),
     ]);
   }
 }
+
+class _GlassThemeToggle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _GlassThemeToggle({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(children: [
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          ],
+        )),
+        const SizedBox(width: 16),
+        Semantics(
+          toggled: value,
+          button: true,
+          label: title,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => onChanged(!value),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 190),
+              curve: Curves.easeOutCubic,
+              width: 54,
+              height: 30,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: value ? const Color(0xFF159B69) : scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: value ? const Color(0xFF39C98C) : scheme.outlineVariant),
+                boxShadow: value ? [
+                  BoxShadow(color: const Color(0xFF159B69).withValues(alpha: 0.24), blurRadius: 9, spreadRadius: 0.5),
+                ] : const [],
+              ),
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 190),
+                curve: Curves.easeOutCubic,
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 3, offset: const Offset(0, 1))],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// Theme colour picker: a row of colour circles, the selected one checked.
 class _ThemeColorTile extends StatelessWidget {
   const _ThemeColorTile();

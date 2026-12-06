@@ -136,5 +136,20 @@ void main() {
     expect(find.text('Browser Privacy'), findsOneWidget);
     expect(find.text('Xray Core'), findsNothing);
     expect(find.text('SSH'), findsNothing);
+
+    // Re-selecting Appearance from one of its nested pages always returns to its root.
+    await _tapText(tester, 'Appearance');
+    await _tapText(tester, 'Card Border Style');
+    expect(find.text('Pick Your Favorite Color'), findsNothing);
+    await _tapText(tester, 'Appearance');
+    expect(find.text('Theme Options'), findsOneWidget);
+    expect(find.text('Font & Typography'), findsOneWidget);
+    expect(find.text('Card Border Style'), findsOneWidget);
+
+    await _tapText(tester, 'Card Border Style');
+    await _tapText(tester, 'Connection');
+    await _tapText(tester, 'Appearance');
+    expect(find.text('Theme Options'), findsOneWidget);
+    expect(find.text('Card Border Style'), findsOneWidget);
   });
 }
