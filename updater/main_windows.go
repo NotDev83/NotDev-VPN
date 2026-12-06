@@ -630,7 +630,7 @@ func startDeltaProgressWindow() {
 		message, _ := syscall.UTF16PtrFromString("The update is being performed in the background.\nThe application will restart automatically when complete.\n\nPlease wait.")
 		title, _ := syscall.UTF16PtrFromString(deltaProgressTitle)
 		proc := syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
-		_, _, _ = proc.Call(0, uintptr(unsafe.Pointer(message)), uintptr(unsafe.Pointer(title)), 0x40|0x1000|0x40000)
+		_, _, _ = proc.Call(0, uintptr(unsafe.Pointer(message)), uintptr(unsafe.Pointer(title)), 0x40|0x40000)
 	}()
 	// Wait briefly for the standalone progress window to become visible.
 	find := syscall.NewLazyDLL("user32.dll").NewProc("FindWindowW")
