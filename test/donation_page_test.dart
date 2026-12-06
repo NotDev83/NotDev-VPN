@@ -29,7 +29,8 @@ void main() {
       AppScope(
         state: state,
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),home: SettingsPage()),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
+          home: SettingsPage()),
       ),
     );
     await tester.tap(find.text('About'));
@@ -59,7 +60,7 @@ void main() {
   testWidgets('unconfigured addresses disable their actions', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
         home: DonationPage(
           bep20Address: null,
           trc20Address: null,
@@ -107,7 +108,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
         home: DonationPage(
           bep20Address: 'test-bep20-address',
           trc20Address: 'test-trc20-address',
@@ -154,7 +155,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),home: DonationPage()));
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
+          home: DonationPage()));
       await tester.tap(find.byTooltip('BEP-20 QR code'));
       await tester.pumpAndSettle();
 

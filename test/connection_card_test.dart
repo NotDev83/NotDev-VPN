@@ -24,7 +24,7 @@ void main() {
         AppScope(
           state: state,
           child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
             home: Scaffold(
               body: SizedBox(
                 width: 900,

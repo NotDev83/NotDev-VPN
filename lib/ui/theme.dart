@@ -73,13 +73,27 @@ class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
       vsync: this,
       duration: const Duration(seconds: 8),
     );
-    if (widget.style != 'classic') _rotation.repeat();
+  }
+
+  bool? _reduceMotion;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion || widget.style == 'classic') {
+      _rotation.stop();
+    } else {
+      _rotation.repeat();
+    }
   }
 
   @override
   void didUpdateWidget(covariant CardBorderStyleOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.style == 'classic') {
+    if (_reduceMotion == true || widget.style == 'classic') {
       _rotation.stop();
     } else if (oldWidget.style == 'classic') {
       _rotation.repeat();
@@ -97,20 +111,22 @@ class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
     if (widget.style == 'classic') return widget.child;
     final scheme = Theme.of(context).colorScheme;
     final color = widget.glowColor ?? scheme.primary;
+    Widget paint(Widget? child) => CustomPaint(
+      foregroundPainter: _CardBorderStylePainter(
+        style: widget.style,
+        color: color,
+        secondary: scheme.tertiary,
+        radius: widget.radius,
+        strokeWidth: widget.strokeWidth,
+        phase: _reduceMotion == true ? 0 : _rotation.value,
+      ),
+      child: child,
+    );
+    if (_reduceMotion == true) return paint(widget.child);
     return AnimatedBuilder(
       animation: _rotation,
       child: widget.child,
-      builder: (context, child) => CustomPaint(
-        foregroundPainter: _CardBorderStylePainter(
-          style: widget.style,
-          color: color,
-          secondary: scheme.tertiary,
-          radius: widget.radius,
-          strokeWidth: widget.strokeWidth,
-          phase: _rotation.value,
-        ),
-        child: child,
-      ),
+      builder: (context, child) => paint(child),
     );
   }
 }

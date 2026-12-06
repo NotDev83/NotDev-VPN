@@ -49,7 +49,7 @@ void main() {
       AppScope(
         state: _ScannerTestState(),
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -164,7 +164,7 @@ void main() {
       AppScope(
         state: _ScannerTestState(),
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -252,7 +252,8 @@ void main() {
         AppScope(
           state: AppState(),
           child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),home: CloudflareScannerPage(protocol: protocol)),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
+          home: CloudflareScannerPage(protocol: protocol)),
         ),
       );
       await tester.runAsync(
@@ -301,7 +302,7 @@ void main() {
       AppScope(
         state: AppState(),
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -380,7 +381,7 @@ void main() {
       AppScope(
         state: AppState(),
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
@@ -471,7 +472,7 @@ void main() {
       AppScope(
         state: AppState(),
         child: MaterialApp(
-          builder: (context, child) => TickerMode(enabled: false, child: child!),
+          builder: (context, child) => MediaQuery(data: MediaQuery.maybeOf(context)?.copyWith(disableAnimations: true) ?? const MediaQueryData(disableAnimations: true), child: child!),
           home: CloudflareScannerPage(protocol: ScanProtocol.warp),
         ),
       ),
