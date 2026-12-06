@@ -138,15 +138,16 @@ void main() {
     expect(find.text('SSH'), findsNothing);
 
     // Re-selecting Appearance from one of its nested pages always returns to its root.
+    // Use Theme Options / Typography here: the border preview intentionally animates forever.
     await _tapText(tester, 'Appearance');
-    await _tapText(tester, 'Card Border Style');
-    expect(find.text('Pick Your Favorite Color'), findsNothing);
+    await _tapText(tester, 'Theme Options');
+    expect(find.text('Theme mode'), findsOneWidget);
     await _tapText(tester, 'Appearance');
     expect(find.text('Theme Options'), findsOneWidget);
     expect(find.text('Font & Typography'), findsOneWidget);
     expect(find.text('Card Border Style'), findsOneWidget);
 
-    await _tapText(tester, 'Card Border Style');
+    await _tapText(tester, 'Font & Typography');
     await _tapText(tester, 'Connection');
     await _tapText(tester, 'Appearance');
     expect(find.text('Theme Options'), findsOneWidget);
