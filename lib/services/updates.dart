@@ -15,6 +15,8 @@ class AppUpdate {
   final String? apkUrl;
   final String? sha256;
   final int? size;
+  final int? deltaSize;
+  final int? fullSize;
   final String? assetName;
   final bool deltaAvailable;
 
@@ -27,6 +29,8 @@ class AppUpdate {
     this.apkUrl,
     this.sha256,
     this.size,
+    this.deltaSize,
+    this.fullSize,
     this.assetName,
     this.deltaAvailable = false,
   });
@@ -158,6 +162,8 @@ class UpdateChecker {
       apkUrl: installerUrl,
       sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
       size: (installerAsset?['size'] as num?)?.toInt(),
+      deltaSize: (deltaAsset?['size'] as num?)?.toInt(),
+      fullSize: (fullAsset?['size'] as num?)?.toInt(),
       assetName: selectedAssetName,
       deltaAvailable: deltaAsset != null,
     );
