@@ -4,14 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../state/app_state.dart';
+import '../models/traffic_usage.dart';
 import '../services/vpn_channel.dart';
 import '../product.dart';
 import 'format.dart';
 import 'theme.dart';
 import 'chip_menu.dart';
 
-const _download = Color(0xFF39FF75);
-const _upload = Color(0xFF8B7CFF);
 const _worker = Color(0xFF8B7CFF);
 const _total = Color(0xFF46B8FF);
 
@@ -115,7 +114,7 @@ class _TrafficCardState extends State<_TrafficCard> {
     final now = DateTime.now();
     if (date.year == now.year && date.month == now.month && date.day == now.day) return 'Today';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return date.day.toString() + ' ' + months[date.month - 1] + ' ' + date.year.toString();
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   Widget _metric({
@@ -185,8 +184,8 @@ class _TrafficCardState extends State<_TrafficCard> {
           )),
           const SizedBox(height: 6),
           Row(children: [
-            Expanded(child: Text('↓ ' + formatBytes(down), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
-            Expanded(child: Text('↑ ' + formatBytes(up), textAlign: TextAlign.end,
+            Expanded(child: Text('↓ ${formatBytes(down)}', style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
+            Expanded(child: Text('↑ ${formatBytes(up)}', textAlign: TextAlign.end,
               style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
           ]),
         ]),
@@ -312,7 +311,7 @@ class _TrafficCardState extends State<_TrafficCard> {
           const SizedBox(height: 18),
           Row(children: [
             Expanded(child: Text('Daily activity', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
-            Text(days.length.toString() + ' day' + (days.length == 1 ? '' : 's'),
+            Text('${days.length} day${days.length == 1 ? '' : 's'}',
               style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           ]),
           const SizedBox(height: 7),
@@ -354,9 +353,9 @@ class _TrafficCardState extends State<_TrafficCard> {
                           dense: true,
                           title: Row(children: [
                             Expanded(child: Text(_dateLabel(entry.key), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
-                            Text('↓ ' + formatBytes(day.download), style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFF22B8C7))),
+                            Text('↓ ${formatBytes(day.download)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFF22B8C7))),
                             const SizedBox(width: 12),
-                            Text('↑ ' + formatBytes(day.upload), style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFFB7C94B))),
+                            Text('↑ ${formatBytes(day.upload)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFFB7C94B))),
                             const SizedBox(width: 12),
                             Text(formatBytes(day.total), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
                           ]),
@@ -383,9 +382,9 @@ class _TrafficCardState extends State<_TrafficCard> {
       Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
       const SizedBox(width: 8),
       Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
-      Text('↓ ' + formatBytes(down), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      Text('↓ ${formatBytes(down)}', style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       const SizedBox(width: 12),
-      Text('↑ ' + formatBytes(up), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+      Text('↑ ${formatBytes(up)}', style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
     ]);
   }
 }
