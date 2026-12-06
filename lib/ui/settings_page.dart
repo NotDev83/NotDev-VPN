@@ -359,7 +359,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const ConnectionGroupHeader(),
           const CoreGroupHeader('Xray Core'),
           const SectionHeader('Worker VLESS'),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const _DeploymentTile(),
               const TextPref(
@@ -486,7 +486,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const ListPref(
                 'vless.cleanIps',
@@ -515,10 +515,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [const _CloudflareAccountsTile()]),
+          SettingsCard(firefoxMetrics: true, children: [const _CloudflareAccountsTile()]),
 
           const SectionHeader('MASQUE'),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const TextPref(
                 'masque.remoteDns',
@@ -582,7 +582,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const ListPref(
                 'masque.endpoints',
@@ -611,10 +611,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [const _MasqueAccountTile()]),
+          SettingsCard(firefoxMetrics: true, children: [const _MasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const TextPref(
                 'warp.remoteDns',
@@ -662,7 +662,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const ListPref(
                 'warp.endpoints',
@@ -689,11 +689,11 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [const _WarpAccountTile()]),
+          SettingsCard(firefoxMetrics: true, children: [const _WarpAccountTile()]),
 
           const CoreGroupHeader('Aether Core'),
           const SectionHeader('MASQUE'),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const TextPref(
                 'device.aether.masqueDns',
@@ -747,7 +747,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const ListPref(
                 'device.aether.masqueEndpoints',
@@ -760,7 +760,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
@@ -774,10 +774,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [const _AetherMasqueAccountTile()]),
+          SettingsCard(firefoxMetrics: true, children: [const _AetherMasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const TextPref(
                 'device.aether.wgDns',
@@ -814,7 +814,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               const ListPref(
                 'device.aether.wgEndpoints',
@@ -827,7 +827,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(
+          SettingsCard(firefoxMetrics: true, 
             children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
@@ -841,7 +841,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [const _AetherWgAccountTile()]),
+          SettingsCard(firefoxMetrics: true, children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
           if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
