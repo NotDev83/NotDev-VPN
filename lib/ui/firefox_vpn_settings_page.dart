@@ -1692,7 +1692,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return _FirefoxSubPage(
       wrapChildInCard: false,
       child: _loading
