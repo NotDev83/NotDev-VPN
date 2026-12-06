@@ -36,6 +36,7 @@ const (
 	wsCaption             = 0x00C00000
 	wsSysMenu              = 0x00080000
 	wsVisible              = 0x10000000
+	dtLeft                = 0x00000000
 	dtCenter               = 0x00000001
 	dtVCenter              = 0x00000004
 	dtWordBreak            = 0x00000010
@@ -827,7 +828,7 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	defer endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 	var client winRect
 	_, _, _ = getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
-	bg := createBrush.Call(colorRef(16, 20, 30))
+	bg, _, _ := createBrush.Call(uintptr(colorRef(16, 20, 30)))
 	fillRect.Call(hdc, uintptr(unsafe.Pointer(&client)), bg)
 	deleteObject.Call(bg)
 	_, _, _ = setBkMode.Call(hdc, 1)
