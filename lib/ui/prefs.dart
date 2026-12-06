@@ -339,12 +339,14 @@ class SettingsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: ListTileTheme.merge(
               contentPadding: EdgeInsets.symmetric(
-                horizontal: Platform.isWindows ? 8 : 10,
-                vertical: Platform.isWindows ? 4 : 10,
+                horizontal: Platform.isWindows ? 0 : 10,
+                vertical: Platform.isWindows ? 14 : 10,
               ),
-              minTileHeight: Platform.isWindows ? 44 : 0,
-              minVerticalPadding: Platform.isWindows ? 4 : 10,
-              child: Column(
+              minTileHeight: Platform.isWindows ? 68 : 0,
+              minVerticalPadding: Platform.isWindows ? 14 : 10,
+              child: IconTheme.merge(
+                data: const IconThemeData(size: 22),
+                child: Column(
                 children: [
                   for (final (index, child) in children.indexed) ...[
                     child,
@@ -360,6 +362,7 @@ class SettingsCard extends StatelessWidget {
                       ),
                   ],
                 ],
+                ),
               ),
               titleTextStyle: Theme.of(context).textTheme.titleMedium,
             ),
