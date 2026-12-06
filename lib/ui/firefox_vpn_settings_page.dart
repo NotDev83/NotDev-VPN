@@ -14,6 +14,7 @@ import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'firefox_signin_dialog.dart';
 import 'flag_text.dart';
+import 'prefs.dart';
 
 class FirefoxVpnSettingsPage extends StatefulWidget {
   final void Function(String? title, IconData? icon, VoidCallback? back)? onSubpageChanged;
@@ -1616,9 +1617,82 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
     }
   }
 
+  Future<void> _editTextValue(
+    TextEditingController controller,
+    String title, {
+    String? hint,
+    bool numeric = false,
+  }) async {
+    final editController = TextEditingController(text: controller.text);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: editController,
+          autofocus: true,
+          autocorrect: false,
+          keyboardType: numeric ? TextInputType.number : TextInputType.text,
+          inputFormatters: numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(editController.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    editController.dispose();
+    if (value == null || !mounted) return;
+    controller.text = value.trim();
+    await _save();
+  }
+
+  Future<void> _editHelloSplit() async {
+    const choices = {
+      'off': 'Off',
+      'auto': 'Auto',
+      'sni': 'SNI',
+      'first-byte': 'First byte',
+      'record': 'TLS record',
+    };
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('TLS ClientHello fragmentation'),
+        children: [
+          for (final entry in choices.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(entry.key),
+              child: Row(
+                children: [
+                  Expanded(child: Text(entry.value)),
+                  if (_helloSplit == entry.key)
+                    const Icon(Icons.check_rounded, color: Color(0xFF16A36A)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _helloSplit = selected);
+    await _save();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final inputBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
+    final theme = Theme.of(context);
     return _FirefoxSubPage(
       wrapChildInCard: false,
       child: _loading
@@ -1628,81 +1702,54 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                 child: CircularProgressIndicator(),
               ),
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          : SettingsCard(
               children: [
-                Card(
-                  margin: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _remoteDns,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            labelText: 'Remote DNS',
-                            hintText: '1.1.1.1',
-                            prefixIcon: const Icon(Icons.dns_rounded),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-                            border: inputBorder,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _port,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          decoration: InputDecoration(
-                            labelText: 'Local dashboard port',
-                            hintText: '11820',
-                            prefixIcon: const Icon(Icons.settings_ethernet_rounded),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-                            border: inputBorder,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        DropdownButtonFormField<String>(
-                          initialValue: _helloSplit,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: 'TLS ClientHello fragmentation',
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-                            border: inputBorder,
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'off', child: Text('Off')),
-                            DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                            DropdownMenuItem(value: 'sni', child: Text('SNI')),
-                            DropdownMenuItem(value: 'first-byte', child: Text('First byte')),
-                            DropdownMenuItem(value: 'record', child: Text('TLS record')),
-                          ],
-                          onChanged: (value) => setState(() => _helloSplit = value ?? 'auto'),
-                        ),
-                      ],
-                    ),
+                ListTile(
+                  leading: const Icon(Icons.dns_rounded),
+                  title: const Text('Remote DNS'),
+                  subtitle: Text(_remoteDns.text.isEmpty ? 'Not set' : _remoteDns.text),
+                  trailing: const Icon(Icons.edit_rounded, size: 19),
+                  onTap: _saving ? null : () => _editTextValue(
+                    _remoteDns,
+                    'Remote DNS',
+                    hint: '1.1.1.1',
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2, bottom: 10),
-                  child: Center(
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.save_rounded),
-                      label: Text(_saving ? 'Saving…' : 'Save'),
-                    ),
+                ListTile(
+                  leading: const Icon(Icons.settings_ethernet_rounded),
+                  title: const Text('Local dashboard port'),
+                  subtitle: Text(_port.text),
+                  trailing: const Icon(Icons.edit_rounded, size: 19),
+                  onTap: _saving ? null : () => _editTextValue(
+                    _port,
+                    'Local dashboard port',
+                    hint: '11820',
+                    numeric: true,
                   ),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.tune_rounded),
+                  title: const Text('TLS ClientHello fragmentation'),
+                  subtitle: Text(switch (_helloSplit) {
+                    'off' => 'Off',
+                    'sni' => 'SNI',
+                    'first-byte' => 'First byte',
+                    'record' => 'TLS record',
+                    _ => 'Auto',
+                  }),
+                  trailing: const Icon(Icons.edit_rounded, size: 19),
+                  onTap: _saving ? null : _editHelloSplit,
+                ),
+                if (_saving)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
               ],
             ),
     );
   }
 }
-
 class _FirefoxMessage extends StatefulWidget {
   const _FirefoxMessage({required this.text, this.error = false});
 
