@@ -165,7 +165,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
       visualDensity: VisualDensity.compact,
       inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
         isDense: false,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       ),
     );
     final form = Theme(
@@ -193,7 +193,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             color: scheme.surfaceContainer.withValues(alpha: 0.80),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(18),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -202,20 +202,20 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                       decoration: const InputDecoration(labelText: 'Host / IP'),
                       validator: _required,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _port,
                       decoration: const InputDecoration(labelText: 'Port'),
                       keyboardType: TextInputType.number,
                       validator: (value) => _number(value, 1, 65535),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _user,
                       decoration: const InputDecoration(labelText: 'Username'),
                       validator: _required,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _password,
                       decoration: InputDecoration(
@@ -246,6 +246,9 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF173B70),
                     foregroundColor: Colors.white,
+                    elevation: 3,
+                    shadowColor: const Color(0xFF1685D8).withValues(alpha: 0.30),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
                   onPressed: _dirty ? _save : null,
                   icon: const Icon(Symbols.save_rounded, size: 18),
@@ -286,7 +289,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     autocorrect: false,
                     validator: _hostKeyValidator,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _key,
                     minLines: 1,
@@ -297,7 +300,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     ),
                     autocorrect: false,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _passphrase,
                     minLines: 1,
@@ -309,7 +312,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     obscureText: true,
                     autocorrect: false,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _keepAlive,
                     decoration: const InputDecoration(
@@ -319,7 +322,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     keyboardType: TextInputType.number,
                     validator: (value) => _number(value, 5, 600),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
                   TextFormField(
                     controller: _tcpKeepAlive,
                     decoration: const InputDecoration(
