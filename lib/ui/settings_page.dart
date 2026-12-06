@@ -1,8 +1,8 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -2467,7 +2467,7 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
               selectedColor: activeColor,
               onChanged: (color) => state.write(
                 colorPath,
-                '#' + (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase(),
+                '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
               ),
             ),
           ),

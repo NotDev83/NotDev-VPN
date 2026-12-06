@@ -683,7 +683,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
@@ -747,7 +747,7 @@ class _Metric extends StatelessWidget {
     final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),

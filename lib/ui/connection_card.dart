@@ -89,12 +89,17 @@ class ConnectionCardState extends State<ConnectionCard> {
                 style: state.device.sidePanelBorderStyle,
                 glowColor: cardGlowColor(state.device.sidePanelGlowColor, scheme.primary),
                 radius: kHeroRadius,
-                strokeWidth: 0.9,
+                strokeWidth: state.device.sidePanelBorderStyle == 'classic' ? 0.9 : 1.25,
                 child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.42 : 1),
               shape: roundedShape(kHeroRadius,
-                side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9), width: 0.9)),
+                side: BorderSide(
+                  color: state.device.sidePanelBorderStyle == 'classic'
+                      ? scheme.outlineVariant.withValues(alpha: 0.9)
+                      : cardGlowColor(state.device.sidePanelGlowColor, scheme.primary).withValues(alpha: 0.96),
+                  width: state.device.sidePanelBorderStyle == 'classic' ? 0.9 : 1.25,
+                )),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
                 width: media.size.width - 24,
