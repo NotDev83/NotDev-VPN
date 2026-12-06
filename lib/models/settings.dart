@@ -1268,6 +1268,11 @@ class DeviceSettings {
   final String homeCardBorderStyle;
   final String settingsCardBorderStyle;
   final String sidePanelBorderStyle;
+  final String homeCardGlowColor;
+  final String settingsCardGlowColor;
+  final String sidePanelGlowColor;
+  final bool homeCardsGlass;
+  final bool settingsCardsGlass;
 
   /// The selected deployment: `<account id>/<workers or pages>`; empty for the first one.
   final String deployment;
@@ -1319,6 +1324,11 @@ class DeviceSettings {
     this.homeCardBorderStyle = 'classic',
     this.settingsCardBorderStyle = 'classic',
     this.sidePanelBorderStyle = 'classic',
+    this.homeCardGlowColor = '#8EDCFF',
+    this.settingsCardGlowColor = '#8EDCFF',
+    this.sidePanelGlowColor = '#8EDCFF',
+    this.homeCardsGlass = false,
+    this.settingsCardsGlass = false,
     this.deployment = '',
     this.setupDone = false,
   });
@@ -1422,6 +1432,11 @@ class DeviceSettings {
       homeCardBorderStyle: _choice(theme['homeCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.homeCardBorderStyle),
       settingsCardBorderStyle: _choice(theme['settingsCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.settingsCardBorderStyle),
       sidePanelBorderStyle: _choice(theme['sidePanelBorderStyle'], const {'classic', 'glow', 'gradient'}, d.sidePanelBorderStyle),
+      homeCardGlowColor: _choice(theme['homeCardGlowColor'], const {'#8EDCFF','#B8F3FF','#B9FFDA','#E5D2FF','#FFE2B8','#FFC9D8','#D7E5FF'}, d.homeCardGlowColor),
+      settingsCardGlowColor: _choice(theme['settingsCardGlowColor'], const {'#8EDCFF','#B8F3FF','#B9FFDA','#E5D2FF','#FFE2B8','#FFC9D8','#D7E5FF'}, d.settingsCardGlowColor),
+      sidePanelGlowColor: _choice(theme['sidePanelGlowColor'], const {'#8EDCFF','#B8F3FF','#B9FFDA','#E5D2FF','#FFE2B8','#FFC9D8','#D7E5FF'}, d.sidePanelGlowColor),
+      homeCardsGlass: _bool(theme['homeCardsGlass'], d.homeCardsGlass),
+      settingsCardsGlass: _bool(theme['settingsCardsGlass'], d.settingsCardsGlass),
       deployment: _str(j['deployment'], d.deployment),
       setupDone: _bool(j['setupDone'], d.setupDone),
     );
@@ -1479,6 +1494,11 @@ class DeviceSettings {
       'homeCardBorderStyle': homeCardBorderStyle,
       'settingsCardBorderStyle': settingsCardBorderStyle,
       'sidePanelBorderStyle': sidePanelBorderStyle,
+      'homeCardGlowColor': homeCardGlowColor,
+      'settingsCardGlowColor': settingsCardGlowColor,
+      'sidePanelGlowColor': sidePanelGlowColor,
+      'homeCardsGlass': homeCardsGlass,
+      'settingsCardsGlass': settingsCardsGlass,
     },
     'fontScale': fontScale,
     'deployment': deployment,

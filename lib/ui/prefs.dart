@@ -313,14 +313,14 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final borderStyle =
-        context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier
-            ?.device.settingsCardBorderStyle ??
-        'classic';
+    final device = AppScope.of(context).device;
+    final borderStyle = device.settingsCardBorderStyle;
+    final borderColor = cardGlowColor(device.settingsCardGlowColor, scheme.primary);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: CardBorderStyleOverlay(
         style: borderStyle,
+        glowColor: borderColor,
         radius: kCardRadius,
         strokeWidth: 0.75,
         child: Card(
@@ -333,7 +333,7 @@ class SettingsCard extends StatelessWidget {
             ),
           ),
           elevation: 0,
-          color: scheme.surfaceContainer.withValues(alpha: 0.80),
+          color: scheme.surfaceContainer.withValues(alpha: device.settingsCardsGlass ? 0.58 : 0.80),
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -352,7 +352,9 @@ class SettingsCard extends StatelessWidget {
                       Divider(
                         height: 1,
                         thickness: 0.75,
-                        color: scheme.outlineVariant.withValues(alpha: 0.75),
+                        color: borderStyle == 'classic'
+                            ? scheme.outlineVariant.withValues(alpha: 0.75)
+                            : borderColor.withValues(alpha: 0.30),
                         indent: 16,
                         endIndent: 16,
                       ),

@@ -157,11 +157,7 @@ class _StatusCardState extends State<StatusCard> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: CardBorderStyleOverlay(
-        style: state.device.homeCardBorderStyle,
-        radius: kHeroRadius,
-        strokeWidth: 0.75,
-        child: Card(
+      child: Card(
           margin: EdgeInsets.zero,
           color: Colors.transparent,
           surfaceTintColor: Colors.transparent,
@@ -259,7 +255,6 @@ class _StatusCardState extends State<StatusCard> {
               ],
             ),
           ),
-        ),
       ),
     );
   }
@@ -318,7 +313,7 @@ class _StatusBorderPainter extends CustomPainter {
     final rect = Offset(0.6, 0.6) & Size(size.width - 1.2, size.height - 1.2);
     final path = Path()
       ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)));
-    final highlight = Color.lerp(color, Colors.white, 0.62)!;
+    final highlight = Color.lerp(color, Colors.white, color == _green ? 0.88 : 0.76)!;
     final gradient = SweepGradient(
       startAngle: -math.pi / 2,
       endAngle: math.pi * 1.5,
@@ -632,6 +627,7 @@ class _SpeedMetric extends StatelessWidget {
     );
     return CardBorderStyleOverlay(
       style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(state.device.homeCardGlowColor, Theme.of(context).colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,
       child: card,
@@ -971,31 +967,9 @@ class _PowerButtonState extends State<_PowerButton> {
               curve: Curves.easeOutCubic,
               width: widget.size,
               height: widget.size,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                // A slightly lighter top-left gives the button some depth.
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color.lerp(fill, Colors.white, 0.18)!, fill],
-                ),
-                boxShadow: [
-                  // Coloured glow, stronger when connected.
-                  BoxShadow(
-                    color: fill.withValues(
-                      alpha: state.isConnected ? 0.55 : 0.35,
-                    ),
-                    blurRadius: state.isConnected ? 96 : 72,
-                    spreadRadius: 3,
-                    offset: const Offset(0, 10),
-                  ),
-                  // Tight contact shadow under the button.
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                color: Colors.transparent,
               ),
               child: Material(
                 type: MaterialType.transparency,

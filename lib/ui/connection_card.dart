@@ -87,11 +87,12 @@ class ConnectionCardState extends State<ConnectionCard> {
               groupId: kConnectionMenuTapRegionGroup,
               child: CardBorderStyleOverlay(
                 style: state.device.sidePanelBorderStyle,
+                glowColor: cardGlowColor(state.device.sidePanelGlowColor, scheme.primary),
                 radius: kHeroRadius,
                 strokeWidth: 0.9,
                 child: Material(
               elevation: 18,
-              color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!,
+              color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.72 : 1),
               shape: roundedShape(kHeroRadius,
                 side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.9), width: 0.9)),
               clipBehavior: Clip.antiAlias,
@@ -226,13 +227,14 @@ class ConnectionCardState extends State<ConnectionCard> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: CardBorderStyleOverlay(
             style: state.device.homeCardBorderStyle,
+            glowColor: cardGlowColor(state.device.homeCardGlowColor, scheme.primary),
             radius: kHeroRadius,
             strokeWidth: 0.75,
             child: Card(
               margin: EdgeInsets.zero,
               shape: roundedShape(kHeroRadius,
                 side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),
-              color: scheme.surfaceContainer.withValues(alpha: 0.72),
+              color: scheme.surfaceContainer.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 0.72),
               elevation: 0,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
