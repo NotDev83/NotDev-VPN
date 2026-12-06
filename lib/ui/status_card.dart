@@ -243,7 +243,7 @@ class _StatusCardState extends State<StatusCard> {
                             const StadiumBorder(),
                           ),
                           side: WidgetStateProperty.all(
-                            BorderSide(color: statusBorderColor, width: 1),
+                            BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.78), width: 1),
                           ),
                         ),
                       ),
@@ -327,6 +327,14 @@ class _StatusBorderPainter extends CustomPainter {
       stops: const [0, 0.60, 0.70, 0.80, 1],
       // Positive angular rotation moves clockwise in the canvas coordinate system.
       transform: GradientRotation(2 * math.pi * phase),
+    );
+    // Keep the perimeter itself in the VPN status color; the bright sweep is an overlay.
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = color.withValues(alpha: 0.96),
     );
     canvas.drawPath(
       path,
@@ -558,7 +566,7 @@ class _SpeedMetric extends StatelessWidget {
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: cardHorizontalPadding),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
@@ -704,6 +712,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
     );
     return CardBorderStyleOverlay(
       style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,
       child: card,

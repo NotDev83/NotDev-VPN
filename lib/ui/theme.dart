@@ -64,10 +64,27 @@ class CardBorderStyleOverlay extends StatefulWidget {
 
 class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _rotation = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 8),
-  )..repeat();
+  late final AnimationController _rotation;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    );
+    if (widget.style != 'classic') _rotation.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant CardBorderStyleOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.style == 'classic') {
+      _rotation.stop();
+    } else if (oldWidget.style == 'classic') {
+      _rotation.repeat();
+    }
+  }
 
   @override
   void dispose() {
