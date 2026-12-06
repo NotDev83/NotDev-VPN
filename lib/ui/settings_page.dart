@@ -485,7 +485,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               const ListPref(
@@ -514,7 +514,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(children: [const _CloudflareAccountsTile()]),
 
           const SectionHeader('MASQUE'),
@@ -581,7 +581,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               const ListPref(
@@ -610,7 +610,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(children: [const _MasqueAccountTile()]),
 
           const SectionHeader('WARP'),
@@ -661,7 +661,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               const ListPref(
@@ -688,7 +688,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SettingsCard(children: [const _WarpAccountTile()]),
 
           const CoreGroupHeader('Aether Core'),
@@ -746,7 +746,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               const ListPref(
@@ -759,7 +759,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               ListTile(
@@ -773,7 +773,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(children: [const _AetherMasqueAccountTile()]),
 
           const SectionHeader('WARP'),
@@ -813,7 +813,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               const ListPref(
@@ -826,7 +826,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(
             children: [
               ListTile(
@@ -840,7 +840,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
