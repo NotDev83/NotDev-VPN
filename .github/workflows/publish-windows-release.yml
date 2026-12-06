@@ -325,10 +325,19 @@ jobs:
                 }
               }
 
+              $commitMessageLines = @(([string]$sourceCommit.commit.message) -split '\r?\n')
+              $commitSubject = if ($commitMessageLines.Count -gt 0) { $commitMessageLines[0].Trim() } else { '' }
+              $commitBody = if ($commitMessageLines.Count -gt 1) {
+                ($commitMessageLines | Select-Object -Skip 1) -join [Environment]::NewLine
+              } else { '' }
+
               if ($entries.Count -eq 0) {
-                $subject = ([string]$sourceCommit.commit.message -split '\r?\n')[0].Trim()
-                if (![string]::IsNullOrWhiteSpace($subject)) {
-                  $entries += [pscustomobject]@{ Title = $subject; Body = ''; Labels = '' }
+                if (![string]::IsNullOrWhiteSpace($commitSubject)) {
+                  $entries += [pscustomobject]@{ Title = $commitSubject; Body = $commitBody; Labels = '' }
+                }
+              } elseif (![string]::IsNullOrWhiteSpace($commitBody)) {
+                foreach ($entry in $entries) {
+                  $entry.Body = (@([string]$entry.Body, $commitBody) | Where-Object { ![string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
                 }
               }
 

@@ -10,8 +10,13 @@ void main() {
         defaults.homeCardBorderStyle,
         defaults.settingsCardBorderStyle,
         defaults.sidePanelBorderStyle,
+        defaults.homeCardGlowColor,
+        defaults.settingsCardGlowColor,
+        defaults.sidePanelGlowColor,
+        defaults.homeCardsGlass,
+        defaults.settingsCardsGlass,
       ],
-      ['classic', 'classic', 'classic'],
+      ['classic', 'classic', 'classic', '#8EDCFF', '#8EDCFF', '#8EDCFF', false, false],
     );
 
     final configured = DeviceSettings.fromJson({
@@ -19,6 +24,11 @@ void main() {
         'homeCardBorderStyle': 'glow',
         'settingsCardBorderStyle': 'gradient',
         'sidePanelBorderStyle': 'classic',
+        'homeCardGlowColor': '#B9FFDA',
+        'settingsCardGlowColor': '#E5D2FF',
+        'sidePanelGlowColor': '#FFE2B8',
+        'homeCardsGlass': true,
+        'settingsCardsGlass': false,
       },
     });
     final restored = DeviceSettings.fromJson(configured.toSparseJson());
@@ -27,8 +37,13 @@ void main() {
         restored.homeCardBorderStyle,
         restored.settingsCardBorderStyle,
         restored.sidePanelBorderStyle,
+        restored.homeCardGlowColor,
+        restored.settingsCardGlowColor,
+        restored.sidePanelGlowColor,
+        restored.homeCardsGlass,
+        restored.settingsCardsGlass,
       ],
-      ['glow', 'gradient', 'classic'],
+      ['glow', 'gradient', 'classic', '#B9FFDA', '#E5D2FF', '#FFE2B8', true, false],
     );
 
     final invalid = DeviceSettings.fromJson({
