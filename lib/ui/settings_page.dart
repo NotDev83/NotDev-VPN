@@ -1873,6 +1873,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_ThemeModeTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const SettingsCard(children: [_ThemeColorTile()]));
+        children.add(const SizedBox(height: 12));
+        children.add(const _GlassCardSettings());
       } else if (_appearanceSubsection == 'cardBorders') {
         children.add(_pageHeader('Card Border Style', _back, theme, icon: Icons.border_all_rounded));
         children.add(const _CardBorderStyleSettings());
@@ -2318,125 +2320,112 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
   }
 }
 
-/// Three independent, immediately saved border-style preferences.
-class _CardBorderStyleSettings extends StatelessWidget {
+/// Three independent, immediately saved border-style and Glow-color preferences.
+class _CardBorderStyleSettings extends StatefulWidget {
   const _CardBorderStyleSettings();
+  @override
+  State<_CardBorderStyleSettings> createState() => _CardBorderStyleSettingsState();
+}
 
-  Widget _section(
-    BuildContext context, {
-    required String title,
-    required String description,
-    required String path,
-    required String selected,
-  }) {
+class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
+  String? _expandedGlowSection;
+  static const _glowColors = <String>['#8EDCFF', '#B8F3FF', '#B9FFDA', '#E5D2FF', '#FFE2B8', '#FFC9D8', '#D7E5FF'];
+
+  Widget _section(BuildContext context, {required String title, required String description, required String path, required String selected, required String colorPath, required String selectedColor}) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
+    final activeColor = cardGlowColor(selectedColor, theme.colorScheme.primary);
     Widget option(String label, String value) {
       final active = selected == value;
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Material(
-            color: active
-                ? theme.colorScheme.secondaryContainer
-                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
-              side: BorderSide(
-                color: active
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outlineVariant,
-                width: active ? 1.1 : 0.7,
-              ),
-            ),
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              borderRadius: BorderRadius.circular(9),
-              onTap: () => state.write(path, value),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
-                child: Center(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: active
-                          ? theme.colorScheme.onSecondaryContainer
-                          : theme.colorScheme.onSurface,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SettingsCard(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.normal,
-              )),
-              const SizedBox(height: 4),
-              Text(description, style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              )),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  option('Classic', 'classic'),
-                  option('Glow', 'glow'),
-                  option('Gradient', 'gradient'),
+      return Expanded(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: active ? theme.colorScheme.secondaryContainer : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(
+            color: active && value == 'glow' ? activeColor : active ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+            width: active ? 1.4 : 0.7,
+          )),
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(9),
+            onTap: () {
+              state.write(path, value);
+              setState(() => _expandedGlowSection = value == 'glow' ? (_expandedGlowSection == title ? null : title) : null);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+              child: Center(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (value == 'glow') ...[
+                  Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: activeColor, boxShadow: [BoxShadow(color: activeColor.withValues(alpha: 0.72), blurRadius: 7)])),
+                  const SizedBox(width: 5),
                 ],
-              ),
-            ],
+                if (value == 'gradient') ...[const _AnimatedGradientBorderPreview(), const SizedBox(width: 5)],
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurface, fontWeight: FontWeight.normal))),
+              ])),
+            ),
           ),
         ),
-      ],
-    );
+      ));
+    }
+    return SettingsCard(children: [Padding(
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
+        const SizedBox(height: 4),
+        Text(description, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        Row(children: [option('Classic', 'classic'), option('Glow', 'glow'), option('Gradient', 'gradient')]),
+        if (selected == 'glow' && _expandedGlowSection == title) ...[
+          const SizedBox(height: 14),
+          Text('Pick Your Favorite Color', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final hex in _glowColors)
+              Tooltip(message: hex, child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                customBorder: const CircleBorder(),
+                onTap: () => state.write(colorPath, hex),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 31, height: 31,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: cardGlowColor(hex, theme.colorScheme.primary), border: Border.all(color: selectedColor == hex ? theme.colorScheme.onSurface : Colors.transparent, width: 2.2), boxShadow: [BoxShadow(color: cardGlowColor(hex, theme.colorScheme.primary).withValues(alpha: 0.42), blurRadius: selectedColor == hex ? 9 : 4)]),
+                  child: selectedColor == hex ? const Icon(Icons.check_rounded, color: Color(0xFF243044), size: 18) : null,
+                ),
+              )),
+          ]),
+        ],
+      ]),
+    )]);
   }
 
   @override
   Widget build(BuildContext context) {
     final device = AppScope.of(context).device;
-    return Column(
-      children: [
-        _section(
-          context,
-          title: 'Home Cards',
-          description: 'Cards shown on the main dashboard.',
-          path: 'device.theme.homeCardBorderStyle',
-          selected: device.homeCardBorderStyle,
-        ),
-        const SizedBox(height: 12),
-        _section(
-          context,
-          title: 'Settings Cards',
-          description: 'Cards throughout the right-hand settings pages.',
-          path: 'device.theme.settingsCardBorderStyle',
-          selected: device.settingsCardBorderStyle,
-        ),
-        const SizedBox(height: 12),
-        _section(
-          context,
-          title: 'Side Panel',
-          description: 'The Connections side panel and its border.',
-          path: 'device.theme.sidePanelBorderStyle',
-          selected: device.sidePanelBorderStyle,
-        ),
-      ],
-    );
+    return Column(children: [
+      _section(context, title: 'Home Cards', description: 'Cards shown on the main dashboard.', path: 'device.theme.homeCardBorderStyle', selected: device.homeCardBorderStyle, colorPath: 'device.theme.homeCardGlowColor', selectedColor: device.homeCardGlowColor),
+      const SizedBox(height: 12),
+      _section(context, title: 'Settings Cards', description: 'Cards throughout the right-hand settings pages.', path: 'device.theme.settingsCardBorderStyle', selected: device.settingsCardBorderStyle, colorPath: 'device.theme.settingsCardGlowColor', selectedColor: device.settingsCardGlowColor),
+      const SizedBox(height: 12),
+      _section(context, title: 'Side Panel', description: 'The Connections side panel and its border.', path: 'device.theme.sidePanelBorderStyle', selected: device.sidePanelBorderStyle, colorPath: 'device.theme.sidePanelGlowColor', selectedColor: device.sidePanelGlowColor),
+    ]);
   }
 }
 
+class _AnimatedGradientBorderPreview extends StatefulWidget {
+  const _AnimatedGradientBorderPreview();
+  @override
+  State<_AnimatedGradientBorderPreview> createState() => _AnimatedGradientBorderPreviewState();
+}
+class _AnimatedGradientBorderPreviewState extends State<_AnimatedGradientBorderPreview> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _controller, builder: (context, _) => Transform.rotate(
+    angle: _controller.value * 6.283185307179586,
+    child: Container(width: 13, height: 13, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const SweepGradient(colors: [Color(0xFF9B5DE5), Color(0xFF172B78), Color(0xFFFF9F43), Color(0xFFE84855), Color(0xFF9B5DE5)]), border: Border.all(color: Colors.white.withValues(alpha: 0.72), width: 0.7))),
+  ));
+}
 /// Light / dark / follow the OS.
 class _ThemeModeTile extends StatelessWidget {
   const _ThemeModeTile();
@@ -2474,6 +2463,23 @@ class _ThemeModeTile extends StatelessWidget {
   }
 }
 
+/// Two live, immediately persisted glass-surface groups; appearance-only and reconnect-free.
+class _GlassCardSettings extends StatelessWidget {
+  const _GlassCardSettings();
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    Widget toggle({required String title, required String subtitle, required bool value, required String path}) => SettingsCard(children: [
+      SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)), subtitle: Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)), value: value, onChanged: (next) => state.write(path, next)),
+    ]);
+    return Column(children: [
+      toggle(title: 'Home Cards', subtitle: 'Use a subtle transparent glass surface on dashboard cards.', value: state.device.homeCardsGlass, path: 'device.theme.homeCardsGlass'),
+      const SizedBox(height: 12),
+      toggle(title: 'Settings Cards + Side Panel', subtitle: 'Use the same glass surface on settings cards and the Connections side panel.', value: state.device.settingsCardsGlass, path: 'device.theme.settingsCardsGlass'),
+    ]);
+  }
+}
 /// Theme colour picker: a row of colour circles, the selected one checked.
 class _ThemeColorTile extends StatelessWidget {
   const _ThemeColorTile();

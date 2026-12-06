@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'theme.dart';
 import 'flag_text.dart';
+import '../state/app_state.dart';
 
 /// Chip showing the selected value; tapping opens a menu with the selected item highlighted.
 class ChipMenu<T> extends StatelessWidget {
@@ -68,6 +69,8 @@ class ChipMenu<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final device = AppScope.of(context).device;
+    final menuBorderColor = cardGlowColor(device.homeCardGlowColor, scheme.primary);
     // A few Android builds report a smaller (or zero) bottom view padding for
     // the menu overlay than the navigation bar actually occupies.
     final bottomSystemInset = math.max(
@@ -80,56 +83,45 @@ class ChipMenu<T> extends StatelessWidget {
       // still span to the window edge. Reserve the nav bar inset, with a 48 dp
       // floor for Android builds that under-report it.
       reservedPadding: EdgeInsets.fromLTRB(8, 8, 8, bottomSystemInset + 8),
-      style: MenuStyle(shape: WidgetStatePropertyAll(roundedShape(kMenuRadius))),
+      style: MenuStyle(
+        shape: WidgetStatePropertyAll(roundedShape(kMenuRadius, side: BorderSide(
+          color: device.homeCardBorderStyle == 'classic' ? scheme.outlineVariant.withValues(alpha: 0.72) : menuBorderColor.withValues(alpha: 0.72),
+          width: 0.8,
+        ))),
+      ),
       menuChildren: [
-        for (final v in values)
+        for (final (index, v) in values.indexed) ...[
+          if (index > 0) Divider(height: 1, thickness: 0.65, indent: 10, endIndent: 10, color: device.homeCardBorderStyle == 'classic' ? scheme.outlineVariant.withValues(alpha: 0.55) : menuBorderColor.withValues(alpha: 0.28)),
           TapRegion(
             groupId: kConnectionMenuTapRegionGroup,
             child: MenuItemButton(
-            // The selected item gets a tinted background and bold text.
-            style: ButtonStyle(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              backgroundColor: v == selected
-                  ? WidgetStatePropertyAll(scheme.secondaryContainer)
-                  : null,
-              foregroundColor: v == selected
-                  ? WidgetStatePropertyAll(scheme.onSecondaryContainer)
-                  : null,
-              textStyle: v == selected
-                  ? WidgetStatePropertyAll(
-                      theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
-                    )
-                  : null,
-            ),
-            onPressed: () => onSelected(v),
-            // Same width on every row; the name takes the free space, so tags line up on the right.
-            child: SizedBox(
-              width: width,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: switch (subtitleBadges?.call(v)) {
-                      final tags? when tags.isNotEmpty => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 4),
-                            Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in tags) badge(context, tag)]),
-                          ],
-                        ),
-                      ),
-                      _ => FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    },
-                  ),
-                  if (badges?.call(v) case final tags?)
-                    for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
-                ],
+              style: ButtonStyle(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                shape: WidgetStatePropertyAll(roundedShape(11)),
+                backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered) ? scheme.primary.withValues(alpha: 0.10) : null),
+                foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
+                textStyle: WidgetStatePropertyAll(theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal)),
               ),
-            ),
+              onPressed: () => onSelected(v),
+              child: SizedBox(width: width, child: Row(children: [
+                Expanded(child: switch (subtitleBadges?.call(v)) {
+                  final tags? when tags.isNotEmpty => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in tags) badge(context, tag)]),
+                    ]),
+                  ),
+                  _ => FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
+                }),
+                if (badges?.call(v) case final tags?)
+                  for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
+                if (v == selected) ...[const SizedBox(width: 8), Icon(Icons.check_rounded, size: 17, color: scheme.primary)],
+              ])),
             ),
           ),
+        ],
       ],
       builder: (context, controller, _) => Material(
         color: scheme.surfaceContainerHighest,
