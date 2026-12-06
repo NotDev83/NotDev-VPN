@@ -9,6 +9,14 @@ import '../services/updates.dart';
 import '../state/app_state.dart';
 import 'theme.dart';
 
+String _formatUpdateSize(int? bytes) {
+  if (bytes == null || bytes <= 0) return 'Size unavailable';
+  final mb = bytes / (1024 * 1024);
+  return mb >= 1024
+      ? '${(mb / 1024).toStringAsFixed(2)} GB'
+      : '${mb.toStringAsFixed(1)} MB';
+}
+
 Future<void> showUpdateAvailableDialog(
   BuildContext context,
   AppState state,
@@ -18,107 +26,123 @@ Future<void> showUpdateAvailableDialog(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => Dialog(
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 430),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(26, 24, 26, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset('images/icon/NotDev-Icon.png', width: 34, height: 34),
-                  const SizedBox(width: 11),
-                  Text(
-                    'Update Available',
-                    style: Theme.of(dialogContext).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                "There's an Update For NotDev VPN",
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      productVersionLabel(appVersion),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Icon(Symbols.arrow_forward_rounded, size: 22),
-                  Expanded(
-                    child: Text(
-                      productVersionLabel(isFirefoxProduct ? '${update.version} F' : update.version),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF16A36A),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (update.notes.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    update.notes,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.left,
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 54,
+              padding: const EdgeInsets.only(left: 20, right: 10),
+              decoration: BoxDecoration(
+                color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.62),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(dialogContext).colorScheme.outlineVariant.withValues(alpha: 0.7),
                   ),
                 ),
-              ],
-              const SizedBox(height: 24),
-              Row(
+              ),
+              child: Row(
                 children: [
-                  Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: update.deltaAvailable
-                          ? () => Navigator.of(dialogContext).pop('delta')
-                          : null,
-                      child: const Text('Delta Update'),
-                    ),
-                  ),
+                  Image.asset('images/icon/NotDev-Icon.png', width: 26, height: 26),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A36A),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () => Navigator.of(dialogContext).pop('full'),
-                      child: const Text('Full Update'),
+                    child: Text(
+                      'NotDev VPN · Update Available',
+                      style: Theme.of(dialogContext).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
                   ),
                 ],
               ),
-              if (!update.deltaAvailable) ...[
-                const SizedBox(height: 8),
-                const Text(
-                  'Delta Update is not available for this installed version.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Not Now'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    "There's an Update For NotDev VPN",
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          productVersionLabel(appVersion),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const Icon(Symbols.arrow_forward_rounded, size: 22),
+                      Expanded(
+                        child: Text(
+                          productVersionLabel(isFirefoxProduct ? '${update.version} F' : update.version),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF16A36A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (update.notes.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        update.notes,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.left,
+                        style: Theme.of(dialogContext).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed: update.deltaAvailable
+                              ? () => Navigator.of(dialogContext).pop('delta')
+                              : null,
+                          child: Text('Delta Update · ${_formatUpdateSize(update.deltaSize)}', textAlign: TextAlign.center),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A36A),
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.of(dialogContext).pop('full'),
+                          child: Text('Full Update · ${_formatUpdateSize(update.fullSize)}', textAlign: TextAlign.center),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!update.deltaAvailable) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Delta Update is not available for this installed version.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
@@ -266,7 +290,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
               }
 
               return ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
+                constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: BackdropFilter(
