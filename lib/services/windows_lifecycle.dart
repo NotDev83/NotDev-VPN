@@ -13,6 +13,7 @@ import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'scanner_channel.dart';
 import 'vpn_channel.dart';
+import 'xray_config.dart';
 
 /// Windows close/minimize-to-tray lifecycle. The tray remains available while the
 /// main window is hidden, and Exit always shuts down the Go/Xray child first.
