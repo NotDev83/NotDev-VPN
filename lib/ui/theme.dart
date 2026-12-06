@@ -314,7 +314,13 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
       style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
+      style: ButtonStyle(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        shape: WidgetStatePropertyAll(roundedShape(12)),
+        elevation: const WidgetStatePropertyAll(2),
+        shadowColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.24)),
+        overlayColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.10)),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
