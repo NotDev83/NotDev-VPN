@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: Successful Desktop smoke build Run ID from main (both Windows and F must pass)
-        required: true
+        description: Optional override. Leave blank to automatically select the latest successful Desktop smoke build on main.
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -20,8 +21,6 @@ jobs:
     concurrency:
       group: notdev-vpn-release
       cancel-in-progress: false
-    env:
-      BUILD_RUN_ID: ${{ inputs.build_run_id }}
     steps:
       - name: Checkout release tooling
         uses: actions/checkout@v7
@@ -36,13 +35,68 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
-          $runId = $env:BUILD_RUN_ID
-          if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric." }
-          $runJson = gh api "repos/$sourceRepo/actions/runs/$runId"
-          if ($LASTEXITCODE -ne 0) { throw "Build $runId was not found or is inaccessible in $sourceRepo." }
-          $run = $runJson | ConvertFrom-Json
+          $runId = ([string]$env:BUILD_RUN_ID).Trim()
+          $run = $null
+          $requiredArtifacts = @(
+            'notdev-vpn-windows-x64-installer',
+            'notdev-vpn-windows-x64-f-installer',
+            'notdev-vpn-windows-x64-portable',
+            'notdev-vpn-windows-x64-f-portable'
+          )
+
+          # A supplied ID is an override. If it is stale/nonexistent, automatically
+          # discover the latest complete successful Desktop smoke build on main.
+          if (![string]::IsNullOrWhiteSpace($runId)) {
+            if ($runId -notmatch '^\d+$') { throw "Build Run ID must be numeric, or leave it blank for automatic selection." }
+            $runJson = gh api "repos/$sourceRepo/actions/runs/$runId" 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              $run = $runJson | ConvertFrom-Json
+            } else {
+              Write-Warning "Build Run ID $runId was not found in $sourceRepo. Automatically searching for the latest successful main build."
+              $runId = ''
+            }
+          }
+
+          if ([string]::IsNullOrWhiteSpace($runId)) {
+            $runsJson = gh api "repos/$sourceRepo/actions/runs?branch=main&status=success&per_page=100"
+            if ($LASTEXITCODE -ne 0) { throw "Could not list successful Desktop smoke builds in $sourceRepo." }
+            $candidateRuns = @(($runsJson | ConvertFrom-Json).workflow_runs |
+              Where-Object {
+                $_.path -eq '.github/workflows/desktop-smoke.yml' -and
+                $_.head_branch -eq 'main' -and
+                $_.conclusion -eq 'success'
+              } | Sort-Object created_at -Descending)
+
+            foreach ($candidate in $candidateRuns) {
+              $candidateId = [string]$candidate.id
+              $candidateJobsJson = gh api "repos/$sourceRepo/actions/runs/$candidateId/jobs?per_page=100"
+              if ($LASTEXITCODE -ne 0) { continue }
+              $candidateJobs = ($candidateJobsJson | ConvertFrom-Json).jobs
+              $candidateNormal = $candidateJobs | Where-Object { $_.name -match '^Windows \(' } | Select-Object -First 1
+              $candidateF = $candidateJobs | Where-Object { $_.name -match '^F \(' } | Select-Object -First 1
+              if ($null -eq $candidateNormal -or $candidateNormal.conclusion -ne 'success' -or
+                  $null -eq $candidateF -or $candidateF.conclusion -ne 'success') { continue }
+
+              $candidateArtifactsJson = gh api "repos/$sourceRepo/actions/runs/$candidateId/artifacts?per_page=100"
+              if ($LASTEXITCODE -ne 0) { continue }
+              $candidateArtifactNames = @(($candidateArtifactsJson | ConvertFrom-Json).artifacts |
+                Where-Object { !$_.expired } | ForEach-Object { [string]$_.name })
+              $missingArtifacts = @($requiredArtifacts | Where-Object { $_ -notin $candidateArtifactNames })
+              if ($missingArtifacts.Count -gt 0) { continue }
+
+              $runId = $candidateId
+              $run = $candidate
+              Write-Host "Automatically selected latest successful Desktop smoke build #$($candidate.run_number) (Run ID $runId)."
+              break
+            }
+            if ($null -eq $run) {
+              throw "No successful Desktop smoke build on main with both Windows jobs and all four required artifacts was found."
+            }
+          }
+
           if ($run.conclusion -ne 'success') { throw "Build $runId is not successful (conclusion: $($run.conclusion))." }
           if ($run.head_branch -ne 'main') { throw "Build $runId must originate from main (branch: $($run.head_branch))." }
+          if ($run.path -ne '.github/workflows/desktop-smoke.yml') { throw "Build $runId is not a Desktop smoke build." }
 
           $jobsJson = gh api "repos/$sourceRepo/actions/runs/$runId/jobs?per_page=100"
           if ($LASTEXITCODE -ne 0) { throw "Could not retrieve jobs for build run $runId." }
@@ -51,6 +105,15 @@ jobs:
           $fJob = $jobs.jobs | Where-Object { $_.name -match '^F \(' } | Select-Object -First 1
           if ($null -eq $normalJob -or $normalJob.conclusion -ne 'success') { throw "Normal Windows build did not succeed in run $runId." }
           if ($null -eq $fJob -or $fJob.conclusion -ne 'success') { throw "F build did not succeed in run $runId." }
+
+          $artifactsJson = gh api "repos/$sourceRepo/actions/runs/$runId/artifacts?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve artifacts for build run $runId." }
+          $artifactNames = @(($artifactsJson | ConvertFrom-Json).artifacts |
+            Where-Object { !$_.expired } | ForEach-Object { [string]$_.name })
+          $missingArtifacts = @($requiredArtifacts | Where-Object { $_ -notin $artifactNames })
+          if ($missingArtifacts.Count -gt 0) {
+            throw "Build $runId is missing required, unexpired artifacts: $($missingArtifacts -join ', ')."
+          }
 
           $sha = $run.head_sha
           $pubspec = gh api "repos/$sourceRepo/contents/pubspec.yaml?ref=$sha" -H "Accept: application/vnd.github.raw" | Out-String
@@ -65,6 +128,7 @@ jobs:
           $baseVersion = $versionMatch[0].Groups[1].Value
           $version = "$baseVersion-ND$($revisionMatch.Groups[1].Value)"
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "run_id=$runId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "source_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "source_repo=$sourceRepo" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Validated run ${runId}: Normal and F succeeded on main; release version is $version; source commit $sha."
@@ -73,7 +137,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-installer
-          run-id: ${{ inputs.build_run_id }}
+          run-id: ${{ steps.build.outputs.run_id }}
           repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/installer-normal
@@ -82,7 +146,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-installer
-          run-id: ${{ inputs.build_run_id }}
+          run-id: ${{ steps.build.outputs.run_id }}
           repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/installer-f
@@ -91,7 +155,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-portable
-          run-id: ${{ inputs.build_run_id }}
+          run-id: ${{ steps.build.outputs.run_id }}
           repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/portable-normal
@@ -100,7 +164,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: notdev-vpn-windows-x64-f-portable
-          run-id: ${{ inputs.build_run_id }}
+          run-id: ${{ steps.build.outputs.run_id }}
           repository: NotDev83/NotDev-VPN-Dev
           github-token: ${{ github.token }}
           path: target/portable-f
@@ -233,6 +297,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ steps.build.outputs.run_id }}
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
