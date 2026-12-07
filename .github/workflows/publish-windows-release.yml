@@ -40,9 +40,7 @@ jobs:
           $run = $null
           $requiredArtifacts = @(
             'notdev-vpn-windows-x64-installer',
-            'notdev-vpn-windows-x64-f-installer',
-            'notdev-vpn-windows-x64-portable',
-            'notdev-vpn-windows-x64-f-portable'
+            'notdev-vpn-windows-x64-f-installer'
           )
 
           # A supplied ID is an override. If it is stale/nonexistent, automatically
@@ -151,24 +149,6 @@ jobs:
           github-token: ${{ github.token }}
           path: target/installer-f
 
-      - name: Download Normal Portable artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: notdev-vpn-windows-x64-portable
-          run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
-          github-token: ${{ github.token }}
-          path: target/portable-normal
-
-      - name: Download F Portable artifact
-        uses: actions/download-artifact@v7
-        with:
-          name: notdev-vpn-windows-x64-f-portable
-          run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
-          github-token: ${{ github.token }}
-          path: target/portable-f
-
       - name: Assemble versioned full assets and prepare previous release
         id: assemble
         env:
@@ -186,12 +166,30 @@ jobs:
           Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
           Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
-          $normalPortable = Join-Path (Get-Location) 'target/portable-normal/NotDev VPN'
-          $fPortable = Join-Path (Get-Location) 'target/portable-f/NotDev VPN F'
-          foreach ($folder in @($normalPortable, $fPortable)) {
-            if (!(Test-Path -LiteralPath $folder -PathType Container)) { throw "Expected portable payload folder is missing: $folder" }
-            if (!(Get-ChildItem -LiteralPath $folder -Force | Select-Object -First 1)) { throw "Portable payload is empty: $folder" }
+          # Reconstruct the exact installed payload from the signed-off Inno Setup
+          # installers. This removes any dependency on Portable build artifacts/assets.
+          function Install-SetupPayload([string]$SetupPath, [string]$Destination, [string]$Label) {
+            if (!(Test-Path -LiteralPath $SetupPath -PathType Leaf) -or (Get-Item -LiteralPath $SetupPath).Length -le 0) {
+              throw "$Label Setup is missing or empty: $SetupPath"
+            }
+            New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+            $arguments = @(
+              '/VERYSILENT',
+              '/SUPPRESSMSGBOXES',
+              '/NORESTART',
+              '/NOICONS',
+              "/DIR=`"$Destination`""
+            )
+            $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "$Label Setup extraction failed with exit code $($process.ExitCode)." }
+            if (!(Get-ChildItem -LiteralPath $Destination -Force | Select-Object -First 1)) {
+              throw "$Label Setup extraction produced an empty payload: $Destination"
+            }
+            return $Destination
           }
+
+          $currentNormal = Install-SetupPayload $normalInstaller.FullName (Join-Path (Get-Location) 'current/normal') 'Current Normal'
+          $currentF = Install-SetupPayload $fInstaller.FullName (Join-Path (Get-Location) 'current/f') 'Current F'
 
 
           $targetRepo = 'NotDev83/NotDev-VPN'
@@ -217,52 +215,31 @@ jobs:
             }
 
             $escapedBaseVersion = [regex]::Escape($baseVersion)
-            $normalPattern = "^notdev-vpn-windows-x64-portable-v\.$escapedBaseVersion\.zip$"
-            $fPattern = "^notdev-vpn-windows-x64(?:-f|\+F)-portable-v\.$escapedBaseVersion\.zip$"
+            $normalPattern = "^notdev-vpn-windows-x64-v\.$escapedBaseVersion\.exe$"
+            $fPattern = "^notdev-vpn-windows-x64-f-v\.$escapedBaseVersion\.exe$"
             $assetNames = @($latest.assets | ForEach-Object { [string]$_.name })
             $normalBaseMatches = @($assetNames | Where-Object { $_ -match $normalPattern })
             $fBaseMatches = @($assetNames | Where-Object { $_ -match $fPattern })
             if ($normalBaseMatches.Count -ne 1 -or $fBaseMatches.Count -ne 1) {
-              throw "Latest Release $baseTag must contain exactly one Normal and one F Portable asset for version $baseVersion; refusing to create incomplete Deltas."
+              throw "Latest Release $baseTag must contain exactly one Normal and one F Setup installer for version $baseVersion; refusing to create incomplete Deltas."
             }
             $normalBaseAsset = $normalBaseMatches[0]
             $fBaseAsset = $fBaseMatches[0]
 
             New-Item -ItemType Directory -Force base-release | Out-Null
             gh release download $baseTag --repo $targetRepo --pattern $normalBaseAsset --pattern $fBaseAsset --dir base-release
-            if ($LASTEXITCODE -ne 0) { throw "Could not download both Portable assets from base Release $baseTag." }
+            if ($LASTEXITCODE -ne 0) { throw "Could not download both Setup installers from base Release $baseTag." }
             foreach ($assetName in @($normalBaseAsset, $fBaseAsset)) {
               $downloaded = Join-Path 'base-release' $assetName
               if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Portable asset was not downloaded or is empty: $assetName" }
             }
 
-            New-Item -ItemType Directory -Force base/normal, base/f | Out-Null
-            Expand-Archive -LiteralPath (Join-Path 'base-release' $normalBaseAsset) -DestinationPath base/normal -Force
-            Expand-Archive -LiteralPath (Join-Path 'base-release' $fBaseAsset) -DestinationPath base/f -Force
-            # Older Releases may use a different top-level folder name for the F
-            # Portable archive (for example, the historical +F package). Resolve
-            # each payload from its actual executable instead of assuming its folder name.
-            function Resolve-PortablePayloadRoot([string]$ArchiveRoot, [string]$ProductLabel, [string[]]$ExecutableNames) {
-              $executables = @(Get-ChildItem -LiteralPath $ArchiveRoot -Recurse -File |
-                Where-Object { $ExecutableNames -contains $_.Name })
-              if ($executables.Count -ne 1) {
-                $expectedNames = $ExecutableNames -join ', '
-                throw "$ProductLabel Portable archive must contain exactly one supported executable ($expectedNames); found $($executables.Count) under $ArchiveRoot."
-              }
-              $payloadRoot = $executables[0].Directory.FullName
-              if (!(Get-ChildItem -LiteralPath $payloadRoot -Force | Select-Object -First 1)) {
-                throw "$ProductLabel Portable payload is empty: $payloadRoot"
-              }
-              return $payloadRoot
-            }
-            $normalBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/normal') 'Normal base' @('NotDev-VPN.exe')
-            # The v1.3.2 F Portable archive predates the shared executable name and
-            # contains NotDev-VPN-Firefox.exe; newer F builds use NotDev-VPN.exe.
-            $fBase = Resolve-PortablePayloadRoot (Join-Path (Get-Location) 'base/f') 'F base' @('NotDev-VPN.exe', 'NotDev-VPN-Firefox.exe')
+            $normalBase = Install-SetupPayload (Join-Path 'base-release' $normalBaseAsset) (Join-Path (Get-Location) 'base/normal') 'Base Normal'
+            $fBase = Install-SetupPayload (Join-Path 'base-release' $fBaseAsset) (Join-Path (Get-Location) 'base/f') 'Base F'
 
-            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $normalPortable -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
-            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $fPortable -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "F Delta generation failed." }
 
             foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
