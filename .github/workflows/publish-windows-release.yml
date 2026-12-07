@@ -89,7 +89,7 @@ jobs:
               break
             }
             if ($null -eq $run) {
-              throw "No successful Desktop smoke build on main with both Windows jobs and all four required artifacts was found."
+              throw "No successful Desktop smoke build on main with both Windows jobs and both required installer artifacts was found."
             }
           }
 
@@ -231,7 +231,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Could not download both Setup installers from base Release $baseTag." }
             foreach ($assetName in @($normalBaseAsset, $fBaseAsset)) {
               $downloaded = Join-Path 'base-release' $assetName
-              if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Portable asset was not downloaded or is empty: $assetName" }
+              if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Setup installer was not downloaded or is empty: $assetName" }
             }
 
             $normalBase = Install-SetupPayload (Join-Path 'base-release' $normalBaseAsset) (Join-Path (Get-Location) 'base/normal') 'Base Normal'
