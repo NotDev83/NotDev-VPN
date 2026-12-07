@@ -6,10 +6,32 @@ on:
     branches: [main, desktop/**, 'feature/**', 'integration/**']
     paths-ignore:
       - '.github/workflows/**'
+      - '*.md'
+      - '**/*.md'
+      - '*.mdx'
+      - '**/*.mdx'
+      - '*.rst'
+      - '**/*.rst'
+      - 'README*'
+      - 'docs/**'
+      - 'doc/**'
+      - 'images/**'
+      - 'image/**'
   pull_request:
     branches: [main, 'desktop/**']
     paths-ignore:
       - '.github/workflows/**'
+      - '*.md'
+      - '**/*.md'
+      - '*.mdx'
+      - '**/*.mdx'
+      - '*.rst'
+      - '**/*.rst'
+      - 'README*'
+      - 'docs/**'
+      - 'doc/**'
+      - 'images/**'
+      - 'image/**'
   workflow_dispatch:
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
