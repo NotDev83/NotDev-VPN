@@ -457,7 +457,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             ),
           ]),
           const SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
@@ -577,7 +577,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             ),
           ]),
           const SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
