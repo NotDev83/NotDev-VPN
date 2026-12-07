@@ -135,8 +135,9 @@ void main() {
       chains(chainLink),
       chainExit,
     ).build(ConnectionMode.firefox)).config;
-    expect(outboundsOf(chainConfig, 'exit'), hasLength(2));
-    expect(outboundsOf(chainConfig, 'exit-dialer'), hasLength(1));
+    final chainOutbounds = (chainConfig['outbounds'] as List).cast<Map>();
+    expect(chainOutbounds.where((outbound) => outbound['tag'] == 'exit'), hasLength(1));
+    expect(chainOutbounds.where((outbound) => outbound['tag'] == 'exit-dialer'), hasLength(1));
     expect(
       (chainConfig['routing']['rules'] as List).cast<Map>().last['outboundTag'],
       'exit',
@@ -147,7 +148,11 @@ void main() {
     };
     final psiphonConfig = (await builder({}, psiphonExit)
         .build(ConnectionMode.firefox)).config;
-    expect(outboundsOf(psiphonConfig, 'exit'), hasLength(1));
+    expect(
+      (psiphonConfig['outbounds'] as List).cast<Map>()
+          .where((outbound) => outbound['tag'] == 'exit'),
+      hasLength(1),
+    );
     expect(
       (psiphonConfig['inbounds'] as List).cast<Map>()
           .any((inbound) => inbound['tag'] == 'psiphon-in'),
