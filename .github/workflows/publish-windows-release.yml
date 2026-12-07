@@ -168,11 +168,21 @@ jobs:
 
           # Reconstruct the exact installed payload from the signed-off Inno Setup
           # installers. No separate payload archive is required.
-          function Install-SetupPayload([string]$SetupPath, [string]$Destination, [string]$Label) {
+          function Install-SetupPayload([string]$SetupPath, [string]$Destination, [string]$Label, [string]$AppId, [string]$AppExe) {
             if (!(Test-Path -LiteralPath $SetupPath -PathType Leaf) -or (Get-Item -LiteralPath $SetupPath).Length -le 0) {
               throw "$Label Setup is missing or empty: $SetupPath"
             }
             New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+
+            # The installer reads its previous InstallLocation from HKCU and applies
+            # it in InitializeWizard(). On this runner, installing Current first can
+            # therefore redirect the Base extraction away from the requested /DIR.
+            # Remove only this product's stale location before each isolated extraction.
+            $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$AppId}_is1"
+            if (Test-Path -LiteralPath $uninstallKey) {
+              Remove-ItemProperty -LiteralPath $uninstallKey -Name 'InstallLocation' -ErrorAction SilentlyContinue
+            }
+
             $arguments = @(
               '/VERYSILENT',
               '/SUPPRESSMSGBOXES',
@@ -182,14 +192,19 @@ jobs:
             )
             $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru
             if ($process.ExitCode -ne 0) { throw "$Label Setup extraction failed with exit code $($process.ExitCode)." }
-            if (!(Get-ChildItem -LiteralPath $Destination -Force | Select-Object -First 1)) {
-              throw "$Label Setup extraction produced an empty payload: $Destination"
+            $expectedExe = Join-Path $Destination $AppExe
+            if (!(Test-Path -LiteralPath $expectedExe -PathType Leaf)) {
+              $topLevel = @(Get-ChildItem -LiteralPath $Destination -Force | Select-Object -ExpandProperty Name)
+              throw "$Label Setup did not install the expected executable '$AppExe' into '$Destination'. Destination entries: $($topLevel -join ', ')"
             }
             return $Destination
           }
 
-          $currentNormal = Install-SetupPayload $normalInstaller.FullName (Join-Path (Get-Location) 'current/normal') 'Current Normal'
-          $currentF = Install-SetupPayload $fInstaller.FullName (Join-Path (Get-Location) 'current/f') 'Current F'
+          $normalAppId = 'D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121'
+          $firefoxAppId = '8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138'
+          $appExe = 'NotDev-VPN.exe'
+          $currentNormal = Install-SetupPayload $normalInstaller.FullName (Join-Path (Get-Location) 'current/normal') 'Current Normal' $normalAppId $appExe
+          $currentF = Install-SetupPayload $fInstaller.FullName (Join-Path (Get-Location) 'current/f') 'Current F' $firefoxAppId $appExe
 
 
           $targetRepo = 'NotDev83/NotDev-VPN'
@@ -234,8 +249,8 @@ jobs:
               if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Setup installer was not downloaded or is empty: $assetName" }
             }
 
-            $normalBase = Install-SetupPayload (Join-Path 'base-release' $normalBaseAsset) (Join-Path (Get-Location) 'base/normal') 'Base Normal'
-            $fBase = Install-SetupPayload (Join-Path 'base-release' $fBaseAsset) (Join-Path (Get-Location) 'base/f') 'Base F'
+            $normalBase = Install-SetupPayload (Join-Path 'base-release' $normalBaseAsset) (Join-Path (Get-Location) 'base/normal') 'Base Normal' $normalAppId $appExe
+            $fBase = Install-SetupPayload (Join-Path 'base-release' $fBaseAsset) (Join-Path (Get-Location) 'base/f') 'Base F' $firefoxAppId $appExe
 
             pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
             if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
