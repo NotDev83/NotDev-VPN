@@ -499,7 +499,7 @@ jobs:
           ArchitecturesInstallIn64BitMode=x64compatible
           PrivilegesRequired=lowest
           CloseApplications=yes
-          UninstallDisplayIcon={app}\$appExe
+          UninstallDisplayIcon={app}\app_icon.ico
           [Code]
           var
             PreviousInstallDir: string;
@@ -531,9 +531,10 @@ jobs:
           Type: filesandordirs; Name: "{localappdata}\$installDir"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          Source: "windows\runner\resources\app_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
-          Name: "{group}\$productName"; Filename: "{app}\$appExe"
-          Name: "{autodesktop}\$productName"; Filename: "{app}\$appExe"; Tasks: desktopicon
+          Name: "{group}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"
+          Name: "{autodesktop}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"; Tasks: desktopicon
           [Run]
           Filename: "{app}\$appExe"; Description: "Launch $productName"; Flags: postinstall nowait skipifsilent shellexec
           "@
