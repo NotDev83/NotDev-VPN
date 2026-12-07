@@ -177,13 +177,13 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.only(bottom: 16),
         children: [
-          CardBorderStyleOverlay(
-            style: AppScope.of(context).device.settingsCardBorderStyle,
-            glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
-            radius: kHeroRadius,
-            strokeWidth: 0.75,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: CardBorderStyleOverlay(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
+              radius: kHeroRadius,
+              strokeWidth: 0.75,
               child: Card(
             margin: EdgeInsets.zero,
             shape: roundedShape(
@@ -265,13 +265,13 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             ),
             const SizedBox(height: 8),
           ],
-          CardBorderStyleOverlay(
-            style: AppScope.of(context).device.settingsCardBorderStyle,
-            glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
-            radius: kHeroRadius,
-            strokeWidth: 0.75,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: CardBorderStyleOverlay(
+              style: AppScope.of(context).device.settingsCardBorderStyle,
+              glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
+              radius: kHeroRadius,
+              strokeWidth: 0.75,
               child: Card(
             margin: EdgeInsets.zero,
             shape: roundedShape(
