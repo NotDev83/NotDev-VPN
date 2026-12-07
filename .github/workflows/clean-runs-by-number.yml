@@ -30,12 +30,20 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const minText = core.getInput('min_number').trim();
-            const maxText = core.getInput('max_number').trim();
+            // ارقام فارسی و عربی را به ارقام انگلیسی تبدیل می‌کند.
+            function normalizeDigits(value) {
+              return value
+                .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06F0))
+                .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+                .trim();
+            }
+
+            const minText = normalizeDigits(core.getInput('min_number'));
+            const maxText = normalizeDigits(core.getInput('max_number'));
             const workflowFile = core.getInput('workflow_file').trim();
 
             if (!/^[0-9]+$/.test(minText) || !/^[0-9]+$/.test(maxText)) {
-              core.setFailed('شماره شروع و پایان باید عدد صحیح مثبت باشند.');
+              core.setFailed('شماره شروع و پایان باید عدد صحیح باشند؛ ارقام فارسی و انگلیسی هر دو پشتیبانی می‌شوند.');
               return;
             }
 
@@ -64,17 +72,23 @@ jobs:
 
             console.log(`ورک‌فلو: ${workflowFile}`);
             console.log(`بازه انتخاب‌شده: ${min} تا ${max}`);
+            console.log('فقط اجراهایی بررسی می‌شوند که واقعاً در GitHub وجود دارند؛ شماره‌های خالی نادیده گرفته می‌شوند.');
 
+            // GitHub فقط اجراهای موجود را برمی‌گرداند؛ لازم نیست شماره‌ها پشت‌سرهم باشند.
             const runs = await github.paginate(endpoint, params);
+            const selectedRuns = runs
+              .filter(run => Number.isInteger(run.run_number) &&
+                             run.run_number >= min &&
+                             run.run_number <= max)
+              .sort((a, b) => a.run_number - b.run_number);
+
+            console.log(`تعداد اجراهای موجود در این بازه: ${selectedRuns.length}`);
 
             let deletedCount = 0;
             let skippedCount = 0;
+            let failedCount = 0;
 
-            for (const run of runs) {
-              if (run.run_number < min || run.run_number > max) {
-                continue;
-              }
-
+            for (const run of selectedRuns) {
               if (run.id === context.runId || run.status !== 'completed') {
                 console.log(`⏭ رد شد: #${run.run_number} (${run.status})`);
                 skippedCount++;
@@ -91,11 +105,13 @@ jobs:
                 console.log(`🗑 حذف شد: #${run.run_number} - ${run.name}`);
                 deletedCount++;
               } catch (error) {
-                console.log(`⚠️ خطا در حذف #${run.run_number}: ${error.message}`);
+                console.log(`⚠️ حذف #${run.run_number} ناموفق بود: ${error.message}`);
+                failedCount++;
               }
             }
 
             console.log('------------------------------');
             console.log(`تعداد حذف‌شده: ${deletedCount}`);
-            console.log(`تعداد ردشده: ${skippedCount}`);
+            console.log(`تعداد ردشده (اجرای جاری/فعال): ${skippedCount}`);
+            console.log(`تعداد خطاهای حذف: ${failedCount}`);
             console.log('عملیات پایان یافت.');
