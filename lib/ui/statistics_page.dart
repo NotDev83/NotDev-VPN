@@ -72,6 +72,7 @@ class _TrafficCard extends StatefulWidget {
 
 class _TrafficCardState extends State<_TrafficCard> {
   int _range = 0;
+  bool _showBreakdown = false;
 
   int _sum(Iterable<int> values) => values.fold(0, (total, value) => total + value);
 
