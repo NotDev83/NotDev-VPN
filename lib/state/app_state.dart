@@ -866,7 +866,7 @@ class AppState extends ChangeNotifier {
 
   // region settings file
 
-  static const _settingsFileFormat = 'bpb-settings';
+  static const _settingsFileFormat = 'notdev-settings';
 
   /// A settings file to share: the profile (VLESS: the selected deployment's) without the
   /// private parts.
@@ -887,9 +887,9 @@ class AppState extends ChangeNotifier {
       throw const FormatException("This file isn't valid JSON.");
     }
     if (data is! Map ||
-        data['format'] != _settingsFileFormat ||
+        !const {'notdev-settings', 'bpb-settings'}.contains(data['format']) ||
         data['profile'] is! Map) {
-      throw const FormatException("This isn't a BPB settings file.");
+      throw const FormatException("This isn't a NotDev settings file.");
     }
     final imported = Profile.fromJson(
       Map<String, dynamic>.from(data['profile'] as Map),
