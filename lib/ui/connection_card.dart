@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
 import '../models/settings.dart';
+import '../product.dart';
 import '../services/chain_proxy.dart';
 import '../services/my_ip.dart';
 import '../services/vpn_channel.dart';
@@ -55,11 +56,23 @@ class ConnectionCardState extends State<ConnectionCard> {
           !isServerlessDns;
       final nodes = switch (state.mode) {
         ConnectionMode.serverless => state.serverlessMode == ServerlessMode.domainFronting
-            ? [ExitNode.worker, ExitNode.psiphon]
-            : [ExitNode.worker, ExitNode.psiphon, ExitNode.tor],
+            ? [
+                ExitNode.worker,
+                ExitNode.psiphon,
+                if (isFirefoxProduct) ExitNode.firefox,
+              ]
+            : [
+                ExitNode.worker,
+                ExitNode.psiphon,
+                ExitNode.tor,
+                if (isFirefoxProduct) ExitNode.firefox,
+              ],
         _ => [
             for (final n in ExitNode.values)
-              if (n != ExitNode.chain || state.usableChains.isNotEmpty) n,
+              if ((n != ExitNode.chain || state.usableChains.isNotEmpty) &&
+                  (n != ExitNode.firefox ||
+                      (isFirefoxProduct && state.mode != ConnectionMode.firefox)))
+                n,
           ],
       };
       final chain = state.exitChain;
@@ -147,6 +160,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                               ExitNode.chain => 'Chain proxy',
                               ExitNode.psiphon => 'Psiphon',
                               ExitNode.tor => 'Tor',
+                              ExitNode.firefox => 'Firefox VPN',
                             },
                             badges: (n) => ConnectionCardState._transports(n, state.mode, chain: chain),
                             onSelected: state.setExitNode,
@@ -221,6 +235,7 @@ class ConnectionCardState extends State<ConnectionCard> {
     ExitNode.chain => chain == null ? const [] : ChainInfo.of(chain.link)?.carries ?? const [],
     ExitNode.psiphon => mode == ConnectionMode.ssh ? const ['TCP'] : const ['TCP', 'UDP'],
     ExitNode.tor => const ['TCP'],
+    ExitNode.firefox => const ['TCP', 'UDP'],
   };
 
   static String _regionLabel(String code) => code.isEmpty

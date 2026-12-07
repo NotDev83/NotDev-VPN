@@ -128,6 +128,66 @@ void main() {
     );
   });
 
+  test('Firefox VPN can be used as an Exit Node behind the selected base connection', () async {
+    const firefoxExit = {
+      'exit': {'node': 'firefox'},
+    };
+    final config =
+        (await builder({}, firefoxExit).build(ConnectionMode.worker)).config;
+    final inbounds = (config['inbounds'] as List).cast<Map>();
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final rules = (config['routing']['rules'] as List).cast<Map>();
+    final firefoxInbound = inbounds.singleWhere(
+      (inbound) => inbound['tag'] == 'firefox-in',
+    );
+    final firefoxOutbound = outbounds.singleWhere(
+      (outbound) => outbound['tag'] == 'exit',
+    );
+
+    expect(firefoxInbound['port'], XrayConfigBuilder.exitUpstreamPort);
+    expect(firefoxInbound['protocol'], 'socks');
+    expect(firefoxOutbound['protocol'], 'socks');
+    expect(
+      (firefoxOutbound['settings'] as Map)['port'],
+      XrayConfigBuilder.firefoxPort,
+    );
+    expect(
+      rules.any(
+        (rule) =>
+            (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
+            rule['balancerTag'] == 'all-proxies',
+      ),
+      isTrue,
+    );
+    expect(rules.last['outboundTag'], 'exit');
+    expect(
+      rules.any(
+        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+      ),
+      isFalse,
+    );
+  });
+
+  test('Firefox VPN cannot select itself as its own Exit Node', () async {
+    const recursiveFirefoxExit = {
+      'exit': {'node': 'firefox'},
+    };
+    final device = DeviceSettings.fromJson(recursiveFirefoxExit);
+    expect(
+      XrayConfigBuilder.exitFor(
+        ConnectionMode.firefox,
+        device,
+        const [],
+      ),
+      ExitNode.worker,
+    );
+    final config =
+        (await builder({}, recursiveFirefoxExit).build(ConnectionMode.firefox))
+            .config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    expect(outbounds.where((outbound) => outbound['tag'] == 'exit'), isEmpty);
+  });
+
   test('Firefox VPN supports selectable Chain, Psiphon and Tor exit nodes', () async {
     const chainLink = 'socks://user:pass@9.9.9.9:1080#chain';
 

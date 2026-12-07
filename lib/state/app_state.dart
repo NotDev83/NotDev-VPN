@@ -1639,11 +1639,15 @@ class AppState extends ChangeNotifier {
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
     final aetherMode = core == CoreType.aether && mode.isWarpLike;
-    final exit = dnsMode ? null : exitType?.name ??
-              const [
-                'psiphon',
-                'tor',
-              ].where((name) => hasInbound('$name-in')).firstOrNull;
+    final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
+    final exit = dnsMode
+        ? null
+        : exitType?.name ??
+            (selectedExit == ExitNode.firefox
+                ? 'firefox'
+                : const ['psiphon', 'tor']
+                    .where((name) => hasInbound('$name-in'))
+                    .firstOrNull);
     // The Psiphon / Tor types are already named after their exit.
     final exitInRemark = exit != null && exitType == null && !aetherMode;
     Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh ? profile.ssh.toJson() : null;
@@ -1691,7 +1695,7 @@ class AppState extends ChangeNotifier {
           ? XrayConfigBuilder.psiphonConfigFor(mode, device)
           : null,
       sshConfig: sshConfig,
-      firefoxVpn: mode == ConnectionMode.firefox,
+      firefoxVpn: mode == ConnectionMode.firefox || exit == 'firefox',
       browserDialer:
           mode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,

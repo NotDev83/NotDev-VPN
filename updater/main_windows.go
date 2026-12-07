@@ -132,6 +132,7 @@ func run() error {
 		}
 		return nil
 	}
+	deltaProgressIconPath = filepath.Join(o.installDir, "app_icon.ico")
 	startDeltaProgressWindow()
 	if err := applyDelta(o); err != nil {
 		closeDeltaProgressWindow()
@@ -767,6 +768,8 @@ var (
 	deltaProgressPhase uint32
 	deltaProgressClass = mustUTF16("NotDevVpnDeltaProgressWindow")
 	deltaProgressWndProc = syscall.NewCallback(deltaProgressWindowProc)
+	deltaProgressIconPath string
+	deltaProgressIcon syscall.Handle
 )
 
 func startDeltaProgressWindow() {
@@ -796,10 +799,26 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 
 	instance, _, _ := getModule.Call(0)
+	iconPath := mustUTF16(deltaProgressIconPath)
+	icon, _, _ := user32.NewProc("LoadImageW").Call(
+		0,
+		uintptr(unsafe.Pointer(iconPath)),
+		1,
+		0,
+		0,
+		0x0010|0x0040, // IMAGE_ICON | LR_LOADFROMFILE | LR_DEFAULTSIZE
+	)
+	if icon == 0 {
+		logf("Could not load installed NotDev icon for updater window: %s", deltaProgressIconPath)
+	} else {
+		deltaProgressIcon = syscall.Handle(icon)
+	}
 	class := winClassEx{
 		Size: uint32(unsafe.Sizeof(winClassEx{})),
 		WndProc: deltaProgressWndProc,
 		Instance: syscall.Handle(instance),
+		Icon: deltaProgressIcon,
+		IconSmall: deltaProgressIcon,
 		ClassName: deltaProgressClass,
 	}
 	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
@@ -808,7 +827,7 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 		return
 	}
 
-	const width, height = 520, 292
+	const width, height = 580, 320
 	screenW, _, _ := user32.NewProc("GetSystemMetrics").Call(smCxScreen)
 	screenH, _, _ := user32.NewProc("GetSystemMetrics").Call(smCyScreen)
 	x := (int(screenW) - width) / 2
@@ -853,6 +872,10 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 		deltaProgressWindow = 0
 	}
 	deltaWindowMu.Unlock()
+	if deltaProgressIcon != 0 {
+		_, _, _ = user32.NewProc("DestroyIcon").Call(uintptr(deltaProgressIcon))
+		deltaProgressIcon = 0
+	}
 }
 
 func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uintptr {
@@ -892,6 +915,7 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	selectObject := gdi32.NewProc("SelectObject")
 	drawText := user32.NewProc("DrawTextW")
 	roundRect := gdi32.NewProc("RoundRect")
+	drawIconEx := user32.NewProc("DrawIconEx")
 
 	var ps winPaintStruct
 	hdc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
@@ -932,12 +956,16 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 		deleteObject.Call(font)
 	}
 
-	drawBox(winRect{34, 30, 88, 84}, colorRef(22, 65, 55), colorRef(35, 155, 112), 16)
-	draw("↻", winRect{34, 31, 88, 83}, colorRef(100, 235, 180), 30, 600, dtCenter|dtVCenter|dtSingleLine)
-	draw("Applying your update", winRect{108, 34, client.Right - 28, 65}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
-	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{108, 69, client.Right - 30, 126}, colorRef(177, 188, 204), 13, 400, dtLeft|dtWordBreak)
-	draw("Please wait while the update is being applied…", winRect{34, 198, client.Right - 34, 224}, colorRef(205, 213, 224), 13, 500, dtLeft|dtVCenter|dtSingleLine)
-	draw("Your settings and saved data are preserved.", winRect{34, 228, client.Right - 34, 250}, colorRef(126, 141, 160), 11, 400, dtLeft|dtVCenter|dtSingleLine)
+	if deltaProgressIcon != 0 {
+		_, _, _ = drawIconEx.Call(hdc, 36, 38, uintptr(deltaProgressIcon), 56, 56, 0, 0, 0x0003)
+	} else {
+		drawBox(winRect{36, 38, 92, 94}, colorRef(22, 65, 55), colorRef(35, 155, 112), 16)
+		draw("↻", winRect{36, 39, 92, 93}, colorRef(100, 235, 180), 30, 600, dtCenter|dtVCenter|dtSingleLine)
+	}
+	draw("Applying your update", winRect{112, 38, client.Right - 30, 70}, colorRef(244, 247, 252), 21, 600, dtLeft|dtVCenter|dtSingleLine)
+	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{112, 76, client.Right - 32, 132}, colorRef(177, 188, 204), 14, 400, dtLeft|dtWordBreak)
+	draw("Please wait while the update is being applied…", winRect{36, 190, client.Right - 36, 220}, colorRef(205, 213, 224), 14, 500, dtCenter|dtVCenter|dtSingleLine)
+	draw("Your settings and saved data are preserved.", winRect{36, 230, client.Right - 36, 254}, colorRef(126, 141, 160), 12, 400, dtCenter|dtVCenter|dtSingleLine)
 }
 
 func colorRef(red, green, blue byte) uint32 {

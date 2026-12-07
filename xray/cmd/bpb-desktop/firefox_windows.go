@@ -363,11 +363,52 @@ func setFirefoxPower(on bool) error {
 	return err
 }
 
-func startFirefoxProxy(root string) error {
+func setFirefoxUpstreamProxy(address string) error {
+	raw, err := firefoxAPI("GET", "/api/settings", nil)
+	if err != nil {
+		return fmt.Errorf("read Firefox VPN settings for upstream proxy: %w", err)
+	}
+	var view map[string]any
+	if err := json.Unmarshal(raw, &view); err != nil {
+		return fmt.Errorf("parse Firefox VPN settings for upstream proxy: %w", err)
+	}
+	cfg, ok := view["config"].(map[string]any)
+	if !ok {
+		return errors.New("Firefox VPN core returned no settings config for upstream proxy")
+	}
+	network, _ := cfg["network"].(map[string]any)
+	if network == nil {
+		network = map[string]any{}
+		cfg["network"] = network
+	}
+	address = strings.TrimSpace(address)
+	network["upstream_proxy_enabled"] = address != ""
+	network["upstream_proxy"] = address
+	network["upstream_proxy_type"] = "socks5"
+	network["upstream_proxy_username"] = ""
+	network["upstream_proxy_password"] = ""
+	body, err := json.Marshal(map[string]any{"config": cfg})
+	if err != nil {
+		return fmt.Errorf("encode Firefox VPN upstream proxy settings: %w", err)
+	}
+	if _, err := firefoxAPI("PUT", "/api/settings", body); err != nil {
+		return fmt.Errorf("apply Firefox VPN upstream proxy: %w", err)
+	}
+	return nil
+}
+
+func startFirefoxProxy(root string, upstreamProxy ...string) error {
 	if err := ensureFirefoxCore(root); err != nil {
 		return err
 	}
 	if err := ensureFirefoxCoreSettings(); err != nil {
+		return err
+	}
+	upstream := ""
+	if len(upstreamProxy) > 0 {
+		upstream = upstreamProxy[0]
+	}
+	if err := setFirefoxUpstreamProxy(upstream); err != nil {
 		return err
 	}
 	available, err := firefoxAccountsAvailable()
@@ -739,10 +780,6 @@ func handleFirefoxCommand(root string, action, rawPayload string) (string, error
 			changed = true
 		}
 		network["shared_relay_enabled"] = false
-		network["upstream_proxy_enabled"] = false
-		network["upstream_proxy"] = ""
-		network["upstream_proxy_username"] = ""
-		network["upstream_proxy_password"] = ""
 
 		if rawServers, ok := payload["dnsServers"].([]any); ok {
 			servers := make([]string, 0, len(rawServers))

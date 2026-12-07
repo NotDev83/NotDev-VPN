@@ -335,6 +335,10 @@ class XrayConfigBuilder {
       return ExitNode.worker;
     }
     final node = device.exitNodeFor(mode.name);
+    // Firefox cannot be its own upstream and exit simultaneously.
+    if (mode == ConnectionMode.firefox && node == ExitNode.firefox) {
+      return ExitNode.worker;
+    }
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.domainFronting &&
         node == ExitNode.tor) {
@@ -409,15 +413,21 @@ class XrayConfigBuilder {
 
   /// Traffic leaves through the exit outbound: an exit process behind the connection, or the
   /// chain proxy.
-  bool get _hasExit => _chainedExit || _exit == ExitNode.chain;
+  bool get _hasExit =>
+      _chainedExit || _exit == ExitNode.chain || _exit == ExitNode.firefox;
 
   /// Where the exit's own connections enter routing, to go through the connection: the exit
   /// process's inbound (psiphon-in / tor-in), or chain-in, the chain proxy's loopback.
   String get _exitInbound => '${_exit.name}-in';
 
   /// Exit name shown in the notification.
-  static String exitLabel(ExitNode node) =>
-      node == ExitNode.tor ? 'Tor' : 'Psiphon';
+  static String exitLabel(ExitNode node) => switch (node) {
+    ExitNode.tor => 'Tor',
+    ExitNode.firefox => 'Firefox VPN',
+    ExitNode.psiphon => 'Psiphon',
+    ExitNode.worker => 'Default',
+    ExitNode.chain => 'Chain proxy',
+  };
 
   GeneralSettings get _general => profile.general;
   VlessSettings get _vless => profile.vless;
@@ -1062,7 +1072,7 @@ class XrayConfigBuilder {
             'protocol': 'socks',
             'settings': {'auth': 'noauth', 'udp': true, 'ip': '127.0.0.1'},
           },
-        if (_chainedExit)
+        if (_chainedExit || _exit == ExitNode.firefox)
           {
             'tag': _exitInbound,
             'listen': '127.0.0.1',
@@ -1074,11 +1084,14 @@ class XrayConfigBuilder {
       'outbounds': [
         ...outbounds,
         _dnsOutbound('dns-out', false),
-        if (_chainedExit)
+        if (_chainedExit || _exit == ExitNode.firefox)
           {
             'tag': 'exit',
             'protocol': 'socks',
-            'settings': {'address': '127.0.0.1', 'port': exitPort},
+            'settings': {
+              'address': '127.0.0.1',
+              'port': _exit == ExitNode.firefox ? firefoxPort : exitPort,
+            },
           },
         if (_mode == ConnectionMode.aether || _aetherCore)
           {
@@ -1593,7 +1606,8 @@ class XrayConfigBuilder {
             !isServerlessDns &&
             !isWarp &&
             _exit != ExitNode.psiphon &&
-            _exit != ExitNode.chain);
+            _exit != ExitNode.chain &&
+            _exit != ExitNode.firefox);
     if (tcpOnly) {
       add(network: 'udp', outbound: 'block');
     } else if (profile.routing.block.isOn('quic')) {

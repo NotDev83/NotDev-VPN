@@ -1126,6 +1126,9 @@ enum ExitNode {
 
   /// Tor, reaching its relays through the connection. TCP only.
   tor,
+
+  /// Firefox VPN, with its control-plane routed through the selected base connection.
+  firefox,
 }
 
 /// The Tor type's bridge choices: none ("direct", also how the Tor exit connects), Tor's built-in

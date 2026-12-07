@@ -143,15 +143,17 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	if err := stopFirefoxProxy(); err != nil { return response{Error: "stop previous Firefox VPN session: " + err.Error()} }
 	if err := restoreSystemProxy(); err != nil { return response{Error: "restore previous Windows proxy settings: " + err.Error()} }
 	if isStartCanceled(cancel) { return response{Error: "Connection attempt canceled."} }
-	if req.FirefoxVPN {
-		if err := startFirefoxProxy(root); err != nil {
+	firefoxAsExit := req.Exit == "firefox"
+	// Firefox as the primary connection has no upstream proxy. As an exit, its
+	// control-plane must use the Xray inbound opened below, so start it afterward.
+	if req.FirefoxVPN && !firefoxAsExit {
+		if err := startFirefoxProxy(root, ""); err != nil {
 			return response{Error: "start Firefox VPN: " + err.Error()}
 		}
 	}
-	// Xray starts first only to expose a dedicated DIRECT bootstrap SOCKS listener
-	// for Aether's own control-plane. User traffic still follows Aether -> Chain -> destination.
+	// Xray starts first to expose the selected base connection and Firefox's upstream SOCKS inbound.
 	if err := startController(controller, req); err != nil {
-		if req.FirefoxVPN { _ = stopFirefoxProxy() }
+		if req.FirefoxVPN && !firefoxAsExit { _ = stopFirefoxProxy() }
 		return response{Error: err.Error()}
 	}
 	cleanup := func() {
@@ -161,6 +163,12 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 		_ = controller.Stop()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
+	}
+	if firefoxAsExit {
+		if err := startFirefoxProxy(root, "127.0.0.1:10828"); err != nil {
+			cleanup()
+			return response{Error: "start Firefox VPN exit: " + err.Error()}
+		}
 	}
 	if req.AetherProtocol != "" {
 		if err := startAetherWindows(root, req, cancel); err != nil {
@@ -183,10 +191,10 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 			cleanup()
 			return response{Error: "start Aether: " + err.Error()}
 		}
-	} else if req.Exit != "" {
+	} else if req.Exit != "" && req.Exit != "firefox" {
 		cleanup()
 		return response{Error: "unsupported exit process"}
-	}
+}
 	if isStartCanceled(cancel) { cleanup(); return response{Error: "Connection attempt canceled."} }
 	if mode == "systemProxy" {
 		if err := applySystemProxy("127.0.0.1:10880"); err != nil {
