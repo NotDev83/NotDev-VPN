@@ -128,6 +128,61 @@ void main() {
     );
   });
 
+  test('Firefox VPN supports selectable Chain, Psiphon and Tor exit nodes', () async {
+    const chainLink = 'socks://user:pass@9.9.9.9:1080#chain';
+
+    final chainConfig = (await builder(
+      chains(chainLink),
+      chainExit,
+    ).build(ConnectionMode.firefox)).config;
+    expect(outboundsOf(chainConfig, 'exit'), hasLength(1));
+    expect(outboundsOf(chainConfig, 'exit-dialer'), hasLength(1));
+    expect(
+      (chainConfig['routing']['rules'] as List).cast<Map>().last['outboundTag'],
+      'exit',
+    );
+
+    const psiphonExit = {
+      'exit': {'node': 'psiphon', 'region': 'DE'},
+    };
+    final psiphonConfig = (await builder({}, psiphonExit)
+        .build(ConnectionMode.firefox)).config;
+    expect(outboundsOf(psiphonConfig, 'exit'), hasLength(1));
+    expect(
+      (psiphonConfig['inbounds'] as List).cast<Map>()
+          .any((inbound) => inbound['tag'] == 'psiphon-in'),
+      isTrue,
+    );
+    final psiphonRules =
+        (psiphonConfig['routing']['rules'] as List).cast<Map>();
+    expect(psiphonRules.last['network'], 'tcp,udp');
+    expect(
+      psiphonRules.any(
+        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+      ),
+      isFalse,
+    );
+
+    const torExit = {
+      'exit': {'node': 'tor'},
+    };
+    final torConfig =
+        (await builder({}, torExit).build(ConnectionMode.firefox)).config;
+    expect(
+      (torConfig['inbounds'] as List).cast<Map>()
+          .any((inbound) => inbound['tag'] == 'tor-in'),
+      isTrue,
+    );
+    final torRules = (torConfig['routing']['rules'] as List).cast<Map>();
+    expect(torRules.last['network'], 'tcp');
+    expect(
+      torRules.any(
+        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+      ),
+      isTrue,
+    );
+  });
+
   test('SSH can use a TCP Chain Proxy as its exit', () async {
     const link = 'socks://user:pass@9.9.9.9:1080#chain';
     final config = (await builder({
