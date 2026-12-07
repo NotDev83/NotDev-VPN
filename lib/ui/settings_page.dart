@@ -2605,14 +2605,7 @@ class _GlassCardSettings extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
         child: Row(children: [
-          Container(
-            width: 38, height: 38,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(Icons.blur_on_rounded, color: theme.colorScheme.primary, size: 21),
-          ),
+          Icon(Icons.blur_on_rounded, color: theme.colorScheme.primary, size: 22),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
