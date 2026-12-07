@@ -1529,7 +1529,9 @@ class XrayConfigBuilder {
     if (!_frontedExit && !isServerlessDns) {
       add(
         inboundTag: [
-          if (_hasExit && (!_aetherCore || _chainedExit)) _exitInbound,
+          if (_hasExit &&
+              (!_aetherCore || _chainedExit || _exit == ExitNode.firefox))
+            _exitInbound,
           'remote-dns',
         ],
         outbound: outTag,
@@ -1618,7 +1620,11 @@ class XrayConfigBuilder {
     final network = tcpOnly ? 'tcp' : 'tcp,udp';
     // Aether stays the base transport for Psiphon/Tor themselves, but app traffic
     // must still leave through their SOCKS exit. A Chain Proxy already occupies `proxy`.
-    final outbound = (_chainedExit || (_hasExit && !_aetherCore)) ? 'exit' : outTag;
+    final outbound = (_chainedExit ||
+            (_hasExit && !_aetherCore) ||
+            _exit == ExitNode.firefox)
+        ? 'exit'
+        : outTag;
 
     add(
       ip: domainStrategy == 'AsIs' ? null : ['0.0.0.0/0', '::/0'],

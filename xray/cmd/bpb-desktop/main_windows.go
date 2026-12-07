@@ -164,16 +164,16 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
 	}
-	if firefoxAsExit {
-		if err := startFirefoxProxy(root, "127.0.0.1:10828"); err != nil {
-			cleanup()
-			return response{Error: "start Firefox VPN exit: " + err.Error()}
-		}
-	}
 	if req.AetherProtocol != "" {
 		if err := startAetherWindows(root, req, cancel); err != nil {
 			cleanup()
 			return response{Error: "start Aether: " + err.Error()}
+		}
+	}
+	if firefoxAsExit {
+		if err := startFirefoxProxy(root, "127.0.0.1:10828"); err != nil {
+			cleanup()
+			return response{Error: "start Firefox VPN exit: " + err.Error()}
 		}
 	}
 	if req.Exit == "tor" {

@@ -168,6 +168,41 @@ void main() {
     );
   });
 
+  test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {
+    const firefoxExit = {
+      'exit': {'node': 'firefox'},
+    };
+    final config = (await builder({}, firefoxExit).build(
+      ConnectionMode.warp,
+      core: CoreType.aether,
+    )).config;
+    final inbounds = (config['inbounds'] as List).cast<Map>();
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final rules = (config['routing']['rules'] as List).cast<Map>();
+    expect(
+      inbounds.any((inbound) => inbound['tag'] == 'firefox-in'),
+      isTrue,
+    );
+    expect(
+      outbounds.any(
+        (outbound) =>
+            outbound['tag'] == 'exit' &&
+            (outbound['settings'] as Map)['port'] ==
+                XrayConfigBuilder.firefoxPort,
+      ),
+      isTrue,
+    );
+    expect(
+      rules.any(
+        (rule) =>
+            (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
+            rule['outboundTag'] == 'proxy',
+      ),
+      isTrue,
+    );
+    expect(rules.last['outboundTag'], 'exit');
+  });
+
   test('Firefox VPN cannot select itself as its own Exit Node', () async {
     const recursiveFirefoxExit = {
       'exit': {'node': 'firefox'},
