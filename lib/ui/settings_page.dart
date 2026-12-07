@@ -3699,7 +3699,7 @@ class _VersionsPage extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
                     title: const Text('Firefox VPN Core'),
-                    subtitle: const Text('2.0.22'),
+                    subtitle: const Text('2.0.20'),
                   ),
                 ],
               ),
