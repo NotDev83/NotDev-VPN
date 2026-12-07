@@ -17,8 +17,8 @@ class GeoAssetsDownloader {
 
   static const sources = <String, Map<String, String>>{
     'iran': {
-      'geoip.dat': 'https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download',
-      'geosite.dat': 'https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download',
+      'geoip.dat': 'https://raw.githubusercontent.com/FDeghy/Iran-v2ray-rules/release',
+      'geosite.dat': 'https://raw.githubusercontent.com/FDeghy/Iran-v2ray-rules/release',
     },
     'china': {
       'geoip.dat': 'https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download',

@@ -395,6 +395,31 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 14),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Need a New Account',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: SizedBox(
+                      width: 220,
+                      child: FilledButton.icon(
+                        onPressed: () => VpnChannel.openUrl('https://accounts.firefox.com'),
+                        icon: const Icon(Icons.open_in_browser_rounded),
+                        label: const Text('Create Account'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

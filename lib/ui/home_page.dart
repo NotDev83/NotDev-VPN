@@ -115,10 +115,6 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(fontWeight: FontWeight.normal),
               ),
             ),
-            const Text(
-              ' (BPB)',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
-            ),
           ],
         ),
         actions: [

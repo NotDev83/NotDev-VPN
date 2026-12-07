@@ -177,7 +177,12 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.only(bottom: 16),
         children: [
-          Card(
+          CardBorderStyleOverlay(
+            style: AppScope.of(context).device.settingsCardBorderStyle,
+            glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
+            radius: kHeroRadius,
+            strokeWidth: 0.75,
+            child: Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             shape: StyledCardShape(
               style: AppScope.of(context).device.settingsCardBorderStyle,
@@ -190,7 +195,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
               ),
             ),
             elevation: 0,
-            color: scheme.surfaceContainer.withValues(alpha: 0.80),
+            color: scheme.surfaceContainer.withValues(alpha: AppScope.of(context).device.settingsCardsGlass ? 0.58 : 0.80),
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -236,6 +241,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ),
               ),
             ),
+          ),
           if (widget.embedded) ...[
             const SizedBox(height: 8),
             Padding(
@@ -258,7 +264,12 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             ),
             const SizedBox(height: 8),
           ],
-          Card(
+          CardBorderStyleOverlay(
+            style: AppScope.of(context).device.settingsCardBorderStyle,
+            glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
+            radius: kHeroRadius,
+            strokeWidth: 0.75,
+            child: Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             shape: StyledCardShape(
               style: AppScope.of(context).device.settingsCardBorderStyle,
@@ -271,14 +282,13 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
               ),
             ),
             elevation: 0,
-            color: scheme.surfaceContainer.withValues(alpha: 0.80),
+            color: scheme.surfaceContainer.withValues(alpha: AppScope.of(context).device.settingsCardsGlass ? 0.58 : 0.80),
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
                 initiallyExpanded: false,
                 tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-                childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                title: const Text('Advanced SSH settings'),
-                subtitle: const Text('Optional authentication and keep-alive options'),
+                childrenPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                title: const Text('Optional authentication and keep-alive options'),
                 children: [
                   TextFormField(
                     controller: _hostKey,
@@ -335,6 +345,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ],
               ),
             ),
+          ),
         ],
       ),
       ),

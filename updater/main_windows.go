@@ -713,7 +713,6 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 	getMessage := user32.NewProc("GetMessageW")
 	translateMessage := user32.NewProc("TranslateMessage")
 	dispatchMessage := user32.NewProc("DispatchMessageW")
-	setTimer := user32.NewProc("SetTimer")
 	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 
 	instance, _, _ := getModule.Call(0)
@@ -756,7 +755,6 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 
 	dark := int32(1)
 	_, _, _ = dwm.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
-	_, _, _ = setTimer.Call(hwnd, 1, 90, 0)
 	_, _, _ = showWindow.Call(hwnd, 5)
 	_, _, _ = updateWindow.Call(hwnd)
 	close(ready)
@@ -782,10 +780,6 @@ func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uint
 	switch message {
 	case uintptr(wmEraseBkgnd):
 		return 1
-	case uintptr(wmTimer):
-		deltaProgressPhase = (deltaProgressPhase + 3) % 500
-		_, _, _ = user32.NewProc("InvalidateRect").Call(hwnd, 0, 1)
-		return 0
 	case uintptr(wmPaint):
 		paintDeltaProgressWindow(hwnd)
 		return 0
@@ -793,7 +787,6 @@ func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uint
 		// The update is in progress. Do not let an accidental close interrupt its UI.
 		return 0
 	case uintptr(wmUpdaterClose):
-		_, _, _ = user32.NewProc("KillTimer").Call(hwnd, 1)
 		_, _, _ = user32.NewProc("DestroyWindow").Call(hwnd)
 		return 0
 	case uintptr(wmDestroy):
@@ -864,12 +857,10 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	draw("Applying your update", winRect{108, 34, client.Right - 28, 65}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
 	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{108, 69, client.Right - 30, 126}, colorRef(177, 188, 204), 13, 400, dtLeft|dtWordBreak)
 	drawBox(winRect{34, 164, client.Right - 34, 177}, colorRef(38, 48, 63), colorRef(48, 63, 81), 7)
-	barWidth := int32(88)
 	trackWidth := client.Right - 68
-	maxStart := trackWidth - barWidth
-	if maxStart < 1 { maxStart = 1 }
-	left := int32(34) + int32(deltaProgressPhase)%maxStart
-	drawBox(winRect{left, 164, left + barWidth, 177}, colorRef(34, 190, 132), colorRef(54, 220, 160), 7)
+	filledWidth := trackWidth * 42 / 100
+	if filledWidth < 1 { filledWidth = 1 }
+	drawBox(winRect{34, 164, 34 + filledWidth, 177}, colorRef(34, 190, 132), colorRef(54, 220, 160), 7)
 	draw("Please wait while the update is being applied…", winRect{34, 198, client.Right - 34, 224}, colorRef(205, 213, 224), 13, 500, dtLeft|dtVCenter|dtSingleLine)
 	draw("Your settings and saved data are preserved.", winRect{34, 228, client.Right - 34, 250}, colorRef(126, 141, 160), 11, 400, dtLeft|dtVCenter|dtSingleLine)
 }

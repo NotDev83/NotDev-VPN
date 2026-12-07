@@ -359,8 +359,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const ConnectionGroupHeader(),
           const CoreGroupHeader('Xray Core'),
           const SectionHeader('Worker VLESS'),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const _DeploymentTile(),
               const TextPref(
                 'vless.remoteDns.server',
@@ -486,8 +485,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const ListPref(
                 'vless.cleanIps',
                 'Clean IPs or domains',
@@ -515,11 +513,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, children: [const _CloudflareAccountsTile()]),
+          SettingsCard(children: [const _CloudflareAccountsTile()]),
 
           const SectionHeader('MASQUE'),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const TextPref(
                 'masque.remoteDns',
                 'Remote DNS',
@@ -582,8 +579,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const ListPref(
                 'masque.endpoints',
                 'Endpoints',
@@ -611,11 +607,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, children: [const _MasqueAccountTile()]),
+          SettingsCard(children: [const _MasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const TextPref(
                 'warp.remoteDns',
                 'Remote DNS',
@@ -662,8 +657,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const ListPref(
                 'warp.endpoints',
                 'Endpoints',
@@ -689,12 +683,11 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, children: [const _WarpAccountTile()]),
+          SettingsCard(children: [const _WarpAccountTile()]),
 
           const CoreGroupHeader('Aether Core'),
           const SectionHeader('MASQUE'),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const TextPref(
                 'device.aether.masqueDns',
                 'Remote DNS',
@@ -747,8 +740,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const ListPref(
                 'device.aether.masqueEndpoints',
                 'Endpoints',
@@ -760,8 +752,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
                 title: const Text('Scanner settings'),
@@ -774,11 +765,10 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, children: [const _AetherMasqueAccountTile()]),
+          SettingsCard(children: [const _AetherMasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const TextPref(
                 'device.aether.wgDns',
                 'Remote DNS',
@@ -814,8 +804,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               const ListPref(
                 'device.aether.wgEndpoints',
                 'Endpoints',
@@ -827,8 +816,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, 
-            children: [
+          SettingsCard(children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
                 title: const Text('Scanner settings'),
@@ -841,7 +829,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(firefoxMetrics: true, children: [const _AetherWgAccountTile()]),
+          SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
           if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
@@ -2695,38 +2683,19 @@ class _GlassThemeToggle extends StatelessWidget {
           toggled: value,
           button: true,
           label: title,
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => onChanged(!value),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 190),
-              curve: Curves.easeOutCubic,
-              width: 54,
-              height: 30,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: value ? const Color(0xFF159B69) : scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: value ? const Color(0xFF39C98C) : scheme.outlineVariant),
-                boxShadow: value ? [
-                  BoxShadow(color: const Color(0xFF159B69).withValues(alpha: 0.24), blurRadius: 9, spreadRadius: 0.5),
-                ] : const [],
+          child: Transform.scale(
+            scale: 0.42,
+            alignment: Alignment.centerRight,
+            child: Switch(
+              value: value,
+              activeTrackColor: const Color(0xFF159B69),
+              activeThumbColor: Colors.white,
+              inactiveTrackColor: scheme.surfaceContainerHighest,
+              inactiveThumbColor: Colors.white,
+              trackOutlineColor: WidgetStatePropertyAll(
+                value ? const Color(0xFF39C98C) : scheme.outlineVariant,
               ),
-              child: AnimatedAlign(
-                duration: const Duration(milliseconds: 190),
-                curve: Curves.easeOutCubic,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 3, offset: const Offset(0, 1))],
-                  ),
-                ),
-              ),
+              onChanged: onChanged,
             ),
           ),
         ),

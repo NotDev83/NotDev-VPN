@@ -418,95 +418,75 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
     final usage = account == null ? null : active ? state.usage : state.usageByAccount[account.id];
     final loading = account != null && (active ? state.loadingUsage : state.loadingUsageAccounts.contains(account.id));
     final error = account == null ? null : active ? state.usageError : state.usageErrorsByAccount[account.id];
+    final percent = usage == null ? 0.0 : usage.total / _limit * 100;
+    final color = _usageColor(percent);
     return Card(
-      margin: EdgeInsets.zero, elevation: 0,
+      margin: EdgeInsets.zero,
+      elevation: 0,
       color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
-      shape: roundedShape(kHeroRadius,
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
+      shape: roundedShape(kHeroRadius, side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
             const SizedBox(width: 9),
-            Expanded(child: Text('Worker Request',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
+            Expanded(child: Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
             IconButton(
               tooltip: 'Refresh Worker requests',
               onPressed: loading || account == null ? null : () {
                 if (active) { unawaited(state.refreshUsage()); }
                 else { unawaited(state.refreshUsageForAccount(account)); }
               },
-              icon: loading ? const SizedBox(width: 18, height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Symbols.refresh_rounded, size: 20),
+              icon: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Symbols.refresh_rounded, size: 20),
             ),
           ]),
-          const SizedBox(height: 8),
-          if (accounts.length > 1 && account != null)
-            Row(children: [
-              Text('Account Name:', style: theme.textTheme.bodyMedium),
-              const Spacer(),
-              SizedBox(width: 210, child: ChipMenu<String>(
-                values: [for (final item in accounts) item.id],
-                selected: account.id,
-                label: (id) => accounts.firstWhere((item) => item.id == id).label,
-                width: 210,
-                onSelected: (id) {
-                  final next = accounts.firstWhere((a) => a.id == id);
-                  setState(() => _selectedAccountId = id);
-                  if (next.id == state.selected?.account.id) {
-                    unawaited(state.refreshUsage());
-                  } else {
-                    unawaited(state.refreshUsageForAccount(next));
-                  }
-                },
-                enabled: !state.isBusy,
-              )),
-            ]),
-          const SizedBox(height: 12),
-          if (usage != null) ...[
-            _AccountUsage(total: usage.total, limit: _limit),
-          ] else if (error != null)
-            Text(error, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))
-          else
-            Text(loading ? 'Loading…' : '—',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Account Name', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 7),
+              if (accounts.length > 1 && account != null)
+                ChipMenu<String>(
+                  values: [for (final item in accounts) item.id],
+                  selected: account.id,
+                  label: (id) => accounts.firstWhere((item) => item.id == id).label,
+                  width: 220,
+                  onSelected: (id) {
+                    final next = accounts.firstWhere((item) => item.id == id);
+                    setState(() => _selectedAccountId = id);
+                    if (next.id == state.selected?.account.id) { unawaited(state.refreshUsage()); }
+                    else { unawaited(state.refreshUsageForAccount(next)); }
+                  },
+                  enabled: !state.isBusy,
+                )
+              else
+                _AccountNamePill(label: account?.label ?? 'No account selected'),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+              ] else if (usage == null && account != null) ...[
+                const SizedBox(height: 8),
+                Text(loading ? 'Loading usage…' : 'Usage data unavailable',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ],
+            ])),
+            const SizedBox(width: 12),
+            if (usage != null)
+              _UsageGauge(
+                ratio: (percent / 100).clamp(0.0, 1.0).toDouble(),
+                percentLabel: '\${percent.toStringAsFixed(1)}%',
+                usedLabel: formatCount(usage.total),
+                totalLabel: formatCount(_limit),
+                color: color,
+              )
+            else
+              const SizedBox(width: 132, height: 132),
+          ]),
         ]),
       ),
     );
-  }
-}
-class _AccountUsage extends StatelessWidget {
-  final int total;
-  final int limit;
-  const _AccountUsage({required this.total, required this.limit});
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final percent = limit <= 0 ? 0.0 : total / limit * 100;
-    final ratio = (percent / 100).clamp(0.0, 1.0).toDouble();
-    final color = percent > 90 ? const Color(0xFFDC3545)
-        : percent > 75 ? const Color(0xFFF0B429) : const Color(0xFF16A34A);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(alignment: AlignmentDirectional.centerEnd,
-        child: Text('${percent.toStringAsFixed(1)}%',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800,
-            color: color, fontFeatures: const [FontFeature.tabularFigures()]))),
-      const SizedBox(height: 6),
-      ClipRRect(borderRadius: BorderRadius.circular(20),
-        child: LinearProgressIndicator(value: ratio, minHeight: 11,
-          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-          valueColor: AlwaysStoppedAnimation<Color>(color))),
-      const SizedBox(height: 7),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(formatCount(total), style: theme.textTheme.bodySmall?.copyWith(
-          fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
-        Text(formatCount(limit), style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontFeatures: const [FontFeature.tabularFigures()])),
-      ]),
-    ]);
   }
 }
 
@@ -527,10 +507,8 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
     try {
       final result = await VpnChannel.firefoxCommand('accounts');
       final raw = result['accounts'];
-      final accounts = raw is List ? raw.whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
-      accounts.sort((a,b) => ((a['position'] as num?)?.toInt() ?? 999999)
-          .compareTo((b['position'] as num?)?.toInt() ?? 999999));
+      final accounts = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+      accounts.sort((a,b) => ((a['position'] as num?)?.toInt() ?? 999999).compareTo((b['position'] as num?)?.toInt() ?? 999999));
       if (!mounted) return;
       final exists = accounts.any((a) => a['id']?.toString() == _selectedId);
       final active = accounts.where((a) => a['active'] == true).firstOrNull;
@@ -544,130 +522,164 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
     }
   }
   String _bytes(int value) {
-    if (value >= (1 << 30)) return '${(value / (1 << 30)).toStringAsFixed(1)} GB';
-    if (value >= (1 << 20)) return '${(value / (1 << 20)).toStringAsFixed(0)} MB';
-    if (value >= (1 << 10)) return '${(value / (1 << 10)).toStringAsFixed(0)} KB';
+    if (value >= (1 << 30)) return '\${(value / (1 << 30)).toStringAsFixed(1)} GB';
+    if (value >= (1 << 20)) return '\${(value / (1 << 20)).toStringAsFixed(0)} MB';
+    if (value >= (1 << 10)) return '\${(value / (1 << 10)).toStringAsFixed(0)} KB';
     return '$value B';
   }
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final account = _accounts.where((a) => a['id']?.toString() == _selectedId).firstOrNull;
-    final usage = account?['usage'] is Map
-        ? Map<String, dynamic>.from(account!['usage'] as Map) : null;
+    final usage = account?['usage'] is Map ? Map<String, dynamic>.from(account!['usage'] as Map) : null;
     final unlimited = usage?['unlimited'] == true;
     final limit = usage?['limit_bytes'] is num ? (usage!['limit_bytes'] as num).toInt() : 0;
     final remaining = usage?['remaining_bytes'] is num ? (usage!['remaining_bytes'] as num).toInt() : 0;
-    final rawPercent = account?['used_percent'] is num
-        ? (account!['used_percent'] as num).toDouble()
-        : (limit > 0 ? (limit - remaining) / limit : 0.0);
+    final rawPercent = account?['used_percent'] is num ? (account!['used_percent'] as num).toDouble() : (limit > 0 ? (limit - remaining) / limit : 0.0);
     final percent = rawPercent > 1 ? rawPercent : rawPercent * 100;
-    final ratio = (percent / 100).clamp(0.0, 1.0).toDouble();
-    final used = usage?['used_bytes'] is num
-        ? (usage!['used_bytes'] as num).toInt()
-        : account?['used_bytes'] is num
-            ? (account!['used_bytes'] as num).toInt()
-            : (limit > 0 ? (limit - remaining).clamp(0, limit).toInt() : 0);
-    final color = percent > 90 ? const Color(0xFFDC3545)
-        : percent > 75 ? const Color(0xFFF0B429) : const Color(0xFF16A34A);
+    final used = usage?['used_bytes'] is num ? (usage!['used_bytes'] as num).toInt()
+        : account?['used_bytes'] is num ? (account!['used_bytes'] as num).toInt()
+        : (limit > 0 ? (limit - remaining).clamp(0, limit).toInt() : 0);
+    final color = _usageColor(percent);
+    final accountName = account?['email']?.toString() ?? 'No account selected';
     return Card(
-      margin: EdgeInsets.zero, elevation: 0,
+      margin: EdgeInsets.zero,
+      elevation: 0,
       color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
-      shape: roundedShape(kHeroRadius, side: BorderSide(
-        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
-      child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      shape: roundedShape(kHeroRadius, side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
             const SizedBox(width: 9),
-            Expanded(child: Text('Firefox VPN Usage',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            IconButton(tooltip: 'Refresh Firefox account usage',
+            Expanded(child: Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
+            IconButton(
+              tooltip: 'Refresh Firefox account usage',
               onPressed: _loading ? null : _loadAccounts,
-              icon: _loading ? const SizedBox(width: 18, height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Symbols.refresh_rounded, size: 20)),
-          ]),
-          if (_accounts.length > 1 && account != null) ...[
-            const SizedBox(height: 8),
-            Row(children: [
-              Text('Account Name:', style: theme.textTheme.bodyMedium),
-              const Spacer(),
-              SizedBox(width: 260, child: ChipMenu<String>(
-                values: [for (final item in _accounts) item['id']?.toString() ?? ''],
-                selected: _selectedId,
-                label: (id) => _accounts.firstWhere(
-                  (item) => item['id']?.toString() == id,
-                )['email']?.toString() ?? 'Mozilla account',
-                width: 260,
-                onSelected: (id) => setState(() => _selectedId = id),
-                enabled: !_loading,
-              )),
-            ]),
-          ],
-          const SizedBox(height: 12),
-          if (_error != null)
-            Text(_error!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))
-          else if (_loading)
-            const Center(child: Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator()))
-          else if (account == null)
-            Text('No Firefox accounts added yet.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-          else if (usage == null && !unlimited)
-            Text('Usage data is not available for this account.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-          else if (unlimited) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                const Text('∞', style: TextStyle(fontSize: 22, height: 1, fontWeight: FontWeight.w600)),
-              ],
+              icon: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Symbols.refresh_rounded, size: 20),
             ),
-            const SizedBox(height: 7),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(
-                value: 0,
-                minHeight: 11,
+          ]),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Account Name', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 7),
+              if (_accounts.length > 1 && account != null)
+                ChipMenu<String>(
+                  values: [for (final item in _accounts) item['id']?.toString() ?? ''],
+                  selected: _selectedId,
+                  label: (id) => _accounts.firstWhere((item) => item['id']?.toString() == id)['email']?.toString() ?? 'Mozilla account',
+                  width: 240,
+                  onSelected: (id) => setState(() => _selectedId = id),
+                  enabled: !_loading,
+                )
+              else
+                _AccountNamePill(label: accountName),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+              ] else if (_loading) ...[
+                const SizedBox(height: 8),
+                Text('Loading usage…', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ] else if (account == null) ...[
+                const SizedBox(height: 8),
+                Text('No Firefox accounts added yet.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ] else if (!unlimited && limit <= 0) ...[
+                const SizedBox(height: 8),
+                Text('Usage data is not available.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ],
+            ])),
+            const SizedBox(width: 12),
+            if (account != null && (unlimited || limit > 0))
+              _UsageGauge(
+                ratio: unlimited ? 0 : (percent / 100).clamp(0.0, 1.0).toDouble(),
+                percentLabel: unlimited ? '∞' : '\${percent.toStringAsFixed(1)}%',
+                usedLabel: _bytes(used),
+                totalLabel: unlimited ? 'Unlimited' : _bytes(limit),
+                color: color,
+              )
+            else
+              const SizedBox(width: 132, height: 132),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AccountNamePill extends StatelessWidget {
+  final String label;
+  const _AccountNamePill({required this.label});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 260),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.75)),
+      ),
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
+    );
+  }
+}
+
+class _UsageGauge extends StatelessWidget {
+  final double ratio;
+  final String percentLabel;
+  final String usedLabel;
+  final String totalLabel;
+  final Color color;
+  const _UsageGauge({required this.ratio, required this.percentLabel, required this.usedLabel, required this.totalLabel, required this.color});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 132,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: 116,
+          height: 116,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: ratio,
+                strokeWidth: 8,
+                strokeCap: StrokeCap.round,
                 backgroundColor: theme.colorScheme.surfaceContainerHighest,
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
-            const SizedBox(height: 7),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(used > 0 ? '${_bytes(used)} used' : '—', style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
-              Text('Unlimited', style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant)),
-            ]),
-          ]
-          else if (limit <= 0)
-            Text('Usage data is not available for this account.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))
-          else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text('${percent.toStringAsFixed(1)}%', style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800, color: color,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('USED', style: theme.textTheme.labelSmall?.copyWith(fontSize: 8, color: theme.colorScheme.onSurfaceVariant)),
+                Text(usedLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Container(height: 1, width: 76, decoration: BoxDecoration(gradient: LinearGradient(colors: [
+                  Colors.transparent,
+                  theme.colorScheme.outlineVariant.withValues(alpha: 0.9),
+                  Colors.transparent,
+                ]))),
+                const SizedBox(height: 3),
+                Text('TOTAL', style: theme.textTheme.labelSmall?.copyWith(fontSize: 8, color: theme.colorScheme.onSurfaceVariant)),
+                Text(totalLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w700)),
+              ]),
             ),
-            const SizedBox(height: 7),
-            ClipRRect(borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(value: ratio, minHeight: 11,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(color))),
-            const SizedBox(height: 7),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('${_bytes(used)} used', style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
-              Text(_bytes(limit), style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
-          ],
-        ])),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        Text(percentLabel, style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
     );
   }
+}
+Color _usageColor(double percent) {
+  if (percent > 90) return const Color(0xFFDC3545);
+  if (percent > 70) return const Color(0xFFF0B429);
+  return const Color(0xFF16A34A);
 }
