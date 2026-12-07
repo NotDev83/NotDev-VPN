@@ -1588,12 +1588,12 @@ class XrayConfigBuilder {
     // that case; Firefox's default SOCKS exit and Psiphon / UDP-capable chains can carry UDP.
     final tcpOnly = _exit == ExitNode.tor ||
         (_mode != ConnectionMode.aether &&
-        _mode != ConnectionMode.firefox &&
-        (!isServerlessPacket &&
+            _mode != ConnectionMode.firefox &&
+            !isServerlessPacket &&
             !isServerlessDns &&
             !isWarp &&
             _exit != ExitNode.psiphon &&
-            _exit != ExitNode.chain));
+            _exit != ExitNode.chain);
     if (tcpOnly) {
       add(network: 'udp', outbound: 'block');
     } else if (profile.routing.block.isOn('quic')) {
