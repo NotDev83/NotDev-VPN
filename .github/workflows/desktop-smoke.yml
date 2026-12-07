@@ -229,7 +229,7 @@ jobs:
           if ((Get-FileHash -LiteralPath $sourceIcon -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $payloadIcon -Algorithm SHA256).Hash) {
             throw "Packaged NotDev icon does not match the generated source icon."
           }
-          Write-Host "Verified app_icon.ico is included in the portable and Delta payload."
+          Write-Host "Verified app_icon.ico is included in the Setup source and Delta payload."
 
       - name: Verify embedded Windows resources and metadata
         if: matrix.platform == 'windows'
@@ -576,7 +576,7 @@ jobs:
             throw "Setup metadata mismatch: Company='$setupCompany', Product='$setupProduct', ProductVersion='$setupProductVersion', FileVersionText='$setupFileVersion', NumericFileVersion='$($fileVersionParts -join '.')'"
           }
           Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=$productName, ProductVersion=$fileVersion; FileVersion=$numericVersion."
-      - name: Verify clean public Windows payloads
+      - name: Verify clean public Windows Setup payload
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
@@ -586,20 +586,7 @@ jobs:
             $matches = Get-ChildItem -LiteralPath $release -Recurse -Force -File -Filter $pattern -ErrorAction SilentlyContinue
             if ($matches) { throw "Public payload contains forbidden user/runtime data: $($matches.FullName -join ', ')" }
           }
-          $portable = Join-Path (Get-Location) 'portable-output/${{ matrix.install_dir }}'
-          New-Item -ItemType Directory -Force $portable | Out-Null
-          Copy-Item -Path (Join-Path $release '*') -Destination $portable -Recurse -Force
-          if (Test-Path (Join-Path $portable '.notdev-install-identity')) { throw "Portable package must not contain an installed-instance identity marker." }
-          Write-Host "Verified clean ${{ matrix.product_name }} Setup source and Portable payload; instance identity markers and runtime/user data are absent."
-
-      - name: Package Windows portable application
-        if: matrix.platform == 'windows'
-        uses: actions/upload-artifact@v6
-        with:
-          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-portable' || 'notdev-vpn-windows-x64-portable' }}
-          path: portable-output/
-          if-no-files-found: error
-          compression-level: 0
+          Write-Host "Verified clean ${{ matrix.product_name }} Setup source; instance identity markers and runtime/user data are absent."
 
       - name: Package Windows installer
         if: matrix.platform == 'windows'
