@@ -329,7 +329,7 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether || mode == ConnectionMode.firefox) return ExitNode.worker;
+    if (mode == ConnectionMode.aether) return ExitNode.worker;
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
@@ -1003,6 +1003,7 @@ class XrayConfigBuilder {
   Future<XrayBuild> _buildFirefox() async {
     final config = await _buildConfig(
       outbounds: [
+        ..._chainOutbounds(),
         {
           'tag': 'proxy',
           'protocol': 'socks',
