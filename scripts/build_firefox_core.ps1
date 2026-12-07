@@ -6,9 +6,9 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-# Build from the immutable, verified NotDev Core 2.0.20 commit in the owned core repository.
+# Build from the immutable, verified NotDev Core 2.0.22 commit in the owned core repository.
 # Update this immutable pin only after a new core revision has passed verification.
-$CoreCommit = "89a2032214d9159edf6dd62e777b094b0cf0cfc6"
+$CoreCommit = "a73b6a5fabc55646b6ce6fecb579e2bb21f2937e"
 $CoreRepository = "https://github.com/NotDev83/Firefox-VPN-Core.git"
 $SourceDirectory = Join-Path $env:RUNNER_TEMP "notdev-firefox-vpn-core-$CoreCommit"
 $ReleaseDirectory = [System.IO.Path]::GetFullPath($ReleaseDirectory)
@@ -57,10 +57,10 @@ $env:CGO_ENABLED = "0"
 Push-Location $SourceDirectory
 try {
   go version
-  go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config ./internal/service
+  go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config ./internal/resolver ./internal/guardian ./internal/service
   if ($LASTEXITCODE -ne 0) { throw "NotDev Firefox VPN core tests failed." }
 
-  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=2.0.20" -o $Output ./cmd/arman-vpn-core
+  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=2.0.22" -o $Output ./cmd/arman-vpn-core
   if ($LASTEXITCODE -ne 0) { throw "NotDev Firefox VPN core build failed." }
 } finally {
   Pop-Location
@@ -83,7 +83,7 @@ Copy-Item -LiteralPath $licenseSource -Destination (Join-Path $ReleaseDirectory 
 @"
 Firefox VPN core source: https://github.com/NotDev83/Firefox-VPN-Core
 Pinned NotDev core commit: $CoreCommit
-Base: NotDev-adapted Firefox VPN Core 1.0.20 (owned repository branch notdev-core20)
+Base: NotDev-adapted Firefox VPN Core 2.0.22 (owned repository branch notdev-core20)
 NotDev-specific backend changes are maintained in the owned core repository.
 "@ | Set-Content -LiteralPath (Join-Path $ReleaseDirectory "FIREFOX-VPN-CORE-SOURCE.txt") -Encoding utf8
 
