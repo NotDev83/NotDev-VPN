@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 
 # Build from the reviewed NotDev Core 1.0.20 branch in the owned core repository.
 # Update this immutable pin only after a new core revision has passed verification.
-$CoreCommit = "1d933477e459325a3a50d9324d4f7d43def6457e"
+$CoreCommit = "18fd3914b847a54bcb1f53bb9fff4438520df6eb"
 $CoreRepository = "https://github.com/NotDev83/Firefox-VPN-Core.git"
 $SourceDirectory = Join-Path $env:RUNNER_TEMP "notdev-firefox-vpn-core-$CoreCommit"
 $ReleaseDirectory = [System.IO.Path]::GetFullPath($ReleaseDirectory)
