@@ -439,7 +439,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
       color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
       shape: roundedShape(kHeroRadius, side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
@@ -562,7 +562,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
       color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
       shape: roundedShape(kHeroRadius, side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65))),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
