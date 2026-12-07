@@ -692,7 +692,7 @@ class VpnChannel {
   static Future<String?> _saveWindowsFile({
     required String name,
     required String content,
-    String title = 'Save BPB file',
+    String title = 'Save NotDev file',
   }) async {
     const script = r'''
 Add-Type -AssemblyName System.Windows.Forms
@@ -738,7 +738,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       const script = r'''
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.OpenFileDialog
-$d.Title = 'Import BPB settings'
+$d.Title = 'Import NotDev settings'
 $d.Filter = 'NotDev settings (*.json)|*.json|All files (*.*)|*.*'
 $d.CheckFileExists = $true
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
