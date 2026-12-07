@@ -167,7 +167,7 @@ jobs:
           Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
           # Reconstruct the exact installed payload from the signed-off Inno Setup
-          # installers. This removes any dependency on Portable build artifacts/assets.
+          # installers. No separate payload archive is required.
           function Install-SetupPayload([string]$SetupPath, [string]$Destination, [string]$Label) {
             if (!(Test-Path -LiteralPath $SetupPath -PathType Leaf) -or (Get-Item -LiteralPath $SetupPath).Length -le 0) {
               throw "$Label Setup is missing or empty: $SetupPath"
