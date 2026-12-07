@@ -476,7 +476,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             if (usage != null)
               _UsageGauge(
                 ratio: (percent / 100).clamp(0.0, 1.0).toDouble(),
-                percentLabel: '\${percent.toStringAsFixed(1)}%',
+                percentLabel: '${percent.toStringAsFixed(1)}%',
                 usedLabel: formatCount(usage.total),
                 totalLabel: formatCount(_limit),
                 color: color,
@@ -522,9 +522,9 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
     }
   }
   String _bytes(int value) {
-    if (value >= (1 << 30)) return '\${(value / (1 << 30)).toStringAsFixed(1)} GB';
-    if (value >= (1 << 20)) return '\${(value / (1 << 20)).toStringAsFixed(0)} MB';
-    if (value >= (1 << 10)) return '\${(value / (1 << 10)).toStringAsFixed(0)} KB';
+    if (value >= (1 << 30)) return '${(value / (1 << 30)).toStringAsFixed(1)} GB';
+    if (value >= (1 << 20)) return '${(value / (1 << 20)).toStringAsFixed(0)} MB';
+    if (value >= (1 << 10)) return '${(value / (1 << 10)).toStringAsFixed(0)} KB';
     return '$value B';
   }
   @override
@@ -595,7 +595,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             if (account != null && (unlimited || limit > 0))
               _UsageGauge(
                 ratio: unlimited ? 0 : (percent / 100).clamp(0.0, 1.0).toDouble(),
-                percentLabel: unlimited ? '∞' : '\${percent.toStringAsFixed(1)}%',
+                percentLabel: unlimited ? '∞' : '${percent.toStringAsFixed(1)}%',
                 usedLabel: _bytes(used),
                 totalLabel: unlimited ? 'Unlimited' : _bytes(limit),
                 color: color,
