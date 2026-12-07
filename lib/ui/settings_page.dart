@@ -989,8 +989,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 16),
 
           const SectionHeader('Import / Export'),
-          const SettingsCard(children: [_ExportSettingsTile(download: false)]),
-          const SizedBox(height: 8),
           const SettingsCard(children: [_ImportSettingsTile()]),
           const SizedBox(height: 8),
           const SettingsCard(children: [_ExportSettingsTile(download: true)]),
@@ -2113,14 +2111,17 @@ Widget _sectionIconWidget(String title, double size) {
   final fallback = Icon(_sectionIcon(title), size: size, color: color);
   final asset = switch (title) {
     'Serverless' => 'images/icon/Serverless.png',
+    'Firefox VPN' => 'images/icon/Firefox-Icon.png',
+    'Tor' => 'images/icon/Tor-Icon.png',
+    'Aether Core' => 'images/icon/Aether-Icon.png',
+    'Xray Core' => 'images/icon/xray-Icon.png',
+    'Statistics' => 'images/icon/Statistics-Icon.png',
     _ => null,
   };
-  final Widget icon = title == 'Firefox VPN'
-      ? Text('🦊', style: TextStyle(fontSize: size, height: 1))
-      : asset == null
-          ? fallback
-          : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
-              filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
+  final Widget icon = asset == null
+      ? fallback
+      : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
+          filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
   return SizedBox(width: size, height: size, child: Center(child: icon));
 }
 
@@ -2619,16 +2620,12 @@ class _GlassCardSettings extends StatelessWidget {
               Text('Glass Theme', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text(
-                'Control the transparent surface style independently for each area.',
+                'Transparent surface style independently for each area.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
           )),
         ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Divider(height: 20, thickness: 0.7, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.65)),
       ),
       _GlassThemeToggle(
         title: 'Home Cards',
@@ -3868,7 +3865,7 @@ class _GeoAssetsTileState extends State<_GeoAssetsTile>
     final routing = appState.profile.routing;
     final updatedAt = appState.geoAssetsUpdatedAt;
     final sourceLabel = switch (routing.geoCountry) {
-      'iran' => 'Chocolate4U',
+      'iran' => 'FDeghy',
       'china' => 'Loyalsoldier',
       'russia' => 'Loyalsoldier + RunetFreedom',
       _ => 'Geo source',
@@ -3925,7 +3922,7 @@ class _ExportSettingsTile extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     final state = AppScope.read(context);
     final name =
-        'bpb-settings-${DateTime.now().toIso8601String().substring(0, 10)}.json';
+        'notdev-settings-${DateTime.now().toIso8601String().substring(0, 10)}.json';
     final content = state.exportSettingsFile();
     try {
       if (download) {
