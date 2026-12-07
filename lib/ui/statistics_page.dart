@@ -445,7 +445,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Account Name', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
               if (accounts.length > 1 && account != null)
                 ChipMenu<String>(
@@ -639,11 +639,11 @@ class _UsageGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      width: 132,
+      width: 124,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          width: 116,
-          height: 116,
+          width: 108,
+          height: 108,
           child: Stack(alignment: Alignment.center, children: [
             SizedBox.expand(
               child: CircularProgressIndicator(
@@ -668,12 +668,20 @@ class _UsageGauge extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text('TOTAL', style: theme.textTheme.labelSmall?.copyWith(fontSize: 8, color: theme.colorScheme.onSurfaceVariant)),
                 Text(totalLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                if (percentLabel.endsWith('%'))
+                  Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text(percentLabel.substring(0, percentLabel.length - 1), style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                    Text('%', style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
+                  ])
+                else
+                  Text(percentLabel, style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
               ]),
             ),
           ]),
         ),
         const SizedBox(height: 4),
-        Text(percentLabel, style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+
       ]),
     );
   }
