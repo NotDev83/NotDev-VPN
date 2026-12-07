@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 
 # Build from the reviewed NotDev Core 1.0.20 branch in the owned core repository.
 # Update this immutable pin only after a new core revision has passed verification.
-$CoreCommit = "18fd3914b847a54bcb1f53bb9fff4438520df6eb"
+$CoreCommit = "89a2032214d9159edf6dd62e777b094b0cf0cfc6"
 $CoreRepository = "https://github.com/NotDev83/Firefox-VPN-Core.git"
 $SourceDirectory = Join-Path $env:RUNNER_TEMP "notdev-firefox-vpn-core-$CoreCommit"
 $ReleaseDirectory = [System.IO.Path]::GetFullPath($ReleaseDirectory)
@@ -60,7 +60,7 @@ try {
   go test -mod=readonly ./internal/securefile ./internal/accounts ./internal/config ./internal/service
   if ($LASTEXITCODE -ne 0) { throw "NotDev Firefox VPN core tests failed." }
 
-  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=2.0.22" -o $Output ./cmd/arman-vpn-core
+  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=2.0.20" -o $Output ./cmd/arman-vpn-core
   if ($LASTEXITCODE -ne 0) { throw "NotDev Firefox VPN core build failed." }
 } finally {
   Pop-Location
