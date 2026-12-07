@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import '../models/settings.dart';
+import '../product.dart';
 import 'chain_proxy.dart';
 import 'domain_fronting_v23.dart';
 import 'masque.dart';
@@ -335,6 +336,8 @@ class XrayConfigBuilder {
       return ExitNode.worker;
     }
     final node = device.exitNodeFor(mode.name);
+    // The normal product does not bundle the Firefox VPN core.
+    if (!isFirefoxProduct && node == ExitNode.firefox) return ExitNode.worker;
     // Firefox cannot be its own upstream and exit simultaneously.
     if (mode == ConnectionMode.firefox && node == ExitNode.firefox) {
       return ExitNode.worker;

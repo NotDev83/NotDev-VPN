@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bpb/models/settings.dart';
+import 'package:bpb/product.dart';
 import 'package:bpb/services/chain_proxy.dart';
 import 'package:bpb/services/domain_fronting_v23.dart';
 import 'package:bpb/services/mitm_ca.dart';
@@ -129,6 +130,7 @@ void main() {
   });
 
   test('Firefox VPN can be used as an Exit Node behind the selected base connection', () async {
+    if (!isFirefoxProduct) return;
     const firefoxExit = {
       'exit': {'node': 'firefox'},
     };
@@ -169,6 +171,7 @@ void main() {
   });
 
   test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {
+    if (!isFirefoxProduct) return;
     const firefoxExit = {
       'exit': {'node': 'firefox'},
     };
