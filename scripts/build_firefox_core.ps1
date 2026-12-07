@@ -6,9 +6,9 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-# Build only from the reviewed, owned Core 22 snapshot. Update this pin
-# deliberately when a new core revision has passed verification.
-$CoreCommit = "4cb6a00337a4731708d849639e89b58f8c2651de"
+# Build from the reviewed NotDev Core 1.0.20 branch in the owned core repository.
+# Update this immutable pin only after a new core revision has passed verification.
+$CoreCommit = "1d933477e459325a3a50d9324d4f7d43def6457e"
 $CoreRepository = "https://github.com/NotDev83/Firefox-VPN-Core.git"
 $SourceDirectory = Join-Path $env:RUNNER_TEMP "notdev-firefox-vpn-core-$CoreCommit"
 $ReleaseDirectory = [System.IO.Path]::GetFullPath($ReleaseDirectory)
@@ -83,7 +83,7 @@ Copy-Item -LiteralPath $licenseSource -Destination (Join-Path $ReleaseDirectory 
 @"
 Firefox VPN core source: https://github.com/NotDev83/Firefox-VPN-Core
 Pinned NotDev core commit: $CoreCommit
-Base: Firefox VPN core 1.0.22 (upstream tag v1.0.22)
+Base: NotDev-adapted Firefox VPN Core 1.0.20 (owned repository branch notdev-core20)
 NotDev-specific backend changes are maintained in the owned core repository.
 "@ | Set-Content -LiteralPath (Join-Path $ReleaseDirectory "FIREFOX-VPN-CORE-SOURCE.txt") -Encoding utf8
 
