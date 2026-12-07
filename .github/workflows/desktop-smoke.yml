@@ -41,7 +41,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 20
+  NOTDEV_DEV_REVISION: 21
 
 permissions:
   contents: read
@@ -216,6 +216,20 @@ jobs:
 
       - name: Compile desktop shell
         run: flutter build ${{ matrix.platform }} --release --no-pub --dart-define=NOTDEV_PRODUCT=${{ matrix.product }} "--dart-define=NOTDEV_APP_VERSION=${{ steps.app_version.outputs.version }}" --dart-define=NOTDEV_BUILD_NUMBER=${{ github.run_number }}
+
+      - name: Include generated NotDev icon in Windows payload
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          $sourceIcon = "windows/runner/resources/app_icon.ico"
+          $payloadIcon = Join-Path $release "app_icon.ico"
+          if (!(Test-Path -LiteralPath $sourceIcon -PathType Leaf)) { throw "Generated NotDev icon is missing: $sourceIcon" }
+          Copy-Item -LiteralPath $sourceIcon -Destination $payloadIcon -Force
+          if ((Get-FileHash -LiteralPath $sourceIcon -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $payloadIcon -Algorithm SHA256).Hash) {
+            throw "Packaged NotDev icon does not match the generated source icon."
+          }
+          Write-Host "Verified app_icon.ico is included in the portable and Delta payload."
 
       - name: Verify embedded Windows resources and metadata
         if: matrix.platform == 'windows'
@@ -531,7 +545,6 @@ jobs:
           Type: filesandordirs; Name: "{localappdata}\$installDir"
           [Files]
           Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-          Source: "windows\runner\resources\app_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
           Name: "{group}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"
           Name: "{autodesktop}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"; Tasks: desktopicon

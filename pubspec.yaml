@@ -59,6 +59,11 @@ flutter:
     - images/icon/NotDev-Tray-Connected-Firefox.png
     - images/icon/Serverless.png
     - images/icon/Warning.png
+    - images/icon/Firefox-Icon.png
+    - images/icon/Tor-Icon.png
+    - images/icon/Aether-Icon.png
+    - images/icon/xray-Icon.png
+    - images/icon/Statistics-Icon.png
     # The status bar icon (android/…/drawable-*/ic_stat_vpn.png), for the home page title;
     # the 1.5x–4.0x folders hold the denser copies.
     - assets/icons/ic_stat_vpn.png

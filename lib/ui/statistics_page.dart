@@ -267,9 +267,9 @@ class _TrafficCardState extends State<_TrafficCard> {
           ),
           const SizedBox(height: 14),
           Row(children: [
-            _metric(label: 'Download', value: formatBytes(download), icon: Symbols.south_rounded, color: const Color(0xFF22B8C7)),
+            _metric(label: 'Download', value: formatBytes(download), icon: Symbols.south_rounded, color: const Color(0xFF8FD3A8)),
             const SizedBox(width: 10),
-            _metric(label: 'Upload', value: formatBytes(upload), icon: Symbols.north_rounded, color: const Color(0xFFB7C94B)),
+            _metric(label: 'Upload', value: formatBytes(upload), icon: Symbols.north_rounded, color: const Color(0xFFE69A9A)),
           ]),
           const SizedBox(height: 18),
           InkWell(
@@ -302,7 +302,6 @@ class _TrafficCardState extends State<_TrafficCard> {
               icon: Symbols.route_rounded,
             ),
           ]),
-          ],
           if (olderDown > 0 || olderUp > 0) ...[
             const SizedBox(height: 9),
             Container(
@@ -384,6 +383,7 @@ class _TrafficCardState extends State<_TrafficCard> {
                 ),
               ),
             ),
+          ],
         ]),
       ),
     );
@@ -441,24 +441,24 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
-            const SizedBox(width: 9),
-            Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
-            const SizedBox(width: 16),
-            IconButton(
-              tooltip: 'Refresh Worker requests',
-              onPressed: loading || account == null ? null : () {
-                if (active) { unawaited(state.refreshUsage()); }
-                else { unawaited(state.refreshUsageForAccount(account)); }
-              },
-              icon: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Symbols.refresh_rounded, size: 20),
-            ),
-          ]),
-          const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
+                const SizedBox(width: 9),
+                Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+                const SizedBox(width: 16),
+                IconButton(
+                  tooltip: 'Refresh Worker requests',
+                  onPressed: loading || account == null ? null : () {
+                    if (active) { unawaited(state.refreshUsage()); }
+                    else { unawaited(state.refreshUsageForAccount(account)); }
+                  },
+                  icon: loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Symbols.refresh_rounded, size: 20),
+                ),
+              ]),
+              const SizedBox(height: 8),
               Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
               if (accounts.length > 1 && account != null)
@@ -496,7 +496,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                 color: color,
               )
             else
-              const SizedBox(width: 132, height: 132),
+              const SizedBox(width: 124, height: 108),
           ]),
         ]),
       ),
@@ -564,21 +564,21 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
-            const SizedBox(width: 9),
-            Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
-            const SizedBox(width: 16),
-            IconButton(
-              tooltip: 'Refresh Firefox account usage',
-              onPressed: _loading ? null : _loadAccounts,
-              icon: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Symbols.refresh_rounded, size: 20),
-            ),
-          ]),
-          const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
+                const SizedBox(width: 9),
+                Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+                const SizedBox(width: 16),
+                IconButton(
+                  tooltip: 'Refresh Firefox account usage',
+                  onPressed: _loading ? null : _loadAccounts,
+                  icon: _loading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Symbols.refresh_rounded, size: 20),
+                ),
+              ]),
+              const SizedBox(height: 8),
               Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
               if (_accounts.length > 1 && account != null)
@@ -616,7 +616,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                 color: color,
               )
             else
-              const SizedBox(width: 132, height: 132),
+              const SizedBox(width: 124, height: 108),
           ]),
         ]),
       ),
@@ -650,57 +650,112 @@ class _UsageGauge extends StatelessWidget {
   final String totalLabel;
   final Color color;
   const _UsageGauge({required this.ratio, required this.percentLabel, required this.usedLabel, required this.totalLabel, required this.color});
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hasPercent = percentLabel.endsWith('%');
+    final number = hasPercent ? percentLabel.substring(0, percentLabel.length - 1) : percentLabel;
     return SizedBox(
       width: 124,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
+      height: 108,
+      child: Center(
+        child: SizedBox(
           width: 108,
           height: 108,
-          child: Stack(alignment: Alignment.center, children: [
-            SizedBox.expand(
-              child: CircularProgressIndicator(
-                value: ratio,
-                strokeWidth: 8,
-                strokeCap: StrokeCap.round,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: ratio,
+                  strokeWidth: 8,
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('USED', style: theme.textTheme.labelSmall?.copyWith(fontSize: 8, color: theme.colorScheme.onSurfaceVariant)),
-                Text(usedLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 3),
-                Container(height: 1, width: 76, decoration: BoxDecoration(gradient: LinearGradient(colors: [
-                  Colors.transparent,
-                  theme.colorScheme.outlineVariant.withValues(alpha: 0.9),
-                  Colors.transparent,
-                ]))),
-                const SizedBox(height: 3),
-                Text('TOTAL', style: theme.textTheme.labelSmall?.copyWith(fontSize: 8, color: theme.colorScheme.onSurfaceVariant)),
-                Text(totalLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                if (percentLabel.endsWith('%'))
-                  Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                    Text(percentLabel.substring(0, percentLabel.length - 1), style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
-                    Text('%', style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
-                  ])
-                else
-                  Text(percentLabel, style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w800)),
-              ]),
-            ),
-          ]),
+              Positioned(
+                top: 17,
+                left: 12,
+                right: 12,
+                child: Text(
+                  usedLabel,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 14,
+                right: 14,
+                top: 53,
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [
+                      Colors.transparent,
+                      theme.colorScheme.outlineVariant.withValues(alpha: 0.95),
+                      Colors.transparent,
+                    ]),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 17,
+                left: 12,
+                right: 12,
+                child: Text(
+                  totalLabel,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Center(
+                child: Text(
+                  number,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 13,
+                    color: color,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (hasPercent)
+                const Positioned(
+                  left: 73,
+                  top: 43,
+                  child: Text(
+                    '%',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-
-      ]),
+      ),
     );
   }
 }
+
 Color _usageColor(double percent) {
   if (percent > 90) return const Color(0xFFDC3545);
   if (percent > 70) return const Color(0xFFF0B429);

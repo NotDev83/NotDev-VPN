@@ -506,12 +506,92 @@ func applyDelta(o options) error {
 			return rollback(fmt.Errorf("deleted file remains after update: %s", rel))
 		}
 	}
+	if err := refreshWindowsShortcuts(installRoot, o.appExe); err != nil {
+		logf("WARNING: refreshing NotDev VPN shortcut icons failed: %v", err)
+	}
 	logf("Delta applied and all %d target files verified", len(manifest.Files))
 	closeDeltaProgressWindow()
 	if err := launchApp(installRoot, o.appExe); err != nil {
 		return rollback(fmt.Errorf("starting updated application: %w", err))
 	}
 	logf("Updated NotDev VPN started independently")
+	return nil
+}
+
+
+func refreshWindowsShortcuts(installRoot, appExe string) error {
+	const script = `param(
+  [Parameter(Mandatory = $true)][string]$InstallDir,
+  [Parameter(Mandatory = $true)][string]$AppExe
+)
+$ErrorActionPreference = 'Stop'
+$target = [IO.Path]::GetFullPath((Join-Path $InstallDir $AppExe))
+$icon = Join-Path $InstallDir 'app_icon.ico'
+if (!(Test-Path -LiteralPath $icon -PathType Leaf)) {
+  throw "Updated NotDev icon is missing: $icon"
+}
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class NotDevShellNotify {
+  [DllImport("shell32.dll", EntryPoint = "SHChangeNotify", CharSet = CharSet.Unicode)]
+  public static extern void SHChangeNotifyPath(uint eventId, uint flags, string item1, IntPtr item2);
+  [DllImport("shell32.dll", EntryPoint = "SHChangeNotify")]
+  public static extern void SHChangeNotifyAll(uint eventId, uint flags, IntPtr item1, IntPtr item2);
+  public static void RefreshPath(string path) {
+    SHChangeNotifyPath(0x00002000, 0x0005, path, IntPtr.Zero);
+  }
+  public static void RefreshAll() {
+    SHChangeNotifyAll(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+  }
+}
+'@
+$shell = New-Object -ComObject WScript.Shell
+$roots = @(
+  [Environment]::GetFolderPath('DesktopDirectory'),
+  [Environment]::GetFolderPath('Programs')
+) | Where-Object { ![string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
+$updated = 0
+foreach ($root in $roots) {
+  if (!(Test-Path -LiteralPath $root -PathType Container)) { continue }
+  Get-ChildItem -LiteralPath $root -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue |
+    ForEach-Object {
+      try {
+        $shortcut = $shell.CreateShortcut($_.FullName)
+        if (![string]::IsNullOrWhiteSpace($shortcut.TargetPath) -and
+            [IO.Path]::GetFullPath($shortcut.TargetPath) -ieq $target) {
+          $shortcut.IconLocation = "$icon,0"
+          $shortcut.Save()
+          [NotDevShellNotify]::RefreshPath($_.FullName)
+          $updated++
+        }
+      } catch {
+        Write-Warning "Could not refresh shortcut $($_.FullName): $_"
+      }
+    }
+}
+[NotDevShellNotify]::RefreshAll()
+Write-Output "Refreshed $updated NotDev VPN shortcut(s) and notified the Windows shell."
+`
+	temp, err := os.CreateTemp("", "notdev-shortcuts-*.ps1")
+	if err != nil {
+		return fmt.Errorf("creating shortcut refresh script: %w", err)
+	}
+	path := temp.Name()
+	defer os.Remove(path)
+	if _, err := temp.WriteString(script); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("writing shortcut refresh script: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("closing shortcut refresh script: %w", err)
+	}
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path, installRoot, appExe)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("PowerShell shortcut refresh failed: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	logf("%s", strings.TrimSpace(string(output)))
 	return nil
 }
 

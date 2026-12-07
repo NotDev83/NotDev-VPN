@@ -239,9 +239,8 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
     final scheme = theme.colorScheme;
     return Positioned.fill(
       child: Material(
-        color: Colors.black.withValues(alpha: 0.34),
-        child: Center(
-          child: ListenableBuilder(
+        color: _minimized ? Colors.transparent : Colors.black.withValues(alpha: 0.34),
+        child: ListenableBuilder(
             listenable: widget.state,
             builder: (context, _) {
               final state = widget.state;
@@ -265,31 +264,39 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                   : 'Downloading Full Update';
 
               if (_minimized) {
-                return Material(
-                  color: scheme.surface.withValues(alpha: 0.94),
-                  elevation: 18,
-                  shape: roundedShape(18, side: BorderSide(color: scheme.outlineVariant)),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => setState(() => _minimized = false),
+                return Align(
+                  alignment: Alignment.bottomRight,
+                  child: SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.downloading_rounded, color: Color(0xFF31C48D)),
-                        const SizedBox(width: 10),
-                        Text(
-                          complete ? 'Update ready' : error != null ? 'Download interrupted' : 'Update · $percent',
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      padding: const EdgeInsets.only(right: 18, bottom: 18),
+                      child: Material(
+                        color: scheme.surface.withValues(alpha: 0.96),
+                        elevation: 18,
+                        shape: roundedShape(18, side: BorderSide(color: scheme.outlineVariant)),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => setState(() => _minimized = false),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.downloading_rounded, color: Color(0xFF31C48D)),
+                              const SizedBox(width: 10),
+                              Text(
+                                complete ? 'Update ready' : error != null ? 'Download interrupted' : 'Update · $percent',
+                                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(width: 12),
+                              const Icon(Icons.expand_more_rounded),
+                            ]),
+                          ),
                         ),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.expand_more_rounded),
-                      ]),
+                      ),
                     ),
                   ),
                 );
               }
 
-              return ConstrainedBox(
+              return Center(child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
@@ -477,7 +484,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                     ),
                   ),
                 ),
-              );
+              ));
             },
           ),
         ),
