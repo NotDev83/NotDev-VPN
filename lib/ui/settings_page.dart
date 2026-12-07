@@ -1810,7 +1810,14 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         const SizedBox(width: 4),
-        title == 'Firefox VPN'
+        const {
+          'Serverless',
+          'Firefox VPN',
+          'Tor',
+          'Aether Core',
+          'Xray Core',
+          'Statistics',
+        }.contains(title)
             ? _sectionIconWidget(title, 19)
             : Icon(headerIcon, size: 19, color: _sectionColor(title)),
         const SizedBox(width: 9),
