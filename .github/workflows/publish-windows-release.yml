@@ -281,6 +281,7 @@ jobs:
           "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           $assets = Get-ChildItem release-assets -File
+          if ($assets.Count -lt 2) { throw "Expected two installers; found $($assets.Count) files." }
           foreach ($asset in $assets) {
             if ($asset.Length -le 0) { throw "Empty release asset: $($asset.Name)" }
           }
@@ -468,7 +469,7 @@ jobs:
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
-          # then Delta packages, checksums, and any remaining files.
+          # Upload order: Normal EXE, Firefox EXE, Delta packages, checksums, and remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' }
