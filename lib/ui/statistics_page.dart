@@ -443,7 +443,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
                 const SizedBox(width: 9),
                 Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
@@ -566,7 +566,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
                 const SizedBox(width: 9),
                 Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
@@ -737,7 +737,7 @@ class _UsageGauge extends StatelessWidget {
                 ),
               ),
               if (hasPercent)
-                const Positioned(
+                Positioned(
                   left: 73,
                   top: 43,
                   child: Text(
