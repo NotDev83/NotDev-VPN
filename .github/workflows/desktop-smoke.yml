@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [main, desktop/**, 'feature/**', 'integration/**']
+    branches: [main, desktop/**, 'feature/**', 'integration/**', 'notdev-core22-integration']
     paths-ignore:
       - '.github/workflows/**'
       - '*.md'
