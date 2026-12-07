@@ -130,7 +130,13 @@ void main() {
     await _tapBack(tester);
     expect(find.text('Connection'), findsOneWidget);
     expect(find.text('Aether Core'), findsOneWidget);
-    expect(find.byIcon(Icons.bubble_chart_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName == 'images/icon/Aether-Icon.png'),
+      findsOneWidget,
+    );
 
     // Browser Security is a root tab, separate from Connection.
     await _tapText(tester, 'Browser Security');
