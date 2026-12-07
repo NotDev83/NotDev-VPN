@@ -194,8 +194,6 @@ jobs:
             if (!(Get-ChildItem -LiteralPath $folder -Force | Select-Object -First 1)) { throw "Portable payload is empty: $folder" }
           }
 
-          Compress-Archive -Path $normalPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-portable-v.$version.zip" -CompressionLevel NoCompression
-          Compress-Archive -Path $fPortable -DestinationPath "release-assets/notdev-vpn-windows-x64-f-portable-v.$version.zip" -CompressionLevel NoCompression
 
           $targetRepo = 'NotDev83/NotDev-VPN'
           $releaseJson = gh api "repos/$targetRepo/releases?per_page=100"
@@ -283,7 +281,6 @@ jobs:
           "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           $assets = Get-ChildItem release-assets -File
-          if ($assets.Count -lt 4) { throw "Expected two installers and two Portable ZIPs; found $($assets.Count) files." }
           foreach ($asset in $assets) {
             if ($asset.Length -le 0) { throw "Empty release asset: $($asset.Name)" }
           }
@@ -471,22 +468,17 @@ jobs:
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
-          # Upload order: Normal EXE, Firefox EXE, Normal Portable, Firefox Portable,
           # then Delta packages, checksums, and any remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' }
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-portable-v\..+\.zip$' }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-portable-v\..+\.zip$' }
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
             $allAssets | Where-Object {
               $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
               $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-portable-v\..+\.zip$' -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-portable-v\..+\.zip$' -and
               $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
               $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
               $_.Name -ne 'SHA256SUMS.txt'
