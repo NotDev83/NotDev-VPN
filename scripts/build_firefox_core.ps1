@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-# Build from NotDev Core 2.0.20 (NotDev-adapted upstream 1.0.20) in the owned core repository.
+# Build from the immutable, verified NotDev Core 2.0.20 commit in the owned core repository.
 # Update this immutable pin only after a new core revision has passed verification.
 $CoreCommit = "89a2032214d9159edf6dd62e777b094b0cf0cfc6"
 $CoreRepository = "https://github.com/NotDev83/Firefox-VPN-Core.git"
