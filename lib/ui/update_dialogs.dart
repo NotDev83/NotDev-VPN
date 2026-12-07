@@ -488,7 +488,6 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
             },
           ),
         ),
-      ),
     );
   }
 }
