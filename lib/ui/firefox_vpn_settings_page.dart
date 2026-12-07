@@ -403,8 +403,11 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Need a New Account',
+                  Text('Need a New Account?',
                       style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text('To use Firefox VPN, you need a Firefox account.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 10),
                   Center(
                     child: SizedBox(
