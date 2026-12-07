@@ -34,7 +34,7 @@ jobs:
             const maxText = core.getInput('max_number').trim();
             const workflowFile = core.getInput('workflow_file').trim();
 
-            if (!/^\d+$/.test(minText) || !/^\d+$/.test(maxText)) {
+            if (!/^[0-9]+$/.test(minText) || !/^[0-9]+$/.test(maxText)) {
               core.setFailed('شماره شروع و پایان باید عدد صحیح مثبت باشند.');
               return;
             }
