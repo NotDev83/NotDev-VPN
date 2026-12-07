@@ -135,7 +135,7 @@ void main() {
       chains(chainLink),
       chainExit,
     ).build(ConnectionMode.firefox)).config;
-    expect(outboundsOf(chainConfig, 'exit'), hasLength(1));
+    expect(outboundsOf(chainConfig, 'exit'), hasLength(2));
     expect(outboundsOf(chainConfig, 'exit-dialer'), hasLength(1));
     expect(
       (chainConfig['routing']['rules'] as List).cast<Map>().last['outboundTag'],
