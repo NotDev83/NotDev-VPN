@@ -271,7 +271,18 @@ class _TrafficCardState extends State<_TrafficCard> {
             _metric(label: 'Upload', value: formatBytes(upload), icon: Symbols.north_rounded, color: const Color(0xFFB7C94B)),
           ]),
           const SizedBox(height: 18),
-          Text('Traffic breakdown', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+          InkWell(
+            onTap: () => setState(() => _showBreakdown = !_showBreakdown),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Expanded(child: Text('Traffic breakdown', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
+                Icon(_showBreakdown ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 20, color: theme.colorScheme.onSurfaceVariant),
+              ]),
+            ),
+          ),
+          if (_showBreakdown) ...[
           const SizedBox(height: 9),
           Row(children: [
             _trafficSplit(
@@ -290,6 +301,7 @@ class _TrafficCardState extends State<_TrafficCard> {
               icon: Symbols.route_rounded,
             ),
           ]),
+          ],
           if (olderDown > 0 || olderUp > 0) ...[
             const SizedBox(height: 9),
             Container(
@@ -431,7 +443,8 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
             const SizedBox(width: 9),
-            Expanded(child: Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
+            Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+            const SizedBox(width: 16),
             IconButton(
               tooltip: 'Refresh Worker requests',
               onPressed: loading || account == null ? null : () {
@@ -442,7 +455,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                   : const Icon(Symbols.refresh_rounded, size: 20),
             ),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -553,7 +566,8 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
           Row(children: [
             const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
             const SizedBox(width: 9),
-            Expanded(child: Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
+            Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+            const SizedBox(width: 16),
             IconButton(
               tooltip: 'Refresh Firefox account usage',
               onPressed: _loading ? null : _loadAccounts,
@@ -561,10 +575,10 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                   : const Icon(Symbols.refresh_rounded, size: 20),
             ),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Account Name', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              Text('Account name:', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               const SizedBox(height: 7),
               if (_accounts.length > 1 && account != null)
                 ChipMenu<String>(
