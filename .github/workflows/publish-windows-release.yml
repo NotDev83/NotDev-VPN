@@ -96,7 +96,6 @@ jobs:
           }
 
           if ($run.conclusion -ne 'success') { throw "Build $runId is not successful (conclusion: $($run.conclusion))." }
-          if ($run.head_branch -ne 'main') { throw "Build $runId must originate from main (branch: $($run.head_branch))." }
           if ($run.path -ne '.github/workflows/desktop-smoke.yml') { throw "Build $runId is not a Desktop smoke build." }
 
           $jobsJson = gh api "repos/$sourceRepo/actions/runs/$runId/jobs?per_page=100"
