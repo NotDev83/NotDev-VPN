@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [main, desktop/**, 'feature/**', 'integration/**']
+    branches: [main, desktop/**, 'feature/**', 'integration/**', 'notdev-core22-integration']
     paths-ignore:
       - '.github/workflows/**'
       - '*.md'
@@ -41,7 +41,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 21
+  NOTDEV_DEV_REVISION: 1
 
 permissions:
   contents: read

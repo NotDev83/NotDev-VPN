@@ -936,11 +936,6 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	draw("↻", winRect{34, 31, 88, 83}, colorRef(100, 235, 180), 30, 600, dtCenter|dtVCenter|dtSingleLine)
 	draw("Applying your update", winRect{108, 34, client.Right - 28, 65}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
 	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{108, 69, client.Right - 30, 126}, colorRef(177, 188, 204), 13, 400, dtLeft|dtWordBreak)
-	drawBox(winRect{34, 164, client.Right - 34, 177}, colorRef(38, 48, 63), colorRef(48, 63, 81), 7)
-	trackWidth := client.Right - 68
-	filledWidth := trackWidth * 42 / 100
-	if filledWidth < 1 { filledWidth = 1 }
-	drawBox(winRect{34, 164, 34 + filledWidth, 177}, colorRef(34, 190, 132), colorRef(54, 220, 160), 7)
 	draw("Please wait while the update is being applied…", winRect{34, 198, client.Right - 34, 224}, colorRef(205, 213, 224), 13, 500, dtLeft|dtVCenter|dtSingleLine)
 	draw("Your settings and saved data are preserved.", winRect{34, 228, client.Right - 34, 250}, colorRef(126, 141, 160), 11, 400, dtLeft|dtVCenter|dtSingleLine)
 }
