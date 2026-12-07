@@ -242,7 +242,6 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             ),
               ),
             ),
-          ),
           if (widget.embedded) ...[
             const SizedBox(height: 8),
             Padding(
@@ -347,7 +346,6 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             ),
               ),
             ),
-          ),
         ],
       ),
       ),
