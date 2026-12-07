@@ -1584,12 +1584,11 @@ class XrayConfigBuilder {
     add(ip: bypassIps, outbound: 'direct');
 
     if (_hasExit) rules.insertAll(0, exitWorkerlessRules);
-    // The worker and Tor only carry TCP (the worker also DNS); refuse other UDP so apps fall
-    // back to TCP fast. Psiphon carries UDP (over its udpgw), and the chain proxy is the exit
-    // for everything, UDP included.
-    final tcpOnly = _mode != ConnectionMode.aether &&
+    // Tor only carries TCP, including when selected as the Firefox VPN exit. Refuse UDP in
+    // that case; Firefox's default SOCKS exit and Psiphon / UDP-capable chains can carry UDP.
+    final tcpOnly = _exit == ExitNode.tor ||
+        (_mode != ConnectionMode.aether &&
         _mode != ConnectionMode.firefox &&
-        (_exit == ExitNode.tor ||
         (!isServerlessPacket &&
             !isServerlessDns &&
             !isWarp &&
