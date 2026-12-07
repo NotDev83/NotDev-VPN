@@ -3696,6 +3696,11 @@ class _VersionsPage extends StatelessWidget {
                     title: const Text('Tor Expert Bundle'),
                     subtitle: Text(shown(_tor, v?.tor)),
                   ),
+                  ListTile(
+                    leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
+                    title: const Text('Firefox VPN Core'),
+                    subtitle: const Text('2.0.22'),
+                  ),
                 ],
               ),
             ],
