@@ -52,7 +52,6 @@ class ConnectionCardState extends State<ConnectionCard> {
       final hasExitNode = state.mode != ConnectionMode.psiphon &&
           state.mode != ConnectionMode.tor &&
           state.mode != ConnectionMode.aether &&
-          state.mode != ConnectionMode.firefox &&
           !isServerlessDns;
       final nodes = switch (state.mode) {
         ConnectionMode.serverless => state.serverlessMode == ServerlessMode.domainFronting
