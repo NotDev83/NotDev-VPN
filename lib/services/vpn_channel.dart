@@ -699,7 +699,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.SaveFileDialog
 $d.Title = $env:BPB_DIALOG_TITLE
 $d.FileName = $env:BPB_DEFAULT_FILE_NAME
-$d.Filter = 'BPB and JSON files (*.json)|*.json|All files (*.*)|*.*'
+$d.Filter = 'NotDev settings (*.json)|*.json|All files (*.*)|*.*'
 $d.AddExtension = $true
 $d.DefaultExt = 'json'
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
@@ -739,7 +739,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.OpenFileDialog
 $d.Title = 'Import BPB settings'
-$d.Filter = 'BPB and JSON files (*.json)|*.json|All files (*.*)|*.*'
+$d.Filter = 'NotDev settings (*.json)|*.json|All files (*.*)|*.*'
 $d.CheckFileExists = $true
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   [Console]::Out.Write($d.FileName)
