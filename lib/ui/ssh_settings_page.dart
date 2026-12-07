@@ -182,13 +182,12 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
             radius: kHeroRadius,
             strokeWidth: 0.75,
-            child: Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            shape: StyledCardShape(
-              style: AppScope.of(context).device.settingsCardBorderStyle,
-              glowColor: scheme.primary,
-              gradientColor: scheme.tertiary,
-              borderRadius: BorderRadius.circular(kHeroRadius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Card(
+            margin: EdgeInsets.zero,
+            shape: roundedShape(
+              kHeroRadius,
               side: BorderSide(
                 color: scheme.outlineVariant.withValues(alpha: 0.75),
                 width: 0.75,
@@ -241,6 +240,8 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                 ),
               ),
             ),
+              ),
+            ),
           ),
           if (widget.embedded) ...[
             const SizedBox(height: 8),
@@ -269,13 +270,12 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             glowColor: cardGlowColor(AppScope.of(context).device.settingsCardGlowColor, scheme.primary),
             radius: kHeroRadius,
             strokeWidth: 0.75,
-            child: Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            shape: StyledCardShape(
-              style: AppScope.of(context).device.settingsCardBorderStyle,
-              glowColor: scheme.primary,
-              gradientColor: scheme.tertiary,
-              borderRadius: BorderRadius.circular(kHeroRadius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Card(
+            margin: EdgeInsets.zero,
+            shape: roundedShape(
+              kHeroRadius,
               side: BorderSide(
                 color: scheme.outlineVariant.withValues(alpha: 0.75),
                 width: 0.75,
@@ -343,6 +343,8 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     validator: (value) => _number(value, 1, 600),
                   ),
                 ],
+              ),
+            ),
               ),
             ),
           ),
