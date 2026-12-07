@@ -510,6 +510,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
       ],
     ),
   );
+  }
 }
 
 Future<void> showUpdateInstallDialog(BuildContext context, AppState state) async {
