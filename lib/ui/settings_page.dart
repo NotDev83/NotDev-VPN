@@ -230,7 +230,12 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Symbols.subscriptions_rounded),
+                leading: Image.asset(
+                  'images/icon/V2ray-Icon.png',
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                ),
                 title: const Text('V2ray'),
                 subtitle: Text(switch (p.v2raySubscriptions.length) {
                   0 => 'No subscriptions added',
