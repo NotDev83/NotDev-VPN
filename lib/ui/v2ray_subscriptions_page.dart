@@ -686,17 +686,18 @@ class _V2rayConfigTile extends StatelessWidget {
           ),
           SizedBox(
             width: 56,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ping == null
-                  ? Text(
+            child: ping == null
+                ? Center(
+                    child: Text(
                       '-',
-                      textAlign: TextAlign.center,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    )
-                  : Text(
+                    ),
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
                       int.tryParse(ping!.split(' ').first) == null ? 'F' : ping!,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: int.tryParse(ping!.split(' ').first) == null
@@ -706,7 +707,7 @@ class _V2rayConfigTile extends StatelessWidget {
                                 : const Color(0xFFE59A32),
                       ),
                     ),
-            ),
+                  ),
           ),
           IconButton(tooltip: 'Copy link', onPressed: onCopy, icon: const Icon(Symbols.content_copy_rounded)),
           IconButton(tooltip: 'QR code', onPressed: onQr, icon: const Icon(Symbols.qr_code_rounded)),
