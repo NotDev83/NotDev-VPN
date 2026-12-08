@@ -187,6 +187,7 @@ class XrayConfigBuilder {
 
   /// Recent pings averaged per outbound by the burst observatory.
   static const _probeSamples = 3;
+  /// Default local mixed-proxy port; V2Ray can override it per device.
   static const localProxyPort = 10880;
 
   /// Psiphon / Tor exit (see ExitProcess.kt): it dials its servers through the psiphon-in /
@@ -1021,7 +1022,7 @@ class XrayConfigBuilder {
       final inboundTags = rule['inboundTag'] as List?;
       if (inboundTags != null && inboundTags.isEmpty) {
         if (!_chainedExit) {
-      // The upstream v23 template defaults to 10808; use BPB's shared local proxy port.
+      // The upstream v23 template defaults to 10808; use the selected local proxy port.
       inbounds.firstWhere((inbound) => inbound['tag'] == 'mixed-in')['port'] =
           _localProxyPort;
     }
