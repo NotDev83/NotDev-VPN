@@ -3642,15 +3642,8 @@ class _VersionTile extends StatelessWidget {
 class _VersionsPage extends StatelessWidget {
   const _VersionsPage();
 
-  /// The core's module version as its short commit, as Psiphon's own builds record it: Psiphon
-  /// no longer tags releases, so it's a pseudo-version (v1.0.11-0.20261005170209-c4a09096ab40 →
-  /// Commit c4a0909).
-  static String _psiphon(String s) {
-    final commit = RegExp(r'-([0-9a-f]{7})[0-9a-f]{5}$')
-        .firstMatch(s)
-        ?.group(1);
-    return commit != null ? 'Commit $commit' : s.replaceFirst(RegExp('^v'), '');
-  }
+  /// Psiphon reports a Go pseudo-version; show that version instead of only its commit hash.
+  static String _psiphon(String s) => s.replaceFirst(RegExp('^v'), '');
 
   /// "Tor version 0.4.8.17." → 0.4.8.17.
   static String _tor(String s) =>
@@ -3678,7 +3671,10 @@ class _VersionsPage extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
-                    title: const Text('Xray core · Mod'),
+                    title: Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'Xray core · '),
+                      TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
+                    ])),
                     subtitle: Text(shown((s) => s, v?.xray)),
                   ),
                   ListTile(
@@ -3688,7 +3684,10 @@ class _VersionsPage extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
-                    title: const Text('Psiphon tunnel core · Mod'),
+                    title: Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'Psiphon tunnel core · '),
+                      TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
+                    ])),
                     subtitle: Text(shown(_psiphon, v?.psiphon)),
                   ),
                   ListTile(
@@ -3699,7 +3698,7 @@ class _VersionsPage extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
                     title: const Text('Firefox VPN Core'),
-                    subtitle: const Text('2.0.20'),
+                    subtitle: const Text('2.0.22'),
                   ),
                 ],
               ),

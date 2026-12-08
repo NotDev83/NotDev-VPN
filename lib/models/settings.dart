@@ -788,7 +788,7 @@ class MasqueSettings {
   /// Registered on first MASQUE connect (free); shared by every owner device.
   final MasqueAccount? account;
 
-  static const defaultSni = 'speed.cloudflare.com';
+  static const defaultSni = 'chatgpt.com';
 
   const MasqueSettings({
     this.transport = 'h2',
@@ -1302,11 +1302,11 @@ class DeviceSettings {
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
     this.aetherIpVersion = 'v4',
-    this.aetherMasqueDns = '1.1.1.1',
+    this.aetherMasqueDns = '1.1.1.1,8.8.8.8',
     this.aetherWgDns = '1.1.1.1',
     this.aetherMasqueTransport = 'h2',
     this.aetherMasqueNoize = 'firewall',
-    this.aetherMasqueSni = 'www.cloudflare.com',
+    this.aetherMasqueSni = 'chatgpt.com',
     this.aetherMasqueFragment = false,
     this.aetherMasqueFragmentSize = '8-16',
     this.aetherMasqueFragmentDelay = '2-10',

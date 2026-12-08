@@ -267,9 +267,9 @@ class _TrafficCardState extends State<_TrafficCard> {
           ),
           const SizedBox(height: 14),
           Row(children: [
-            _metric(label: 'Download', value: formatBytes(download), icon: Symbols.south_rounded, color: const Color(0xFF8FD3A8)),
+            _metric(label: 'Download', value: formatBytes(download), icon: Symbols.south_rounded, color: const Color(0xFF83CF9A)),
             const SizedBox(width: 10),
-            _metric(label: 'Upload', value: formatBytes(upload), icon: Symbols.north_rounded, color: const Color(0xFFE69A9A)),
+            _metric(label: 'Upload', value: formatBytes(upload), icon: Symbols.north_rounded, color: const Color(0xFFE58B8B)),
           ]),
           const SizedBox(height: 18),
           InkWell(
@@ -278,8 +278,27 @@ class _TrafficCardState extends State<_TrafficCard> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
-                Expanded(child: Text('Traffic breakdown', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
-                Icon(_showBreakdown ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 20, color: theme.colorScheme.onSurfaceVariant),
+                Expanded(child: Text('Traffic breakdown', style: theme.textTheme.titleSmall?.copyWith(
+                  color: const Color(0xFFFFA34D),
+                  fontWeight: FontWeight.w600,
+                ))),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Container(
+                    width: 27,
+                    height: 27,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFA34D),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      _showBreakdown ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: Color(0xFF292929),
+                    ),
+                  ),
+                ),
               ]),
             ),
           ),

@@ -666,6 +666,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
       if (state.exitNode == ExitNode.chain) 'Chain',
       if (state.mode != ConnectionMode.tor && state.exitNode == ExitNode.tor) 'Tor',
       if (state.mode != ConnectionMode.psiphon && state.exitNode == ExitNode.psiphon) 'Psiphon',
+      if (state.exitNode == ExitNode.firefox) 'Mozilla',
     ];
 
     Widget badgeChip(String label, Color color) => Container(

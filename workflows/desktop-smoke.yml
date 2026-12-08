@@ -1,0 +1,621 @@
+# Re-run after correcting Windows VERSIONINFO metadata validation
+name: Desktop smoke build
+
+on:
+  push:
+    branches: [main, desktop/**, 'feature/**', 'integration/**', 'notdev-core22-integration']
+    paths-ignore:
+      - '.github/workflows/**'
+      - '*.md'
+      - '**/*.md'
+      - '*.mdx'
+      - '**/*.mdx'
+      - '*.rst'
+      - '**/*.rst'
+      - 'README*'
+      - 'docs/**'
+      - 'doc/**'
+      - 'images/**'
+      - 'image/**'
+  pull_request:
+    branches: [main, 'desktop/**']
+    paths-ignore:
+      - '.github/workflows/**'
+      - '*.md'
+      - '**/*.md'
+      - '*.mdx'
+      - '**/*.mdx'
+      - '*.rst'
+      - '**/*.rst'
+      - 'README*'
+      - 'docs/**'
+      - 'doc/**'
+      - 'images/**'
+      - 'image/**'
+  workflow_dispatch:
+
+# Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
+concurrency:
+  group: desktop-smoke-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+# Increase this once for each NotDev-only development revision.
+env:
+  NOTDEV_DEV_REVISION: 5
+
+permissions:
+  contents: read
+
+
+jobs:
+  desktop:
+    name: ${{ matrix.product == 'firefox' && 'F' || 'Windows' }} (${{ matrix.platform }}, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+            product: normal
+            product_name: "NotDev VPN"
+            executable_name: "NotDev-VPN"
+            install_dir: "NotDev VPN"
+            app_id: "D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121"
+            installer_base: "notdev-vpn-windows-x64"
+          - platform: windows
+            os: windows-latest
+            product: firefox
+            product_name: "NotDev VPN"
+            executable_name: "NotDev-VPN"
+            install_dir: "NotDev VPN F"
+            app_id: "8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138"
+            installer_base: "notdev-vpn-windows-x64-f"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve upstream and NotDev development versions
+        id: app_version
+        shell: pwsh
+        run: |
+          $versionMatches = @(Select-String -Path "pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+\.\d+)(?:\+\d+)?\s*$')
+          if ($versionMatches.Count -ne 1) { throw "pubspec.yaml must declare exactly one numeric upstream X.Y.Z version." }
+          $baseVersion = $versionMatches[0].Matches[0].Groups[1].Value
+          $revision = 0
+          if (![int]::TryParse($env:NOTDEV_DEV_REVISION, [ref]$revision) -or $revision -lt 1) {
+            throw "NOTDEV_DEV_REVISION must be a positive integer."
+          }
+          if ('${{ matrix.product }}' -eq 'firefox') {
+            $appVersion = "$baseVersion-ND$revision F"
+          } else {
+            $appVersion = "$baseVersion-ND$revision"
+          }
+          "base_version=$baseVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $fileVersion = "$baseVersion-ND$revision"
+          $numericVersion = "$baseVersion.$revision"
+          "version=$appVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "file_version=$fileVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "numeric_version=$numericVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building ${{ matrix.product == 'firefox' && 'F' || 'Windows' }}: upstream=$baseVersion; display=$appVersion; file=$fileVersion; numeric=$numericVersion."
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Install Linux desktop build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - name: Generate the missing Flutter desktop runner
+        run: flutter create --platforms=${{ matrix.platform }} --project-name=bpb .
+
+      - name: Generate NotDev app icons
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pillow
+          python scripts/generate_app_icons.py
+
+      - name: Set Windows executable metadata
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: pwsh -File scripts/set_windows_metadata.ps1 -ProductName "${{ matrix.product_name }}" -ProductVersion "${{ steps.app_version.outputs.file_version }}"
+
+      - name: Set product-specific Windows identity and compact window
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $path = "windows/runner/main.cpp"
+          $source = Get-Content $path -Raw
+          $source = $source.Replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(680, 656);')
+          $windowTitle = 'NotDev VPN v${{ steps.app_version.outputs.version }}'
+          $replacement = 'const wchar_t* window_title = L"' + $windowTitle + '";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))'
+          $source = $source.Replace('if (!window.Create(L"bpb", origin, size))', $replacement)
+          if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or
+              !$source.Contains($windowTitle)) {
+            throw "Could not apply product-specific Windows window identity/size patch."
+          }
+          Set-Content -Path $path -Value $source -Encoding utf8
+          $cmake = "windows/CMakeLists.txt"
+          $cmakeSource = Get-Content $cmake -Raw
+          $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "bpb"\)', 'set(BINARY_NAME "${{ matrix.executable_name }}")'
+          if ($cmakeUpdated -eq $cmakeSource) { throw "Could not set the product executable name in $cmake" }
+          Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
+
+      - name: Set WebView2 MSVC compatibility flag
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $flags = $env:CXXFLAGS
+          if ([string]::IsNullOrWhiteSpace($flags)) {
+            $flags = '/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS'
+          } else {
+            $flags = "$flags /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "CXXFLAGS=$flags"
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Install Node.js for Cloudflare Worker bundling
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build the bundled Cloudflare Worker asset
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:firefox
+          npm run minify
+
+      - name: Fetch and verify Xray routing geo assets
+        shell: bash
+        run: bash scripts/fetch_geo.sh
+
+      - name: Generate VLESS scanner CIDRs from geoip:cloudflare
+        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+
+      - name: Fetch Tor bridges required by the setup wizard
+        shell: bash
+        run: bash scripts/fetch_tor_bridges.sh
+
+      # flutter create generates a sample MyApp widget test that does not
+      # match BPB's BpbApp entry point. Remove only that generated template.
+      - name: Remove generated Flutter sample test
+        shell: bash
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-pub
+
+      - name: Run project tests
+        shell: bash
+        run: |
+          if find test -type f -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
+            flutter test --no-pub --dart-define=NOTDEV_PRODUCT=${{ matrix.product }} "--dart-define=NOTDEV_APP_VERSION=${{ steps.app_version.outputs.version }}"
+          else
+            echo "No project test files yet; skipping test suite."
+          fi
+
+      - name: Clean Windows packaging outputs
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # Never let a previous local build or packaging run leak into public artifacts.
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build/windows, installer-output, portable-output
+          Remove-Item -Force -ErrorAction SilentlyContinue NotDev-VPN.iss
+
+      - name: Compile desktop shell
+        run: flutter build ${{ matrix.platform }} --release --no-pub --dart-define=NOTDEV_PRODUCT=${{ matrix.product }} "--dart-define=NOTDEV_APP_VERSION=${{ steps.app_version.outputs.version }}" --dart-define=NOTDEV_BUILD_NUMBER=${{ github.run_number }}
+
+      - name: Include generated NotDev icon in Windows payload
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          $sourceIcon = "windows/runner/resources/app_icon.ico"
+          $payloadIcon = Join-Path $release "app_icon.ico"
+          if (!(Test-Path -LiteralPath $sourceIcon -PathType Leaf)) { throw "Generated NotDev icon is missing: $sourceIcon" }
+          Copy-Item -LiteralPath $sourceIcon -Destination $payloadIcon -Force
+          if ((Get-FileHash -LiteralPath $sourceIcon -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $payloadIcon -Algorithm SHA256).Hash) {
+            throw "Packaged NotDev icon does not match the generated source icon."
+          }
+          Write-Host "Verified app_icon.ico is included in the Setup source and Delta payload."
+
+      - name: Verify embedded Windows resources and metadata
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          $app = Join-Path $release "${{ matrix.executable_name }}.exe"
+          $icon = "windows/runner/resources/app_icon.ico"
+          $rc = Get-Content "windows/runner/Runner.rc" -Raw
+          if (!(Test-Path $app)) { throw "Built NotDev executable not found: $app" }
+          if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
+          if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
+
+          # Use Win32 version.dll directly. .NET FileVersionInfo retries language/code-page
+          # fallbacks when FileVersion is intentionally absent; that fallback can overwrite
+          # otherwise valid ProductVersion data with empty values.
+          $nativeSource = @'
+          using System;
+          using System.Runtime.InteropServices;
+
+          public static class BpbWin32ResourceVerifier
+          {
+              [DllImport("version.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetFileVersionInfoSizeW")]
+              public static extern uint GetFileVersionInfoSize(string fileName, out uint handle);
+
+              [DllImport("version.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetFileVersionInfoW")]
+              public static extern bool GetFileVersionInfo(string fileName, uint handle, uint length, IntPtr data);
+
+              [DllImport("version.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "VerQueryValueW")]
+              public static extern bool VerQueryValue(IntPtr block, string subBlock, out IntPtr value, out uint length);
+
+              public static string ReadString(IntPtr block, string subBlock)
+              {
+                  IntPtr value;
+                  uint length;
+                  if (!VerQueryValue(block, subBlock, out value, out length) || value == IntPtr.Zero)
+                      return String.Empty;
+                  return Marshal.PtrToStringUni(value) ?? String.Empty;
+              }
+
+              public static uint[] ReadFixedVersions(IntPtr block)
+              {
+                  IntPtr value;
+                  uint length;
+                  if (!VerQueryValue(block, "\\", out value, out length) || value == IntPtr.Zero || length < 52)
+                      throw new Exception("VS_FIXEDFILEINFO is missing from the executable.");
+                  return new uint[] {
+                      unchecked((uint)Marshal.ReadInt32(value, 8)),
+                      unchecked((uint)Marshal.ReadInt32(value, 12)),
+                      unchecked((uint)Marshal.ReadInt32(value, 16)),
+                      unchecked((uint)Marshal.ReadInt32(value, 20))
+                  };
+              }
+
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "LoadLibraryExW")]
+              private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
+
+              [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "FreeLibrary")]
+              private static extern bool FreeLibrary(IntPtr module);
+
+              [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+              public delegate bool EnumResourceNameCallback(IntPtr module, IntPtr type, IntPtr name, IntPtr parameter);
+
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "EnumResourceNamesW")]
+              private static extern bool EnumResourceNames(IntPtr module, IntPtr type, EnumResourceNameCallback callback, IntPtr parameter);
+
+              public static int CountResourceNames(string fileName, int resourceType)
+              {
+                  IntPtr module = LoadLibraryEx(fileName, IntPtr.Zero, 0x00000002);
+                  if (module == IntPtr.Zero)
+                      throw new Exception("LoadLibraryEx failed: " + Marshal.GetLastWin32Error());
+                  try
+                  {
+                      int count = 0;
+                      EnumResourceNameCallback callback = delegate(IntPtr h, IntPtr t, IntPtr n, IntPtr p)
+                      {
+                          count++;
+                          return true;
+                      };
+                      bool result = EnumResourceNames(module, new IntPtr(resourceType), callback, IntPtr.Zero);
+                      int error = Marshal.GetLastWin32Error();
+                      GC.KeepAlive(callback);
+                      if (!result && count == 0 && error != 1813 && error != 1814)
+                          throw new Exception("EnumResourceNames failed: " + error);
+                      return count;
+                  }
+                  finally
+                  {
+                      FreeLibrary(module);
+                  }
+              }
+          }
+          '@
+          Add-Type -TypeDefinition $nativeSource
+
+          # Confirm the actual compiled PE contains an icon group and icon image resources.
+          $groupIconCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 14)
+          $iconImageCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 3)
+          if ($groupIconCount -lt 1 -or $iconImageCount -lt 1) {
+            throw "NotDev icon is not embedded in the EXE (group icons=$groupIconCount, icon images=$iconImageCount)."
+          }
+
+          # Read VERSIONINFO using its declared Translation table, not FileVersionInfo's
+          # FileVersion-dependent fallback behavior.
+          [uint32]$ignoredHandle = 0
+          $infoSize = [BpbWin32ResourceVerifier]::GetFileVersionInfoSize($app, [ref]$ignoredHandle)
+          if ($infoSize -eq 0) { throw "GetFileVersionInfoSize found no VERSIONINFO resource in $app." }
+          $data = [Runtime.InteropServices.Marshal]::AllocHGlobal([int]$infoSize)
+          try {
+            if (![BpbWin32ResourceVerifier]::GetFileVersionInfo($app, 0, $infoSize, $data)) {
+              throw "GetFileVersionInfo failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+            }
+
+            $translation = [IntPtr]::Zero
+            [uint32]$translationBytes = 0
+            if (![BpbWin32ResourceVerifier]::VerQueryValue($data, '\VarFileInfo\Translation', [ref]$translation, [ref]$translationBytes)) {
+              throw "VERSIONINFO has no VarFileInfo Translation table."
+            }
+            if ($translationBytes -lt 4 -or ($translationBytes % 4) -ne 0) {
+              throw "VERSIONINFO Translation table has an invalid length: $translationBytes"
+            }
+
+            $tables = @()
+            for ($offset = 0; $offset -lt $translationBytes; $offset += 4) {
+              $language = [uint16][Runtime.InteropServices.Marshal]::ReadInt16($translation, $offset)
+              $codePage = [uint16][Runtime.InteropServices.Marshal]::ReadInt16($translation, $offset + 2)
+              $tables += ('{0:x4}{1:x4}' -f $language, $codePage)
+            }
+            if ($tables -notcontains '040904e4') {
+              throw "Expected Flutter VERSIONINFO string table 040904e4 was not found. Found: $($tables -join ', ')"
+            }
+
+            $expected = @{
+              ProductName = '${{ matrix.product_name }}'
+              ProductVersion = '${{ steps.app_version.outputs.file_version }}'
+              CompanyName = 'NotDev'
+            }
+            $forbidden = @('Comments', 'FileDescription', 'FileVersion')
+            foreach ($table in $tables) {
+              foreach ($field in $expected.Keys) {
+                $actual = [BpbWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
+                if ($actual -cne $expected[$field]) {
+                  throw "Embedded EXE VERSIONINFO mismatch for $field in $table. Expected '$($expected[$field])', got '$actual'."
+                }
+              }
+              foreach ($field in $forbidden) {
+                $actual = [BpbWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
+                if (![string]::IsNullOrEmpty($actual)) {
+                  throw "Embedded EXE VERSIONINFO field $field in $table must be empty, got '$actual'."
+                }
+              }
+            }
+
+            $fixed = [BpbWin32ResourceVerifier]::ReadFixedVersions($data)
+            $versionParts = '${{ steps.app_version.outputs.base_version }}'.Split('.')
+            $revision = [uint32]${{ env.NOTDEV_DEV_REVISION }}
+            $expectedHigh = ([uint32]$versionParts[0] -shl 16) -bor [uint32]$versionParts[1]
+            $expectedLow = ([uint32]$versionParts[2] -shl 16) -bor $revision
+            if ($fixed[0] -ne $expectedHigh -or $fixed[1] -ne $expectedLow -or
+                $fixed[2] -ne $expectedHigh -or $fixed[3] -ne $expectedLow) {
+              throw "Fixed FILEVERSION and PRODUCTVERSION must both match ${{ steps.app_version.outputs.numeric_version }}; got $($fixed -join ',')."
+            }
+          }
+          finally {
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($data)
+          }
+
+          Write-Host "Verified embedded ${{ matrix.product_name }} EXE resources: $groupIconCount icon group(s), $iconImageCount icon image(s)."
+          Write-Host "Verified embedded VERSIONINFO via Win32 VerQueryValue: ProductName=${{ matrix.product_name }}; ProductVersion=${{ steps.app_version.outputs.file_version }}; CompanyName=NotDev; Comments, FileDescription and FileVersion are empty; fixed versions are correct."
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: xray/go.mod
+          cache-dependency-path: xray/go.sum
+
+      - name: Build optional VPN core (Windows only)
+        if: matrix.platform == 'windows' && matrix.product == 'firefox'
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/build_firefox_core.ps1 -ReleaseDirectory "build/windows/x64/runner/Release"
+
+      - name: Build NotDev native helpers
+        shell: bash
+        run: |
+          cd xray
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Scanner.exe ./cmd/bpb-scanner
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Core.exe ./cmd/bpb-desktop
+            mkdir -p ../build/windows/x64/runner/Release/assets
+            cp ../android/app/src/main/assets/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
+            cp ../android/app/src/main/assets/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat
+            cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
+            cp ../windows/runner/resources/NotDev-Tray.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
+            cp ../windows/runner/resources/NotDev-Tray-Connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
+            cp ../windows/runner/resources/NotDev-Tray-Connected-Firefox.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected-Firefox.ico
+            cp ../scripts/batch/NotDev-VPN-Clean-Start.bat ../build/windows/x64/runner/Release/NotDev-VPN-Clean-Start.bat
+          else
+            GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/linux/x64/release/bundle/bpb_scanner ./cmd/bpb-scanner
+          fi
+
+      - name: Test and build the standalone Windows updater
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          cd updater
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go test
+          GO111MODULE=off GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui -s -w" -o ../build/windows/x64/runner/Release/NotDev-Updater.exe .
+          test -s ../build/windows/x64/runner/Release/NotDev-Updater.exe
+
+      - name: Build the Windows Psiphon exit
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $psiphonGoMod = Get-Content "psiphon/go.mod" -Raw
+          $toolchainMatch = [regex]::Match($psiphonGoMod, '(?m)^toolchain\s+(go[0-9]+(?:\.[0-9]+)+)\s*$')
+          if (!$toolchainMatch.Success) { throw "Psiphon go.mod does not declare an explicit toolchain version." }
+          $env:GOTOOLCHAIN = $toolchainMatch.Groups[1].Value
+          Write-Host "Using Psiphon toolchain declared in psiphon/go.mod: $env:GOTOOLCHAIN"
+          $env:CGO_ENABLED = "0"
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          go version
+          Push-Location psiphon
+          try {
+            go build -trimpath -buildvcs=false -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Psiphon.exe .
+          } finally {
+            Pop-Location
+          }
+          if (!(Test-Path "build/windows/x64/runner/Release/NotDev-Psiphon.exe")) { throw "Psiphon executable was not produced" }
+
+      - name: Resolve, download and validate Windows runtime dependencies
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/fetch_windows_dependencies.ps1
+
+      - name: Build product-specific Windows installer
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          $productName = '${{ matrix.product_name }}'
+          $appExe = '${{ matrix.executable_name }}.exe'
+          $installDir = '${{ matrix.install_dir }}'
+          $appId = '${{ matrix.app_id }}'
+          $version = '${{ steps.app_version.outputs.version }}'
+          $fileVersion = '${{ steps.app_version.outputs.file_version }}'
+          $numericVersion = '${{ steps.app_version.outputs.numeric_version }}'
+          $baseVersion = '${{ steps.app_version.outputs.base_version }}'
+          $installerBase = '${{ matrix.installer_base }}-v.' + $fileVersion
+          $app = Join-Path $release $appExe
+          if (!(Test-Path $app)) { throw "Expected Windows app executable not found: $app" }
+          if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --no-progress -y
+          }
+          $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
+          $script = @"
+          #define MyAppName "$productName"
+          #define MyAppVersion "$fileVersion"
+          #define SourceDir "build/windows/x64/runner/Release"
+          [Setup]
+          AppId={{$appId}
+          AppName={#MyAppName}
+          AppVersion={#MyAppVersion}
+          AppPublisher=NotDev
+          DefaultDirName={autopf}\$installDir
+          UsePreviousAppDir=no
+          DefaultGroupName=$productName
+          OutputDir=installer-output
+          OutputBaseFilename=$installerBase
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          SetupIconFile=windows\runner\resources\app_icon.ico
+          VersionInfoCompany=NotDev
+          VersionInfoProductName=$productName
+          VersionInfoProductVersion=$numericVersion
+          VersionInfoProductTextVersion=$fileVersion
+          VersionInfoVersion=$numericVersion
+          VersionInfoTextVersion=$numericVersion
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          PrivilegesRequired=lowest
+          CloseApplications=yes
+          UninstallDisplayIcon={app}\app_icon.ico
+          [Code]
+          var
+            PreviousInstallDir: string;
+
+          function InitializeSetup(): Boolean;
+          begin
+            Result := True;
+            RegQueryStringValue(HKCU,
+              'Software\Microsoft\Windows\CurrentVersion\Uninstall\{$($appId)}_is1',
+              'InstallLocation', PreviousInstallDir);
+          end;
+
+          procedure InitializeWizard();
+          begin
+            if (PreviousInstallDir <> '') and DirExists(PreviousInstallDir) then
+              WizardForm.DirEdit.Text := AddBackslash(ExtractFileDir(RemoveBackslash(PreviousInstallDir))) + '$installDir';
+          end;
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+          [Dirs]
+          Name: "{app}\Fonts"; Permissions: users-modify
+          [InstallDelete]
+          Type: files; Name: "{app}\NotDev-Tray.ico"
+          Type: files; Name: "{app}\NotDev-Tray-Connected.ico"
+          Type: files; Name: "{app}\NotDev-Tray-Connected-Firefox.ico"
+          Type: files; Name: "{app}\NotDev-Taskbar.ico"
+          [UninstallDelete]
+          Type: filesandordirs; Name: "{localappdata}\$installDir"
+          [Files]
+          Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          [Icons]
+          Name: "{group}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"
+          Name: "{autodesktop}\$productName"; Filename: "{app}\$appExe"; IconFilename: "{app}\app_icon.ico"; Tasks: desktopicon
+          [Run]
+          Filename: "{app}\$appExe"; Description: "Launch $productName"; Flags: postinstall nowait skipifsilent shellexec
+          "@
+          New-Item -ItemType Directory -Force "installer-output" | Out-Null
+          Set-Content -Path "NotDev-VPN.iss" -Value $script -Encoding utf8
+          & $iscc "NotDev-VPN.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $setup = "installer-output/$installerBase.exe"
+          if (!(Test-Path $setup)) { throw "Installer output missing: $setup" }
+          $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $setup).Path)
+          $setupCompany = $setupInfo.CompanyName.Trim()
+          $setupProduct = $setupInfo.ProductName.Trim()
+          $setupProductVersion = $setupInfo.ProductVersion.Trim()
+          $setupFileVersion = $setupInfo.FileVersion.Trim()
+          $fileVersionParts = @(
+            $setupInfo.FileMajorPart,
+            $setupInfo.FileMinorPart,
+            $setupInfo.FileBuildPart,
+            $setupInfo.FilePrivatePart
+          )
+          if ($setupCompany -ne "NotDev" -or
+              $setupProduct -ne $productName -or
+              $setupProductVersion -ne $fileVersion -or
+              $setupFileVersion -ne $numericVersion -or
+              ($fileVersionParts -join ".") -ne $numericVersion) {
+            throw "Setup metadata mismatch: Company='$setupCompany', Product='$setupProduct', ProductVersion='$setupProductVersion', FileVersionText='$setupFileVersion', NumericFileVersion='$($fileVersionParts -join '.')'"
+          }
+          Write-Host "Verified Setup metadata: CompanyName=NotDev, ProductName=$productName, ProductVersion=$fileVersion; FileVersion=$numericVersion."
+      - name: Verify clean public Windows Setup payload
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          $forbiddenNames = @('.notdev-install-identity', 'shared_preferences.json', 'flutter_secure_storage.json', 'user-data.db', 'profile.json', '*.log', '*.tmp')
+          foreach ($pattern in $forbiddenNames) {
+            $matches = Get-ChildItem -LiteralPath $release -Recurse -Force -File -Filter $pattern -ErrorAction SilentlyContinue
+            if ($matches) { throw "Public payload contains forbidden user/runtime data: $($matches.FullName -join ', ')" }
+          }
+          Write-Host "Verified clean ${{ matrix.product_name }} Setup source; instance identity markers and runtime/user data are absent."
+
+      - name: Package Windows portable payload
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          New-Item -ItemType Directory -Force "portable-output" | Out-Null
+          $portableName = '${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}-portable.zip'
+          $portablePath = Join-Path "portable-output" $portableName
+          Compress-Archive -Path (Join-Path $release '*') -DestinationPath $portablePath -CompressionLevel Optimal -Force
+          if (!(Test-Path -LiteralPath $portablePath -PathType Leaf) -or (Get-Item -LiteralPath $portablePath).Length -le 0) {
+            throw "Portable payload archive was not created: $portablePath"
+          }
+          Write-Host "Created portable payload: $portablePath"
+
+      - name: Upload Windows portable artifact
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-portable' || 'notdev-vpn-windows-x64-portable' }}
+          path: portable-output/*.zip
+          if-no-files-found: error
+
+      - name: Package Windows installer
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-installer' || 'notdev-vpn-windows-x64-installer' }}
+          path: installer-output/${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}.exe
+          if-no-files-found: error
+
+# Keep this Windows smoke workflow push-triggerable for branch verification.
