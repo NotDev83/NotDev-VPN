@@ -149,7 +149,7 @@ class ChainProxiesPage extends StatelessWidget {
 }
 
 /// Hides BPB temporarily, captures the primary desktop work area, decodes a QR code and restores BPB.
-Future<String?> _scanDesktopQr() async {
+Future<String?> scanDesktopQr() async {
   var hidden = false;
   try {
     await windowManager.hide();
