@@ -494,6 +494,9 @@ func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
 			results = append(results, result)
 			continue
 		}
+		// Open clones this outbound as its template and rewrites only the endpoint host.
+		// Keep the full URI-derived outbound (transport, TLS, Reality, WS, XHTTP, etc.).
+		probe.template = append(json.RawMessage(nil), item.Config...)
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		proxySession, openErr := probe.Open(ctx, config.Settings.Address)
 		if openErr != nil {
