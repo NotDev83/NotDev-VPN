@@ -652,6 +652,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
     final connected = state.isConnected;
     final (type, badge) = switch (state.mode) {
       ConnectionMode.worker => ('Worker', 'VLESS'),
+      ConnectionMode.v2ray => ('V2ray', 'Xray'),
       ConnectionMode.warp => ('WARP', state.core.label),
       ConnectionMode.masque => ('MASQUE', state.core.label),
       ConnectionMode.ssh => ('SSH', 'TCP'),
