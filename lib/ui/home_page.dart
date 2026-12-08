@@ -15,6 +15,7 @@ import 'config_view_page.dart';
 import 'connection_card.dart';
 import 'log_page.dart';
 import 'settings_page.dart';
+import 'v2ray_subscriptions_page.dart';
 import 'theme.dart';
 import 'status_card.dart';
 
@@ -122,6 +123,20 @@ class _HomePageState extends State<HomePage> {
             tooltip: 'Security Test',
             icon: const HoverAnimatedIcon(child: Icon(Symbols.fact_check_rounded, color: Color(0xFF10B981), size: 22)),
             onPressed: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
+          ),
+          IconButton(
+            tooltip: 'V2Ray Configs Management',
+            icon: HoverAnimatedIcon(
+              child: Image.asset(
+                'images/icon/V2ray-Icon.png',
+                width: 22,
+                height: 22,
+                fit: BoxFit.contain,
+              ),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const V2raySubscriptionsPage()),
+            ),
           ),
           IconButton(
             tooltip: 'Logs',
