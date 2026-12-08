@@ -241,9 +241,10 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
       child: Stack(
         children: [
           if (!_minimized)
-            Material(
-              color: Colors.black.withValues(alpha: 0.34),
-              child: ListenableBuilder(
+            Positioned.fill(
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.34),
+                child: ListenableBuilder(
             listenable: widget.state,
             builder: (context, _) {
               final state = widget.state;
@@ -455,9 +456,10 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                   ),
                 ),
               ));
-            },
+                },
+              ),
+            ),
           ),
-        ),
       if (_minimized)
         ListenableBuilder(
           listenable: widget.state,
