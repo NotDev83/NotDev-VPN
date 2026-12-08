@@ -78,7 +78,7 @@ String _decodeSubscriptionBody(String body) {
   }
   try {
     final decoded = decodeBase64Loose(trimmed);
-    if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|)://', caseSensitive: false)
+    if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http)://', caseSensitive: false)
         .hasMatch(decoded)) {
       return decoded;
     }
