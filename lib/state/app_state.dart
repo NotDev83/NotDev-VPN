@@ -980,6 +980,7 @@ class AppState extends ChangeNotifier {
     _stored = value.updated('vless', null);
     _profile = null;
     _syncLocalProxyPort();
+    _syncV2rayAutoUpdateTimer();
     if (oldWebRtcProtection != profile.general.webRtcLeakProtection) {
       unawaited(
         WebRtcLeakProtection.apply(
