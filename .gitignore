@@ -53,3 +53,8 @@
 !/worker/package.json
 !/worker/vless/
 !/worker/vless/**
+
+# Vendored Xray Core source (upstream MPL-2.0)
+!/xray/third_party/
+!/xray/third_party/xray-core/
+!/xray/third_party/xray-core/**
