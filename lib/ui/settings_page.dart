@@ -833,7 +833,6 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _AetherWgAccountTile()]),
           const CoreGroupEnd(),
 
-          const CoreGroupHeader('V2ray'),
           const SectionHeader('V2ray'),
           SettingsCard(
             children: [
@@ -852,21 +851,27 @@ class _SettingsPageState extends State<SettingsPage> {
                 }),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage())),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Symbols.settings_rounded),
-                title: const Text('V2ray Settings'),
-                subtitle: const Text('DNS, local proxy port, and TCP fragmentation options'),
-                trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const _V2raySettingsPage())),
+                  MaterialPageRoute(
+                    builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage()),
+                  ),
                 ),
               ),
             ],
           ),
-          const CoreGroupEnd(),
+          const SizedBox(height: 10),
+          SettingsCard(
+            children: [
+              Builder(
+                builder: (tileContext) => ListTile(
+                  leading: const Icon(Symbols.settings_rounded, color: Color(0xFF3B82F6)),
+                  title: const Text('V2ray Settings'),
+                  subtitle: const Text('DNS, local proxy port, and TCP fragmentation options'),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
+                  onTap: () => _V2raySettingsNavigation.maybeOf(tileContext)?.call(),
+                ),
+              ),
+            ],
+          ),
 
           if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
             SectionHeader('Firefox VPN'),
@@ -1042,18 +1047,11 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.desktop_windows_rounded, color: Color(0xFF1685D8)),
-                title: const Text('NotDev VPN Release Repo'),
-                subtitle: const Text('github.com/NotDev83/NotDev-VPN'),
-                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF1685D8)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN'),
-              ),
-              ListTile(
-                leading: const Icon(Symbols.code_rounded, color: Color(0xFF8B5CF6)),
+                leading: const Icon(Icons.new_releases_rounded, color: Color(0xFF8B5CF6)),
                 title: const Text('NotDev VPN Source Code'),
-                subtitle: const Text('github.com/NotDev83/NotDev-VPN-Dev'),
+                subtitle: const Text('github.com/NotDev83/NotDev-VPN'),
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN-Dev'),
+                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN'),
               ),
               ListTile(
                 leading: const Icon(Symbols.code_rounded, color: Color(0xFF3B82F6)),
@@ -1419,6 +1417,17 @@ class _CompactSettingsTheme extends StatelessWidget {
 }
 
 /// Desktop settings navigation with a dedicated Connection landing page.
+class _V2raySettingsNavigation extends InheritedWidget {
+  final VoidCallback onOpen;
+  const _V2raySettingsNavigation({required this.onOpen, required super.child});
+
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_V2raySettingsNavigation>()?.onOpen;
+
+  @override
+  bool updateShouldNotify(_V2raySettingsNavigation oldWidget) => oldWidget.onOpen != onOpen;
+}
+
 class _SettingsSections extends StatefulWidget {
   final List<Widget> children;
   final ValueChanged<bool>? onSectionChanged;
@@ -1560,6 +1569,7 @@ class _SettingsNavigation {
 
 class _SettingsSectionsState extends State<_SettingsSections> {
   String _selectedId = 'root::Global';
+  bool _v2raySettingsOpen = false;
   String? _connectionGroup;
   String? _connectionSection;
   String? _appearanceSubsection;
@@ -1634,8 +1644,11 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     return _SettingsNavigation(rootSections, connectionItems);
   }
 
+  void _openV2raySettings() => setState(() => _v2raySettingsOpen = true);
+
   void _openConnection() {
     setState(() {
+      _v2raySettingsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1650,6 +1663,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openGroup(String title) {
     setState(() {
+      _v2raySettingsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1664,6 +1678,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
+      _v2raySettingsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1702,7 +1717,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       return;
     }
     setState(() {
-      if (_routingPage != null) {
+      if (_v2raySettingsOpen) {
+        _v2raySettingsOpen = false;
+      } else if (_routingPage != null) {
         _routingPage = null;
       } else if (_appearanceSubsection != null) {
         _appearanceSubsection = null;
@@ -1938,13 +1955,26 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_FontScaleTile()]));
       }
     } else if (selectedConnectionSection != null) {
-      final headerTitle = _firefoxSubpageTitle ?? selectedConnectionSection.title;
-      children.add(_pageHeader(headerTitle, _back, theme, icon: _firefoxSubpageIcon));
-      for (final child in selectedConnectionSection.children) {
-        if (child is FirefoxVpnSettingsPage) {
-          children.add(FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage));
-        } else {
-          children.add(child);
+      final showV2raySettings =
+          _v2raySettingsOpen && selectedConnectionSection.title == 'V2ray';
+      final headerTitle = showV2raySettings
+          ? 'V2ray Settings'
+          : _firefoxSubpageTitle ?? selectedConnectionSection.title;
+      children.add(_pageHeader(
+        headerTitle,
+        _back,
+        theme,
+        icon: showV2raySettings ? Symbols.settings_rounded : _firefoxSubpageIcon,
+      ));
+      if (showV2raySettings) {
+        children.add(const _V2raySettingsPage());
+      } else {
+        for (final child in selectedConnectionSection.children) {
+          if (child is FirefoxVpnSettingsPage) {
+            children.add(FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage));
+          } else {
+            children.add(child);
+          }
         }
       }
     }
@@ -2105,9 +2135,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               ),
               child: RoutingNavigationScope(
                 onOpen: _openRoutingPage,
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 32, top: 4),
-                  children: children,
+                child: _V2raySettingsNavigation(
+                  onOpen: _openV2raySettings,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 32, top: 4),
+                    children: children,
+                  ),
                 ),
               ),
             ),
@@ -2125,6 +2158,7 @@ Color _sectionColor(String title) => switch (title) {
   'Browser Security' => const Color(0xFF10B981),
   'Worker VLESS' => const Color(0xFF22A6B3),
   'Xray Core' => const Color(0xFF3B82F6),
+  'V2ray' => const Color(0xFF22A6B3),
   'Aether Core' => const Color(0xFF8B5CF6),
   'MASQUE' => const Color(0xFFF28C28),
   'WARP' => const Color(0xFFF48120),
@@ -2158,6 +2192,7 @@ Widget _sectionIconWidget(String title, double size) {
     'Tor' => 'images/icon/Tor-Icon.png',
     'Aether Core' => 'images/icon/Aether-Icon.png',
     'Xray Core' => 'images/icon/xray-Icon.png',
+    'V2ray' => 'images/icon/V2ray-Icon.png',
     'Statistics' => 'images/icon/Statistics-Icon.png',
     _ => null,
   };
@@ -3526,11 +3561,11 @@ class _V2raySettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('V2ray Settings')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
-        children: [
+    return ListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+      children: [
           SettingsCard(
             children: [
               const IntPref(
@@ -3581,8 +3616,7 @@ class _V2raySettingsPage extends StatelessWidget {
               ),
             ],
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -3776,7 +3810,13 @@ class _VersionsPage extends StatelessWidget {
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
                     title: Text.rich(TextSpan(children: [
                       const TextSpan(text: 'Xray core · '),
-                      TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
+                      TextSpan(
+                        text: 'NotDev Mod',
+                        style: const TextStyle(
+                          color: Color(0xFFFF1744),
+                          shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
+                        ),
+                      ),
                     ])),
                     subtitle: Text(shown((s) => s, v?.xray)),
                   ),
@@ -3800,7 +3840,16 @@ class _VersionsPage extends StatelessWidget {
                   ),
                   ListTile(
                     leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
-                    title: const Text('Firefox VPN Core'),
+                    title: Text.rich(TextSpan(children: [
+                      const TextSpan(text: 'Firefox VPN Core · '),
+                      const TextSpan(
+                        text: 'NotDev Mod',
+                        style: TextStyle(
+                          color: Color(0xFFFF1744),
+                          shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
+                        ),
+                      ),
+                    ])),
                     subtitle: const Text('2.0.22'),
                   ),
                 ],

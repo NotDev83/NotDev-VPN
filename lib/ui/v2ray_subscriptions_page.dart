@@ -31,6 +31,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   bool _pinging = false;
   String? _hoveredConfigId;
   final Map<String, String> _pings = {};
+  final ScrollController _subscriptionTabsController = ScrollController();
+
+  @override
+  void dispose() {
+    _subscriptionTabsController.dispose();
+    super.dispose();
+  }
 
   Future<void> _add(BuildContext context) async {
     final source = await showModalBottomSheet<String>(
@@ -404,33 +411,36 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
           ),
           if (subscriptions.isNotEmpty) ...[
             const SizedBox(height: 18),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final item in subscriptions)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(item.name),
-                            if (item.id == selected?.id) ...[
-                              const SizedBox(width: 5),
-                              const Icon(
-                                Symbols.check_circle_rounded,
-                                size: 15,
-                                color: Color(0xFF2EAD67),
-                              ),
-                            ],
-                          ],
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: (details) {
+                if (!_subscriptionTabsController.hasClients) return;
+                final position = _subscriptionTabsController.position;
+                final next = (_subscriptionTabsController.offset - details.delta.dx)
+                    .clamp(0.0, position.maxScrollExtent);
+                _subscriptionTabsController.jumpTo(next);
+              },
+              child: ScrollConfiguration(
+                behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  controller: _subscriptionTabsController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (final item in subscriptions)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            showCheckmark: false,
+                            label: Text(item.name),
+                            selected: item.id == selected?.id,
+                            onSelected: (_) => setState(() => _selectedId = item.id),
+                          ),
                         ),
-                        selected: item.id == selected?.id,
-                        onSelected: (_) => setState(() => _selectedId = item.id),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
             if (selected != null) ...[
@@ -444,24 +454,6 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                       textDirection: TextDirection.rtl,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        SizedBox(
-                          width: 52,
-                          height: 40,
-                          child: Tooltip(
-                            message: 'Auto-update this subscription every 24 hours',
-                            child: Transform.scale(
-                              scale: 0.42,
-                              alignment: Alignment.centerRight,
-                              child: Switch(
-                                value: selected.autoUpdate,
-                                activeTrackColor: const Color(0xFF16A34A),
-                                activeThumbColor: Colors.white,
-                                onChanged: (value) =>
-                                    state.setV2raySubscriptionAutoUpdate(selected.id, value),
-                              ),
-                            ),
-                          ),
-                        ),
                         SizedBox(
                           width: 40,
                           height: 40,
@@ -531,6 +523,24 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
                                   : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107), size: 20),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          height: 40,
+                          child: Tooltip(
+                            message: 'Auto-update this subscription every 24 hours',
+                            child: Transform.scale(
+                              scale: 0.42,
+                              alignment: Alignment.centerLeft,
+                              child: Switch(
+                                value: selected.autoUpdate,
+                                activeTrackColor: const Color(0xFF16A34A),
+                                activeThumbColor: Colors.white,
+                                onChanged: (value) =>
+                                    state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                              ),
                             ),
                           ),
                         ),
@@ -647,6 +657,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                   ),
                                   onDelete: () => _deleteConfig(context, selected, config),
                                   ping: _pings[config.id],
+                                  pinging: _pinging,
                                 ),
                               ],
                             ),
@@ -704,6 +715,7 @@ class _V2rayConfigTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final String? ping;
+  final bool pinging;
   final bool selected;
 
   const _V2rayConfigTile({
@@ -713,6 +725,7 @@ class _V2rayConfigTile extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.ping,
+    this.pinging = false,
     this.selected = false,
   });
 
@@ -723,11 +736,11 @@ class _V2rayConfigTile extends StatelessWidget {
     final delay = ping == null ? null : int.tryParse(ping!.split(' ').first);
     final failed = ping != null && delay == null;
     final pingColor = failed
-        ? theme.colorScheme.error
+        ? const Color(0xFFFF1744)
         : delay == null
             ? theme.colorScheme.onSurfaceVariant
             : delay < 500
-                ? const Color(0xFF2EAD67)
+                ? const Color(0xFF00E676)
                 : const Color(0xFFE59A32);
 
     Widget actionButton({
@@ -784,22 +797,30 @@ class _V2rayConfigTile extends StatelessWidget {
             height: 40,
             child: ping == null
                 ? Center(
-                    child: Text(
-                      '-',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: pingColor,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
+                    child: pinging
+                        ? const SizedBox.square(
+                            dimension: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            '-',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: pingColor,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
                   )
                 : Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      failed ? 'F' : ping!,
+                      failed ? 'Failed' : ping!,
                       textAlign: TextAlign.left,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: pingColor,
                         fontWeight: FontWeight.normal,
+                        shadows: [
+                          Shadow(color: pingColor.withValues(alpha: 0.72), blurRadius: 8),
+                        ],
                       ),
                     ),
                   ),
@@ -828,21 +849,31 @@ class _V2rayConfigTile extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (info?.transport != null) ...[
+                if (info != null) ...[
                   const SizedBox(height: 3),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE05252),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      info!.transport!,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final tag in info.tags)
+                        if (tag == info.transport)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE05252),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              tag,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          )
+                        else
+                          ChipMenu.badge(context, tag),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 3),
