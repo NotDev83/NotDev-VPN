@@ -19,6 +19,39 @@ import 'v2ray_subscriptions_page.dart';
 import 'theme.dart';
 import 'status_card.dart';
 
+class _V2rayPageCompactTheme extends StatelessWidget {
+  final Widget child;
+  const _V2rayPageCompactTheme({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        textTheme: base.textTheme.copyWith(
+          titleLarge: base.textTheme.titleLarge?.copyWith(fontSize: 18),
+          titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 14),
+          titleSmall: base.textTheme.titleSmall?.copyWith(fontSize: 13),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 13),
+          bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+          bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+          labelLarge: base.textTheme.labelLarge?.copyWith(fontSize: 12.5),
+          labelMedium: base.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+        ),
+        iconTheme: base.iconTheme.copyWith(size: 18, color: base.colorScheme.primary),
+        listTileTheme: base.listTileTheme.copyWith(
+          visualDensity: VisualDensity.compact,
+          minTileHeight: 44,
+          minVerticalPadding: 4,
+          iconColor: base.colorScheme.primary,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -131,7 +164,7 @@ class _HomePageState extends State<HomePage> {
             ),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => CompactSettingsTheme(child: const V2raySubscriptionsPage()),
+                builder: (_) => _V2rayPageCompactTheme(child: const V2raySubscriptionsPage()),
               ),
             ),
           ),

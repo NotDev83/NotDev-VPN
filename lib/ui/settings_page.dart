@@ -1416,15 +1416,6 @@ class _CompactSettingsTheme extends StatelessWidget {
   }
 }
 
-/// Public compact theme for full-screen pages opened outside Settings.
-class CompactSettingsTheme extends StatelessWidget {
-  final Widget child;
-  const CompactSettingsTheme({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) => _CompactSettingsTheme(child: child);
-}
-
 /// Desktop settings navigation with a dedicated Connection landing page.
 class _V2raySettingsNavigation extends InheritedWidget {
   final VoidCallback onOpen;

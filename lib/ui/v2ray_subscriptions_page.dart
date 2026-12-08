@@ -769,9 +769,6 @@ class _V2rayConfigTile extends StatelessWidget {
         textDirection: TextDirection.rtl,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Keep the ping column aligned with the Ping control above; the switch
-          // occupies this same 52 px slot in the subscription control row.
-          const SizedBox(width: 52),
           actionButton(
             tooltip: 'Delete config',
             onPressed: onDelete,
@@ -826,6 +823,8 @@ class _V2rayConfigTile extends StatelessWidget {
                     ),
                   ),
           ),
+          // Reserve the switch's new leftmost position, matching the subscription control row.
+          const SizedBox(width: 52),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
