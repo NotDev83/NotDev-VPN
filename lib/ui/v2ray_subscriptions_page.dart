@@ -376,7 +376,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     final configs = selected?.configs ?? const <ChainProxy>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('V2ray')),
+      appBar: AppBar(title: const Text('Configs Management')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
         children: [
@@ -384,7 +384,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
             children: [
               Expanded(
                 child: Text(
-                  'V2ray',
+                  'Configs Management',
                   style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
                 ),
               ),
