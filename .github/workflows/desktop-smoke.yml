@@ -41,7 +41,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 3
+  NOTDEV_DEV_REVISION: 4
 
 permissions:
   contents: read
@@ -587,6 +587,28 @@ jobs:
             if ($matches) { throw "Public payload contains forbidden user/runtime data: $($matches.FullName -join ', ')" }
           }
           Write-Host "Verified clean ${{ matrix.product_name }} Setup source; instance identity markers and runtime/user data are absent."
+
+      - name: Package Windows portable payload
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $release = (Resolve-Path "build/windows/x64/runner/Release").Path
+          New-Item -ItemType Directory -Force "portable-output" | Out-Null
+          $portableName = '${{ matrix.installer_base }}-v.${{ steps.app_version.outputs.file_version }}-portable.zip'
+          $portablePath = Join-Path "portable-output" $portableName
+          Compress-Archive -Path (Join-Path $release '*') -DestinationPath $portablePath -CompressionLevel Optimal -Force
+          if (!(Test-Path -LiteralPath $portablePath -PathType Leaf) -or (Get-Item -LiteralPath $portablePath).Length -le 0) {
+            throw "Portable payload archive was not created: $portablePath"
+          }
+          Write-Host "Created portable payload: $portablePath"
+
+      - name: Upload Windows portable artifact
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.product == 'firefox' && 'notdev-vpn-windows-x64-f-portable' || 'notdev-vpn-windows-x64-portable' }}
+          path: portable-output/*.zip
+          if-no-files-found: error
 
       - name: Package Windows installer
         if: matrix.platform == 'windows'
