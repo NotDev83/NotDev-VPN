@@ -187,6 +187,7 @@ class XrayConfigBuilder {
 
   /// Recent pings averaged per outbound by the burst observatory.
   static const _probeSamples = 3;
+  /// Default local mixed-proxy port; V2Ray can override it per device.
   static const localProxyPort = 10880;
 
   /// Psiphon / Tor exit (see ExitProcess.kt): it dials its servers through the psiphon-in /
@@ -290,6 +291,11 @@ class XrayConfigBuilder {
 
   /// The connection type being built.
   ConnectionMode _mode = ConnectionMode.worker;
+
+  /// V2Ray can expose its local mixed proxy on a user-selected port.
+  int get _localProxyPort => _mode == ConnectionMode.v2ray
+      ? device.v2rayProxyPort
+      : localProxyPort;
 
   /// Domain Fronting's config, parsed while building it.
   Map<String, dynamic>? _v23;
@@ -1016,12 +1022,12 @@ class XrayConfigBuilder {
       final inboundTags = rule['inboundTag'] as List?;
       if (inboundTags != null && inboundTags.isEmpty) {
         if (!_chainedExit) {
-      // The upstream v23 template defaults to 10808; use BPB's shared local proxy port.
-      inbounds.firstWhere((inbound) => inbound['tag'] == 'mixed-in')['port'] =
-          localProxyPort;
-    }
-
-    if (_chainedExit) {
+          // The upstream v23 template defaults to 10808; use the selected local proxy port.
+          inbounds.firstWhere(
+            (inbound) => inbound['tag'] == 'mixed-in',
+          )['port'] = _localProxyPort;
+        }
+        if (_chainedExit) {
           rule['inboundTag'] = [_exitInbound];
         } else {
           rule.remove('inboundTag');
@@ -1330,7 +1336,7 @@ class XrayConfigBuilder {
       // Lets the app reach its own worker API through the tunnel.
       'tag': 'mixed-in',
       'listen': device.lanSharing ? '0.0.0.0' : '127.0.0.1',
-      'port': localProxyPort,
+      'port': _localProxyPort,
       'protocol': 'mixed',
       'settings': switch (device.lanAuth) {
         final auth? => {

@@ -135,6 +135,28 @@ func isStartCanceled(cancel <-chan struct{}) bool {
 	select { case <-cancel: return true; default: return false }
 }
 
+func systemProxyAddressFromConfig(config string) (string, error) {
+	var parsed struct {
+		Inbounds []struct {
+			Tag  string `json:"tag"`
+			Port uint16 `json:"port"`
+		} `json:"inbounds"`
+	}
+	if err := json.Unmarshal([]byte(config), &parsed); err != nil {
+		return "", fmt.Errorf("parse Xray inbounds for Windows system proxy: %w", err)
+	}
+	for _, inbound := range parsed.Inbounds {
+		if inbound.Tag != "mixed-in" {
+			continue
+		}
+		if inbound.Port == 0 {
+			return "", fmt.Errorf("Xray mixed-in inbound has an invalid port")
+		}
+		return fmt.Sprintf("127.0.0.1:%d", inbound.Port), nil
+	}
+	return "", fmt.Errorf("Xray config has no mixed-in inbound")
+}
+
 func runStart(controller *xray.Controller, root string, req request, cancel <-chan struct{}) response {
 	mode := req.Mode
 	if mode == "" { mode = "proxy" }
@@ -201,7 +223,12 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 }
 	if isStartCanceled(cancel) { cleanup(); return response{Error: "Connection attempt canceled."} }
 	if mode == "systemProxy" {
-		if err := applySystemProxy("127.0.0.1:10880"); err != nil {
+		address, err := systemProxyAddressFromConfig(req.Config)
+		if err != nil {
+			cleanup()
+			return response{Error: "could not determine Windows system proxy endpoint: " + err.Error()}
+		}
+		if err := applySystemProxy(address); err != nil {
 			cleanup()
 			return response{Error: "could not enable Windows system proxy: " + err.Error()}
 		}

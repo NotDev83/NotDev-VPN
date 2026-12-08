@@ -470,6 +470,29 @@ class AppState extends ChangeNotifier {
                 : item)
             .toJson(),
     ]);
+    _syncV2rayAutoUpdateTimer();
+  }
+
+  /// Only keep a scheduler while at least one subscription has auto-update enabled.
+  /// This avoids a permanent background timer on installs that do not use subscriptions.
+  void _syncV2rayAutoUpdateTimer() {
+    // Background subscription refresh is a production Windows service. Avoid a
+    // permanent periodic timer in debug/test runs, where fakeAsync checks pending timers.
+    if (!Platform.isWindows || kDebugMode) {
+      _v2rayAutoUpdateTimer?.cancel();
+      _v2rayAutoUpdateTimer = null;
+      return;
+    }
+    final hasAutoUpdate = profile.v2raySubscriptions.any((item) => item.autoUpdate);
+    if (!hasAutoUpdate) {
+      _v2rayAutoUpdateTimer?.cancel();
+      _v2rayAutoUpdateTimer = null;
+      return;
+    }
+    _v2rayAutoUpdateTimer ??= Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _refreshDueV2raySubscriptions(),
+    );
   }
 
   void deleteV2raySubscription(String id) {
@@ -838,10 +861,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (Platform.isWindows) unawaited(_restoreUserFonts());
     _redeployDue();
-    _v2rayAutoUpdateTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshDueV2raySubscriptions(),
-    );
+    _syncV2rayAutoUpdateTimer();
     unawaited(refreshUsage());
     if (startLanTimer) {
       unawaited(refreshLanIp());
@@ -959,6 +979,8 @@ class AppState extends ChangeNotifier {
     final oldWebRtcProtection = profile.general.webRtcLeakProtection;
     _stored = value.updated('vless', null);
     _profile = null;
+    _syncLocalProxyPort();
+    _syncV2rayAutoUpdateTimer();
     if (oldWebRtcProtection != profile.general.webRtcLeakProtection) {
       unawaited(
         WebRtcLeakProtection.apply(
@@ -1010,12 +1032,22 @@ class AppState extends ChangeNotifier {
 
   void _applyDeviceSideEffects() {
     LocalProxy.credentials = device.lanAuth;
+    _syncLocalProxyPort();
     themeColor.value =
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.blue;
     themeMode.value =
         ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
     fontScale.value = device.fontScale;
     fontFamily.value = device.fontFamily;
+  }
+
+  void _syncLocalProxyPort({bool force = false}) {
+    // While connected, LocalProxy.port describes the listener of the running core,
+    // not unsaved settings. Apply a new value only while stopped or when starting.
+    if (!force && status != VpnStatus.disconnected) return;
+    LocalProxy.port = mode == ConnectionMode.v2ray
+        ? device.v2rayProxyPort
+        : XrayConfigBuilder.localProxyPort;
   }
 
   /// Defaults everywhere except the private parts and the configured clean IPs and endpoints.
@@ -1175,6 +1207,7 @@ class AppState extends ChangeNotifier {
       _healthTimer?.cancel();
           upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
+        _syncLocalProxyPort();
         pingMs = null;
         pinging = false;
         myIps = null;
@@ -1576,6 +1609,7 @@ class AppState extends ChangeNotifier {
       await _start(onSshHostKey: onSshHostKey);
     } catch (e) {
       status = VpnStatus.disconnected;
+      _syncLocalProxyPort();
       error = e is StateError ? e.message : '$e';
       _clearConnectionSelectionTracking();
       notifyListeners();
@@ -1602,10 +1636,16 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final previousLocalProxyPort = LocalProxy.port;
     try {
       await _start(onSshHostKey: onSshHostKey);
       notifyListeners();
     } catch (e) {
+      if (isConnected) {
+        LocalProxy.port = previousLocalProxyPort;
+      } else {
+        _syncLocalProxyPort();
+      }
       error = e is StateError ? e.message : '$e';
       needsReconnect = _connectionSelectionDirty || _otherSettingsNeedReconnect;
       notifyListeners();
@@ -1886,6 +1926,8 @@ class AppState extends ChangeNotifier {
       await saveSshHostKey(fingerprint);
       sshConfig = profile.ssh.toJson();
     }
+    // Keep the Dart proxy endpoint in sync with the listener in the config being started.
+    _syncLocalProxyPort(force: true);
     await VpnChannel.start(
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".

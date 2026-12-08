@@ -858,7 +858,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Symbols.settings_rounded),
                 title: const Text('V2ray Settings'),
-                subtitle: const Text('DNS and TCP fragmentation options'),
+                subtitle: const Text('DNS, local proxy port, and TCP fragmentation options'),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const _V2raySettingsPage())),
@@ -3533,6 +3533,15 @@ class _V2raySettingsPage extends StatelessWidget {
         children: [
           SettingsCard(
             children: [
+              const IntPref(
+                'device.connection.v2rayProxyPort',
+                'Local Proxy Port',
+                min: 1024,
+                max: 65535,
+                suffix: '',
+                icon: Symbols.numbers_rounded,
+                help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
+              ),
               const TextPref(
                 'device.connection.v2rayRemoteDns',
                 'Remote DNS',
