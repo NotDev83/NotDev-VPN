@@ -208,6 +208,7 @@ jobs:
           $releaseList = $releaseJson | ConvertFrom-Json
           $latest = @($releaseList | Where-Object { !$_.draft -and !$_.prerelease } | Select-Object -First 1)
           $baseTag = ''
+          $basePortableRunId = ''
           if ($latest.Count -gt 0) {
             $baseTag = [string]$latest[0].tag_name
             $latest = $latest[0]
@@ -228,7 +229,6 @@ jobs:
             # that produced the previous Release. ND4 is intentionally a full-only bridge
             # when the older ND3 build has no retained Portable payload.
             $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->$')
-            $basePortableRunId = ''
             if ($baseRunMatch.Success) {
               $candidateBaseRunId = $baseRunMatch.Groups[1].Value
               $baseArtifactsJson = gh api "repos/$sourceRepo/actions/runs/$candidateBaseRunId/artifacts?per_page=100"
@@ -283,15 +283,6 @@ jobs:
               }
             }
 
-            foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
-              $deltaPath = Join-Path 'delta-output' $deltaName
-              if (Test-Path -LiteralPath $deltaPath -PathType Leaf) {
-                if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
-                Copy-Item -LiteralPath $deltaPath -Destination release-assets
-              } else {
-                Write-Host "Delta omitted because it was not smaller than its full installer: $deltaName"
-              }
-            }
           } else {
             Write-Host "No previous published Release exists. First release: full packages only; Delta packages are skipped."
           }
