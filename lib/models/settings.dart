@@ -1297,6 +1297,10 @@ class DeviceSettings {
 
   /// Connection type name (see ConnectionMode) and its mode choices.
   final String connectionType;
+  final String v2raySubscriptionId;
+  final String v2rayConfigId;
+  final String v2rayMode;
+  final String v2rayRemoteDns;
 
   /// BPB or Aether implementation for WARP / MASQUE.
   final String connectionCore;
@@ -1372,6 +1376,10 @@ class DeviceSettings {
     this.lanUsername,
     this.lanPassword,
     this.connectionType = 'worker',
+    this.v2raySubscriptionId = '',
+    this.v2rayConfigId = '',
+    this.v2rayMode = 'normal',
+    this.v2rayRemoteDns = 'https://8.8.8.8/dns-query',
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
     this.aetherIpVersion = 'v4',
@@ -1438,6 +1446,10 @@ class DeviceSettings {
       lanSharing: _bool(lan['enabled'], d.lanSharing),
       lanUsername: _strOrNull(lan['username']),
       lanPassword: _strOrNull(lan['password']),
+      v2raySubscriptionId: _str(connection['v2raySubscriptionId'], d.v2raySubscriptionId),
+      v2rayConfigId: _str(connection['v2rayConfigId'], d.v2rayConfigId),
+      v2rayMode: _choice(connection['v2rayMode'], const {'normal', 'fragment'}, d.v2rayMode),
+      v2rayRemoteDns: _str(connection['v2rayRemoteDns'], d.v2rayRemoteDns),
       connectionType: switch (type) {
         'normal' || 'fragment' => 'worker',
         'warpPro' => 'warp',
@@ -1537,6 +1549,10 @@ class DeviceSettings {
     },
     'connection': {
       'type': connectionType,
+      'v2raySubscriptionId': v2raySubscriptionId,
+      'v2rayConfigId': v2rayConfigId,
+      'v2rayMode': v2rayMode,
+      'v2rayRemoteDns': v2rayRemoteDns,
       'core': connectionCore,
       'workerVariant': workerVariant,
       'warpVariant': warpVariant,
