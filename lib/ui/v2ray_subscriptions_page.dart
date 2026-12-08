@@ -610,9 +610,11 @@ class _V2rayConfigTile extends StatelessWidget {
               child: Text(
                 ping!,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: ping == 'Timeout' || ping == 'Invalid'
+                  color: ping == 'Failed' || ping == 'Timeout' || ping == 'Invalid'
                       ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
+                      : (int.tryParse(ping!.split(' ').first) ?? 501) <= 500
+                          ? const Color(0xFF2EAD67)
+                          : const Color(0xFFE59A32),
                 ),
               ),
             ),
