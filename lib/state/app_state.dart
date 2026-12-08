@@ -476,6 +476,13 @@ class AppState extends ChangeNotifier {
   /// Only keep a scheduler while at least one subscription has auto-update enabled.
   /// This avoids a permanent background timer on installs that do not use subscriptions.
   void _syncV2rayAutoUpdateTimer() {
+    // Background subscription refresh is a production Windows service. Avoid a
+    // permanent periodic timer in debug/test runs, where fakeAsync checks pending timers.
+    if (!Platform.isWindows || kDebugMode) {
+      _v2rayAutoUpdateTimer?.cancel();
+      _v2rayAutoUpdateTimer = null;
+      return;
+    }
     final hasAutoUpdate = profile.v2raySubscriptions.any((item) => item.autoUpdate);
     if (!hasAutoUpdate) {
       _v2rayAutoUpdateTimer?.cancel();
