@@ -551,9 +551,19 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: SettingsCard(
                       children: [
-                        _V2rayConfigTile(
-                          config: config,
-                          onCopy: () {
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onDoubleTap: () {
+                            state.setV2raySubscription(selected);
+                            state.setV2rayConfig(config);
+                            AppToast.showSnackBar(
+                              context,
+                              SnackBar(content: Text('${config.name} selected for the main connection.')),
+                            );
+                          },
+                          child: _V2rayConfigTile(
+                            config: config,
+                            onCopy: () {
                             Clipboard.setData(ClipboardData(text: config.link));
                             AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied.')));
                           },
@@ -567,7 +577,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             ),
                           ),
                           onDelete: () => _deleteConfig(context, selected, config),
-                          ping: _pings[config.id],
+                            ping: _pings[config.id],
+                          ),
                         ),
                       ],
                     ),
