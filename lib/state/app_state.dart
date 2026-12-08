@@ -2251,6 +2251,18 @@ class AppState extends ChangeNotifier {
     final targetVersion = downloadedUpdateVersion ??
         UpdateChecker.parseDesktopVersion(appVersion) ??
         appVersion;
+    final handoffLog = File(logPath);
+    Future<void> writeHandoffLog(String message) async {
+      try {
+        await handoffLog.writeAsString(
+          '[${DateTime.now().toIso8601String()}] $message\r\n',
+          mode: FileMode.append,
+          flush: true,
+        );
+      } catch (_) {
+        // Logging must not prevent an otherwise valid update handoff.
+      }
+    }
     final arguments = [
       '--pid', pid.toString(),
       '--mode', mode,
@@ -2266,6 +2278,9 @@ class AppState extends ChangeNotifier {
       '--token', token,
     ];
 
+    await writeHandoffLog(
+      'Application is launching NotDev-Updater.exe; mode=$mode package=$packagePath',
+    );
     try {
       final updater = await Process.start(
         updaterPath,
@@ -2276,6 +2291,7 @@ class AppState extends ChangeNotifier {
       if (updater.pid <= 0) {
         throw const UpdateException('Windows did not start the standalone updater.');
       }
+      await writeHandoffLog('Process.start succeeded; updater pid=${updater.pid}');
 
       // The independent updater asks the app to shut down over a one-time loopback channel.
       controlSocket = await server.first.timeout(const Duration(seconds: 20));
@@ -2287,6 +2303,7 @@ class AppState extends ChangeNotifier {
       if (request != 'PREPARE $token') {
         throw const UpdateException('The updater sent an invalid shutdown request.');
       }
+      await writeHandoffLog('Updater requested graceful application shutdown.');
 
       if (isConnected || isBusy) {
         await disconnect().timeout(const Duration(seconds: 30));
@@ -2298,7 +2315,9 @@ class AppState extends ChangeNotifier {
 
       controlSocket.write('READY\n');
       await controlSocket.flush();
+      await writeHandoffLog('Application sent READY; updater handoff completed.');
     } catch (error) {
+      await writeHandoffLog('HANDOFF ERROR: $error');
       if (controlSocket != null) {
         try {
           controlSocket.write('ERROR\n');
