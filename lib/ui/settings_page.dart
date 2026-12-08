@@ -230,24 +230,6 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               ListTile(
-                leading: Image.asset(
-                  'images/icon/V2ray-Icon.png',
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                ),
-                title: const Text('V2ray'),
-                subtitle: Text(switch (p.v2raySubscriptions.length) {
-                  0 => 'No subscriptions added',
-                  1 => '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
-                  final n => '$n subscriptions',
-                }),
-                trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage())),
-                ),
-              ),
-              ListTile(
                 leading: const Icon(Symbols.link_rounded),
                 title: const Text('Chain proxies'),
                 subtitle: Text(switch (p.chains.length) {
@@ -855,21 +837,31 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('V2ray'),
           SettingsCard(
             children: [
-              const TextPref(
-                'device.connection.v2rayRemoteDns',
-                'Remote DNS',
-                icon: Symbols.dns_rounded,
-                hint: 'https://8.8.8.8/dns-query',
-                help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
-                validator: validateRemoteDns,
-              ),
               ListTile(
-                leading: const Icon(Symbols.view_week_rounded),
-                title: const Text('TCP Fragmentation'),
-                subtitle: Text(_fragmentSummary(p.v2rayFragments)),
+                leading: Image.asset(
+                  'images/icon/V2ray-Icon.png',
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                ),
+                title: const Text('Configs Management'),
+                subtitle: Text(switch (p.v2raySubscriptions.length) {
+                  0 => 'No subscriptions added',
+                  1 => '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
+                  final n => '$n subscriptions',
+                }),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const FragmentsPage(section: 'v2ray.'))),
+                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage())),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Symbols.settings_rounded),
+                title: const Text('V2ray Settings'),
+                subtitle: const Text('DNS and TCP fragmentation options'),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const _V2raySettingsPage())),
                 ),
               ),
             ],
@@ -3528,6 +3520,48 @@ class _MasqueAccountTile extends StatelessWidget {
 }
 
 /// "1 fragment", "3 fragments", like the noises' subtitles.
+class _V2raySettingsPage extends StatelessWidget {
+  const _V2raySettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('V2ray Settings')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+        children: [
+          SettingsCard(
+            children: [
+              const TextPref(
+                'device.connection.v2rayRemoteDns',
+                'Remote DNS',
+                icon: Symbols.dns_rounded,
+                hint: 'https://8.8.8.8/dns-query',
+                help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
+                validator: validateRemoteDns,
+              ),
+              ListTile(
+                leading: const Icon(Symbols.view_week_rounded),
+                title: const Text('TCP Fragmentation'),
+                subtitle: Text(_fragmentSummary(state.profile.v2rayFragments)),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const FragmentsPage(section: 'v2ray.'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 String _fragmentSummary(List<Fragment> fragments) =>
     '${fragments.length} fragment${fragments.length == 1 ? '' : 's'}';
 
