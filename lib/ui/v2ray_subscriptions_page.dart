@@ -386,6 +386,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
             if (selected != null) ...[
               const SizedBox(height: 12),
               SettingsCard(
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
