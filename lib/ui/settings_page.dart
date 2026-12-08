@@ -3539,7 +3539,7 @@ class _V2raySettingsPage extends StatelessWidget {
                 min: 1024,
                 max: 65535,
                 suffix: '',
-                icon: Symbols.settings_ethernet_rounded,
+                icon: Symbols.numbers_rounded,
                 help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
               ),
               const TextPref(
