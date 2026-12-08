@@ -498,6 +498,7 @@ class V2raySubscription {
   final int total;
   final DateTime? expireAt;
   final DateTime? updatedAt;
+  final bool autoUpdate;
 
   const V2raySubscription({
     required this.id,
@@ -509,6 +510,7 @@ class V2raySubscription {
     this.total = 0,
     this.expireAt,
     this.updatedAt,
+    this.autoUpdate = false,
   });
 
   static V2raySubscription? parse(Object? value) {
@@ -533,6 +535,7 @@ class V2raySubscription {
       total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
       expireAt: expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire) : null,
       updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
+      autoUpdate: _bool(j['autoUpdate'], false),
     );
   }
 
@@ -546,6 +549,7 @@ class V2raySubscription {
     'total': total,
     'expireAt': expireAt?.millisecondsSinceEpoch,
     'updatedAt': updatedAt?.millisecondsSinceEpoch,
+    'autoUpdate': autoUpdate,
   };
 }
 
