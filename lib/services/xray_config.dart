@@ -666,7 +666,7 @@ class XrayConfigBuilder {
           'show': false,
         },
       if (device.v2rayMode == 'fragment' && security == 'tls')
-        'finalmask': _finalMask(fragment: true),
+        'finalmask': _finalMask(fragment: true, fragments: profile.v2rayFragments),
       'sockopt': _sockopt(domainStrategy: 'UseIP'),
     };
 
