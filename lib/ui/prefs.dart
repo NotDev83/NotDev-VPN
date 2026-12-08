@@ -309,7 +309,13 @@ class SectionHeader extends StatelessWidget {
 class SettingsCard extends StatelessWidget {
   final List<Widget> children;
   final bool firefoxMetrics;
-  const SettingsCard({required this.children, this.firefoxMetrics = false, super.key});
+  final Color? backgroundColor;
+  const SettingsCard({
+    required this.children,
+    this.firefoxMetrics = false,
+    this.backgroundColor,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +340,7 @@ class SettingsCard extends StatelessWidget {
             ),
           ),
           elevation: 0,
-          color: scheme.surfaceContainer.withValues(alpha: device.settingsCardsGlass ? 0.58 : 0.80),
+          color: backgroundColor ?? scheme.surfaceContainer.withValues(alpha: device.settingsCardsGlass ? 0.58 : 0.80),
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
