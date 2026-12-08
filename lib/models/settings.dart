@@ -1316,6 +1316,8 @@ class DeviceSettings {
   final String v2rayConfigId;
   final String v2rayMode;
   final String v2rayRemoteDns;
+  final String v2rayDomesticDns;
+  final String v2rayBootstrapDns;
 
   /// BPB or Aether implementation for WARP / MASQUE.
   final String connectionCore;
@@ -1395,6 +1397,8 @@ class DeviceSettings {
     this.v2rayConfigId = '',
     this.v2rayMode = 'normal',
     this.v2rayRemoteDns = 'https://8.8.8.8/dns-query',
+    this.v2rayDomesticDns = '8.8.8.8',
+    this.v2rayBootstrapDns = '8.8.8.8',
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
     this.aetherIpVersion = 'v4',
@@ -1465,6 +1469,8 @@ class DeviceSettings {
       v2rayConfigId: _str(connection['v2rayConfigId'], d.v2rayConfigId),
       v2rayMode: _choice(connection['v2rayMode'], const {'normal', 'fragment'}, d.v2rayMode),
       v2rayRemoteDns: _str(connection['v2rayRemoteDns'], d.v2rayRemoteDns),
+      v2rayDomesticDns: _str(connection['v2rayDomesticDns'], d.v2rayDomesticDns),
+      v2rayBootstrapDns: _str(connection['v2rayBootstrapDns'], d.v2rayBootstrapDns),
       connectionType: switch (type) {
         'normal' || 'fragment' => 'worker',
         'warpPro' => 'warp',
@@ -1568,6 +1574,8 @@ class DeviceSettings {
       'v2rayConfigId': v2rayConfigId,
       'v2rayMode': v2rayMode,
       'v2rayRemoteDns': v2rayRemoteDns,
+      'v2rayDomesticDns': v2rayDomesticDns,
+      'v2rayBootstrapDns': v2rayBootstrapDns,
       'core': connectionCore,
       'workerVariant': workerVariant,
       'warpVariant': warpVariant,
