@@ -176,6 +176,7 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
+          $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
           New-Item -ItemType Directory -Force release-assets | Out-Null
 
           $normalInstaller = Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe' | Select-Object -First 1
