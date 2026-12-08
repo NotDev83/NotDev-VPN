@@ -972,6 +972,7 @@ class AppState extends ChangeNotifier {
     final oldWebRtcProtection = profile.general.webRtcLeakProtection;
     _stored = value.updated('vless', null);
     _profile = null;
+    _syncLocalProxyPort();
     if (oldWebRtcProtection != profile.general.webRtcLeakProtection) {
       unawaited(
         WebRtcLeakProtection.apply(
@@ -1023,12 +1024,19 @@ class AppState extends ChangeNotifier {
 
   void _applyDeviceSideEffects() {
     LocalProxy.credentials = device.lanAuth;
+    _syncLocalProxyPort();
     themeColor.value =
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.blue;
     themeMode.value =
         ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
     fontScale.value = device.fontScale;
     fontFamily.value = device.fontFamily;
+  }
+
+  void _syncLocalProxyPort() {
+    LocalProxy.port = mode == ConnectionMode.v2ray
+        ? device.v2rayProxyPort
+        : XrayConfigBuilder.localProxyPort;
   }
 
   /// Defaults everywhere except the private parts and the configured clean IPs and endpoints.
