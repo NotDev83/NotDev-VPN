@@ -3553,9 +3553,9 @@ class _V2raySettingsPage extends StatelessWidget {
                 'device.connection.v2rayBootstrapDns',
                 'Bootstrap DNS',
                 icon: Symbols.public_rounded,
-                hint: '8.8.8.8',
-                help: 'DNS resolver used only to resolve a domain-based Remote DNS server before Xray can use it.',
-                validator: validateSanctionDns,
+                hint: 'IP, tcp://IP or localhost',
+                help: 'Bootstrap resolver used only to resolve a domain-based Remote DNS server before Xray can use it.',
+                validator: validateLocalDns,
               ),
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
