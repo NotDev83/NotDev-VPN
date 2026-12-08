@@ -861,10 +861,10 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
                 title: const Text('TCP Fragmentation'),
-                subtitle: Text(_fragmentSummary(p.fragments)),
+                subtitle: Text(_fragmentSummary(p.v2rayFragments)),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const FragmentsPage())),
+                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const FragmentsPage(section: 'v2ray.'))),
                 ),
               ),
             ],
