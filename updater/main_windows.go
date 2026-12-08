@@ -132,7 +132,7 @@ func run() error {
 		}
 		return nil
 	}
-	deltaProgressExecutablePath = o.appExe
+	deltaProgressExecutablePath = filepath.Join(o.installDir, o.appExe)
 	startDeltaProgressWindow()
 	if err := applyDelta(o); err != nil {
 		closeDeltaProgressWindow()
