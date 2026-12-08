@@ -53,6 +53,7 @@ class ConnectionCardState extends State<ConnectionCard> {
       final hasExitNode = state.mode != ConnectionMode.psiphon &&
           state.mode != ConnectionMode.tor &&
           state.mode != ConnectionMode.aether &&
+          state.mode != ConnectionMode.v2ray &&
           !isServerlessDns;
       final nodes = switch (state.mode) {
         ConnectionMode.serverless => state.serverlessMode == ServerlessMode.domainFronting
@@ -150,6 +151,33 @@ class ConnectionCardState extends State<ConnectionCard> {
                             values: CoreType.values, selected: state.core,
                             label: (core) => core.label, onSelected: state.setCore,
                             enabled: !state.isBusy)),
+                      if (state.mode == ConnectionMode.v2ray && state.v2raySubscription != null)
+                        _Row(
+                          icon: Symbols.subscriptions_rounded,
+                          color: const Color(0xFF36B7D8),
+                          label: 'Subscription',
+                          selector: ChipMenu<V2raySubscription>(
+                            values: state.profile.v2raySubscriptions,
+                            selected: state.v2raySubscription!,
+                            label: (item) => item.name,
+                            onSelected: state.setV2raySubscription,
+                            enabled: !state.isBusy && state.profile.v2raySubscriptions.length > 1,
+                          ),
+                        ),
+                      if (state.mode == ConnectionMode.v2ray && state.v2raySubscription?.configs.isNotEmpty == true)
+                        _Row(
+                          icon: Symbols.tune_rounded,
+                          color: const Color(0xFF9B7CFF),
+                          label: 'Config',
+                          selector: ChipMenu<ChainProxy>(
+                            values: state.v2raySubscription!.configs,
+                            selected: state.v2rayConfig ?? state.v2raySubscription!.configs.first,
+                            label: (item) => item.name,
+                            subtitleBadges: (item) => ChainInfo.of(item.link)?.tags ?? const [],
+                            onSelected: state.setV2rayConfig,
+                            enabled: !state.isBusy && state.v2raySubscription!.configs.length > 1,
+                          ),
+                        ),
                       if (state.hasModeOption)
                         const _Row(icon: Symbols.tune_rounded, color: Color(0xFF26BFA5), label: 'Mode',
                           selector: _ModeSelector()),
@@ -344,6 +372,7 @@ class _TypeSelector extends StatelessWidget {
 
   static String _protocol(ConnectionMode m) => switch (m) {
     ConnectionMode.worker => 'HTTPS',
+    ConnectionMode.v2ray => 'V2Ray',
     ConnectionMode.warp => 'WireGuard',
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
@@ -411,6 +440,15 @@ class _ModeSelector extends StatelessWidget {
               : torBridges[v] ?? v;
         },
         onSelected: state.setTorBridge,
+        enabled: !state.isBusy,
+      );
+    }
+    if (state.mode == ConnectionMode.v2ray) {
+      return ChipMenu<String>(
+        values: const ['normal', 'fragment'],
+        selected: state.device.v2rayMode,
+        label: (mode) => mode == 'fragment' ? 'Fragment' : 'Normal',
+        onSelected: state.setV2rayMode,
         enabled: !state.isBusy,
       );
     }
