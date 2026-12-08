@@ -53,6 +53,7 @@ class BpbApp extends StatelessWidget {
           ),
           theme: buildTheme(Brightness.light, state.themeColor.value, fontFamily: state.fontFamily.value),
           darkTheme: buildTheme(Brightness.dark, state.themeColor.value, fontFamily: state.fontFamily.value),
+          scrollBehavior: const ConnectionMenuScrollBehavior(),
           themeMode: state.themeMode.value,
           home: const _Root(),
         ),
