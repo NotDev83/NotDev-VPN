@@ -91,7 +91,7 @@ void main() {
     final restored = Profile.fromJson(profile.toSparseJson());
     expect(restored.v2raySubscriptions.single.url, subscription.url);
     expect(restored.v2raySubscriptions.single.configs.single.id, 'config-1');
-    expect(restored.v2raySubscriptions.single.used, 46);
+    expect(restored.v2raySubscriptions.single.upload + restored.v2raySubscriptions.single.download, 46);
     expect(restored.v2rayFragments.single.lengths, [const Range(3, 5)]);
     expect(profile.toExportJson().containsKey('v2raySubscriptions'), isFalse);
   });
