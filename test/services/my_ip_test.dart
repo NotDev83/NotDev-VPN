@@ -16,7 +16,7 @@ void main() {
     });
 
     test('parses ipapi.co plain-text country fallback', () {
-      expect(parseIpApiCoCountry('us\\n'), 'US');
+      expect(parseIpApiCoCountry('us\n'), 'US');
       expect(parseIpApiCoCountry('IR'), 'IR');
       expect(parseIpApiCoCountry('United States'), isNull);
       expect(parseIpApiCoCountry(''), isNull);
