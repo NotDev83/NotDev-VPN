@@ -9,6 +9,7 @@ import '../models/settings.dart';
 import '../services/chain_proxy.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
+import 'chain_proxies_page.dart';
 import 'flag_text.dart';
 import 'prefs.dart';
 import 'chip_menu.dart';
@@ -42,6 +43,11 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
               onTap: () => Navigator.of(context).pop('clipboard'),
             ),
             ListTile(
+              leading: const Icon(Symbols.qr_code_scanner_rounded),
+              title: const Text('Scan QR code'),
+              onTap: () => Navigator.of(context).pop('qr'),
+            ),
+            ListTile(
               leading: const Icon(Symbols.edit_note_rounded),
               title: const Text('Add Subscription Links Manually'),
               onTap: () => Navigator.of(context).pop('manual'),
@@ -55,9 +61,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
       await _showSubscriptionDialog(context);
       return;
     }
-    final value = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    final value = source == 'qr'
+        ? (await scanDesktopQr())?.trim()
+        : (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (value == null || value.isEmpty) {
-      AppToast.showSnackBar(context, const SnackBar(content: Text('The clipboard is empty.')));
+      AppToast.showSnackBar(context, SnackBar(
+        content: Text(source == 'qr' ? 'No subscription URL was found in the QR code.' : 'The clipboard is empty.'),
+      ));
       return;
     }
     final uri = Uri.tryParse(value);
