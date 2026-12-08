@@ -266,9 +266,9 @@ class AppState extends ChangeNotifier {
     for (final m in const [
       ConnectionMode.worker,
       ConnectionMode.masque,
-      ConnectionMode.warp,
       ConnectionMode.firefox,
       ConnectionMode.ssh,
+      ConnectionMode.warp,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.serverless,
