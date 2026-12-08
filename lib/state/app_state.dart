@@ -1041,7 +1041,10 @@ class AppState extends ChangeNotifier {
     fontFamily.value = device.fontFamily;
   }
 
-  void _syncLocalProxyPort() {
+  void _syncLocalProxyPort({bool force = false}) {
+    // While connected, LocalProxy.port describes the listener of the running core,
+    // not unsaved settings. Apply a new value only while stopped or when starting.
+    if (!force && status != VpnStatus.disconnected) return;
     LocalProxy.port = mode == ConnectionMode.v2ray
         ? device.v2rayProxyPort
         : XrayConfigBuilder.localProxyPort;
@@ -1204,6 +1207,7 @@ class AppState extends ChangeNotifier {
       _healthTimer?.cancel();
           upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
+        _syncLocalProxyPort();
         pingMs = null;
         pinging = false;
         myIps = null;
@@ -1605,6 +1609,7 @@ class AppState extends ChangeNotifier {
       await _start(onSshHostKey: onSshHostKey);
     } catch (e) {
       status = VpnStatus.disconnected;
+      _syncLocalProxyPort();
       error = e is StateError ? e.message : '$e';
       _clearConnectionSelectionTracking();
       notifyListeners();
@@ -1631,10 +1636,16 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final previousLocalProxyPort = LocalProxy.port;
     try {
       await _start(onSshHostKey: onSshHostKey);
       notifyListeners();
     } catch (e) {
+      if (isConnected) {
+        LocalProxy.port = previousLocalProxyPort;
+      } else {
+        _syncLocalProxyPort();
+      }
       error = e is StateError ? e.message : '$e';
       needsReconnect = _connectionSelectionDirty || _otherSettingsNeedReconnect;
       notifyListeners();
@@ -1844,6 +1855,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
+    _syncLocalProxyPort(force: true);
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // A background first-run Aether scan must not hold up a user-initiated connection.
       try {
