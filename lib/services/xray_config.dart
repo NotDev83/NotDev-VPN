@@ -28,6 +28,9 @@ enum ConnectionMode {
   /// VLESS over WebSocket + TLS through the worker; see [ConnectionVariant].
   worker('VLESS'),
 
+  /// A user-selected V2Ray/Xray outbound from a personal subscription.
+  v2ray('V2ray'),
+
   /// WireGuard to Cloudflare WARP (no worker); see [ConnectionVariant].
   warp('WARP'),
 
@@ -64,7 +67,7 @@ enum ConnectionMode {
 
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
-      this == worker || isWarpLike || this == aether || this == firefox || this == ssh;
+      this == worker || this == v2ray || isWarpLike || this == aether || this == firefox || this == ssh;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;
@@ -330,7 +333,7 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether) return ExitNode.worker;
+    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray) return ExitNode.worker;
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
