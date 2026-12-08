@@ -1,0 +1,1002 @@
+//go:build windows
+
+package main
+
+import (
+	"archive/zip"
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+const (
+	detachedProcess       = 0x00000008
+	createNewProcessGroup = 0x00000200
+	wmDestroy             = 0x0002
+	wmPaint               = 0x000F
+	wmClose               = 0x0010
+	wmEraseBkgnd          = 0x0014
+	wmTimer               = 0x0113
+	wmUpdaterClose        = 0x8001
+	wsCaption             = 0x00C00000
+	wsSysMenu              = 0x00080000
+	wsVisible              = 0x10000000
+	dtLeft                = 0x00000000
+	dtCenter               = 0x00000001
+	dtVCenter              = 0x00000004
+	dtWordBreak            = 0x00000010
+	dtSingleLine           = 0x00000020
+	dtNoPrefix             = 0x00000800
+	smCxScreen             = 0
+	smCyScreen             = 1
+)
+
+const deltaProgressTitle = "NotDev VPN — Applying Update"
+
+type options struct {
+	worker        bool
+	pid           int
+	mode          string
+	packagePath   string
+	installDir    string
+	appExe        string
+	product       string
+	baseVersion   string
+	targetVersion string
+	digest        string
+	logPath       string
+	controlPort   int
+	token         string
+}
+
+type deltaFile struct {
+	Path   string
+	SHA256 string
+}
+
+type deltaManifest struct {
+	SchemaVersion int
+	Product       string
+	FromVersion   string
+	ToVersion     string
+	ChangedFiles  []deltaFile
+	DeletedFiles  []string
+	Files         []deltaFile
+}
+
+type journalEntry struct {
+	destination string
+	backup      string
+	existed     bool
+}
+
+var logFile *os.File
+
+func main() {
+	if err := run(); err != nil {
+		logf("ERROR: %v", err)
+		showError(err.Error())
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	o, err := parseOptions()
+	if err != nil {
+		return err
+	}
+	if !o.worker {
+		if err := relaunchWorker(o); err != nil {
+			return fmt.Errorf("creating independent updater worker: %w", err)
+		}
+		return nil
+	}
+	if err := openLog(o.logPath); err != nil {
+		return err
+	}
+	defer logFile.Close()
+	logf("Updater worker started; pid=%d targetPid=%d mode=%s product=%s base=%s target=%s", os.Getpid(), o.pid, o.mode, o.product, o.baseVersion, o.targetVersion)
+	if err := validateOptions(o); err != nil {
+		return err
+	}
+	if err := requestAppShutdown(o); err != nil {
+		return fmt.Errorf("requesting graceful application shutdown: %w", err)
+	}
+	if err := waitForProcessExit(o.pid); err != nil {
+		return fmt.Errorf("waiting for NotDev VPN to close: %w", err)
+	}
+	logf("NotDev VPN process exited; validating downloaded package")
+	if err := verifyPackageDigest(o.packagePath, o.digest); err != nil {
+		_ = launchApp(o.installDir, o.appExe)
+		return err
+	}
+	if o.mode == "full" {
+		if err := launchFullInstaller(o); err != nil {
+			_ = launchApp(o.installDir, o.appExe)
+			return err
+		}
+		return nil
+	}
+	deltaProgressIconPath = filepath.Join(o.installDir, "app_icon.ico")
+	startDeltaProgressWindow()
+	if err := applyDelta(o); err != nil {
+		closeDeltaProgressWindow()
+		_ = launchApp(o.installDir, o.appExe)
+		return err
+	}
+	return nil
+}
+
+func parseOptions() (options, error) {
+	var o options
+	flag.BoolVar(&o.worker, "worker", false, "internal worker mode")
+	flag.IntVar(&o.pid, "pid", 0, "NotDev VPN process ID")
+	flag.StringVar(&o.mode, "mode", "", "delta or full")
+	flag.StringVar(&o.packagePath, "package", "", "verified downloaded package")
+	flag.StringVar(&o.installDir, "install-dir", "", "application installation directory")
+	flag.StringVar(&o.appExe, "app-exe", "", "application executable name")
+	flag.StringVar(&o.product, "product", "", "normal or firefox")
+	flag.StringVar(&o.baseVersion, "base-version", "", "installed version")
+	flag.StringVar(&o.targetVersion, "target-version", "", "target version")
+	flag.StringVar(&o.digest, "sha256", "", "expected package SHA-256")
+	flag.StringVar(&o.logPath, "log", "", "update log path")
+	flag.IntVar(&o.controlPort, "control-port", 0, "local app shutdown IPC port")
+	flag.StringVar(&o.token, "token", "", "one-time app shutdown IPC token")
+	flag.Parse()
+	return o, nil
+}
+
+func validateOptions(o options) error {
+	if o.pid <= 0 || (o.mode != "delta" && o.mode != "full") || o.packagePath == "" || o.installDir == "" || o.appExe == "" || o.digest == "" || o.logPath == "" || o.controlPort < 1 || o.controlPort > 65535 || len(o.token) != 64 {
+		return errors.New("updater arguments are incomplete")
+	}
+	if o.product != "normal" && o.product != "firefox" {
+		return fmt.Errorf("unsupported product %q", o.product)
+	}
+	if filepath.Base(o.appExe) != o.appExe || strings.ContainsAny(o.appExe, "/\\:") {
+		return errors.New("application executable name is invalid")
+	}
+	if len(o.digest) != 64 {
+		return errors.New("package SHA-256 is invalid")
+	}
+	if _, err := hex.DecodeString(o.digest); err != nil {
+		return errors.New("package SHA-256 is invalid")
+	}
+	if _, err := hex.DecodeString(o.token); err != nil {
+		return errors.New("application shutdown token is invalid")
+	}
+	if _, err := os.Stat(o.packagePath); err != nil {
+		return fmt.Errorf("downloaded package is unavailable: %w", err)
+	}
+	info, err := os.Stat(o.installDir)
+	if err != nil || !info.IsDir() {
+		return errors.New("application installation directory is unavailable")
+	}
+	return nil
+}
+
+func openLog(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("opening updater log: %w", err)
+	}
+	logFile = f
+	return nil
+}
+
+func logf(format string, args ...any) {
+	line := fmt.Sprintf("[%s] %s\r\n", time.Now().Format(time.RFC3339), fmt.Sprintf(format, args...))
+	if logFile != nil {
+		_, _ = io.WriteString(logFile, line)
+		_ = logFile.Sync()
+	}
+}
+
+func relaunchWorker(o options) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	tempDir := filepath.Join(os.TempDir(), "NotDevUpdater")
+	if err := os.MkdirAll(tempDir, 0700); err != nil {
+		return err
+	}
+	worker, err := os.CreateTemp(tempDir, "updater-*.exe")
+	if err != nil {
+		return err
+	}
+	workerPath := worker.Name()
+	source, err := os.Open(exe)
+	if err != nil {
+		worker.Close()
+		return err
+	}
+	_, copyErr := io.Copy(worker, source)
+	closeSourceErr := source.Close()
+	closeWorkerErr := worker.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeSourceErr != nil {
+		return closeSourceErr
+	}
+	if closeWorkerErr != nil {
+		return closeWorkerErr
+	}
+	if err := os.Chmod(workerPath, 0700); err != nil {
+		return err
+	}
+	args := append([]string{"--worker"}, os.Args[1:]...)
+	cmd := exec.Command(workerPath, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	if err := cmd.Start(); err != nil {
+		_ = os.Remove(workerPath)
+		return fmt.Errorf("starting independent updater worker: %w", err)
+	}
+	_ = cmd.Process.Release()
+	return nil
+}
+
+func requestAppShutdown(o options) error {
+	address := net.JoinHostPort("127.0.0.1", fmt.Sprint(o.controlPort))
+	connection, err := net.DialTimeout("tcp4", address, 15*time.Second)
+	if err != nil {
+		return fmt.Errorf("connecting to the app's local control channel: %w", err)
+	}
+	defer connection.Close()
+	_ = connection.SetDeadline(time.Now().Add(2 * time.Minute))
+	if _, err := fmt.Fprintf(connection, "PREPARE %s\n", o.token); err != nil {
+		return fmt.Errorf("sending shutdown request: %w", err)
+	}
+	reply, err := bufio.NewReader(connection).ReadString('\n')
+	if err != nil {
+		return fmt.Errorf("waiting for app shutdown approval: %w", err)
+	}
+	if strings.TrimSpace(reply) != "READY" {
+		return errors.New("the application did not approve shutdown; update cancelled")
+	}
+	logf("Application accepted the updater handoff and completed graceful shutdown")
+	return nil
+}
+
+func waitForProcessExit(pid int) error {
+	handle, err := syscall.OpenProcess(syscall.SYNCHRONIZE, false, uint32(pid))
+	if err != nil {
+		if errors.Is(err, syscall.Errno(87)) {
+			return nil
+		}
+		return err
+	}
+	defer syscall.CloseHandle(handle)
+	const waitObject0 = 0
+	const waitFailed = 0xFFFFFFFF
+	for {
+		result, waitErr := syscall.WaitForSingleObject(handle, 1000)
+		if waitErr != nil {
+			return waitErr
+		}
+		if result == waitObject0 {
+			return nil
+		}
+		if result == waitFailed {
+			return syscall.GetLastError()
+		}
+	}
+}
+
+func verifyPackageDigest(path, expected string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("opening update package: %w", err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return fmt.Errorf("hashing update package: %w", err)
+	}
+	actual := hex.EncodeToString(h.Sum(nil))
+	if !strings.EqualFold(actual, expected) {
+		return errors.New("downloaded package SHA-256 does not match the release manifest")
+	}
+	logf("Package SHA-256 verified")
+	return nil
+}
+
+func launchFullInstaller(o options) error {
+	cmd := exec.Command(o.packagePath)
+	cmd.Dir = filepath.Dir(o.packagePath)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("starting the full installer: %w", err)
+	}
+	pid := cmd.Process.Pid
+	_ = cmd.Process.Release()
+	logf("Full Windows Setup launched independently; pid=%d. Installation is now controlled by the user.", pid)
+	return nil
+}
+
+func applyDelta(o options) error {
+	reader, err := zip.OpenReader(o.packagePath)
+	if err != nil {
+		return fmt.Errorf("opening Delta archive: %w", err)
+	}
+	defer reader.Close()
+	entries := make(map[string]*zip.File, len(reader.File))
+	for _, entry := range reader.File {
+		name := filepath.ToSlash(filepath.Clean(filepath.FromSlash(entry.Name)))
+		if name == "." || strings.HasPrefix(name, "../") || strings.HasPrefix(name, "/") || strings.Contains(name, ":") {
+			return fmt.Errorf("unsafe path in Delta archive: %q", entry.Name)
+		}
+		if _, exists := entries[name]; exists {
+			return fmt.Errorf("duplicate path in Delta archive: %s", name)
+		}
+		entries[name] = entry
+	}
+	manifestEntry := entries["manifest.json"]
+	if manifestEntry == nil {
+		return errors.New("Delta manifest is missing")
+	}
+	manifestData, err := readZipEntry(manifestEntry)
+	if err != nil {
+		return fmt.Errorf("reading Delta manifest: %w", err)
+	}
+	manifestData = []byte(strings.TrimPrefix(string(manifestData), "\ufeff"))
+	var manifest deltaManifest
+	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+		return fmt.Errorf("parsing Delta manifest: %w", err)
+	}
+	if manifest.SchemaVersion != 1 || manifest.Product != o.product || manifest.FromVersion != o.baseVersion || manifest.ToVersion != o.targetVersion {
+		return errors.New("Delta package does not match the installed product and version")
+	}
+	if len(manifest.Files) == 0 {
+		return errors.New("Delta manifest contains no target files")
+	}
+
+	installRoot, err := filepath.Abs(o.installDir)
+	if err != nil {
+		return err
+	}
+	changed := make(map[string][]byte, len(manifest.ChangedFiles))
+	changedPaths := make(map[string]bool)
+	for _, item := range manifest.ChangedFiles {
+		rel, dest, err := safeInstallPath(installRoot, item.Path)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(rel)
+		if changedPaths[key] {
+			return fmt.Errorf("duplicate changed path: %s", rel)
+		}
+		changedPaths[key] = true
+		payloadName := "payload/" + filepath.ToSlash(rel)
+		payload := entries[payloadName]
+		if payload == nil {
+			return fmt.Errorf("Delta payload is missing: %s", rel)
+		}
+		data, err := readZipEntry(payload)
+		if err != nil {
+			return fmt.Errorf("reading Delta payload %s: %w", rel, err)
+		}
+		if !validDigest(item.SHA256) || !digestMatches(data, item.SHA256) {
+			return fmt.Errorf("Delta payload hash mismatch: %s", rel)
+		}
+		if info, err := os.Lstat(dest); err == nil && info.IsDir() {
+			return fmt.Errorf("Delta destination is a directory: %s", rel)
+		} else if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		changed[rel] = data
+	}
+	deleted := make([]string, 0, len(manifest.DeletedFiles))
+	deletedPaths := make(map[string]bool)
+	for _, raw := range manifest.DeletedFiles {
+		rel, dest, err := safeInstallPath(installRoot, raw)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(rel)
+		if changedPaths[key] || deletedPaths[key] {
+			return fmt.Errorf("duplicate or conflicting deleted path: %s", rel)
+		}
+		deletedPaths[key] = true
+		if info, err := os.Lstat(dest); err == nil && info.IsDir() {
+			return fmt.Errorf("Delta deletion is a directory: %s", rel)
+		} else if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		deleted = append(deleted, rel)
+	}
+	targetPaths := make(map[string]bool, len(manifest.Files))
+	for _, item := range manifest.Files {
+		rel, _, err := safeInstallPath(installRoot, item.Path)
+		if err != nil {
+			return err
+		}
+		key := strings.ToLower(rel)
+		if targetPaths[key] || !validDigest(item.SHA256) {
+			return fmt.Errorf("invalid or duplicate target manifest entry: %s", rel)
+		}
+		targetPaths[key] = true
+	}
+	for path := range changedPaths {
+		if !targetPaths[path] {
+			return fmt.Errorf("changed file is absent from target manifest: %s", path)
+		}
+	}
+	for path := range deletedPaths {
+		if targetPaths[path] {
+			return fmt.Errorf("deleted file remains in target manifest: %s", path)
+		}
+	}
+
+	work, err := os.MkdirTemp("", "NotDevDelta-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	backupRoot := filepath.Join(work, "backup")
+	journal := make([]journalEntry, 0, len(changed)+len(deleted))
+	for rel := range changed {
+		entry, err := backupFile(installRoot, backupRoot, rel)
+		if err != nil {
+			return err
+		}
+		journal = append(journal, entry)
+	}
+	for _, rel := range deleted {
+		entry, err := backupFile(installRoot, backupRoot, rel)
+		if err != nil {
+			return err
+		}
+		journal = append(journal, entry)
+	}
+	rollback := func(cause error) error {
+		logf("Delta application failed: %v; rolling back %d file operations", cause, len(journal))
+		for i := len(journal) - 1; i >= 0; i-- {
+			entry := journal[i]
+			if entry.existed {
+				if err := copyFile(entry.backup, entry.destination); err != nil {
+					logf("ROLLBACK ERROR for %s: %v", entry.destination, err)
+				}
+			} else if err := os.Remove(entry.destination); err != nil && !os.IsNotExist(err) {
+				logf("ROLLBACK ERROR removing %s: %v", entry.destination, err)
+			}
+		}
+		return cause
+	}
+	for rel, data := range changed {
+		_, dest, _ := safeInstallPath(installRoot, rel)
+		if err := writeAtomic(dest, data); err != nil {
+			return rollback(fmt.Errorf("replacing %s: %w", rel, err))
+		}
+	}
+	for _, rel := range deleted {
+		_, dest, _ := safeInstallPath(installRoot, rel)
+		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+			return rollback(fmt.Errorf("deleting %s: %w", rel, err))
+		}
+	}
+	for _, item := range manifest.Files {
+		_, dest, _ := safeInstallPath(installRoot, item.Path)
+		data, err := os.ReadFile(dest)
+		if err != nil || !digestMatches(data, item.SHA256) {
+			return rollback(fmt.Errorf("post-update verification failed: %s", item.Path))
+		}
+	}
+	for _, rel := range deleted {
+		_, dest, _ := safeInstallPath(installRoot, rel)
+		if _, err := os.Stat(dest); err == nil || !os.IsNotExist(err) {
+			return rollback(fmt.Errorf("deleted file remains after update: %s", rel))
+		}
+	}
+	if err := refreshWindowsShortcuts(installRoot, o.appExe); err != nil {
+		logf("WARNING: refreshing NotDev VPN shortcut icons failed: %v", err)
+	}
+	logf("Delta applied and all %d target files verified", len(manifest.Files))
+	closeDeltaProgressWindow()
+	if err := launchApp(installRoot, o.appExe); err != nil {
+		return rollback(fmt.Errorf("starting updated application: %w", err))
+	}
+	logf("Updated NotDev VPN started independently")
+	return nil
+}
+
+
+func refreshWindowsShortcuts(installRoot, appExe string) error {
+	const script = `param(
+  [Parameter(Mandatory = $true)][string]$InstallDir,
+  [Parameter(Mandatory = $true)][string]$AppExe
+)
+$ErrorActionPreference = 'Stop'
+$target = [IO.Path]::GetFullPath((Join-Path $InstallDir $AppExe))
+$icon = Join-Path $InstallDir 'app_icon.ico'
+if (!(Test-Path -LiteralPath $icon -PathType Leaf)) {
+  throw "Updated NotDev icon is missing: $icon"
+}
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class NotDevShellNotify {
+  [DllImport("shell32.dll", EntryPoint = "SHChangeNotify", CharSet = CharSet.Unicode)]
+  public static extern void SHChangeNotifyPath(uint eventId, uint flags, string item1, IntPtr item2);
+  [DllImport("shell32.dll", EntryPoint = "SHChangeNotify")]
+  public static extern void SHChangeNotifyAll(uint eventId, uint flags, IntPtr item1, IntPtr item2);
+  public static void RefreshPath(string path) {
+    SHChangeNotifyPath(0x00002000, 0x0005, path, IntPtr.Zero);
+  }
+  public static void RefreshAll() {
+    SHChangeNotifyAll(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+  }
+}
+'@
+$shell = New-Object -ComObject WScript.Shell
+$roots = @(
+  [Environment]::GetFolderPath('DesktopDirectory'),
+  [Environment]::GetFolderPath('Programs')
+) | Where-Object { ![string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
+$updated = 0
+foreach ($root in $roots) {
+  if (!(Test-Path -LiteralPath $root -PathType Container)) { continue }
+  Get-ChildItem -LiteralPath $root -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue |
+    ForEach-Object {
+      try {
+        $shortcut = $shell.CreateShortcut($_.FullName)
+        if (![string]::IsNullOrWhiteSpace($shortcut.TargetPath) -and
+            [IO.Path]::GetFullPath($shortcut.TargetPath) -ieq $target) {
+          $shortcut.IconLocation = "$icon,0"
+          $shortcut.Save()
+          [NotDevShellNotify]::RefreshPath($_.FullName)
+          $updated++
+        }
+      } catch {
+        Write-Warning "Could not refresh shortcut $($_.FullName): $_"
+      }
+    }
+}
+[NotDevShellNotify]::RefreshAll()
+Write-Output "Refreshed $updated NotDev VPN shortcut(s) and notified the Windows shell."
+`
+	temp, err := os.CreateTemp("", "notdev-shortcuts-*.ps1")
+	if err != nil {
+		return fmt.Errorf("creating shortcut refresh script: %w", err)
+	}
+	path := temp.Name()
+	defer os.Remove(path)
+	if _, err := temp.WriteString(script); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("writing shortcut refresh script: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("closing shortcut refresh script: %w", err)
+	}
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path, installRoot, appExe)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("PowerShell shortcut refresh failed: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	logf("%s", strings.TrimSpace(string(output)))
+	return nil
+}
+
+func safeInstallPath(root, relative string) (string, string, error) {
+	normalizedPath := strings.ReplaceAll(relative, "\\", "/")
+	if strings.TrimSpace(relative) == "" || strings.HasPrefix(normalizedPath, "/") || filepath.IsAbs(relative) || strings.Contains(relative, ":") || strings.ContainsRune(relative, 0) {
+		return "", "", fmt.Errorf("unsafe Delta path: %q", relative)
+	}
+	rel := filepath.Clean(filepath.FromSlash(relative))
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("unsafe Delta path: %q", relative)
+	}
+	full := filepath.Join(root, rel)
+	abs, err := filepath.Abs(full)
+	if err != nil {
+		return "", "", err
+	}
+	prefix := strings.TrimRight(root, string(filepath.Separator)) + string(filepath.Separator)
+	if !strings.HasPrefix(strings.ToLower(abs), strings.ToLower(prefix)) {
+		return "", "", fmt.Errorf("Delta path escapes installation directory: %s", relative)
+	}
+	current := root
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		current = filepath.Join(current, part)
+		if info, statErr := os.Lstat(current); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
+			return "", "", fmt.Errorf("Delta path traverses a symbolic link: %s", relative)
+		} else if statErr != nil && !os.IsNotExist(statErr) {
+			return "", "", statErr
+		}
+	}
+	return rel, abs, nil
+}
+
+func backupFile(root, backupRoot, relative string) (journalEntry, error) {
+	_, dest, err := safeInstallPath(root, relative)
+	if err != nil {
+		return journalEntry{}, err
+	}
+	entry := journalEntry{destination: dest}
+	info, err := os.Lstat(dest)
+	if os.IsNotExist(err) {
+		return entry, nil
+	}
+	if err != nil {
+		return entry, err
+	}
+	if info.IsDir() {
+		return entry, fmt.Errorf("cannot back up directory: %s", relative)
+	}
+	entry.existed = true
+	entry.backup = filepath.Join(backupRoot, filepath.FromSlash(relative))
+	if err := copyFile(dest, entry.backup); err != nil {
+		return entry, err
+	}
+	return entry, nil
+}
+
+func writeAtomic(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(path), ".notdev-update-*.tmp")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.Rename(tempName, path)
+}
+
+func copyFile(source, destination string) error {
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(destination, data)
+}
+
+func readZipEntry(entry *zip.File) ([]byte, error) {
+	if entry.FileInfo().IsDir() || entry.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("archive entry is not a regular file")
+	}
+	r, err := entry.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return io.ReadAll(io.LimitReader(r, 1<<31))
+}
+
+func validDigest(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func digestMatches(data []byte, expected string) bool {
+	sum := sha256.Sum256(data)
+	return strings.EqualFold(hex.EncodeToString(sum[:]), expected)
+}
+
+func launchApp(directory, executable string) error {
+	path := filepath.Join(directory, executable)
+	cmd := exec.Command(path)
+	cmd.Dir = directory
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	pid := cmd.Process.Pid
+	_ = cmd.Process.Release()
+	logf("Application process created independently; pid=%d", pid)
+	return nil
+}
+
+type winRect struct {
+	Left, Top, Right, Bottom int32
+}
+
+type winPaintStruct struct {
+	Hdc syscall.Handle
+	Erase int32
+	Paint winRect
+	Restore int32
+	IncUpdate int32
+	Reserved [32]byte
+}
+
+type winMsg struct {
+	Hwnd syscall.Handle
+	Message uint32
+	WParam uintptr
+	LParam uintptr
+	Time uint32
+	Pt struct{ X, Y int32 }
+	LPrivate uint32
+}
+
+type winClassEx struct {
+	Size uint32
+	Style uint32
+	WndProc uintptr
+	ClsExtra int32
+	WndExtra int32
+	Instance syscall.Handle
+	Icon syscall.Handle
+	Cursor syscall.Handle
+	Background syscall.Handle
+	MenuName *uint16
+	ClassName *uint16
+	IconSmall syscall.Handle
+}
+
+var (
+	deltaWindowMu sync.Mutex
+	deltaProgressWindow syscall.Handle
+	deltaProgressPhase uint32
+	deltaProgressClass = mustUTF16("NotDevVpnDeltaProgressWindow")
+	deltaProgressWndProc = syscall.NewCallback(deltaProgressWindowProc)
+	deltaProgressIconPath string
+	deltaProgressIcon syscall.Handle
+)
+
+func startDeltaProgressWindow() {
+	ready := make(chan struct{})
+	go runDeltaProgressWindow(ready)
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		logf("Timed out while opening the updater progress window")
+	}
+}
+
+func runDeltaProgressWindow(ready chan<- struct{}) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	user32 := syscall.NewLazyDLL("user32.dll")
+	kernel32 := syscall.NewLazyDLL("kernel32.dll")
+	getModule := kernel32.NewProc("GetModuleHandleW")
+	registerClass := user32.NewProc("RegisterClassExW")
+	createWindow := user32.NewProc("CreateWindowExW")
+	showWindow := user32.NewProc("ShowWindow")
+	updateWindow := user32.NewProc("UpdateWindow")
+	getMessage := user32.NewProc("GetMessageW")
+	translateMessage := user32.NewProc("TranslateMessage")
+	dispatchMessage := user32.NewProc("DispatchMessageW")
+	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+
+	instance, _, _ := getModule.Call(0)
+	iconPath := mustUTF16(deltaProgressIconPath)
+	icon, _, _ := user32.NewProc("LoadImageW").Call(
+		0,
+		uintptr(unsafe.Pointer(iconPath)),
+		1,
+		0,
+		0,
+		0x0010|0x0040, // IMAGE_ICON | LR_LOADFROMFILE | LR_DEFAULTSIZE
+	)
+	if icon == 0 {
+		logf("Could not load installed NotDev icon for updater window: %s", deltaProgressIconPath)
+	} else {
+		deltaProgressIcon = syscall.Handle(icon)
+	}
+	class := winClassEx{
+		Size: uint32(unsafe.Sizeof(winClassEx{})),
+		WndProc: deltaProgressWndProc,
+		Instance: syscall.Handle(instance),
+		Icon: deltaProgressIcon,
+		IconSmall: deltaProgressIcon,
+		ClassName: deltaProgressClass,
+	}
+	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
+		logf("Could not register updater progress window class: %v", err)
+		close(ready)
+		return
+	}
+
+	const width, height = 640, 350
+	screenW, _, _ := user32.NewProc("GetSystemMetrics").Call(smCxScreen)
+	screenH, _, _ := user32.NewProc("GetSystemMetrics").Call(smCyScreen)
+	x := (int(screenW) - width) / 2
+	y := (int(screenH) - height) / 2
+	if x < 0 { x = 0 }
+	if y < 0 { y = 0 }
+	title := mustUTF16(deltaProgressTitle)
+	hwnd, _, err := createWindow.Call(
+		0,
+		uintptr(unsafe.Pointer(deltaProgressClass)),
+		uintptr(unsafe.Pointer(title)),
+		wsCaption|wsSysMenu|wsVisible,
+		uintptr(x), uintptr(y), width, height,
+		0, 0, instance, 0,
+	)
+	if hwnd == 0 {
+		logf("Could not create updater progress window: %v", err)
+		close(ready)
+		return
+	}
+	deltaWindowMu.Lock()
+	deltaProgressWindow = syscall.Handle(hwnd)
+	deltaWindowMu.Unlock()
+
+	dark := int32(1)
+	_, _, _ = dwm.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
+	_, _, _ = showWindow.Call(hwnd, 5)
+	_, _, _ = updateWindow.Call(hwnd)
+	close(ready)
+
+	var message winMsg
+	for {
+		result, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&message)), 0, 0, 0)
+		if int32(result) <= 0 {
+			break
+		}
+		_, _, _ = translateMessage.Call(uintptr(unsafe.Pointer(&message)))
+		_, _, _ = dispatchMessage.Call(uintptr(unsafe.Pointer(&message)))
+	}
+	deltaWindowMu.Lock()
+	if deltaProgressWindow == syscall.Handle(hwnd) {
+		deltaProgressWindow = 0
+	}
+	deltaWindowMu.Unlock()
+	if deltaProgressIcon != 0 {
+		_, _, _ = user32.NewProc("DestroyIcon").Call(uintptr(deltaProgressIcon))
+		deltaProgressIcon = 0
+	}
+}
+
+func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uintptr {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	switch message {
+	case uintptr(wmEraseBkgnd):
+		return 1
+	case uintptr(wmPaint):
+		paintDeltaProgressWindow(hwnd)
+		return 0
+	case uintptr(wmClose):
+		// The update is in progress. Do not let an accidental close interrupt its UI.
+		return 0
+	case uintptr(wmUpdaterClose):
+		_, _, _ = user32.NewProc("DestroyWindow").Call(hwnd)
+		return 0
+	case uintptr(wmDestroy):
+		_, _, _ = user32.NewProc("PostQuitMessage").Call(0)
+		return 0
+	}
+	result, _, _ := user32.NewProc("DefWindowProcW").Call(hwnd, message, wParam, lParam)
+	return result
+}
+
+func paintDeltaProgressWindow(hwnd uintptr) {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	gdi32 := syscall.NewLazyDLL("gdi32.dll")
+	beginPaint := user32.NewProc("BeginPaint")
+	endPaint := user32.NewProc("EndPaint")
+	getClientRect := user32.NewProc("GetClientRect")
+	fillRect := user32.NewProc("FillRect")
+	createBrush := gdi32.NewProc("CreateSolidBrush")
+	deleteObject := gdi32.NewProc("DeleteObject")
+	setTextColor := gdi32.NewProc("SetTextColor")
+	setBkMode := gdi32.NewProc("SetBkMode")
+	createFont := gdi32.NewProc("CreateFontW")
+	selectObject := gdi32.NewProc("SelectObject")
+	drawText := user32.NewProc("DrawTextW")
+	roundRect := gdi32.NewProc("RoundRect")
+	drawIconEx := user32.NewProc("DrawIconEx")
+
+	var ps winPaintStruct
+	hdc, _, _ := beginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	if hdc == 0 {
+		return
+	}
+	defer endPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	var client winRect
+	_, _, _ = getClientRect.Call(hwnd, uintptr(unsafe.Pointer(&client)))
+	bg, _, _ := createBrush.Call(uintptr(colorRef(16, 20, 30)))
+	fillRect.Call(hdc, uintptr(unsafe.Pointer(&client)), bg)
+	deleteObject.Call(bg)
+	_, _, _ = setBkMode.Call(hdc, 1)
+
+	drawBox := func(rect winRect, fill, border uint32, radius int32) {
+		brush, _, _ := createBrush.Call(uintptr(fill))
+		pen, _, _ := gdi32.NewProc("CreatePen").Call(0, 1, uintptr(border))
+		oldBrush, _, _ := selectObject.Call(hdc, brush)
+		oldPen, _, _ := selectObject.Call(hdc, pen)
+		roundRect.Call(hdc, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right), uintptr(rect.Bottom), uintptr(radius), uintptr(radius))
+		selectObject.Call(hdc, oldPen)
+		selectObject.Call(hdc, oldBrush)
+		deleteObject.Call(pen)
+		deleteObject.Call(brush)
+	}
+	draw := func(text string, rect winRect, color uint32, size int32, weight int32, flags uint32) {
+		ptr := mustUTF16(text)
+		face := mustUTF16("Segoe UI")
+		font, _, _ := createFont.Call(
+			uintptr(uint32(-size)), 0, 0, 0, uintptr(weight),
+			0, 0, 0, 1, 0, 0, 5, 0,
+			uintptr(unsafe.Pointer(face)),
+		)
+		oldFont, _, _ := selectObject.Call(hdc, font)
+		_, _, _ = setTextColor.Call(hdc, uintptr(color))
+		_, _, _ = drawText.Call(hdc, uintptr(unsafe.Pointer(ptr)), ^uintptr(0), uintptr(unsafe.Pointer(&rect)), uintptr(flags|dtNoPrefix))
+		selectObject.Call(hdc, oldFont)
+		deleteObject.Call(font)
+	}
+
+	if deltaProgressIcon != 0 {
+		_, _, _ = drawIconEx.Call(hdc, 36, 40, uintptr(deltaProgressIcon), 64, 64, 0, 0, 0x0003)
+	} else {
+		drawBox(winRect{36, 40, 100, 104}, colorRef(22, 65, 55), colorRef(35, 155, 112), 16)
+		draw("↻", winRect{36, 41, 100, 103}, colorRef(100, 235, 180), 32, 600, dtCenter|dtVCenter|dtSingleLine)
+	}
+	draw("Applying your update", winRect{122, 40, client.Right - 30, 76}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
+	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{122, 82, client.Right - 32, 154}, colorRef(177, 188, 204), 15, 400, dtLeft|dtWordBreak)
+	draw("Please wait while the update is being applied…", winRect{36, 218, client.Right - 36, 250}, colorRef(205, 213, 224), 15, 500, dtCenter|dtVCenter|dtSingleLine)
+	draw("Your settings and saved data are preserved.", winRect{36, 264, client.Right - 36, 290}, colorRef(126, 141, 160), 13, 400, dtCenter|dtVCenter|dtSingleLine)
+}
+
+func colorRef(red, green, blue byte) uint32 {
+	return uint32(red) | uint32(green)<<8 | uint32(blue)<<16
+}
+
+func closeDeltaProgressWindow() {
+	deltaWindowMu.Lock()
+	hwnd := deltaProgressWindow
+	deltaWindowMu.Unlock()
+	if hwnd == 0 {
+		return
+	}
+	post := syscall.NewLazyDLL("user32.dll").NewProc("PostMessageW")
+	_, _, _ = post.Call(uintptr(hwnd), wmUpdaterClose, 0, 0)
+	for i := 0; i < 40; i++ {
+		deltaWindowMu.Lock()
+		closed := deltaProgressWindow == 0
+		deltaWindowMu.Unlock()
+		if closed { return }
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func mustUTF16(value string) *uint16 {
+	ptr, _ := syscall.UTF16PtrFromString(value)
+	return ptr
+}
+func showError(message string) {
+	text, _ := syscall.UTF16PtrFromString("NotDev VPN could not complete the update.\n\n" + message)
+	title, _ := syscall.UTF16PtrFromString("NotDev VPN Updater")
+	proc := syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
+	_, _, _ = proc.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x10|0x1000)
+}
