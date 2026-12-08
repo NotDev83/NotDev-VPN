@@ -430,6 +430,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                               onPressed: () => _deleteSubscription(context, selected),
                               icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252)),
                             ),
+                            Switch(
+                              value: selected.autoUpdate,
+                              onChanged: (value) => state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
