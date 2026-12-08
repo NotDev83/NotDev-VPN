@@ -329,7 +329,7 @@ func main() {
 				res.Delay = ms
 			}
 		case "probeV2ray":
-			pings, err := xray.ProbeOutbounds(req.Outbounds)
+			pings, err := controller.ProbeOutbounds(req.Outbounds)
 			if err != nil { res = response{Error: err.Error()} } else { res.Pings = pings }
         case "testTorBridge":
             if err := testTorBridgeWindows(filepath.Dir(executable), req.TorBridgeLine); err != nil {
