@@ -417,7 +417,20 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(item.name),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(item.name),
+                            if (item.id == selected?.id) ...[
+                              const SizedBox(width: 5),
+                              const Icon(
+                                Symbols.check_circle_rounded,
+                                size: 15,
+                                color: Color(0xFF2EAD67),
+                              ),
+                            ],
+                          ],
+                        ),
                         selected: item.id == selected?.id,
                         onSelected: (_) => setState(() => _selectedId = item.id),
                       ),
