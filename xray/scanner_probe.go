@@ -21,11 +21,12 @@ import (
 )
 
 type scannerProbe struct {
-	instance *core.Instance
-	manager  outbound.Manager
-	nextTag  atomic.Uint64
-	template json.RawMessage
-	url      string
+	instance     *core.Instance
+	manager      outbound.Manager
+	ownsInstance bool
+	nextTag      atomic.Uint64
+	template     json.RawMessage
+	url          string
 }
 
 func newScannerProbe() (*scannerProbe, error) {
@@ -54,10 +55,24 @@ func newScannerProbe() (*scannerProbe, error) {
 		return nil, errors.Join(errors.New("scanner outbound manager unavailable"), instance.Close())
 	}
 	started = true
+	return &scannerProbe{instance: instance, manager: manager, ownsInstance: true}, nil
+}
+
+func scannerProbeForInstance(instance *core.Instance) (*scannerProbe, error) {
+	if instance == nil {
+		return nil, errors.New("running Xray instance unavailable")
+	}
+	manager, ok := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	if !ok {
+		return nil, errors.New("running Xray outbound manager unavailable")
+	}
 	return &scannerProbe{instance: instance, manager: manager}, nil
 }
 
 func (p *scannerProbe) close() error {
+	if !p.ownsInstance {
+		return nil
+	}
 	err := p.instance.Close()
 	releaseCore()
 	return err
