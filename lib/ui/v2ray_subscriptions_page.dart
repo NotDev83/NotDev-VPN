@@ -29,6 +29,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   String? _selectedId;
   bool _refreshing = false;
   bool _pinging = false;
+  String? _hoveredConfigId;
   final Map<String, String> _pings = {};
 
   Future<void> _add(BuildContext context) async {
@@ -597,39 +598,62 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                 for (final config in configs)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: SettingsCard(
-                      children: [
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onDoubleTap: () {
-                            state.setV2raySubscription(selected);
-                            state.setV2rayConfig(config);
-                            state.setMode(ConnectionMode.v2ray);
-                            AppToast.showSnackBar(
-                              context,
-                              SnackBar(content: Text('${config.name} selected for the main connection.')),
-                            );
+                    child: Builder(
+                      builder: (cardContext) {
+                        final isSelected = state.mode == ConnectionMode.v2ray &&
+                            state.v2raySubscription?.id == selected.id &&
+                            state.v2rayConfig?.id == config.id;
+                        final isHovered = _hoveredConfigId == config.id;
+                        return MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          onEnter: (_) => setState(() => _hoveredConfigId = config.id),
+                          onExit: (_) {
+                            if (_hoveredConfigId == config.id) {
+                              setState(() => _hoveredConfigId = null);
+                            }
                           },
-                          child: _V2rayConfigTile(
-                            config: config,
-                            onCopy: () {
-                            Clipboard.setData(ClipboardData(text: config.link));
-                            AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied.')));
-                          },
-                          onQr: () => _showQr(context, config),
-                          onEdit: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => V2rayConfigEditorPage(
-                                subscriptionId: selected.id,
-                                config: config,
-                              ),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onDoubleTap: () {
+                              state.setV2raySubscription(selected);
+                              state.setV2rayConfig(config);
+                              state.setMode(ConnectionMode.v2ray);
+                              AppToast.showSnackBar(
+                                context,
+                                SnackBar(content: Text('${config.name} selected for the main connection.')),
+                              );
+                            },
+                            child: SettingsCard(
+                              backgroundColor: isSelected
+                                  ? const Color(0xFF16A36A).withValues(alpha: 0.14)
+                                  : isHovered
+                                      ? theme.colorScheme.primary.withValues(alpha: 0.10)
+                                      : null,
+                              children: [
+                                _V2rayConfigTile(
+                                  config: config,
+                                  selected: isSelected,
+                                  onCopy: () {
+                                    Clipboard.setData(ClipboardData(text: config.link));
+                                    AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied.')));
+                                  },
+                                  onQr: () => _showQr(context, config),
+                                  onEdit: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => V2rayConfigEditorPage(
+                                        subscriptionId: selected.id,
+                                        config: config,
+                                      ),
+                                    ),
+                                  ),
+                                  onDelete: () => _deleteConfig(context, selected, config),
+                                  ping: _pings[config.id],
+                                ),
+                              ],
                             ),
                           ),
-                          onDelete: () => _deleteConfig(context, selected, config),
-                            ping: _pings[config.id],
-                          ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
             ],
@@ -681,6 +705,7 @@ class _V2rayConfigTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final String? ping;
+  final bool selected;
 
   const _V2rayConfigTile({
     required this.config,
@@ -689,6 +714,7 @@ class _V2rayConfigTile extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.ping,
+    this.selected = false,
   });
 
   @override
@@ -785,11 +811,23 @@ class _V2rayConfigTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                FlagText(
-                  config.name,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Expanded(
+                      child: FlagText(
+                        config.name,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (selected)
+                      const Icon(
+                        Symbols.check_circle_rounded,
+                        color: Color(0xFF16A36A),
+                        size: 18,
+                      ),
+                  ],
                 ),
                 if (info?.transport != null) ...[
                   const SizedBox(height: 3),
