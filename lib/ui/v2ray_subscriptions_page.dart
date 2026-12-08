@@ -601,6 +601,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           onDoubleTap: () {
                             state.setV2raySubscription(selected);
                             state.setV2rayConfig(config);
+                            state.setMode(ConnectionMode.v2ray);
                             AppToast.showSnackBar(
                               context,
                               SnackBar(content: Text('${config.name} selected for the main connection.')),
