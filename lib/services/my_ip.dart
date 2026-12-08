@@ -115,9 +115,20 @@ Future<Map<String, String>> fetchIpCountries(
           'nocache': '$nocache',
         });
         final response = await client.get(uri).timeout(const Duration(seconds: 20));
-        if (response.statusCode != 200) return null;
-        final country = parseIpApiCountry(response.body);
-        return country == null ? null : MapEntry(ip, country);
+        final country = response.statusCode == 200
+            ? parseIpApiCountry(response.body)
+            : null;
+        if (country != null) return MapEntry(ip, country);
+
+        // ip-api.com is HTTP-only on its free endpoint and may be closed by some exits.
+        // Retry over HTTPS so Tor / restrictive exit nodes can still resolve the flag.
+        final fallback = await client
+            .get(Uri.https('ipapi.co', '/$ip/country/'))
+            .timeout(const Duration(seconds: 12));
+        final fallbackCountry = fallback.statusCode == 200
+            ? parseIpApiCoCountry(fallback.body)
+            : null;
+        return fallbackCountry == null ? null : MapEntry(ip, fallbackCountry);
       } catch (_) {
         return null;
       }
