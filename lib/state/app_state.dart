@@ -453,6 +453,52 @@ class AppState extends ChangeNotifier {
     ]);
   }
 
+  void updateV2rayConfig(String subscriptionId, ChainProxy updated) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == subscriptionId
+                ? V2raySubscription(
+                    id: item.id,
+                    name: item.name,
+                    url: item.url,
+                    configs: [
+                      for (final config in item.configs)
+                        if (config.id == updated.id) updated else config,
+                    ],
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
+  void deleteV2rayConfig(String subscriptionId, String configId) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == subscriptionId
+                ? V2raySubscription(
+                    id: item.id,
+                    name: item.name,
+                    url: item.url,
+                    configs: [
+                      for (final config in item.configs)
+                        if (config.id != configId) config,
+                    ],
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
   V2raySubscription? get v2raySubscription {
     final subscriptions = profile.v2raySubscriptions;
     if (subscriptions.isEmpty) return null;
