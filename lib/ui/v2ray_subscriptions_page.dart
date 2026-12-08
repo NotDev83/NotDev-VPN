@@ -1,5 +1,3 @@
-import 'dart:io';
-
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:flutter/material.dart';
@@ -237,9 +235,11 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         ));
       }
     } catch (error) {
-      if (mounted) AppToast.showSnackBar(context, SnackBar(
-        content: Text('Real Xray delay test failed: $error'),
-      ));
+      if (mounted) {
+        AppToast.showSnackBar(context, SnackBar(
+          content: Text('Real Xray delay test failed: $error'),
+        ));
+      }
     } finally {
       if (mounted) setState(() => _pinging = false);
     }
