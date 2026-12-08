@@ -165,7 +165,13 @@ Future<void> showUpdateDownloadDialog(
   AppUpdate update, {
   bool useDelta = true,
 }) async {
-  if (!state.updateDownloading && state.downloadedUpdatePath == null) {
+  if (!state.updateDownloading) {
+    final reused = await state.reuseDownloadedUpdate(useDelta: useDelta);
+    if (reused) {
+      if (context.mounted) await showUpdateInstallDialog(context, state);
+      return;
+    }
+    if (!context.mounted) return;
     unawaited(
       state.downloadUpdate(update, useDelta: useDelta).then<void>(
         (_) {},
