@@ -319,6 +319,48 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         ),
         actions: [
           TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: config.link));
+              if (dialogContext.mounted) {
+                AppToast.showSnackBar(dialogContext, const SnackBar(content: Text('Link copied.')));
+              }
+            },
+            child: const Text('Copy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSubscriptionQr(BuildContext context, V2raySubscription subscription) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(subscription.name),
+        content: SizedBox(
+          width: 260,
+          height: 260,
+          child: QrImageView(
+            data: subscription.url,
+            backgroundColor: Colors.white,
+            padding: const EdgeInsets.all(12),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: subscription.url));
+              if (dialogContext.mounted) {
+                AppToast.showSnackBar(dialogContext, const SnackBar(content: Text('Subscription URL copied.')));
+              }
+            },
+            child: const Text('Copy'),
+          ),
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Close'),
           ),
@@ -389,82 +431,85 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                 backgroundColor: theme.colorScheme.surfaceContainerHighest,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                selected.name,
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _formatUsage(selected),
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                  Text(
+                                    selected.expireAt == null
+                                        ? 'No expiry data'
+                                        : _date(selected.expireAt!),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Measure real Xray delay for all configs',
-                              onPressed: _pinging ? null : () => _pingAll(selected),
-                              icon: _pinging
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107)),
-                            ),
-                            IconButton(
-                              tooltip: 'Edit subscription',
-                              onPressed: () => _showSubscriptionDialog(context, editing: selected),
-                              icon: const Icon(Symbols.edit_rounded),
-                            ),
-                            IconButton(
-                              tooltip: 'Refresh subscription',
-                              onPressed: _refreshing ? null : () => _refresh(context, selected.id),
-                              icon: _refreshing
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : const Icon(Symbols.refresh_rounded),
-                            ),
-                            IconButton(
-                              tooltip: 'Delete subscription',
-                              onPressed: () => _deleteSubscription(context, selected),
-                              icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252)),
-                            ),
-                            Switch(
-                              value: selected.autoUpdate,
-                              onChanged: (value) => state.setV2raySubscriptionAutoUpdate(selected.id, value),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _formatUsage(selected),
-                                style: theme.textTheme.bodyMedium,
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  minHeight: 5,
+                                  value: selected.total > 0
+                                      ? ((selected.upload + selected.download) / selected.total).clamp(0.0, 1.0).toDouble()
+                                      : null,
+                                ),
                               ),
-                            ),
-                            Text(
-                              selected.expireAt == null
-                                  ? 'No expiry data'
-                                  : _date(selected.expireAt!),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            minHeight: 5,
-                            value: selected.total > 0
-                                ? ((selected.upload + selected.download) / selected.total).clamp(0.0, 1.0).toDouble()
-                                : null,
+                            ],
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Measure real Xray delay for all configs',
+                          onPressed: _pinging ? null : () => _pingAll(selected),
+                          icon: _pinging
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107)),
+                        ),
+                        IconButton(
+                          tooltip: 'Refresh subscription',
+                          onPressed: _refreshing ? null : () => _refresh(context, selected.id),
+                          icon: _refreshing
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Symbols.refresh_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Subscription QR code',
+                          onPressed: () => _showSubscriptionQr(context, selected),
+                          icon: const Icon(Symbols.qr_code_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit subscription',
+                          onPressed: () => _showSubscriptionDialog(context, editing: selected),
+                          icon: const Icon(Symbols.edit_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete subscription',
+                          onPressed: () => _deleteSubscription(context, selected),
+                          icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252)),
+                        ),
+                        Switch(
+                          value: selected.autoUpdate,
+                          onChanged: (value) => state.setV2raySubscriptionAutoUpdate(selected.id, value),
                         ),
                       ],
                     ),
