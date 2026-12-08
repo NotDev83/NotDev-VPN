@@ -540,7 +540,18 @@ class AppState extends ChangeNotifier {
       id: current.id,
       name: current.name,
       url: current.url,
-      configs: payload.configs,
+      configs: [
+        for (final incoming in payload.configs)
+          ChainProxy(
+            id: current.configs
+                    .where((saved) => saved.link == incoming.link)
+                    .firstOrNull
+                    ?.id ??
+                incoming.id,
+            name: incoming.name,
+            link: incoming.link,
+          ),
+      ],
       upload: payload.upload,
       download: payload.download,
       total: payload.total,
