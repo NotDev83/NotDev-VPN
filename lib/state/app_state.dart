@@ -2083,6 +2083,45 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Reuses an already downloaded package only when it matches the current release
+  /// asset's exact SHA-256. Returns false when a fresh download is required.
+  Future<bool> reuseDownloadedUpdate({required bool useDelta}) async {
+    if (!Platform.isWindows || updateDownloading) return false;
+    final client = proxiedClient(isConnected ? LocalProxy.port : null);
+    final downloader = UpdateDownloader(client);
+    try {
+      final selectedUpdate = await UpdateChecker(client).checkDesktop(
+        installed: (await VpnChannel.appInfo()).version,
+        preferDelta: useDelta,
+      );
+      if (selectedUpdate == null || (useDelta && !selectedUpdate.isDelta)) {
+        return false;
+      }
+      final file = await downloader.findVerifiedDownload(selectedUpdate);
+      if (file == null) return false;
+      downloadedUpdatePath = file.path;
+      downloadedUpdateIsDelta = selectedUpdate.isDelta;
+      downloadedUpdateVersion = selectedUpdate.version;
+      downloadedUpdateSha256 = selectedUpdate.sha256;
+      final length = await file.length();
+      updateDownloadProgress = UpdateDownloadProgress(
+        receivedBytes: length,
+        totalBytes: selectedUpdate.size ?? length,
+        bytesPerSecond: 0,
+      );
+      updateDownloadError = null;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      // A failed preflight must not block the normal download flow; its dialog
+      // will surface any actual download/API error.
+      return false;
+    } finally {
+      downloader.close();
+      client.close();
+    }
+  }
+
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
     if (!Platform.isWindows) {
       throw const UpdateException('Automatic installer downloads are supported on Windows only.');
