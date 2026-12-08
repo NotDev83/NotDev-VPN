@@ -198,12 +198,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   Future<void> _pingAll(V2raySubscription subscription) async {
     if (_pinging || subscription.configs.isEmpty) return;
     final state = AppScope.of(context);
-    if (state.isConnected || state.isBusy) {
-      AppToast.showSnackBar(context, const SnackBar(
-        content: Text('Disconnect the VPN before measuring real Xray delay.'),
-      ));
-      return;
-    }
+    if (state.isBusy) return;
     setState(() => _pinging = true);
     final results = <String, String>{};
     try {
