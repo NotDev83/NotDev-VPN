@@ -718,6 +718,7 @@ class _V2rayConfigTile extends StatelessWidget {
           IconButton(tooltip: 'QR code', onPressed: onQr, icon: const Icon(Symbols.qr_code_rounded)),
           IconButton(tooltip: 'Edit config', onPressed: onEdit, icon: const Icon(Symbols.edit_rounded)),
           IconButton(tooltip: 'Delete config', onPressed: onDelete, icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252))),
+          const SizedBox(width: 56),
         ],
       ),
     );
