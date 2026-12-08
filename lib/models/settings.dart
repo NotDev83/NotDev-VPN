@@ -487,6 +487,68 @@ class ChainProxy {
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'link': link};
 }
 
+/// A user-managed V2Ray subscription and the last successfully imported configs.
+class V2raySubscription {
+  final String id;
+  final String name;
+  final String url;
+  final List<ChainProxy> configs;
+  final int upload;
+  final int download;
+  final int total;
+  final DateTime? expireAt;
+  final DateTime? updatedAt;
+
+  const V2raySubscription({
+    required this.id,
+    required this.name,
+    required this.url,
+    this.configs = const [],
+    this.upload = 0,
+    this.download = 0,
+    this.total = 0,
+    this.expireAt,
+    this.updatedAt,
+  });
+
+  static V2raySubscription? parse(Object? value) {
+    final j = _map(value);
+    final id = _strOrNull(j['id']);
+    final name = _strOrNull(j['name']);
+    final url = _strOrNull(j['url']);
+    if (id == null || name == null || url == null) return null;
+    final configs = (j['configs'] as List? ?? const [])
+        .map(ChainProxy.parse)
+        .whereType<ChainProxy>()
+        .toList();
+    final expire = _int(j['expireAt'], 0);
+    final updated = _int(j['updatedAt'], 0);
+    return V2raySubscription(
+      id: id,
+      name: name,
+      url: url,
+      configs: configs,
+      upload: _int(j['upload'], 0).clamp(0, 0x7fffffffffffffff),
+      download: _int(j['download'], 0).clamp(0, 0x7fffffffffffffff),
+      total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff),
+      expireAt: expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire) : null,
+      updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'url': url,
+    'configs': configs.map((config) => config.toJson()).toList(),
+    'upload': upload,
+    'download': download,
+    'total': total,
+    'expireAt': expireAt?.millisecondsSinceEpoch,
+    'updatedAt': updatedAt?.millisecondsSinceEpoch,
+  };
+}
+
 class EchSettings {
   final bool enabled;
 
