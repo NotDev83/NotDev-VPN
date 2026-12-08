@@ -1051,6 +1051,9 @@ class Profile {
   /// Personal V2Ray subscriptions and their last successfully fetched configs.
   final List<V2raySubscription> v2raySubscriptions;
 
+  /// TCP fragmentation presets used only by standalone V2Ray connections.
+  final List<Fragment> v2rayFragments;
+
   /// Used by Worker's Fragment mode.
   final List<Fragment> fragments;
 
@@ -1088,6 +1091,7 @@ class Profile {
     this.ssh = const SshSettings(),
     this.chains = const [],
     this.v2raySubscriptions = const [],
+    this.v2rayFragments = const [Fragment()],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
     this.udpNoiseReset = defaultUdpNoiseReset,
@@ -1110,6 +1114,9 @@ class Profile {
         .map(V2raySubscription.parse)
         .whereType<V2raySubscription>()
         .toList(),
+    v2rayFragments: j['v2rayFragments'] is List
+        ? (j['v2rayFragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        : const [Fragment()],
     fragments: j['fragments'] is List
         ? (j['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
         : const [Fragment()],
@@ -1131,6 +1138,7 @@ class Profile {
     'ssh': ssh.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'v2raySubscriptions': v2raySubscriptions.map((s) => s.toJson()).toList(),
+    'v2rayFragments': v2rayFragments.map((f) => f.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
     'udpNoiseReset': udpNoiseReset.toJson(),
