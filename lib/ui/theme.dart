@@ -10,6 +10,23 @@ import '../models/theme_color.dart';
 /// Home controls that must not dismiss the open Connections selector.
 const Object kConnectionMenuTapRegionGroup = 'notdev-connection-menu-safe-controls';
 
+/// Keep desktop scrollbars inside the open connection selector's tap region.
+class ConnectionMenuScrollBehavior extends MaterialScrollBehavior {
+  const ConnectionMenuScrollBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: super.buildScrollbar(context, child, details),
+    );
+  }
+}
+
 // Corner radii follow the card's role: the big status card is the hero and gets the
 // extra-large shape; the smaller cards around it share one radius so they read as a group.
 
