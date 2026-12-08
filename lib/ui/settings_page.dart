@@ -3541,6 +3541,22 @@ class _V2raySettingsPage extends StatelessWidget {
                 help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
                 validator: validateRemoteDns,
               ),
+              const TextPref(
+                'device.connection.v2rayDomesticDns',
+                'Domestic DNS',
+                icon: Symbols.home_work_rounded,
+                hint: '8.8.8.8 or tcp://1.1.1.1',
+                help: 'DNS resolver used for domestic and direct-routed domains in V2Ray mode.',
+                validator: validateSanctionDns,
+              ),
+              const TextPref(
+                'device.connection.v2rayBootstrapDns',
+                'Bootstrap DNS',
+                icon: Symbols.public_rounded,
+                hint: '8.8.8.8',
+                help: 'DNS resolver used only to resolve a domain-based Remote DNS server before Xray can use it.',
+                validator: validateSanctionDns,
+              ),
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
                 title: const Text('TCP Fragmentation'),
