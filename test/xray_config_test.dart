@@ -2624,6 +2624,50 @@ void main() {
     dump('worker_proxy_mode', c);
   });
 
+  test('V2Ray uses its selected local proxy port; other modes keep the shared default', () async {
+    const link =
+        'vless://11111111-1111-4111-8111-111111111111@vless.example.com:25075'
+        '?type=xhttp&security=tls&sni=cdn.example.com&path=%2Fedge';
+    final device = DeviceSettings.fromJson({
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayProxyPort': 10990,
+      },
+    });
+    expect(DeviceSettings.fromJson(device.toJson()).v2rayProxyPort, 10990);
+
+    final v2ray = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {'id': 'config-1', 'name': 'VLESS XHTTP', 'link': link},
+          ],
+        },
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayProxyPort': 10990,
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final v2rayMixed = (v2ray['inbounds'] as List)
+        .cast<Map>()
+        .singleWhere((inbound) => inbound['tag'] == 'mixed-in');
+    expect(v2rayMixed['port'], 10990);
+
+    final worker = (await builder({}, {
+      'appMode': 'proxy',
+      'connection': {'v2rayProxyPort': 10990},
+    }).build(ConnectionMode.worker)).config;
+    final workerMixed = (worker['inbounds'] as List).cast<Map>().single;
+    expect(workerMixed['port'], XrayConfigBuilder.localProxyPort);
+  });
+
   test('LAN sharing: 0.0.0.0, with password auth only when both login fields are set', () async {
     Future<Map> mixed(Map<String, dynamic> lan) async {
       final c = (await builder({}, {
