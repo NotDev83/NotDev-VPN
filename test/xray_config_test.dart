@@ -232,45 +232,20 @@ void main() {
     );
   });
 
-  test('Firefox VPN can be used as an Exit Node behind the selected base connection', () async {
+  test('VLESS no longer exposes Firefox as an Exit Node', () async {
     if (!isFirefoxProduct) return;
-    const firefoxExit = {
+    const legacyFirefoxExit = {
       'exit': {'node': 'firefox'},
     };
     final config =
-        (await builder({}, firefoxExit).build(ConnectionMode.worker)).config;
+        (await builder({}, legacyFirefoxExit).build(ConnectionMode.worker)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();
     final outbounds = (config['outbounds'] as List).cast<Map>();
     final rules = (config['routing']['rules'] as List).cast<Map>();
-    final firefoxInbound = inbounds.singleWhere(
-      (inbound) => inbound['tag'] == 'firefox-in',
-    );
-    final firefoxOutbound = outbounds.singleWhere(
-      (outbound) => outbound['tag'] == 'exit',
-    );
 
-    expect(firefoxInbound['port'], XrayConfigBuilder.exitUpstreamPort);
-    expect(firefoxInbound['protocol'], 'socks');
-    expect(firefoxOutbound['protocol'], 'socks');
-    expect(
-      (firefoxOutbound['settings'] as Map)['port'],
-      XrayConfigBuilder.firefoxPort,
-    );
-    expect(
-      rules.any(
-        (rule) =>
-            (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
-            rule['balancerTag'] == 'all-proxies',
-      ),
-      isTrue,
-    );
-    expect(rules.last['outboundTag'], 'exit');
-    expect(
-      rules.any(
-        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
-      ),
-      isFalse,
-    );
+    expect(inbounds.any((inbound) => inbound['tag'] == 'firefox-in'), isFalse);
+    expect(outbounds.any((outbound) => outbound['tag'] == 'exit'), isFalse);
+    expect(rules.last['outboundTag'], 'proxy');
   });
 
   test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {
