@@ -33,7 +33,12 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
   void initState() {
     super.initState();
     _parsed = ProxyUri.parse(widget.config.link);
-    _transport = (_parsed['type'] ?? 'tcp').toLowerCase();
+    final rawTransport = (_parsed['type'] ?? 'tcp').toLowerCase();
+    _transport = switch (rawTransport) {
+      'splithttp' => 'xhttp',
+      'tcp' || 'raw' || 'ws' || 'grpc' || 'xhttp' || 'httpupgrade' => rawTransport,
+      _ => 'tcp',
+    };
     _security = (_parsed['security'] ?? 'none').toLowerCase();
     _fields = {
       'name': TextEditingController(text: widget.config.name),
