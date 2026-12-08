@@ -18,6 +18,8 @@ import '../models/settings.dart';
 import '../models/theme_color.dart';
 import '../models/traffic_usage.dart';
 import '../services/cloudflare_api.dart';
+import '../services/chain_proxy.dart';
+import '../services/v2ray_subscription.dart';
 import '../services/geo_assets.dart';
 import '../services/local_proxy.dart';
 import '../services/masque.dart';
@@ -266,15 +268,17 @@ class AppState extends ChangeNotifier {
     for (final m in const [
       ConnectionMode.worker,
       ConnectionMode.masque,
-      ConnectionMode.warp,
       ConnectionMode.firefox,
+      ConnectionMode.v2ray,
       ConnectionMode.ssh,
+      ConnectionMode.warp,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.serverless,
     ])
       if (switch (m) {
         ConnectionMode.worker => deployments.isNotEmpty,
+        ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
@@ -311,7 +315,8 @@ class AppState extends ChangeNotifier {
       (core == CoreType.aether && mode == ConnectionMode.masque &&
           device.aetherMasqueTransport == 'h2') ||
       mode == ConnectionMode.serverless ||
-      mode == ConnectionMode.tor;
+      mode == ConnectionMode.tor ||
+      mode == ConnectionMode.v2ray;
 
   /// The current type's variant (Worker and WARP; [ConnectionVariant.normal] for the others).
   ConnectionVariant get variant {
@@ -401,6 +406,163 @@ class AppState extends ChangeNotifier {
     for (final c in profile.chains)
       if (c.id != chain.id) c.toJson(),
   ]);
+
+  /// Adds a personal V2Ray subscription. Its first refresh is explicit so the UI can report errors.
+  String addV2raySubscription({required String name, required String url}) {
+    final id = newChainId();
+    final subscription = V2raySubscription(
+      id: id,
+      name: name.trim(),
+      url: url.trim(),
+    );
+    write('v2raySubscriptions', [
+      ...profile.v2raySubscriptions.map((item) => item.toJson()),
+      subscription.toJson(),
+    ]);
+    return id;
+  }
+
+  void updateV2raySubscription(
+    String id, {
+    required String name,
+    required String url,
+  }) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == id
+                ? V2raySubscription(
+                    id: item.id,
+                    name: name.trim(),
+                    url: url.trim(),
+                    configs: item.configs,
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
+  void deleteV2raySubscription(String id) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        if (item.id != id) item.toJson(),
+    ]);
+  }
+
+  void updateV2rayConfig(String subscriptionId, ChainProxy updated) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == subscriptionId
+                ? V2raySubscription(
+                    id: item.id,
+                    name: item.name,
+                    url: item.url,
+                    configs: [
+                      for (final config in item.configs)
+                        if (config.id == updated.id) updated else config,
+                    ],
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
+  void deleteV2rayConfig(String subscriptionId, String configId) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == subscriptionId
+                ? V2raySubscription(
+                    id: item.id,
+                    name: item.name,
+                    url: item.url,
+                    configs: [
+                      for (final config in item.configs)
+                        if (config.id != configId) config,
+                    ],
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
+  V2raySubscription? get v2raySubscription {
+    final subscriptions = profile.v2raySubscriptions;
+    if (subscriptions.isEmpty) return null;
+    return subscriptions.where((s) => s.id == device.v2raySubscriptionId).firstOrNull ??
+        subscriptions.first;
+  }
+
+  ChainProxy? get v2rayConfig {
+    final configs = v2raySubscription?.configs ?? const <ChainProxy>[];
+    if (configs.isEmpty) return null;
+    return configs.where((c) => c.id == device.v2rayConfigId).firstOrNull ??
+        configs.first;
+  }
+
+  void setV2raySubscription(V2raySubscription subscription) {
+    final configId = subscription.configs.firstOrNull?.id ?? '';
+    _setDevice(
+      device
+          .updated('connection.v2raySubscriptionId', subscription.id)
+          .updated('connection.v2rayConfigId', configId),
+      connectionSelection: true,
+    );
+  }
+
+  void setV2rayConfig(ChainProxy config) =>
+      write('device.connection.v2rayConfigId', config.id);
+
+  void setV2rayMode(String mode) =>
+      write('device.connection.v2rayMode', mode);
+
+  /// Replaces configs and usage only after a successful HTTP response and a valid subscription body.
+  Future<void> refreshV2raySubscription(String id) async {
+    final current = profile.v2raySubscriptions
+        .where((item) => item.id == id)
+        .firstOrNull;
+    if (current == null) throw StateError('The selected subscription no longer exists.');
+    final payload = await fetchV2raySubscription(current.url);
+    final refreshed = V2raySubscription(
+      id: current.id,
+      name: current.name,
+      url: current.url,
+      configs: [
+        for (final incoming in payload.configs)
+          ChainProxy(
+            id: current.configs
+                    .where((saved) => saved.link == incoming.link)
+                    .firstOrNull
+                    ?.id ??
+                incoming.id,
+            name: incoming.name,
+            link: incoming.link,
+          ),
+      ],
+      upload: payload.upload,
+      download: payload.download,
+      total: payload.total,
+      expireAt: payload.expireAt,
+      updatedAt: DateTime.now(),
+    );
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == id ? refreshed : item).toJson(),
+    ]);
+  }
 
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);

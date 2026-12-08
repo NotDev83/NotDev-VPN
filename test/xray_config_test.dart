@@ -82,12 +82,115 @@ void main() {
   test('Worker, WARP, MASQUE, Aether, Firefox VPN and SSH use connection verification', () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
+      ConnectionMode.v2ray,
       ConnectionMode.warp,
       ConnectionMode.masque,
       ConnectionMode.aether,
       ConnectionMode.firefox,
       ConnectionMode.ssh,
     ]);
+  });
+
+  test('V2Ray builds a direct VLESS outbound without Worker or Exit Node', () async {
+    const link =
+        'vless://11111111-1111-4111-8111-111111111111@vless.example.com:443'
+        '?type=ws&security=tls&sni=cdn.example.com&fp=chrome&host=cdn.example.com&path=%2Fedge';
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {'id': 'config-1', 'name': 'VLESS WS', 'link': link},
+          ],
+        },
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['protocol'], 'vless');
+    expect(proxy['settings']['address'], 'vless.example.com');
+    expect(proxy['streamSettings']['network'], 'ws');
+    expect(proxy['streamSettings']['tlsSettings']['serverName'], 'cdn.example.com');
+    expect((config['dns']['servers'] as List).any((server) =>
+        server is Map && server['address'] == 'https://1.1.1.1/dns-query'), isTrue);
+    expect(outbounds.any((item) => item['protocol'] == 'freedom' && item['tag'] == 'direct'), isTrue);
+    expect(outbounds.any((item) => item['tag'] == 'exit'), isFalse);
+  });
+
+  test('V2Ray Fragment mode applies TCP fragmentation to TLS outbounds', () async {
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {
+              'id': 'config-1',
+              'name': 'Reality',
+              'link': 'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443?type=tcp&security=tls&sni=reality.example.com',
+            },
+          ],
+        },
+      ],
+      'v2ray': {
+        'fragments': [
+          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
+        ],
+      },
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayMode': 'fragment',
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
+  });
+
+  test('V2Ray XHTTP Reality settings are mapped to the Xray outbound', () async {
+    const link =
+        'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443'
+        '?type=xhttp&mode=packet-up&security=reality&sni=front.example.com'
+        '&fp=chrome&pbk=public-key&sid=abcd&spx=%2Fedge';
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {'id': 'config-1', 'name': 'Reality XHTTP', 'link': link},
+          ],
+        },
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayMode': 'fragment',
+      },
+      'v2ray': {
+        'fragments': [
+          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
+        ],
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['streamSettings']['network'], 'xhttp');
+    expect(proxy['streamSettings']['xhttpSettings']['mode'], 'packet-up');
+    expect(proxy['streamSettings']['realitySettings']['publicKey'], 'public-key');
+    expect(proxy['streamSettings']['realitySettings']['shortId'], 'abcd');
+    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
   });
 
   test('SSH uses its local SOCKS proxy as the base connection', () async {
@@ -129,45 +232,18 @@ void main() {
     );
   });
 
-  test('Firefox VPN can be used as an Exit Node behind the selected base connection', () async {
+  test('VLESS no longer exposes Firefox as an Exit Node', () async {
     if (!isFirefoxProduct) return;
-    const firefoxExit = {
+    const legacyFirefoxExit = {
       'exit': {'node': 'firefox'},
     };
     final config =
-        (await builder({}, firefoxExit).build(ConnectionMode.worker)).config;
+        (await builder({}, legacyFirefoxExit).build(ConnectionMode.worker)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();
     final outbounds = (config['outbounds'] as List).cast<Map>();
-    final rules = (config['routing']['rules'] as List).cast<Map>();
-    final firefoxInbound = inbounds.singleWhere(
-      (inbound) => inbound['tag'] == 'firefox-in',
-    );
-    final firefoxOutbound = outbounds.singleWhere(
-      (outbound) => outbound['tag'] == 'exit',
-    );
 
-    expect(firefoxInbound['port'], XrayConfigBuilder.exitUpstreamPort);
-    expect(firefoxInbound['protocol'], 'socks');
-    expect(firefoxOutbound['protocol'], 'socks');
-    expect(
-      (firefoxOutbound['settings'] as Map)['port'],
-      XrayConfigBuilder.firefoxPort,
-    );
-    expect(
-      rules.any(
-        (rule) =>
-            (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
-            rule['balancerTag'] == 'all-proxies',
-      ),
-      isTrue,
-    );
-    expect(rules.last['outboundTag'], 'exit');
-    expect(
-      rules.any(
-        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
-      ),
-      isFalse,
-    );
+    expect(inbounds.any((inbound) => inbound['tag'] == 'firefox-in'), isFalse);
+    expect(outbounds.any((outbound) => outbound['tag'] == 'exit'), isFalse);
   });
 
   test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {

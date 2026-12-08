@@ -20,6 +20,7 @@ import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
 import 'chain_proxies_page.dart';
+import 'v2ray_subscriptions_page.dart';
 import 'cloudflare_scanner_page.dart';
 import 'dns_page.dart';
 import 'donation_page.dart';
@@ -228,6 +229,19 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('Global'),
           SettingsCard(
             children: [
+              ListTile(
+                leading: const Icon(Symbols.subscriptions_rounded),
+                title: const Text('V2ray'),
+                subtitle: Text(switch (p.v2raySubscriptions.length) {
+                  0 => 'No subscriptions added',
+                  1 => '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
+                  final n => '$n subscriptions',
+                }),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage())),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Symbols.link_rounded),
                 title: const Text('Chain proxies'),
@@ -830,6 +844,31 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 10),
           SettingsCard(children: [const _AetherWgAccountTile()]),
+          const CoreGroupEnd(),
+
+          const CoreGroupHeader('V2ray'),
+          const SectionHeader('V2ray'),
+          SettingsCard(
+            children: [
+              const TextPref(
+                'device.connection.v2rayRemoteDns',
+                'Remote DNS',
+                icon: Symbols.dns_rounded,
+                hint: 'https://8.8.8.8/dns-query',
+                help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
+                validator: validateRemoteDns,
+              ),
+              ListTile(
+                leading: const Icon(Symbols.view_week_rounded),
+                title: const Text('TCP Fragmentation'),
+                subtitle: Text(_fragmentSummary(p.v2rayFragments)),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const FragmentsPage(section: 'v2ray.'))),
+                ),
+              ),
+            ],
+          ),
           const CoreGroupEnd(),
 
           if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [

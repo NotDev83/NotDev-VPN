@@ -1155,6 +1155,20 @@ if (\$match) { 'true' } else { 'false' }
     return ms ?? -1;
   }
 
+  /// Measures HTTP delay through each supplied Xray outbound.
+  /// The isolated scanner core requires the VPN to be disconnected.
+  static Future<Map<String, dynamic>> probeV2rayOutbounds(
+    List<Map<String, dynamic>> outbounds,
+  ) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      return _sendWindowsCommand(
+        {'command': 'probeV2ray', 'outbounds': outbounds},
+        timeout: const Duration(minutes: 5),
+      );
+    }
+    throw UnsupportedError('Real V2Ray subscription delay testing is available on Windows only.');
+  }
+
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
   static Future<({

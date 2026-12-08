@@ -487,6 +487,68 @@ class ChainProxy {
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'link': link};
 }
 
+/// A user-managed V2Ray subscription and the last successfully imported configs.
+class V2raySubscription {
+  final String id;
+  final String name;
+  final String url;
+  final List<ChainProxy> configs;
+  final int upload;
+  final int download;
+  final int total;
+  final DateTime? expireAt;
+  final DateTime? updatedAt;
+
+  const V2raySubscription({
+    required this.id,
+    required this.name,
+    required this.url,
+    this.configs = const [],
+    this.upload = 0,
+    this.download = 0,
+    this.total = 0,
+    this.expireAt,
+    this.updatedAt,
+  });
+
+  static V2raySubscription? parse(Object? value) {
+    final j = _map(value);
+    final id = _strOrNull(j['id']);
+    final name = _strOrNull(j['name']);
+    final url = _strOrNull(j['url']);
+    if (id == null || name == null || url == null) return null;
+    final configs = (j['configs'] as List? ?? const [])
+        .map(ChainProxy.parse)
+        .whereType<ChainProxy>()
+        .toList();
+    final expire = _int(j['expireAt'], 0);
+    final updated = _int(j['updatedAt'], 0);
+    return V2raySubscription(
+      id: id,
+      name: name,
+      url: url,
+      configs: configs,
+      upload: _int(j['upload'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
+      download: _int(j['download'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
+      total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
+      expireAt: expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire) : null,
+      updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'url': url,
+    'configs': configs.map((config) => config.toJson()).toList(),
+    'upload': upload,
+    'download': download,
+    'total': total,
+    'expireAt': expireAt?.millisecondsSinceEpoch,
+    'updatedAt': updatedAt?.millisecondsSinceEpoch,
+  };
+}
+
 class EchSettings {
   final bool enabled;
 
@@ -986,6 +1048,12 @@ class Profile {
   /// device's choice (DeviceSettings.exitChains).
   final List<ChainProxy> chains;
 
+  /// Personal V2Ray subscriptions and their last successfully fetched configs.
+  final List<V2raySubscription> v2raySubscriptions;
+
+  /// TCP fragmentation presets used only by standalone V2Ray connections.
+  final List<Fragment> v2rayFragments;
+
   /// Used by Worker's Fragment mode.
   final List<Fragment> fragments;
 
@@ -1022,6 +1090,8 @@ class Profile {
     this.tor = const TorSettings(),
     this.ssh = const SshSettings(),
     this.chains = const [],
+    this.v2raySubscriptions = const [],
+    this.v2rayFragments = const [Fragment()],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
     this.udpNoiseReset = defaultUdpNoiseReset,
@@ -1040,6 +1110,15 @@ class Profile {
         .map(ChainProxy.parse)
         .whereType<ChainProxy>()
         .toList(),
+    v2raySubscriptions: (j['v2raySubscriptions'] as List? ?? const [])
+        .map(V2raySubscription.parse)
+        .whereType<V2raySubscription>()
+        .toList(),
+    v2rayFragments: _map(j['v2ray'])['fragments'] is List
+        ? (_map(j['v2ray'])['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        : j['v2rayFragments'] is List
+        ? (j['v2rayFragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        : const [Fragment()],
     fragments: j['fragments'] is List
         ? (j['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
         : const [Fragment()],
@@ -1060,6 +1139,8 @@ class Profile {
     'tor': tor.toJson(),
     'ssh': ssh.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
+    'v2raySubscriptions': v2raySubscriptions.map((s) => s.toJson()).toList(),
+    'v2ray': {'fragments': v2rayFragments.map((f) => f.toJson()).toList()},
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
     'udpNoiseReset': udpNoiseReset.toJson(),
@@ -1088,6 +1169,8 @@ class Profile {
     drop('warp', 'account');
     drop('masque', 'account');
     drop('tor', 'bridges');
+    // Subscription URLs can contain private access tokens; never include them in exports.
+    json.remove('v2raySubscriptions');
     // SSH credentials are private device data and never leave this device.
     json.remove('ssh');
     return json;
@@ -1098,7 +1181,8 @@ class Profile {
       .updated('warp.account', warp.account?.toJson())
       .updated('masque.account', masque.account?.toJson())
       .updated('tor.bridges', tor.bridges)
-      .updated('ssh', ssh.toJson());
+      .updated('ssh', ssh.toJson())
+      .updated('v2raySubscriptions', v2raySubscriptions.map((s) => s.toJson()).toList());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>
@@ -1224,6 +1308,10 @@ class DeviceSettings {
 
   /// Connection type name (see ConnectionMode) and its mode choices.
   final String connectionType;
+  final String v2raySubscriptionId;
+  final String v2rayConfigId;
+  final String v2rayMode;
+  final String v2rayRemoteDns;
 
   /// BPB or Aether implementation for WARP / MASQUE.
   final String connectionCore;
@@ -1299,6 +1387,10 @@ class DeviceSettings {
     this.lanUsername,
     this.lanPassword,
     this.connectionType = 'worker',
+    this.v2raySubscriptionId = '',
+    this.v2rayConfigId = '',
+    this.v2rayMode = 'normal',
+    this.v2rayRemoteDns = 'https://8.8.8.8/dns-query',
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
     this.aetherIpVersion = 'v4',
@@ -1365,6 +1457,10 @@ class DeviceSettings {
       lanSharing: _bool(lan['enabled'], d.lanSharing),
       lanUsername: _strOrNull(lan['username']),
       lanPassword: _strOrNull(lan['password']),
+      v2raySubscriptionId: _str(connection['v2raySubscriptionId'], d.v2raySubscriptionId),
+      v2rayConfigId: _str(connection['v2rayConfigId'], d.v2rayConfigId),
+      v2rayMode: _choice(connection['v2rayMode'], const {'normal', 'fragment'}, d.v2rayMode),
+      v2rayRemoteDns: _str(connection['v2rayRemoteDns'], d.v2rayRemoteDns),
       connectionType: switch (type) {
         'normal' || 'fragment' => 'worker',
         'warpPro' => 'warp',
@@ -1464,6 +1560,10 @@ class DeviceSettings {
     },
     'connection': {
       'type': connectionType,
+      'v2raySubscriptionId': v2raySubscriptionId,
+      'v2rayConfigId': v2rayConfigId,
+      'v2rayMode': v2rayMode,
+      'v2rayRemoteDns': v2rayRemoteDns,
       'core': connectionCore,
       'workerVariant': workerVariant,
       'warpVariant': warpVariant,

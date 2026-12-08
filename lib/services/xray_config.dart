@@ -28,6 +28,9 @@ enum ConnectionMode {
   /// VLESS over WebSocket + TLS through the worker; see [ConnectionVariant].
   worker('VLESS'),
 
+  /// A user-selected V2Ray/Xray outbound from a personal subscription.
+  v2ray('V2ray'),
+
   /// WireGuard to Cloudflare WARP (no worker); see [ConnectionVariant].
   warp('WARP'),
 
@@ -64,7 +67,7 @@ enum ConnectionMode {
 
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
-      this == worker || isWarpLike || this == aether || this == firefox || this == ssh;
+      this == worker || this == v2ray || isWarpLike || this == aether || this == firefox || this == ssh;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;
@@ -330,7 +333,7 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether) return ExitNode.worker;
+    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray) return ExitNode.worker;
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
@@ -338,6 +341,10 @@ class XrayConfigBuilder {
     final node = device.exitNodeFor(mode.name);
     // The normal product does not bundle the Firefox VPN core.
     if (!isFirefoxProduct && node == ExitNode.firefox) return ExitNode.worker;
+    // Firefox is not offered as a VLESS exit; also migrate any old saved selection.
+    if (mode == ConnectionMode.worker && node == ExitNode.firefox) {
+      return ExitNode.worker;
+    }
     // Firefox cannot be its own upstream and exit simultaneously.
     if (mode == ConnectionMode.firefox && node == ExitNode.firefox) {
       return ExitNode.worker;
@@ -441,6 +448,9 @@ class XrayConfigBuilder {
   /// WARP's or MASQUE's (see [ConnectionMode.isWarpLike]).
   String get _tunnelRemoteDns =>
       _mode == ConnectionMode.masque ? _masque.remoteDns : _warp.remoteDns;
+  String get _remoteDns => _mode == ConnectionMode.v2ray
+      ? device.v2rayRemoteDns
+      : _vless.remoteDns.server;
   int get _tunnelSpeedTestInterval => _mode == ConnectionMode.masque
       ? _masque.speedTestInterval
       : _warp.speedTestInterval;
@@ -537,6 +547,7 @@ class XrayConfigBuilder {
     }
     if (mode == ConnectionMode.firefox) return _buildFirefox();
     if (mode == ConnectionMode.ssh) return _buildSsh();
+    if (mode == ConnectionMode.v2ray) return _buildV2ray();
 
     final p = worker;
     if (p == null || uuid == null) {
@@ -590,6 +601,130 @@ class XrayConfigBuilder {
       outboundAddrs: const [],
     );
     return XrayBuild(config);
+  }
+
+  /// Builds a standalone V2Ray/Xray outbound; it does not depend on a Worker or Exit Node.
+  Future<XrayBuild> _buildV2ray() async {
+    final subscriptions = profile.v2raySubscriptions;
+    final subscription = subscriptions
+            .where((item) => item.id == device.v2raySubscriptionId)
+            .firstOrNull ??
+        subscriptions.firstOrNull;
+    if (subscription == null) {
+      throw StateError('Add a V2Ray subscription in Settings → V2ray first.');
+    }
+    final config = subscription.configs
+            .where((item) => item.id == device.v2rayConfigId)
+            .firstOrNull ??
+        subscription.configs.firstOrNull;
+    if (config == null) {
+      throw StateError('Refresh the selected V2Ray subscription; it has no usable configs.');
+    }
+
+    final ProxyUri parsed;
+    try {
+      parsed = ProxyUri.parse(config.link);
+    } on FormatException catch (error) {
+      throw StateError('Invalid V2Ray config ${config.name}: ${error.message}');
+    }
+    if (!const {'vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http'}
+        .contains(parsed.protocol)) {
+      throw StateError('Unsupported V2Ray protocol: ${parsed.protocol}.');
+    }
+
+    final outbound = _v2rayOutbound(parsed);
+    final built = await _buildConfig(
+      outbounds: [outbound],
+      isBalancer: false,
+      outboundAddrs: [parsed.server],
+    );
+    return XrayBuild(built);
+  }
+
+  /// Builds the same outbound used by a V2Ray connection for delay measurement.
+  Map<String, dynamic> v2rayOutboundForLink(String link) =>
+      _v2rayOutbound(ProxyUri.parse(link));
+
+  /// Converts a parsed share link into a direct Xray outbound.
+  Map<String, dynamic> _v2rayOutbound(ProxyUri p) {
+    final type = (p['type'] ?? 'tcp').toLowerCase();
+    final security = p['security']?.toLowerCase();
+    final streamSettings = <String, dynamic>{
+      'network': type,
+      ..._transport(type, p),
+      if (security != null && security != 'none') 'security': security,
+      if (security == 'tls')
+        'tlsSettings': {
+          'serverName': p['sni'] ?? p.server,
+          'fingerprint': p['fp'],
+          'alpn': p['alpn']?.split(','),
+          ..._pinning(p),
+        },
+      if (security == 'reality')
+        'realitySettings': {
+          'serverName': p['sni'],
+          'fingerprint': p['fp'],
+          'publicKey': p['pbk'],
+          'shortId': p['sid'],
+          'spiderX': p['spx'],
+          'show': false,
+        },
+      if (device.v2rayMode == 'fragment' && (security == 'tls' || security == 'reality'))
+        'finalmask': _finalMask(fragment: true, fragments: profile.v2rayFragments),
+      'sockopt': _sockopt(domainStrategy: 'UseIP'),
+    };
+
+    final settings = switch (p.protocol) {
+      'socks' || 'http' => {
+        'address': p.server,
+        'port': p.port,
+        'user': p['user'],
+        'pass': p['pass'],
+      },
+      'shadowsocks' => {
+        'address': p.server,
+        'port': p.port,
+        'method': p['method'],
+        'password': p['password'],
+      },
+      'vless' => {
+        'address': p.server,
+        'port': p.port,
+        'id': p['uuid'],
+        'encryption': p['encryption'] ?? 'none',
+        'flow': p['flow'],
+      },
+      'vmess' => {
+        'address': p.server,
+        'port': p.port,
+        'id': p['uuid'],
+        'security': p['scy'] ?? 'auto',
+      },
+      'trojan' => {
+        'address': p.server,
+        'port': p.port,
+        'password': p['password'],
+      },
+      _ => throw StateError('Unsupported V2Ray protocol: ${p.protocol}'),
+    };
+    final muxEnabled = !(security == 'reality' ||
+        type == 'grpc' ||
+        type == 'xhttp' ||
+        type == 'kcp' ||
+        type == 'mkcp');
+    return {
+      'protocol': p.protocol,
+      if (muxEnabled)
+        'mux': {
+          'enabled': true,
+          'concurrency': 8,
+          'xudpConcurrency': 16,
+          'xudpProxyUDP443': 'reject',
+        },
+      'settings': settings,
+      'streamSettings': streamSettings,
+      'tag': 'proxy',
+    };
   }
 
   Future<XrayBuild> _buildBestPing(
@@ -1247,7 +1382,7 @@ class XrayConfigBuilder {
     // DNS (see bypassDomains), like the anti-sanction DoH.
     String? unlistedDnsHost;
     if (!isServerlessPacket && !isServerlessDns && !isWarp) {
-      unlistedDnsHost = _addDnsHost(hosts, _vless.remoteDns.server, ipv6);
+      unlistedDnsHost = _addDnsHost(hosts, _remoteDns, ipv6);
     }
     if (isWarp) unlistedDnsHost = _addDnsHost(hosts, _tunnelRemoteDns, ipv6);
 
@@ -1324,7 +1459,7 @@ class XrayConfigBuilder {
     if (!isServerlessPacket && !isServerlessDns) {
       servers.add(
         _dnsServer(
-          isWarp ? _tunnelRemoteDns : _vless.remoteDns.server,
+          isWarp ? _tunnelRemoteDns : _remoteDns,
           tag: 'remote-dns',
         ),
       );

@@ -1,0 +1,627 @@
+// ignore_for_file: use_build_context_synchronously
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../models/settings.dart';
+import '../services/chain_proxy.dart';
+import '../services/vpn_channel.dart';
+import '../services/xray_config.dart';
+import '../state/app_state.dart';
+import 'app_toast.dart';
+import 'chain_proxies_page.dart';
+import 'flag_text.dart';
+import 'prefs.dart';
+import 'chip_menu.dart';
+import '../services/v2ray_subscription.dart';
+import 'v2ray_config_editor_page.dart';
+
+/// Personal V2Ray subscriptions and the configs they contain.
+class V2raySubscriptionsPage extends StatefulWidget {
+  const V2raySubscriptionsPage({super.key});
+
+  @override
+  State<V2raySubscriptionsPage> createState() => _V2raySubscriptionsPageState();
+}
+
+class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
+  String? _selectedId;
+  bool _refreshing = false;
+  bool _pinging = false;
+  final Map<String, String> _pings = {};
+
+  Future<void> _add(BuildContext context) async {
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Symbols.content_paste_rounded),
+              title: const Text('Import from clipboard'),
+              subtitle: const Text('Paste a subscription URL'),
+              onTap: () => Navigator.of(context).pop('clipboard'),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.qr_code_scanner_rounded),
+              title: const Text('Scan QR code'),
+              onTap: () => Navigator.of(context).pop('qr'),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.edit_note_rounded),
+              title: const Text('Add Subscription Links Manually'),
+              onTap: () => Navigator.of(context).pop('manual'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !context.mounted) return;
+    if (source == 'manual') {
+      await _showSubscriptionDialog(context);
+      return;
+    }
+    final value = source == 'qr'
+        ? (await scanDesktopQr())?.trim()
+        : (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    if (value == null || value.isEmpty) {
+      AppToast.showSnackBar(context, SnackBar(
+        content: Text(source == 'qr' ? 'No subscription URL was found in the QR code.' : 'The clipboard is empty.'),
+      ));
+      return;
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+      AppToast.showSnackBar(context, const SnackBar(content: Text('The clipboard does not contain a valid subscription URL.')));
+      return;
+    }
+    final id = AppScope.read(context).addV2raySubscription(
+      name: uri.host,
+      url: value,
+    );
+    setState(() => _selectedId = id);
+    await _refresh(context, id);
+  }
+
+  Future<void> _showSubscriptionDialog(
+    BuildContext context, {
+    V2raySubscription? editing,
+  }) async {
+    final name = TextEditingController(text: editing?.name ?? '');
+    final url = TextEditingController(text: editing?.url ?? '');
+    final result = await showDialog<({String name, String url})>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(editing == null ? 'Add Subscription Links Manually' : 'Edit Subscription Link'),
+        content: SizedBox(
+          width: 430,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Subscription Name',
+                  hintText: 'My personal subscription',
+                  prefixIcon: Icon(Symbols.label_rounded),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: url,
+                minLines: 2,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Subscription URL',
+                  hintText: 'https://example.com/subscription',
+                  prefixIcon: Icon(Symbols.link_rounded),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE05252)),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF16A36A),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              final nameValue = name.text.trim();
+              final urlValue = url.text.trim();
+              final uri = Uri.tryParse(urlValue);
+              if (nameValue.isEmpty ||
+                  uri == null ||
+                  (uri.scheme != 'https' && uri.scheme != 'http') ||
+                  uri.host.isEmpty ||
+                  uri.userInfo.isNotEmpty) {
+                AppToast.showSnackBar(dialogContext, const SnackBar(
+                  content: Text('Enter a name and a valid HTTP or HTTPS subscription URL.'),
+                ));
+                return;
+              }
+              Navigator.of(dialogContext).pop((name: nameValue, url: urlValue));
+            },
+            child: Text(editing == null ? 'Add' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    name.dispose();
+    url.dispose();
+    if (result == null || !context.mounted) return;
+    final state = AppScope.read(context);
+    if (editing == null) {
+      final id = state.addV2raySubscription(name: result.name, url: result.url);
+      setState(() => _selectedId = id);
+      await _refresh(context, id);
+    } else {
+      state.updateV2raySubscription(
+        editing.id,
+        name: result.name,
+        url: result.url,
+      );
+      await _refresh(context, editing.id);
+    }
+  }
+
+  Future<void> _refresh(BuildContext context, String id) async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await AppScope.read(context).refreshV2raySubscription(id);
+      if (context.mounted) {
+        AppToast.showSnackBar(context, const SnackBar(content: Text('Subscription updated.')));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        AppToast.showSnackBar(context, SnackBar(content: Text('Subscription update failed: $error')));
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  Future<void> _pingAll(V2raySubscription subscription) async {
+    if (_pinging || subscription.configs.isEmpty) return;
+    final state = AppScope.of(context);
+    if (state.isConnected || state.isBusy) {
+      AppToast.showSnackBar(context, const SnackBar(
+        content: Text('Disconnect the VPN before measuring real Xray delay.'),
+      ));
+      return;
+    }
+    setState(() => _pinging = true);
+    final results = <String, String>{};
+    try {
+      final builder = XrayConfigBuilder(state.profile, state.device);
+      final probes = <Map<String, dynamic>>[];
+      for (final config in subscription.configs) {
+        try {
+          probes.add({'id': config.id, 'config': builder.v2rayOutboundForLink(config.link)});
+        } catch (_) {
+          results[config.id] = 'Invalid';
+        }
+      }
+      if (probes.isNotEmpty) {
+        final response = await VpnChannel.probeV2rayOutbounds(probes);
+        final measured = response['pings'];
+        if (measured is List) {
+          for (final item in measured.whereType<Map>()) {
+            final id = item['id']?.toString();
+            if (id == null) continue;
+            final delay = item['delay'];
+            final error = item['error']?.toString();
+            results[id] = delay is num && delay >= 0
+                ? '${delay.toInt()} ms'
+                : (error?.isNotEmpty == true ? 'Failed' : 'Timeout');
+          }
+        }
+      }
+      if (mounted) {
+        setState(() { _pings..clear()..addAll(results); });
+        AppToast.showSnackBar(context, const SnackBar(
+          content: Text('Real Xray delay test finished through each config.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        AppToast.showSnackBar(context, SnackBar(
+          content: Text('Real Xray delay test failed: $error'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _pinging = false);
+    }
+  }
+
+  Future<void> _deleteSubscription(
+    BuildContext context,
+    V2raySubscription subscription,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete subscription?'),
+        content: Text('“${subscription.name}” and its saved configs will be removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05252)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    AppScope.read(context).deleteV2raySubscription(subscription.id);
+    setState(() => _selectedId = null);
+  }
+
+  Future<void> _deleteConfig(
+    BuildContext context,
+    V2raySubscription subscription,
+    ChainProxy config,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete config?'),
+        content: Text('“${config.name}” will be removed from this subscription.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05252)),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      AppScope.read(context).deleteV2rayConfig(subscription.id, config.id);
+    }
+  }
+
+  void _showQr(BuildContext context, ChainProxy config) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: FlagText(config.name),
+        content: SizedBox(
+          width: 260,
+          height: 260,
+          child: QrImageView(
+            data: config.link,
+            backgroundColor: Colors.white,
+            padding: const EdgeInsets.all(12),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final subscriptions = state.profile.v2raySubscriptions;
+    final selected = subscriptions
+            .where((item) => item.id == _selectedId)
+            .firstOrNull ??
+        subscriptions.firstOrNull;
+    final configs = selected?.configs ?? const <ChainProxy>[];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('V2ray')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'V2ray',
+                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: () => _add(context),
+                icon: const Icon(Symbols.add_rounded, size: 18),
+                label: const Text('Add Sub Link'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Manage personal subscription links and choose a server config.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (subscriptions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in subscriptions)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(item.name),
+                        selected: item.id == selected?.id,
+                        onSelected: (_) => setState(() => _selectedId = item.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (selected != null) ...[
+              const SizedBox(height: 12),
+              SettingsCard(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                selected.name,
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Measure real Xray delay for all configs',
+                              onPressed: _pinging ? null : () => _pingAll(selected),
+                              icon: _pinging
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Symbols.bolt_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit subscription',
+                              onPressed: () => _showSubscriptionDialog(context, editing: selected),
+                              icon: const Icon(Symbols.edit_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Refresh subscription',
+                              onPressed: _refreshing ? null : () => _refresh(context, selected.id),
+                              icon: _refreshing
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Symbols.refresh_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete subscription',
+                              onPressed: () => _deleteSubscription(context, selected),
+                              icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _formatUsage(selected),
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                            Text(
+                              selected.expireAt == null
+                                  ? 'No expiry data'
+                                  : _date(selected.expireAt!),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            minHeight: 5,
+                            value: selected.total > 0
+                                ? ((selected.upload + selected.download) / selected.total).clamp(0.0, 1.0).toDouble()
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (configs.isEmpty)
+                SettingsCard(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Symbols.info_rounded),
+                      title: const Text('No configs loaded'),
+                      subtitle: const Text('Refresh this subscription to download its configs.'),
+                      trailing: IconButton(
+                        tooltip: 'Refresh',
+                        onPressed: _refreshing ? null : () => _refresh(context, selected.id),
+                        icon: const Icon(Symbols.refresh_rounded),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                for (final config in configs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SettingsCard(
+                      children: [
+                        _V2rayConfigTile(
+                          config: config,
+                          onCopy: () {
+                            Clipboard.setData(ClipboardData(text: config.link));
+                            AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied.')));
+                          },
+                          onQr: () => _showQr(context, config),
+                          onEdit: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => V2rayConfigEditorPage(
+                                subscriptionId: selected.id,
+                                config: config,
+                              ),
+                            ),
+                          ),
+                          onDelete: () => _deleteConfig(context, selected, config),
+                          ping: _pings[config.id],
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ] else ...[
+            const SizedBox(height: 22),
+            SettingsCard(
+              children: [
+                const ListTile(
+                  leading: Icon(Symbols.subscriptions_rounded),
+                  title: Text('No subscriptions added'),
+                  subtitle: Text('Add a personal subscription link to load your V2Ray configs.'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: FilledButton.icon(
+                      onPressed: () => _add(context),
+                      icon: const Icon(Symbols.add_rounded),
+                      label: const Text('Add Sub Link'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _formatUsage(V2raySubscription subscription) {
+    final used = subscription.upload + subscription.download;
+    return subscription.total > 0
+        ? '${formatSubscriptionBytes(used)} / ${formatSubscriptionBytes(subscription.total)}'
+        : '${formatSubscriptionBytes(used)} used';
+  }
+
+  static String _date(DateTime value) {
+    final local = value.toLocal();
+    return '${local.year.toString().padLeft(4, '0')}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+  }
+}
+
+class _V2rayConfigTile extends StatelessWidget {
+  final ChainProxy config;
+  final VoidCallback onCopy;
+  final VoidCallback onQr;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final String? ping;
+
+  const _V2rayConfigTile({
+    required this.config,
+    required this.onCopy,
+    required this.onQr,
+    required this.onEdit,
+    required this.onDelete,
+    this.ping,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = ChainInfo.of(config.link);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FlagText(
+                  config.name,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  info?.address ?? 'Invalid link',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: info == null
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (info != null) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [for (final tag in info.tags) ChipMenu.badge(context, tag)],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (ping != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                ping!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: ping == 'Timeout' || ping == 'Invalid'
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          IconButton(tooltip: 'Copy link', onPressed: onCopy, icon: const Icon(Symbols.content_copy_rounded)),
+          IconButton(tooltip: 'QR code', onPressed: onQr, icon: const Icon(Symbols.qr_code_rounded)),
+          IconButton(tooltip: 'Edit config', onPressed: onEdit, icon: const Icon(Symbols.edit_rounded)),
+          IconButton(tooltip: 'Delete config', onPressed: onDelete, icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252))),
+        ],
+      ),
+    );
+  }
+}
