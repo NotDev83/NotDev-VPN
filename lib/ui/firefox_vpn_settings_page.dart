@@ -191,6 +191,27 @@ class _FirefoxSubPage extends StatelessWidget {
         listTileTheme: theme.listTileTheme.copyWith(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           visualDensity: VisualDensity.compact,
+          mouseCursor: WidgetStateMouseCursor.clickable,
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+          ),
         ),
         visualDensity: VisualDensity.compact,
         inputDecorationTheme: theme.inputDecorationTheme.copyWith(
