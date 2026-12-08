@@ -1167,7 +1167,9 @@ if (\$match) { 'true' } else { 'false' }
       var vpnDown = 0;
       var directUp = 0;
       var directDown = 0;
-      const ignored = {'block', 'dns-out', 'exit'};
+      // The "exit" outbound carries traffic into the Firefox VPN local proxy.
+      // Excluding it makes Firefox Exit Node appear idle despite real traffic.
+      const ignored = {'block', 'dns-out'};
       for (final item in (result['traffic'] as String? ?? '').split(';')) {
         final fields = item.split(',');
         if (fields.length != 3) continue;

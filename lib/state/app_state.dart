@@ -407,7 +407,7 @@ class AppState extends ChangeNotifier {
 
   /// A Firefox VPN location change must offer Apply while a Firefox session is active.
   void markFirefoxRegionChanged() {
-    if (mode != ConnectionMode.firefox) return;
+    if (mode != ConnectionMode.firefox && exitNode != ExitNode.firefox) return;
     _markChangedWhileConnected();
     notifyListeners();
   }

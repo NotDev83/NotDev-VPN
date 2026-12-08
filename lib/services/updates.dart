@@ -351,15 +351,36 @@ class UpdateDownloader {
     final uri = Uri.parse(url);
     final stopwatch = Stopwatch()..start();
     var received = 0;
+    var lastRateBytes = 0;
+    var lastRateAt = Duration.zero;
+    var smoothedRate = 0.0;
     final digest = SHA256Digest()..reset();
     final partFiles = <File>[];
 
     void reportProgress(int bytes, int? total) {
-      final elapsed = stopwatch.elapsedMilliseconds.clamp(1, 1 << 30) / 1000;
+      final elapsed = stopwatch.elapsed;
+      // Use a recent sampling window, not the lifetime average (which
+      // steadily understates speed as a long download progresses).
+      if (bytes < lastRateBytes) {
+        lastRateBytes = 0;
+        lastRateAt = elapsed;
+        smoothedRate = 0;
+      }
+      final sampleElapsed = elapsed - lastRateAt;
+      if (sampleElapsed >= const Duration(milliseconds: 500)) {
+        final seconds = sampleElapsed.inMicroseconds / Duration.microsecondsPerSecond;
+        final sampleBytes = bytes - lastRateBytes;
+        final sampleRate = seconds > 0 ? sampleBytes / seconds : 0.0;
+        smoothedRate = smoothedRate == 0
+            ? sampleRate
+            : smoothedRate * 0.65 + sampleRate * 0.35;
+        lastRateBytes = bytes;
+        lastRateAt = elapsed;
+      }
       onProgress(UpdateDownloadProgress(
         receivedBytes: bytes,
         totalBytes: total,
-        bytesPerSecond: bytes / elapsed,
+        bytesPerSecond: smoothedRate,
       ));
     }
 
