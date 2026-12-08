@@ -485,15 +485,20 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        IconButton(
-                          tooltip: 'Measure real Xray delay for all configs',
-                          onPressed: _pinging ? null : () => _pingAll(selected),
-                          icon: _pinging
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107)),
+                        SizedBox(
+                          width: 56,
+                          child: Center(
+                            child: IconButton(
+                              tooltip: 'Measure real Xray delay for all configs',
+                              onPressed: _pinging ? null : () => _pingAll(selected),
+                              icon: _pinging
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107)),
+                            ),
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Refresh subscription',
@@ -679,20 +684,30 @@ class _V2rayConfigTile extends StatelessWidget {
               ],
             ),
           ),
-          if (ping != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                ping!,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: ping == 'Failed' || ping == 'Timeout' || ping == 'Invalid'
-                      ? theme.colorScheme.error
-                      : (int.tryParse(ping!.split(' ').first) ?? 501) <= 500
-                          ? const Color(0xFF2EAD67)
-                          : const Color(0xFFE59A32),
-                ),
-              ),
+          SizedBox(
+            width: 56,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ping == null
+                  ? Text(
+                      '-',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  : Text(
+                      int.tryParse(ping!.split(' ').first) == null ? 'F' : ping!,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: int.tryParse(ping!.split(' ').first) == null
+                            ? theme.colorScheme.error
+                            : (int.tryParse(ping!.split(' ').first) ?? 501) <= 500
+                                ? const Color(0xFF2EAD67)
+                                : const Color(0xFFE59A32),
+                      ),
+                    ),
             ),
+          ),
           IconButton(tooltip: 'Copy link', onPressed: onCopy, icon: const Icon(Symbols.content_copy_rounded)),
           IconButton(tooltip: 'QR code', onPressed: onQr, icon: const Icon(Symbols.qr_code_rounded)),
           IconButton(tooltip: 'Edit config', onPressed: onEdit, icon: const Icon(Symbols.edit_rounded)),
