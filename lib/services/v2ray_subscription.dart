@@ -72,7 +72,7 @@ String _decodeSubscriptionBody(String body) {
   if (trimmed.isEmpty) {
     throw const FormatException('The subscription response is empty.');
   }
-  if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|)://', caseSensitive: false)
+  if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http)://', caseSensitive: false)
       .hasMatch(trimmed)) {
     return trimmed;
   }
