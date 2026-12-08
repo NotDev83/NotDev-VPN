@@ -154,6 +154,12 @@ class ConnectionCardState extends State<ConnectionCard> {
                       if (state.mode == ConnectionMode.v2ray && state.v2raySubscription != null)
                         _Row(
                           icon: Symbols.subscriptions_rounded,
+                          leading: Image.asset(
+                            'images/icon/V2ray-Icon.png',
+                            width: 20,
+                            height: 20,
+                            fit: BoxFit.contain,
+                          ),
                           color: const Color(0xFF36B7D8),
                           label: 'Subscription',
                           selector: ChipMenu<V2raySubscription>(
@@ -345,17 +351,24 @@ class ConnectionCardState extends State<ConnectionCard> {
 
 class _Row extends StatelessWidget {
   final IconData icon;
+  final Widget? leading;
   final String label;
   final Widget selector;
   final Color color;
-  const _Row({required this.icon, required this.label, required this.selector, this.color = Colors.white});
+  const _Row({
+    required this.icon,
+    this.leading,
+    required this.label,
+    required this.selector,
+    this.color = Colors.white,
+  });
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
       height: defaultTargetPlatform == TargetPlatform.windows ? 42 : 48,
       child: Row(children: [
-        Icon(icon, size: 20, color: color),
+        leading ?? Icon(icon, size: 20, color: color),
         const SizedBox(width: 8),
         Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
