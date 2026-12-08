@@ -195,22 +195,26 @@ class _FirefoxSubPage extends StatelessWidget {
         ),
         iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(
-            mouseCursor: WidgetStateMouseCursor.clickable,
+            enabledMouseCursor: WidgetStateMouseCursor.clickable,
+            disabledMouseCursor: SystemMouseCursors.basic,
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            mouseCursor: WidgetStateMouseCursor.clickable,
+            enabledMouseCursor: WidgetStateMouseCursor.clickable,
+            disabledMouseCursor: SystemMouseCursors.basic,
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            mouseCursor: WidgetStateMouseCursor.clickable,
+            enabledMouseCursor: WidgetStateMouseCursor.clickable,
+            disabledMouseCursor: SystemMouseCursors.basic,
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            mouseCursor: WidgetStateMouseCursor.clickable,
+            enabledMouseCursor: WidgetStateMouseCursor.clickable,
+            disabledMouseCursor: SystemMouseCursors.basic,
           ),
         ),
         switchTheme: theme.switchTheme.copyWith(
@@ -594,18 +598,34 @@ class _FirefoxAccountCard extends StatelessWidget {
                     onPressed: busy || last ? null : onMoveDown,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
                   ),
-                  PopupMenuButton<String>(
-                    mouseCursor: WidgetStateMouseCursor.clickable,
-                    tooltip: 'More account actions',
-                    enabled: !busy,
-                    onSelected: (value) {
-                      if (value == 'refresh') onRefresh();
-                      if (value == 'delete') onDelete();
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.sync_rounded), title: Text('Refresh quota'))),
-                      PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252)), title: Text('Delete account'))),
-                    ],
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: PopupMenuButton<String>(
+                      tooltip: 'More account actions',
+                      enabled: !busy,
+                      onSelected: (value) {
+                        if (value == 'refresh') onRefresh();
+                        if (value == 'delete') onDelete();
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'refresh',
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          child: ListTile(
+                            leading: Icon(Icons.sync_rounded),
+                            title: Text('Refresh quota'),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          child: ListTile(
+                            leading: Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252)),
+                            title: Text('Delete account'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
