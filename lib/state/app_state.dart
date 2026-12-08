@@ -556,7 +556,7 @@ class AppState extends ChangeNotifier {
       write('device.connection.v2rayMode', mode);
 
   void _refreshDueV2raySubscriptions() {
-    if (_disposed || isConnected || isBusy) return;
+    if (_disposed || isBusy) return;
     final now = DateTime.now();
     for (final subscription in profile.v2raySubscriptions) {
       if (!subscription.autoUpdate ||
@@ -580,7 +580,10 @@ class AppState extends ChangeNotifier {
         .where((item) => item.id == id)
         .firstOrNull;
     if (current == null) throw StateError('The selected subscription no longer exists.');
-    final payload = await fetchV2raySubscription(current.url);
+    final payload = await fetchV2raySubscription(
+      current.url,
+      proxy: isConnected ? LocalProxy.proxyString : null,
+    );
     final refreshed = V2raySubscription(
       id: current.id,
       name: current.name,
