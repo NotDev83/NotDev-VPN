@@ -267,6 +267,7 @@ class AppState extends ChangeNotifier {
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
+      ConnectionMode.v2ray,
       ConnectionMode.masque,
       ConnectionMode.firefox,
       ConnectionMode.ssh,
@@ -277,6 +278,7 @@ class AppState extends ChangeNotifier {
     ])
       if (switch (m) {
         ConnectionMode.worker => deployments.isNotEmpty,
+        ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
@@ -313,7 +315,8 @@ class AppState extends ChangeNotifier {
       (core == CoreType.aether && mode == ConnectionMode.masque &&
           device.aetherMasqueTransport == 'h2') ||
       mode == ConnectionMode.serverless ||
-      mode == ConnectionMode.tor;
+      mode == ConnectionMode.tor ||
+      mode == ConnectionMode.v2ray;
 
   /// The current type's variant (Worker and WARP; [ConnectionVariant.normal] for the others).
   ConnectionVariant get variant {
@@ -449,6 +452,36 @@ class AppState extends ChangeNotifier {
         if (item.id != id) item.toJson(),
     ]);
   }
+
+  V2raySubscription? get v2raySubscription {
+    final subscriptions = profile.v2raySubscriptions;
+    if (subscriptions.isEmpty) return null;
+    return subscriptions.where((s) => s.id == device.v2raySubscriptionId).firstOrNull ??
+        subscriptions.first;
+  }
+
+  ChainProxy? get v2rayConfig {
+    final configs = v2raySubscription?.configs ?? const <ChainProxy>[];
+    if (configs.isEmpty) return null;
+    return configs.where((c) => c.id == device.v2rayConfigId).firstOrNull ??
+        configs.first;
+  }
+
+  void setV2raySubscription(V2raySubscription subscription) {
+    final configId = subscription.configs.firstOrNull?.id ?? '';
+    _setDevice(
+      device
+          .updated('connection.v2raySubscriptionId', subscription.id)
+          .updated('connection.v2rayConfigId', configId),
+      connectionSelection: true,
+    );
+  }
+
+  void setV2rayConfig(ChainProxy config) =>
+      write('device.connection.v2rayConfigId', config.id);
+
+  void setV2rayMode(String mode) =>
+      write('device.connection.v2rayMode', mode);
 
   /// Replaces configs and usage only after a successful HTTP response and a valid subscription body.
   Future<void> refreshV2raySubscription(String id) async {
