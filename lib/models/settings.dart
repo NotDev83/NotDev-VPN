@@ -528,9 +528,9 @@ class V2raySubscription {
       name: name,
       url: url,
       configs: configs,
-      upload: _int(j['upload'], 0).clamp(0, 0x7fffffffffffffff),
-      download: _int(j['download'], 0).clamp(0, 0x7fffffffffffffff),
-      total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff),
+      upload: _int(j['upload'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
+      download: _int(j['download'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
+      total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
       expireAt: expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire) : null,
       updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
     );
@@ -1048,6 +1048,9 @@ class Profile {
   /// device's choice (DeviceSettings.exitChains).
   final List<ChainProxy> chains;
 
+  /// Personal V2Ray subscriptions and their last successfully fetched configs.
+  final List<V2raySubscription> v2raySubscriptions;
+
   /// Used by Worker's Fragment mode.
   final List<Fragment> fragments;
 
@@ -1084,6 +1087,7 @@ class Profile {
     this.tor = const TorSettings(),
     this.ssh = const SshSettings(),
     this.chains = const [],
+    this.v2raySubscriptions = const [],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
     this.udpNoiseReset = defaultUdpNoiseReset,
@@ -1101,6 +1105,10 @@ class Profile {
     chains: (j['chains'] as List? ?? const [])
         .map(ChainProxy.parse)
         .whereType<ChainProxy>()
+        .toList(),
+    v2raySubscriptions: (j['v2raySubscriptions'] as List? ?? const [])
+        .map(V2raySubscription.parse)
+        .whereType<V2raySubscription>()
         .toList(),
     fragments: j['fragments'] is List
         ? (j['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
@@ -1122,6 +1130,7 @@ class Profile {
     'tor': tor.toJson(),
     'ssh': ssh.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
+    'v2raySubscriptions': v2raySubscriptions.map((s) => s.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
     'udpNoiseReset': udpNoiseReset.toJson(),
@@ -1150,6 +1159,8 @@ class Profile {
     drop('warp', 'account');
     drop('masque', 'account');
     drop('tor', 'bridges');
+    // Subscription URLs can contain private access tokens; never include them in exports.
+    json.remove('v2raySubscriptions');
     // SSH credentials are private device data and never leave this device.
     json.remove('ssh');
     return json;
