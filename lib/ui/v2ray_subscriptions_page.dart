@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:flutter/material.dart';
@@ -27,6 +29,8 @@ class V2raySubscriptionsPage extends StatefulWidget {
 class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   String? _selectedId;
   bool _refreshing = false;
+  bool _pinging = false;
+  final Map<String, String> _pings = {};
 
   Future<void> _add(BuildContext context) async {
     final source = await showModalBottomSheet<String>(
@@ -188,6 +192,51 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     }
   }
 
+  Future<void> _pingAll(V2raySubscription subscription) async {
+    if (_pinging || subscription.configs.isEmpty) return;
+    setState(() => _pinging = true);
+    final results = <String, String>{};
+    try {
+      // Limit concurrency to avoid opening too many sockets at once.
+      for (var start = 0; start < subscription.configs.length; start += 8) {
+        final batch = subscription.configs.skip(start).take(8).toList();
+        final measured = await Future.wait(batch.map((config) async {
+          final info = ChainInfo.of(config.link);
+          if (info == null) return (config.id, 'Invalid');
+          final watch = Stopwatch()..start();
+          try {
+            final socket = await Socket.connect(
+              info.uri.server,
+              info.uri.port,
+              timeout: const Duration(seconds: 5),
+            );
+            watch.stop();
+            socket.destroy();
+            return (config.id, '${watch.elapsedMilliseconds} ms');
+          } catch (_) {
+            watch.stop();
+            return (config.id, 'Timeout');
+          }
+        }));
+        for (final item in measured) {
+          results[item.$1] = item.$2;
+        }
+      }
+      if (mounted) setState(() {
+        _pings
+          ..clear()
+          ..addAll(results);
+      });
+      if (mounted) {
+        AppToast.showSnackBar(context, const SnackBar(
+          content: Text('Endpoint TCP ping finished. This measures server reachability, not the full Xray proxy handshake.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _pinging = false);
+    }
+  }
+
   Future<void> _deleteSubscription(
     BuildContext context,
     V2raySubscription subscription,
@@ -341,6 +390,16 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Ping all endpoints (TCP)',
+                              onPressed: _pinging ? null : () => _pingAll(selected),
+                              icon: _pinging
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Symbols.bolt_rounded),
+                            ),
+                            IconButton(
                               tooltip: 'Edit subscription',
                               onPressed: () => _showSubscriptionDialog(context, editing: selected),
                               icon: const Icon(Symbols.edit_rounded),
@@ -387,7 +446,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           child: LinearProgressIndicator(
                             minHeight: 5,
                             value: selected.total > 0
-                                ? (selected.upload + selected.download) / selected.total
+                                ? ((selected.upload + selected.download) / selected.total).clamp(0.0, 1.0).toDouble()
                                 : null,
                           ),
                         ),
@@ -434,6 +493,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             ),
                           ),
                           onDelete: () => _deleteConfig(context, selected, config),
+                          ping: _pings[config.id],
                         ),
                       ],
                     ),
@@ -486,6 +546,7 @@ class _V2rayConfigTile extends StatelessWidget {
   final VoidCallback onQr;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final String? ping;
 
   const _V2rayConfigTile({
     required this.config,
@@ -493,6 +554,7 @@ class _V2rayConfigTile extends StatelessWidget {
     required this.onQr,
     required this.onEdit,
     required this.onDelete,
+    this.ping,
   });
 
   @override
@@ -534,6 +596,18 @@ class _V2rayConfigTile extends StatelessWidget {
               ],
             ),
           ),
+          if (ping != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                ping!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: ping == 'Timeout' || ping == 'Invalid'
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+              ),
+            ),
           IconButton(tooltip: 'Copy link', onPressed: onCopy, icon: const Icon(Symbols.content_copy_rounded)),
           IconButton(tooltip: 'QR code', onPressed: onQr, icon: const Icon(Symbols.qr_code_rounded)),
           IconButton(tooltip: 'Edit config', onPressed: onEdit, icon: const Icon(Symbols.edit_rounded)),
