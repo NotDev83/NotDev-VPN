@@ -1114,7 +1114,9 @@ class Profile {
         .map(V2raySubscription.parse)
         .whereType<V2raySubscription>()
         .toList(),
-    v2rayFragments: j['v2rayFragments'] is List
+    v2rayFragments: _map(j['v2ray'])['fragments'] is List
+        ? (_map(j['v2ray'])['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        : j['v2rayFragments'] is List
         ? (j['v2rayFragments'] as List).whereType<Map>().map(Fragment.parse).toList()
         : const [Fragment()],
     fragments: j['fragments'] is List
@@ -1138,7 +1140,7 @@ class Profile {
     'ssh': ssh.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'v2raySubscriptions': v2raySubscriptions.map((s) => s.toJson()).toList(),
-    'v2rayFragments': v2rayFragments.map((f) => f.toJson()).toList(),
+    'v2ray': {'fragments': v2rayFragments.map((f) => f.toJson()).toList()},
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
     'udpNoiseReset': udpNoiseReset.toJson(),
