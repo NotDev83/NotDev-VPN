@@ -3533,6 +3533,15 @@ class _V2raySettingsPage extends StatelessWidget {
         children: [
           SettingsCard(
             children: [
+              const IntPref(
+                'device.connection.v2rayProxyPort',
+                'Local Proxy Port',
+                min: 1024,
+                max: 65535,
+                suffix: '',
+                icon: Symbols.settings_ethernet_rounded,
+                help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
+              ),
               const TextPref(
                 'device.connection.v2rayRemoteDns',
                 'Remote DNS',
