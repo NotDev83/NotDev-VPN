@@ -173,6 +173,13 @@ class ConnectionCardState extends State<ConnectionCard> {
                             label: ConnectionCardState._regionLabel,
                             onSelected: state.setExitRegion,
                             enabled: !state.isBusy)),
+                      if (!isServerlessDns && exit == ExitNode.firefox)
+                        const _Row(
+                          icon: Symbols.location_on_rounded,
+                          color: Color(0xFF62B878),
+                          label: 'Region',
+                          selector: _FirefoxRegionSelector(),
+                        ),
                       if (state.mode == ConnectionMode.ssh && state.usableChains.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(left: 48, right: 4, bottom: 8),
