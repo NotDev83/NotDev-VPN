@@ -338,6 +338,10 @@ class XrayConfigBuilder {
     final node = device.exitNodeFor(mode.name);
     // The normal product does not bundle the Firefox VPN core.
     if (!isFirefoxProduct && node == ExitNode.firefox) return ExitNode.worker;
+    // Firefox is not offered as a VLESS exit; also migrate any old saved selection.
+    if (mode == ConnectionMode.worker && node == ExitNode.firefox) {
+      return ExitNode.worker;
+    }
     // Firefox cannot be its own upstream and exit simultaneously.
     if (mode == ConnectionMode.firefox && node == ExitNode.firefox) {
       return ExitNode.worker;
