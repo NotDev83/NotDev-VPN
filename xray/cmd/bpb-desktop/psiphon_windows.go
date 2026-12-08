@@ -32,7 +32,7 @@ var (
 
 func startPsiphonWindows(root string, req request, cancel <-chan struct{}) error {
 	stopPsiphonWindows()
-	exe := filepath.Join(root, "bpb_psiphon.exe")
+	exe := filepath.Join(root, "NotDev-Psiphon.exe")
 	if _, err := os.Stat(exe); err != nil { return fmt.Errorf("Psiphon executable missing: %w", err) }
 	raw, err := os.ReadFile(filepath.Join(root, "psiphon_config.json"))
 	if err != nil { return fmt.Errorf("read Psiphon config: %w", err) }
