@@ -213,6 +213,9 @@ class _FirefoxSubPage extends StatelessWidget {
             mouseCursor: WidgetStateMouseCursor.clickable,
           ),
         ),
+        switchTheme: theme.switchTheme.copyWith(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+        ),
         visualDensity: VisualDensity.compact,
         inputDecorationTheme: theme.inputDecorationTheme.copyWith(
           isDense: true,
@@ -569,6 +572,7 @@ class _FirefoxAccountCard extends StatelessWidget {
                       scale: 0.5,
                       alignment: Alignment.centerLeft,
                       child: Switch(
+                        mouseCursor: WidgetStateMouseCursor.clickable,
                         value: enabled,
                         activeTrackColor: const Color(0xFF16A34A),
                         activeThumbColor: Colors.white,
@@ -591,6 +595,7 @@ class _FirefoxAccountCard extends StatelessWidget {
                     icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
                   ),
                   PopupMenuButton<String>(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
                     tooltip: 'More account actions',
                     enabled: !busy,
                     onSelected: (value) {
@@ -906,6 +911,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
+                          mouseCursor: WidgetStateMouseCursor.clickable,
                           value: _selected,
                           isExpanded: true,
                           menuMaxHeight: 300,
@@ -1446,6 +1452,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
                       scale: 0.5,
                       alignment: Alignment.centerRight,
                       child: Switch(
+                        mouseCursor: WidgetStateMouseCursor.clickable,
                         value: _relayEnabled,
                         activeTrackColor: const Color(0xFF16A34A),
                         activeThumbColor: Colors.white,
