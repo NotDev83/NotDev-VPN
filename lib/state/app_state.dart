@@ -241,6 +241,7 @@ class AppState extends ChangeNotifier {
   Timer? _updateCheckTimer;
   Timer? _v2rayAutoUpdateTimer;
   final Set<String> _v2rayAutoUpdatesInProgress = {};
+  final Map<String, DateTime> _v2rayAutoUpdateLastAttemptAt = {};
   bool _checkingForUpdate = false;
   bool automaticUpdatePromptPending = false;
   AppUpdate? availableUpdate;
@@ -450,6 +451,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setV2raySubscriptionAutoUpdate(String id, bool enabled) {
+    if (enabled) _v2rayAutoUpdateLastAttemptAt.remove(id);
     write('v2raySubscriptions', [
       for (final item in profile.v2raySubscriptions)
         (item.id == id
@@ -559,12 +561,15 @@ class AppState extends ChangeNotifier {
     if (_disposed || isBusy) return;
     final now = DateTime.now();
     for (final subscription in profile.v2raySubscriptions) {
+      final lastAttempt = _v2rayAutoUpdateLastAttemptAt[subscription.id] ??
+          subscription.updatedAt;
       if (!subscription.autoUpdate ||
           _v2rayAutoUpdatesInProgress.contains(subscription.id) ||
-          (subscription.updatedAt != null &&
-              now.difference(subscription.updatedAt!) < const Duration(hours: 24))) {
+          (lastAttempt != null &&
+              now.difference(lastAttempt) < const Duration(hours: 24))) {
         continue;
       }
+      _v2rayAutoUpdateLastAttemptAt[subscription.id] = now;
       _v2rayAutoUpdatesInProgress.add(subscription.id);
       unawaited(
         refreshV2raySubscription(subscription.id)
