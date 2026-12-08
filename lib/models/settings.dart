@@ -1179,7 +1179,8 @@ class Profile {
       .updated('warp.account', warp.account?.toJson())
       .updated('masque.account', masque.account?.toJson())
       .updated('tor.bridges', tor.bridges)
-      .updated('ssh', ssh.toJson());
+      .updated('ssh', ssh.toJson())
+      .updated('v2raySubscriptions', v2raySubscriptions.map((s) => s.toJson()).toList());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>
