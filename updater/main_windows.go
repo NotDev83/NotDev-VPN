@@ -132,7 +132,7 @@ func run() error {
 		}
 		return nil
 	}
-	deltaProgressIconPath = filepath.Join(o.installDir, "app_icon.ico")
+	deltaProgressExecutablePath = o.appExe
 	startDeltaProgressWindow()
 	if err := applyDelta(o); err != nil {
 		closeDeltaProgressWindow()
@@ -768,8 +768,10 @@ var (
 	deltaProgressPhase uint32
 	deltaProgressClass = mustUTF16("NotDevVpnDeltaProgressWindow")
 	deltaProgressWndProc = syscall.NewCallback(deltaProgressWindowProc)
-	deltaProgressIconPath string
+	deltaProgressExecutablePath string
 	deltaProgressIcon syscall.Handle
+	deltaProgressSmallIcon syscall.Handle
+	deltaProgressDpi uint32 = 96
 )
 
 func startDeltaProgressWindow() {
@@ -798,27 +800,40 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 	dispatchMessage := user32.NewProc("DispatchMessageW")
 	dwm := syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 
+	// The updater is a separate process, so opt into physical-pixel DPI handling
+	// before creating any windows. Scale the entire layout to match Windows display
+	// scaling instead of allowing text and artwork to be clipped or misaligned.
+	_, _, _ = user32.NewProc("SetProcessDpiAwarenessContext").Call(^uintptr(3)) // PER_MONITOR_AWARE_V2
+	if dpi, _, _ := user32.NewProc("GetDpiForSystem").Call(); dpi >= 96 && dpi <= 768 {
+		deltaProgressDpi = uint32(dpi)
+	}
+
 	instance, _, _ := getModule.Call(0)
-	iconPath := mustUTF16(deltaProgressIconPath)
-	icon, _, _ := user32.NewProc("LoadImageW").Call(
+	appPath := mustUTF16(deltaProgressExecutablePath)
+	var largeIcon, smallIcon syscall.Handle
+	iconCount, _, _ := syscall.NewLazyDLL("shell32.dll").NewProc("ExtractIconExW").Call(
+		uintptr(unsafe.Pointer(appPath)),
 		0,
-		uintptr(unsafe.Pointer(iconPath)),
+		uintptr(unsafe.Pointer(&largeIcon)),
+		uintptr(unsafe.Pointer(&smallIcon)),
 		1,
-		0,
-		0,
-		0x0010|0x0040, // IMAGE_ICON | LR_LOADFROMFILE | LR_DEFAULTSIZE
 	)
-	if icon == 0 {
-		logf("Could not load installed NotDev icon for updater window: %s", deltaProgressIconPath)
+	if iconCount == 0 {
+		logf("Could not extract the NotDev icon from the installed application: %s", deltaProgressExecutablePath)
 	} else {
-		deltaProgressIcon = syscall.Handle(icon)
+		deltaProgressIcon = largeIcon
+		deltaProgressSmallIcon = smallIcon
+		if deltaProgressIcon == 0 {
+			deltaProgressIcon = deltaProgressSmallIcon
+			deltaProgressSmallIcon = 0
+		}
 	}
 	class := winClassEx{
 		Size: uint32(unsafe.Sizeof(winClassEx{})),
 		WndProc: deltaProgressWndProc,
 		Instance: syscall.Handle(instance),
 		Icon: deltaProgressIcon,
-		IconSmall: deltaProgressIcon,
+		IconSmall: deltaProgressSmallIcon,
 		ClassName: deltaProgressClass,
 	}
 	if atom, _, err := registerClass.Call(uintptr(unsafe.Pointer(&class))); atom == 0 && err != syscall.Errno(1410) {
@@ -827,20 +842,27 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 		return
 	}
 
-	const width, height = 640, 350
-	screenW, _, _ := user32.NewProc("GetSystemMetrics").Call(smCxScreen)
-	screenH, _, _ := user32.NewProc("GetSystemMetrics").Call(smCyScreen)
-	x := (int(screenW) - width) / 2
-	y := (int(screenH) - height) / 2
-	if x < 0 { x = 0 }
-	if y < 0 { y = 0 }
+	width, height := int(deltaScale(640)), int(deltaScale(350))
+	var workArea winRect
+	workAreaResult, _, _ := user32.NewProc("SystemParametersInfoW").Call(
+		0x0030, 0, uintptr(unsafe.Pointer(&workArea)), 0, // SPI_GETWORKAREA
+	)
+	if workAreaResult == 0 || workArea.Right <= workArea.Left || workArea.Bottom <= workArea.Top {
+		screenW, _, _ := user32.NewProc("GetSystemMetrics").Call(smCxScreen)
+		screenH, _, _ := user32.NewProc("GetSystemMetrics").Call(smCyScreen)
+		workArea = winRect{0, 0, int32(screenW), int32(screenH)}
+	}
+	x := int(workArea.Left) + (int(workArea.Right-workArea.Left)-width)/2
+	y := int(workArea.Top) + (int(workArea.Bottom-workArea.Top)-height)/2
+	if x < int(workArea.Left) { x = int(workArea.Left) }
+	if y < int(workArea.Top) { y = int(workArea.Top) }
 	title := mustUTF16(deltaProgressTitle)
 	hwnd, _, err := createWindow.Call(
 		0,
 		uintptr(unsafe.Pointer(deltaProgressClass)),
 		uintptr(unsafe.Pointer(title)),
 		wsCaption|wsSysMenu|wsVisible,
-		uintptr(x), uintptr(y), width, height,
+		uintptr(x), uintptr(y), uintptr(width), uintptr(height),
 		0, 0, instance, 0,
 	)
 	if hwnd == 0 {
@@ -872,10 +894,21 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 		deltaProgressWindow = 0
 	}
 	deltaWindowMu.Unlock()
+	destroyIcon := user32.NewProc("DestroyIcon")
 	if deltaProgressIcon != 0 {
-		_, _, _ = user32.NewProc("DestroyIcon").Call(uintptr(deltaProgressIcon))
+		_, _, _ = destroyIcon.Call(uintptr(deltaProgressIcon))
 		deltaProgressIcon = 0
 	}
+	if deltaProgressSmallIcon != 0 && deltaProgressSmallIcon != deltaProgressIcon {
+		_, _, _ = destroyIcon.Call(uintptr(deltaProgressSmallIcon))
+		deltaProgressSmallIcon = 0
+	}
+}
+
+func deltaScale(value int) int32 {
+	dpi := deltaProgressDpi
+	if dpi == 0 { dpi = 96 }
+	return int32((int64(value)*int64(dpi) + 48) / 96)
 }
 
 func deltaProgressWindowProc(hwnd uintptr, message, wParam, lParam uintptr) uintptr {
@@ -914,7 +947,7 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	createFont := gdi32.NewProc("CreateFontW")
 	selectObject := gdi32.NewProc("SelectObject")
 	drawText := user32.NewProc("DrawTextW")
-	roundRect := gdi32.NewProc("RoundRect")
+	roundRect := user32.NewProc("RoundRect")
 	drawIconEx := user32.NewProc("DrawIconEx")
 
 	var ps winPaintStruct
@@ -930,22 +963,26 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	deleteObject.Call(bg)
 	_, _, _ = setBkMode.Call(hdc, 1)
 
-	drawBox := func(rect winRect, fill, border uint32, radius int32) {
+	scaledRect := func(left, top, right, bottom int) winRect {
+		return winRect{deltaScale(left), deltaScale(top), deltaScale(right), deltaScale(bottom)}
+	}
+	drawBox := func(rect winRect, fill, border uint32, radius int) {
 		brush, _, _ := createBrush.Call(uintptr(fill))
-		pen, _, _ := gdi32.NewProc("CreatePen").Call(0, 1, uintptr(border))
+		pen, _, _ := gdi32.NewProc("CreatePen").Call(0, uintptr(deltaScale(1)), uintptr(border))
 		oldBrush, _, _ := selectObject.Call(hdc, brush)
 		oldPen, _, _ := selectObject.Call(hdc, pen)
-		roundRect.Call(hdc, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right), uintptr(rect.Bottom), uintptr(radius), uintptr(radius))
+		roundRect.Call(hdc, uintptr(rect.Left), uintptr(rect.Top), uintptr(rect.Right), uintptr(rect.Bottom), uintptr(deltaScale(radius)), uintptr(deltaScale(radius)))
 		selectObject.Call(hdc, oldPen)
 		selectObject.Call(hdc, oldBrush)
 		deleteObject.Call(pen)
 		deleteObject.Call(brush)
 	}
-	draw := func(text string, rect winRect, color uint32, size int32, weight int32, flags uint32) {
+	draw := func(text string, rect winRect, color uint32, size int, weight int32, flags uint32) {
 		ptr := mustUTF16(text)
 		face := mustUTF16("Segoe UI")
+		fontHeight := deltaScale(size)
 		font, _, _ := createFont.Call(
-			uintptr(uint32(-size)), 0, 0, 0, uintptr(weight),
+			uintptr(uint32(-fontHeight)), 0, 0, 0, uintptr(weight),
 			0, 0, 0, 1, 0, 0, 5, 0,
 			uintptr(unsafe.Pointer(face)),
 		)
@@ -957,15 +994,26 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	}
 
 	if deltaProgressIcon != 0 {
-		_, _, _ = drawIconEx.Call(hdc, 36, 40, uintptr(deltaProgressIcon), 64, 64, 0, 0, 0x0003)
+		_, _, _ = drawIconEx.Call(
+			hdc, uintptr(deltaScale(36)), uintptr(deltaScale(34)),
+			uintptr(deltaProgressIcon), uintptr(deltaScale(48)), uintptr(deltaScale(48)),
+			0, 0, 0x0003,
+		)
 	} else {
-		drawBox(winRect{36, 40, 100, 104}, colorRef(22, 65, 55), colorRef(35, 155, 112), 16)
-		draw("↻", winRect{36, 41, 100, 103}, colorRef(100, 235, 180), 32, 600, dtCenter|dtVCenter|dtSingleLine)
+		drawBox(scaledRect(36, 34, 84, 82), colorRef(22, 65, 55), colorRef(35, 155, 112), 12)
+		draw("↻", scaledRect(36, 34, 84, 82), colorRef(100, 235, 180), 25, 600, dtCenter|dtVCenter|dtSingleLine)
 	}
-	draw("Applying your update", winRect{122, 40, client.Right - 30, 76}, colorRef(244, 247, 252), 22, 600, dtLeft|dtVCenter|dtSingleLine)
-	draw("NotDev VPN is safely updating its files. The app will restart automatically when the update is complete.", winRect{122, 82, client.Right - 32, 154}, colorRef(177, 188, 204), 15, 400, dtLeft|dtWordBreak)
-	draw("Please wait while the update is being applied…", winRect{36, 218, client.Right - 36, 250}, colorRef(205, 213, 224), 15, 500, dtCenter|dtVCenter|dtSingleLine)
-	draw("Your settings and saved data are preserved.", winRect{36, 264, client.Right - 36, 290}, colorRef(126, 141, 160), 13, 400, dtCenter|dtVCenter|dtSingleLine)
+	// The icon and heading share the same vertical center; body copy and status
+	// messages use separate, consistently spaced rows.
+	draw("Applying your update", scaledRect(100, 32, int(client.Right/deltaScale(1))-32, 84), colorRef(244, 247, 252), 21, 600, dtLeft|dtVCenter|dtSingleLine)
+	draw(
+		"NotDev VPN is installing the update. This window will close automatically when the update is complete.",
+		scaledRect(100, 91, int(client.Right/deltaScale(1))-36, 158),
+		colorRef(177, 188, 204), 14, 400, dtLeft|dtWordBreak,
+	)
+	drawBox(scaledRect(36, 188, int(client.Right/deltaScale(1))-36, 190), colorRef(47, 57, 72), colorRef(47, 57, 72), 1)
+	draw("Please wait — do not shut down your PC.", scaledRect(36, 214, int(client.Right/deltaScale(1))-36, 248), colorRef(222, 229, 239), 15, 600, dtCenter|dtVCenter|dtSingleLine)
+	draw("Your settings and saved data will be kept.", scaledRect(36, 264, int(client.Right/deltaScale(1))-36, 292), colorRef(137, 151, 170), 13, 400, dtCenter|dtVCenter|dtSingleLine)
 }
 
 func colorRef(red, green, blue byte) uint32 {
