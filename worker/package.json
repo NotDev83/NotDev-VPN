@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "minify": "terser aether/worker.js --module --compress passes=3 --mangle --mangle-props keep_quoted,reserved=[webSocket,id,pips,fb,v,ENV,value,writable,close,fetch,ipv6,host,port] -o aether/worker.min.js",
+    "minify": "terser vless/worker.js --module --compress passes=3 --mangle --mangle-props keep_quoted,reserved=[webSocket,id,pips,fb,v,ENV,value,writable,close,fetch,ipv6,host,port] -o vless/worker.min.js",
     "test:firefox": "node --test firefox-vpn/worker.test.js"
   },
   "devDependencies": {
