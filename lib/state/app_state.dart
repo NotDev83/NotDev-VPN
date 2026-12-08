@@ -239,6 +239,8 @@ class AppState extends ChangeNotifier {
   int _ipCountryRetryToken = 0;
   Timer? _lanTimer;
   Timer? _updateCheckTimer;
+  Timer? _v2rayAutoUpdateTimer;
+  final Set<String> _v2rayAutoUpdatesInProgress = {};
   bool _checkingForUpdate = false;
   bool automaticUpdatePromptPending = false;
   AppUpdate? availableUpdate;
@@ -440,6 +442,28 @@ class AppState extends ChangeNotifier {
                     total: item.total,
                     expireAt: item.expireAt,
                     updatedAt: item.updatedAt,
+                    autoUpdate: item.autoUpdate,
+                  )
+                : item)
+            .toJson(),
+    ]);
+  }
+
+  void setV2raySubscriptionAutoUpdate(String id, bool enabled) {
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == id
+                ? V2raySubscription(
+                    id: item.id,
+                    name: item.name,
+                    url: item.url,
+                    configs: item.configs,
+                    upload: item.upload,
+                    download: item.download,
+                    total: item.total,
+                    expireAt: item.expireAt,
+                    updatedAt: item.updatedAt,
+                    autoUpdate: enabled,
                   )
                 : item)
             .toJson(),
@@ -470,6 +494,7 @@ class AppState extends ChangeNotifier {
                     total: item.total,
                     expireAt: item.expireAt,
                     updatedAt: item.updatedAt,
+                    autoUpdate: item.autoUpdate,
                   )
                 : item)
             .toJson(),
@@ -493,6 +518,7 @@ class AppState extends ChangeNotifier {
                     total: item.total,
                     expireAt: item.expireAt,
                     updatedAt: item.updatedAt,
+                    autoUpdate: item.autoUpdate,
                   )
                 : item)
             .toJson(),
@@ -529,6 +555,25 @@ class AppState extends ChangeNotifier {
   void setV2rayMode(String mode) =>
       write('device.connection.v2rayMode', mode);
 
+  void _refreshDueV2raySubscriptions() {
+    if (_disposed || isConnected || isBusy) return;
+    final now = DateTime.now();
+    for (final subscription in profile.v2raySubscriptions) {
+      if (!subscription.autoUpdate ||
+          _v2rayAutoUpdatesInProgress.contains(subscription.id) ||
+          (subscription.updatedAt != null &&
+              now.difference(subscription.updatedAt!) < const Duration(hours: 24))) {
+        continue;
+      }
+      _v2rayAutoUpdatesInProgress.add(subscription.id);
+      unawaited(
+        refreshV2raySubscription(subscription.id)
+            .catchError((_) {})
+            .whenComplete(() => _v2rayAutoUpdatesInProgress.remove(subscription.id)),
+      );
+    }
+  }
+
   /// Replaces configs and usage only after a successful HTTP response and a valid subscription body.
   Future<void> refreshV2raySubscription(String id) async {
     final current = profile.v2raySubscriptions
@@ -557,6 +602,7 @@ class AppState extends ChangeNotifier {
       total: payload.total,
       expireAt: payload.expireAt,
       updatedAt: DateTime.now(),
+      autoUpdate: current.autoUpdate,
     );
     write('v2raySubscriptions', [
       for (final item in profile.v2raySubscriptions)
@@ -784,6 +830,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (Platform.isWindows) unawaited(_restoreUserFonts());
     _redeployDue();
+    _v2rayAutoUpdateTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _refreshDueV2raySubscriptions(),
+    );
     unawaited(refreshUsage());
     if (startLanTimer) {
       unawaited(refreshLanIp());
@@ -820,6 +870,7 @@ class AppState extends ChangeNotifier {
     _healthTimer?.cancel();
     _lanTimer?.cancel();
     _updateCheckTimer?.cancel();
+    _v2rayAutoUpdateTimer?.cancel();
     super.dispose();
   }
 
