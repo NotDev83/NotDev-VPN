@@ -895,14 +895,14 @@ func runDeltaProgressWindow(ready chan<- struct{}) {
 	}
 	deltaWindowMu.Unlock()
 	destroyIcon := user32.NewProc("DestroyIcon")
-	if deltaProgressIcon != 0 {
-		_, _, _ = destroyIcon.Call(uintptr(deltaProgressIcon))
-		deltaProgressIcon = 0
+	large, small := deltaProgressIcon, deltaProgressSmallIcon
+	if large != 0 {
+		_, _, _ = destroyIcon.Call(uintptr(large))
 	}
-	if deltaProgressSmallIcon != 0 && deltaProgressSmallIcon != deltaProgressIcon {
-		_, _, _ = destroyIcon.Call(uintptr(deltaProgressSmallIcon))
-		deltaProgressSmallIcon = 0
+	if small != 0 && small != large {
+		_, _, _ = destroyIcon.Call(uintptr(small))
 	}
+	deltaProgressIcon, deltaProgressSmallIcon = 0, 0
 }
 
 func deltaScale(value int) int32 {
@@ -1005,15 +1005,21 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	}
 	// The icon and heading share the same vertical center; body copy and status
 	// messages use separate, consistently spaced rows.
-	draw("Applying your update", scaledRect(100, 32, int(client.Right/deltaScale(1))-32, 84), colorRef(244, 247, 252), 21, 600, dtLeft|dtVCenter|dtSingleLine)
+	draw("Applying your update", winRect{
+		deltaScale(100), deltaScale(32), client.Right - deltaScale(32), deltaScale(84),
+	}, colorRef(244, 247, 252), 21, 600, dtLeft|dtVCenter|dtSingleLine)
 	draw(
 		"NotDev VPN is installing the update. This window will close automatically when the update is complete.",
-		scaledRect(100, 91, int(client.Right/deltaScale(1))-36, 158),
+		winRect{deltaScale(100), deltaScale(91), client.Right - deltaScale(36), deltaScale(158)},
 		colorRef(177, 188, 204), 14, 400, dtLeft|dtWordBreak,
 	)
-	drawBox(scaledRect(36, 188, int(client.Right/deltaScale(1))-36, 190), colorRef(47, 57, 72), colorRef(47, 57, 72), 1)
-	draw("Please wait — do not shut down your PC.", scaledRect(36, 214, int(client.Right/deltaScale(1))-36, 248), colorRef(222, 229, 239), 15, 600, dtCenter|dtVCenter|dtSingleLine)
-	draw("Your settings and saved data will be kept.", scaledRect(36, 264, int(client.Right/deltaScale(1))-36, 292), colorRef(137, 151, 170), 13, 400, dtCenter|dtVCenter|dtSingleLine)
+	drawBox(winRect{deltaScale(36), deltaScale(188), client.Right - deltaScale(36), deltaScale(190)}, colorRef(47, 57, 72), colorRef(47, 57, 72), 1)
+	draw("Please wait — do not shut down your PC.", winRect{
+		deltaScale(36), deltaScale(214), client.Right - deltaScale(36), deltaScale(248),
+	}, colorRef(222, 229, 239), 15, 600, dtCenter|dtVCenter|dtSingleLine)
+	draw("Your settings and saved data will be kept.", winRect{
+		deltaScale(36), deltaScale(264), client.Right - deltaScale(36), deltaScale(292),
+	}, colorRef(137, 151, 170), 13, 400, dtCenter|dtVCenter|dtSingleLine)
 }
 
 func colorRef(red, green, blue byte) uint32 {
