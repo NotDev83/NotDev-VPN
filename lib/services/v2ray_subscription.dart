@@ -37,7 +37,6 @@ class V2raySubscriptionPayload {
       final scheme = value.substring(0, schemeEnd).toLowerCase();
       if (!const {
         'vless', 'vmess', 'trojan', 'ss', 'socks', 'socks5', 'http',
-        'hysteria2', 'hy2',
       }.contains(scheme)) {
         continue;
       }
@@ -73,20 +72,20 @@ String _decodeSubscriptionBody(String body) {
   if (trimmed.isEmpty) {
     throw const FormatException('The subscription response is empty.');
   }
-  if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|hysteria2|hy2)://', caseSensitive: false)
+  if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|)://', caseSensitive: false)
       .hasMatch(trimmed)) {
     return trimmed;
   }
   try {
     final decoded = decodeBase64Loose(trimmed);
-    if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|hysteria2|hy2)://', caseSensitive: false)
+    if (RegExp(r'(?:vless|vmess|trojan|ss|socks5?|http|)://', caseSensitive: false)
         .hasMatch(decoded)) {
       return decoded;
     }
   } on FormatException {
     // Report the same clear unsupported-content error below.
   }
-  throw const FormatException('The subscription is not plain text or valid Base64 proxy links.');
+  throw const FormatException('The subscription is not plain text or valid Base64 V2Ray links.');
 }
 
 ({int upload, int download, int total, int expire}) _parseUsage(String? value) {
