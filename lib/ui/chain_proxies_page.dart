@@ -73,7 +73,7 @@ class ChainProxiesPage extends StatelessWidget {
         case 'clipboard':
           text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
         case 'qr':
-          text = await _scanDesktopQr();
+          text = await scanDesktopQr();
         default:
           final file = await VpnChannel.pickFile();
           text = file?.content;
