@@ -291,6 +291,11 @@ class XrayConfigBuilder {
   /// The connection type being built.
   ConnectionMode _mode = ConnectionMode.worker;
 
+  /// V2Ray can expose its local mixed proxy on a user-selected port.
+  int get _localProxyPort => _mode == ConnectionMode.v2ray
+      ? device.v2rayProxyPort
+      : localProxyPort;
+
   /// Domain Fronting's config, parsed while building it.
   Map<String, dynamic>? _v23;
 
@@ -1018,7 +1023,7 @@ class XrayConfigBuilder {
         if (!_chainedExit) {
       // The upstream v23 template defaults to 10808; use BPB's shared local proxy port.
       inbounds.firstWhere((inbound) => inbound['tag'] == 'mixed-in')['port'] =
-          localProxyPort;
+          _localProxyPort;
     }
 
     if (_chainedExit) {
@@ -1330,7 +1335,7 @@ class XrayConfigBuilder {
       // Lets the app reach its own worker API through the tunnel.
       'tag': 'mixed-in',
       'listen': device.lanSharing ? '0.0.0.0' : '127.0.0.1',
-      'port': localProxyPort,
+      'port': _localProxyPort,
       'protocol': 'mixed',
       'settings': switch (device.lanAuth) {
         final auth? => {
