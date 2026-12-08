@@ -1,7 +1,6 @@
-import 'dart:convert';
-
 import '../models/settings.dart';
 import 'chain_proxy.dart';
+import 'proxy_uri.dart';
 
 /// Parsed subscription content and the usage information Cloudflare/V2Ray panels expose.
 class V2raySubscriptionPayload {
