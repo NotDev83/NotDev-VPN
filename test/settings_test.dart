@@ -52,6 +52,50 @@ void main() {
     expect(invalid.homeCardBorderStyle, 'glow');
   });
 
+  test('V2Ray selections, private subscriptions and fragment presets persist safely', () {
+    final device = DeviceSettings.fromJson({
+      'connection': {
+        'type': 'v2ray',
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayMode': 'fragment',
+        'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
+      },
+    });
+    final restoredDevice = DeviceSettings.fromJson(device.toSparseJson());
+    expect(restoredDevice.connectionType, 'v2ray');
+    expect(restoredDevice.v2raySubscriptionId, 'sub-1');
+    expect(restoredDevice.v2rayConfigId, 'config-1');
+    expect(restoredDevice.v2rayMode, 'fragment');
+    expect(restoredDevice.v2rayRemoteDns, 'https://1.1.1.1/dns-query');
+
+    const subscription = V2raySubscription(
+      id: 'sub-1',
+      name: 'Personal',
+      url: 'https://sub.example.com/private-token',
+      configs: [
+        ChainProxy(
+          id: 'config-1',
+          name: 'Primary',
+          link: 'vless://11111111-1111-4111-8111-111111111111@example.com:443#Primary',
+        ),
+      ],
+      upload: 12,
+      download: 34,
+      total: 1000,
+    );
+    const profile = Profile(
+      v2raySubscriptions: [subscription],
+      v2rayFragments: [Fragment(lengths: [Range(3, 5)])],
+    );
+    final restored = Profile.fromJson(profile.toSparseJson());
+    expect(restored.v2raySubscriptions.single.url, subscription.url);
+    expect(restored.v2raySubscriptions.single.configs.single.id, 'config-1');
+    expect(restored.v2raySubscriptions.single.used, 46);
+    expect(restored.v2rayFragments.single.lengths, [const Range(3, 5)]);
+    expect(profile.toExportJson().containsKey('v2raySubscriptions'), isFalse);
+  });
+
   test('Geo routing defaults to Iran and tracks the installed country separately', () {
     final defaults = Profile.fromJson({});
     expect(defaults.routing.geoCountry, 'iran');
