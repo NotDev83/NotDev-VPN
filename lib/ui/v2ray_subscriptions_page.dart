@@ -12,6 +12,7 @@ import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'chain_proxies_page.dart';
+import 'chip_menu.dart';
 import 'flag_text.dart';
 import 'prefs.dart';
 import '../services/v2ray_subscription.dart';
