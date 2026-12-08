@@ -132,6 +132,7 @@ class ProxyUri {
       remark: remark.isNotEmpty ? remark : s('ps'),
       params: {
         'uuid': s('id'),
+        'scy': s('scy'),
         'type': s('net'),
         'headerType': s('type'),
         'serviceName': s('path'),
