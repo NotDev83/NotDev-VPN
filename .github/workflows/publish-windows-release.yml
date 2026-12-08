@@ -226,13 +226,8 @@ jobs:
             }
 
             # A Delta base must come from the Portable artifacts of the exact build
-            # that produced the previous Release. ND4 is intentionally a full-only bridge
-            # when the older ND3 build has no retained Portable payload.
-            # Prefer the machine-readable marker. For older Releases created before
-            # that marker was consistently present, recover the run ID from the
-            # visible Source build link already included in the Release notes.
-            # Prefer the machine-readable marker. For older Releases, fall back
-            # to the visible Source build link in the release notes.
+            # that produced the previous Release. Prefer the machine-readable marker;
+            # older Releases are resolved through their visible Source build link.
             $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->$')
             if (!$baseRunMatch.Success) {
               $baseRunMatch = [regex]::Match([string]$latest.body, 'https://github\.com/NotDev83/NotDev-VPN-Dev/actions/runs/(\d+)')
@@ -294,7 +289,7 @@ jobs:
                 if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
                 Copy-Item -LiteralPath $deltaPath -Destination release-assets
               } else {
-                Write-Host "Delta omitted because it was not smaller than its full installer: $deltaName"
+                Write-Host "No Delta asset was produced for $deltaName; the Delta may not be smaller than its full installer."
               }
             }
 
