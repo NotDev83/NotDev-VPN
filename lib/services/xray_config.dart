@@ -1373,7 +1373,9 @@ class XrayConfigBuilder {
   ) async {
     final ipv6 = _general.enableIpv6;
     // Serverless: always the system's resolver ("localhost", outside Xray's routing), like v23.
-    final localDNS = _general.localDns;
+    final localDNS = _mode == ConnectionMode.v2ray
+        ? device.v2rayDomesticDns
+        : _general.localDns;
     final hosts = <String, dynamic>{};
     final servers = <dynamic>[];
     final fakeDnsDomains = <String>[];
@@ -1456,6 +1458,16 @@ class XrayConfigBuilder {
         ),
       );
     }
+    if (_mode == ConnectionMode.v2ray && unlistedDnsHost != null) {
+      servers.add(
+        _dnsServer(
+          device.v2rayBootstrapDns,
+          domains: ['full:$unlistedDnsHost'],
+          skipFallback: true,
+          tag: 'v2ray-bootstrap-dns',
+        ),
+      );
+    }
     if (!isServerlessPacket && !isServerlessDns) {
       servers.add(
         _dnsServer(
@@ -1507,7 +1519,8 @@ class XrayConfigBuilder {
           .map((g) => g.geosite),
       ...routing.bypass.domains.map((d) => 'domain:$d'),
       ...outboundAddrs.where(_isDomain).map((d) => 'full:$d'),
-      if (unlistedDnsHost != null) 'full:$unlistedDnsHost',
+      if (_mode != ConnectionMode.v2ray && unlistedDnsHost != null)
+        'full:$unlistedDnsHost',
       ...unknownHosts.map((d) => 'full:$d'),
     ];
 
