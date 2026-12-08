@@ -350,6 +350,8 @@ class UpdateDownloader {
     return actualDigest == expectedDigest ? target : null;
   }
 
+  static const _parallelConnections = 8;
+
   Future<File> download(
     AppUpdate update, {
     required void Function(UpdateDownloadProgress progress) onProgress,
