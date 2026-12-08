@@ -40,7 +40,9 @@ jobs:
           $run = $null
           $requiredArtifacts = @(
             'notdev-vpn-windows-x64-installer',
-            'notdev-vpn-windows-x64-f-installer'
+            'notdev-vpn-windows-x64-f-installer',
+            'notdev-vpn-windows-x64-portable',
+            'notdev-vpn-windows-x64-f-portable'
           )
 
           # A supplied ID is an override. If it is stale/nonexistent, automatically
@@ -149,6 +151,24 @@ jobs:
           github-token: ${{ github.token }}
           path: target/installer-f
 
+      - name: Download Normal portable artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: notdev-vpn-windows-x64-portable
+          run-id: ${{ steps.build.outputs.run_id }}
+          repository: NotDev83/NotDev-VPN-Dev
+          github-token: ${{ github.token }}
+          path: target/portable-normal
+
+      - name: Download F portable artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: notdev-vpn-windows-x64-f-portable
+          run-id: ${{ steps.build.outputs.run_id }}
+          repository: NotDev83/NotDev-VPN-Dev
+          github-token: ${{ github.token }}
+          path: target/portable-f
+
       - name: Assemble versioned full assets and prepare previous release
         id: assemble
         env:
@@ -166,45 +186,20 @@ jobs:
           Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
           Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
-          # Reconstruct the exact installed payload from the signed-off Inno Setup
-          # installers. No separate payload archive is required.
-          function Install-SetupPayload([string]$SetupPath, [string]$Destination, [string]$Label, [string]$AppId, [string]$AppExe) {
-            if (!(Test-Path -LiteralPath $SetupPath -PathType Leaf) -or (Get-Item -LiteralPath $SetupPath).Length -le 0) {
-              throw "$Label Setup is missing or empty: $SetupPath"
+          # Use the exact portable payloads produced by the same successful build as the Setup files.
+          $normalPortableZip = Get-ChildItem target/portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
+          $fPortableZip = Get-ChildItem target/portable-f -Recurse -File -Filter '*.zip' | Select-Object -First 1
+          if ($null -eq $normalPortableZip -or $normalPortableZip.Length -le 0) { throw "Normal portable payload artifact is missing or empty." }
+          if ($null -eq $fPortableZip -or $fPortableZip.Length -le 0) { throw "F portable payload artifact is missing or empty." }
+          $currentNormal = Join-Path (Get-Location) 'current/normal'
+          $currentF = Join-Path (Get-Location) 'current/f'
+          Expand-Archive -LiteralPath $normalPortableZip.FullName -DestinationPath $currentNormal -Force
+          Expand-Archive -LiteralPath $fPortableZip.FullName -DestinationPath $currentF -Force
+          foreach ($payload in @(@{Path=$currentNormal; Label='Current Normal'}, @{Path=$currentF; Label='Current F'})) {
+            if (!(Test-Path -LiteralPath (Join-Path $payload.Path 'NotDev-VPN.exe') -PathType Leaf)) {
+              throw "$($payload.Label) portable payload does not contain NotDev-VPN.exe at its root."
             }
-            New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-
-            # The installer reads its previous InstallLocation from HKCU and applies
-            # it in InitializeWizard(). On this runner, installing Current first can
-            # therefore redirect the Base extraction away from the requested /DIR.
-            # Remove only this product's stale location before each isolated extraction.
-            $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{$AppId}_is1"
-            if (Test-Path -LiteralPath $uninstallKey) {
-              Remove-ItemProperty -LiteralPath $uninstallKey -Name 'InstallLocation' -ErrorAction SilentlyContinue
-            }
-
-            $arguments = @(
-              '/VERYSILENT',
-              '/SUPPRESSMSGBOXES',
-              '/NORESTART',
-              '/NOICONS',
-              "/DIR=`"$Destination`""
-            )
-            $process = Start-Process -FilePath $SetupPath -ArgumentList $arguments -Wait -PassThru
-            if ($process.ExitCode -ne 0) { throw "$Label Setup extraction failed with exit code $($process.ExitCode)." }
-            $expectedExe = Join-Path $Destination $AppExe
-            if (!(Test-Path -LiteralPath $expectedExe -PathType Leaf)) {
-              $topLevel = @(Get-ChildItem -LiteralPath $Destination -Force | Select-Object -ExpandProperty Name)
-              throw "$Label Setup did not install the expected executable '$AppExe' into '$Destination'. Destination entries: $($topLevel -join ', ')"
-            }
-            return $Destination
           }
-
-          $normalAppId = 'D38C7B2A-3D9E-4C70-9F17-8B0D5D91B121'
-          $firefoxAppId = '8B1F8A9D-3C2E-4F70-9A51-6D2B7E4C9138'
-          $appExe = 'NotDev-VPN.exe'
-          $currentNormal = Install-SetupPayload $normalInstaller.FullName (Join-Path (Get-Location) 'current/normal') 'Current Normal' $normalAppId $appExe
-          $currentF = Install-SetupPayload $fInstaller.FullName (Join-Path (Get-Location) 'current/f') 'Current F' $firefoxAppId $appExe
 
 
           $targetRepo = 'NotDev83/NotDev-VPN'
@@ -229,33 +224,64 @@ jobs:
               throw "Release version $version must be newer than the latest published version $baseVersion."
             }
 
-            $escapedBaseVersion = [regex]::Escape($baseVersion)
-            $normalPattern = "^notdev-vpn-windows-x64-v\.$escapedBaseVersion\.exe$"
-            $fPattern = "^notdev-vpn-windows-x64-f-v\.$escapedBaseVersion\.exe$"
-            $assetNames = @($latest.assets | ForEach-Object { [string]$_.name })
-            $normalBaseMatches = @($assetNames | Where-Object { $_ -match $normalPattern })
-            $fBaseMatches = @($assetNames | Where-Object { $_ -match $fPattern })
-            if ($normalBaseMatches.Count -ne 1 -or $fBaseMatches.Count -ne 1) {
-              throw "Latest Release $baseTag must contain exactly one Normal and one F Setup installer for version $baseVersion; refusing to create incomplete Deltas."
+            # A Delta base must come from the Portable artifacts of the exact build
+            # that produced the previous Release. ND4 is intentionally a full-only bridge
+            # when the older ND3 build has no retained Portable payload.
+            $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->$')
+            $basePortableRunId = ''
+            if ($baseRunMatch.Success) {
+              $candidateBaseRunId = $baseRunMatch.Groups[1].Value
+              $baseArtifactsJson = gh api "repos/$sourceRepo/actions/runs/$candidateBaseRunId/artifacts?per_page=100"
+              if ($LASTEXITCODE -eq 0) {
+                $baseArtifactNames = @(($baseArtifactsJson | ConvertFrom-Json).artifacts |
+                  Where-Object { !$_.expired } | ForEach-Object { [string]$_.name })
+                $hasNormalPortable = 'notdev-vpn-windows-x64-portable' -in $baseArtifactNames
+                $hasFPortable = 'notdev-vpn-windows-x64-f-portable' -in $baseArtifactNames
+                if ($hasNormalPortable -and $hasFPortable) {
+                  New-Item -ItemType Directory -Force base-portable-normal, base-portable-f | Out-Null
+                  gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-portable --dir base-portable-normal
+                  if ($LASTEXITCODE -ne 0) { throw "Could not download the previous Normal Portable artifact from build $candidateBaseRunId." }
+                  gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-f-portable --dir base-portable-f
+                  if ($LASTEXITCODE -ne 0) { throw "Could not download the previous F Portable artifact from build $candidateBaseRunId." }
+
+                  $normalBaseZip = Get-ChildItem base-portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
+                  $fBaseZip = Get-ChildItem base-portable-f -Recurse -File -Filter '*.zip' | Select-Object -First 1
+                  if ($null -eq $normalBaseZip -or $normalBaseZip.Length -le 0) { throw "Previous Normal Portable ZIP is missing or empty." }
+                  if ($null -eq $fBaseZip -or $fBaseZip.Length -le 0) { throw "Previous F Portable ZIP is missing or empty." }
+                  $normalBase = Join-Path (Get-Location) 'base/normal'
+                  $fBase = Join-Path (Get-Location) 'base/f'
+                  Expand-Archive -LiteralPath $normalBaseZip.FullName -DestinationPath $normalBase -Force
+                  Expand-Archive -LiteralPath $fBaseZip.FullName -DestinationPath $fBase -Force
+                  foreach ($payload in @(@{Path=$normalBase; Label='Previous Normal'}, @{Path=$fBase; Label='Previous F'})) {
+                    if (!(Test-Path -LiteralPath (Join-Path $payload.Path 'NotDev-VPN.exe') -PathType Leaf)) {
+                      throw "$($payload.Label) portable payload does not contain NotDev-VPN.exe at its root."
+                    }
+                  }
+
+                  pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+                  if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation from Portable payloads failed." }
+                  pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+                  if ($LASTEXITCODE -ne 0) { throw "F Delta generation from Portable payloads failed." }
+                  $basePortableRunId = $candidateBaseRunId
+                } else {
+                  Write-Host "Previous Release $baseTag has no retained Normal/F Portable artifacts. Publishing full installers only; Delta is skipped."
+                }
+              } else {
+                Write-Warning "Could not inspect Portable artifacts from previous build $candidateBaseRunId. Publishing full installers only; Delta is skipped."
+              }
+            } else {
+              Write-Host "Previous Release $baseTag does not identify its source build. Publishing full installers only; Delta is skipped."
             }
-            $normalBaseAsset = $normalBaseMatches[0]
-            $fBaseAsset = $fBaseMatches[0]
 
-            New-Item -ItemType Directory -Force base-release | Out-Null
-            gh release download $baseTag --repo $targetRepo --pattern $normalBaseAsset --pattern $fBaseAsset --dir base-release
-            if ($LASTEXITCODE -ne 0) { throw "Could not download both Setup installers from base Release $baseTag." }
-            foreach ($assetName in @($normalBaseAsset, $fBaseAsset)) {
-              $downloaded = Join-Path 'base-release' $assetName
-              if (!(Test-Path -LiteralPath $downloaded -PathType Leaf) -or (Get-Item -LiteralPath $downloaded).Length -le 0) { throw "Base Setup installer was not downloaded or is empty: $assetName" }
+            foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
+              $deltaPath = Join-Path 'delta-output' $deltaName
+              if (Test-Path -LiteralPath $deltaPath -PathType Leaf) {
+                if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
+                Copy-Item -LiteralPath $deltaPath -Destination release-assets
+              } else {
+                Write-Host "Delta omitted because it was not smaller than its full installer: $deltaName"
+              }
             }
-
-            $normalBase = Install-SetupPayload (Join-Path 'base-release' $normalBaseAsset) (Join-Path (Get-Location) 'base/normal') 'Base Normal' $normalAppId $appExe
-            $fBase = Install-SetupPayload (Join-Path 'base-release' $fBaseAsset) (Join-Path (Get-Location) 'base/f') 'Base F' $firefoxAppId $appExe
-
-            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
-            if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation failed." }
-            pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
-            if ($LASTEXITCODE -ne 0) { throw "F Delta generation failed." }
 
             foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
               $deltaPath = Join-Path 'delta-output' $deltaName
@@ -270,6 +296,7 @@ jobs:
             Write-Host "No previous published Release exists. First release: full packages only; Delta packages are skipped."
           }
           "base_tag=$baseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "base_portable_run_id=$basePortableRunId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           $assets = Get-ChildItem release-assets -File
           if ($assets.Count -lt 2) { throw "Expected two installers; found $($assets.Count) files." }
@@ -481,3 +508,27 @@ jobs:
           $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
           gh release create $tag @files --repo NotDev83/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
           if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+      
+      - name: Remove superseded Portable artifacts after successful Release
+        if: success() && steps.assemble.outputs.base_portable_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        shell: pwsh
+        run: |
+          $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
+          $baseRunId = '${{ steps.assemble.outputs.base_portable_run_id }}'
+          $artifactsJson = gh api "repos/$sourceRepo/actions/runs/$baseRunId/artifacts?per_page=100"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Release was published, but previous Portable artifacts could not be listed for cleanup."
+            exit 0
+          }
+          $oldArtifacts = @(($artifactsJson | ConvertFrom-Json).artifacts |
+            Where-Object { $_.name -in @('notdev-vpn-windows-x64-portable', 'notdev-vpn-windows-x64-f-portable') })
+          foreach ($artifact in $oldArtifacts) {
+            gh api -X DELETE "repos/$sourceRepo/actions/artifacts/$($artifact.id)"
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "Could not delete superseded Portable artifact '$($artifact.name)' (ID $($artifact.id))."
+            } else {
+              Write-Host "Deleted superseded Portable artifact '$($artifact.name)'."
+            }
+          }
