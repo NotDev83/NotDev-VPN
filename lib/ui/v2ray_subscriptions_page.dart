@@ -600,12 +600,21 @@ class _V2rayConfigTile extends StatelessWidget {
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (info != null) ...[
+                if (info?.transport != null) ...[
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [for (final tag in info.tags) ChipMenu.badge(context, tag)],
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE05252),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      info!.transport!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
                   ),
                 ],
               ],
