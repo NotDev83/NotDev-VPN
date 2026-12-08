@@ -50,6 +50,7 @@ const deltaProgressTitle = "NotDev VPN — Applying Update"
 
 type options struct {
 	worker        bool
+	workerPath    string
 	pid           int
 	mode          string
 	packagePath   string
@@ -90,8 +91,16 @@ var logFile *os.File
 func main() {
 	if err := run(); err != nil {
 		logf("ERROR: %v", err)
+		if logFile != nil {
+			_ = logFile.Close()
+			logFile = nil
+		}
 		showError(err.Error())
 		os.Exit(1)
+	}
+	if logFile != nil {
+		_ = logFile.Close()
+		logFile = nil
 	}
 }
 
@@ -101,15 +110,25 @@ func run() error {
 		return err
 	}
 	if !o.worker {
+		if err := openLog(o.logPath); err != nil {
+			return fmt.Errorf("opening updater launcher log: %w", err)
+		}
+		logf("Updater launcher started; pid=%d mode=%s package=%s", os.Getpid(), o.mode, o.packagePath)
 		if err := relaunchWorker(o); err != nil {
+			logf("ERROR creating independent updater worker: %v", err)
+			_ = logFile.Close()
+			logFile = nil
 			return fmt.Errorf("creating independent updater worker: %w", err)
 		}
+		logf("Independent updater worker launched successfully")
+		_ = logFile.Close()
+		logFile = nil
 		return nil
 	}
+	defer scheduleWorkerCleanup(o.workerPath)
 	if err := openLog(o.logPath); err != nil {
 		return err
 	}
-	defer logFile.Close()
 	logf("Updater worker started; pid=%d targetPid=%d mode=%s product=%s base=%s target=%s", os.Getpid(), o.pid, o.mode, o.product, o.baseVersion, o.targetVersion)
 	if err := validateOptions(o); err != nil {
 		return err
@@ -145,6 +164,7 @@ func run() error {
 func parseOptions() (options, error) {
 	var o options
 	flag.BoolVar(&o.worker, "worker", false, "internal worker mode")
+	flag.StringVar(&o.workerPath, "worker-path", "", "temporary independent worker executable to remove on exit")
 	flag.IntVar(&o.pid, "pid", 0, "NotDev VPN process ID")
 	flag.StringVar(&o.mode, "mode", "", "delta or full")
 	flag.StringVar(&o.packagePath, "package", "", "verified downloaded package")
@@ -224,6 +244,12 @@ func relaunchWorker(o options) error {
 		return err
 	}
 	workerPath := worker.Name()
+	started := false
+	defer func() {
+		if !started {
+			_ = os.Remove(workerPath)
+		}
+	}()
 	source, err := os.Open(exe)
 	if err != nil {
 		worker.Close()
@@ -244,7 +270,7 @@ func relaunchWorker(o options) error {
 	if err := os.Chmod(workerPath, 0700); err != nil {
 		return err
 	}
-	args := append([]string{"--worker"}, os.Args[1:]...)
+	args := append([]string{"--worker", "--worker-path", workerPath}, os.Args[1:]...)
 	cmd := exec.Command(workerPath, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
 	if err := cmd.Start(); err != nil {
@@ -252,7 +278,30 @@ func relaunchWorker(o options) error {
 		return fmt.Errorf("starting independent updater worker: %w", err)
 	}
 	_ = cmd.Process.Release()
+	started = true
+	logf("Temporary updater worker started; pid=%d path=%s", cmd.Process.Pid, workerPath)
 	return nil
+}
+
+// The worker executable is locked by Windows while it runs. A detached PowerShell
+// helper waits for this process to exit, then removes only this generated temp copy.
+func scheduleWorkerCleanup(workerPath string) {
+	if workerPath == "" || !strings.HasPrefix(strings.ToLower(filepath.Base(workerPath)), "updater-") {
+		return
+	}
+	quotedPath := strings.ReplaceAll(workerPath, "'", "''")
+	script := fmt.Sprintf(
+		"$target = '%s'; $ownerPid = %d; while (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }; Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue",
+		quotedPath, os.Getpid(),
+	)
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	if err := cmd.Start(); err != nil {
+		logf("WARNING: could not schedule temporary updater cleanup for %s: %v", workerPath, err)
+		return
+	}
+	_ = cmd.Process.Release()
+	logf("Scheduled deletion of temporary updater worker after process exit: %s", workerPath)
 }
 
 func requestAppShutdown(o options) error {
