@@ -63,6 +63,7 @@ flutter:
     - images/icon/Tor-Icon.png
     - images/icon/Aether-Icon.png
     - images/icon/xray-Icon.png
+    - images/icon/V2ray-Icon.png
     - images/icon/Statistics-Icon.png
     # The status bar icon (android/…/drawable-*/ic_stat_vpn.png), for the home page title;
     # the 1.5x–4.0x folders hold the denser copies.
