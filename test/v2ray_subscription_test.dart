@@ -36,7 +36,7 @@ void main() {
   });
 
   test('formats usage with decimal units', () {
-    expect(formatSubscriptionBytes(3_100_000), '3.10 MB');
-    expect(formatSubscriptionBytes(1_000_000_000_000), '1.00 TB');
+    expect(formatSubscriptionBytes(3_100_000), '3.1 MB');
+    expect(formatSubscriptionBytes(1_000_000_000_000), '1.0 TB');
   });
 }

@@ -141,6 +141,6 @@ String formatSubscriptionBytes(int bytes) {
     value /= 1000;
     unit++;
   }
-  final digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+  final digits = unit == 0 ? 0 : 1;
   return '${value.toStringAsFixed(digits)} ${units[unit]}';
 }

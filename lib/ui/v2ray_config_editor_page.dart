@@ -39,7 +39,8 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
       'tcp' || 'raw' || 'ws' || 'grpc' || 'xhttp' || 'httpupgrade' => rawTransport,
       _ => 'tcp',
     };
-    _security = (_parsed['security'] ?? 'none').toLowerCase();
+    final rawSecurity = (_parsed['security'] ?? 'none').toLowerCase();
+    _security = rawSecurity == 'tls' || rawSecurity == 'reality' ? rawSecurity : 'none';
     _fields = {
       'name': TextEditingController(text: widget.config.name),
       'server': TextEditingController(text: _parsed.server),
@@ -220,7 +221,7 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
           ]),
           _section('Transport', [
             DropdownButtonFormField<String>(
-              value: _transport,
+              initialValue: _transport,
               decoration: const InputDecoration(labelText: 'Network'),
               items: const [
                 DropdownMenuItem(value: 'tcp', child: Text('TCP')),
@@ -233,7 +234,17 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
               onChanged: (value) => setState(() => _transport = value ?? 'tcp'),
             ),
             if (_transport == 'tcp' || _transport == 'raw') ...[
-              _field('headerType', 'Header Type', hint: 'none or http'),
+              DropdownButtonFormField<String>(
+                initialValue: _value('headerType') == 'http' ? 'http' : 'none',
+                decoration: const InputDecoration(labelText: 'Header Type'),
+                items: const [
+                  DropdownMenuItem(value: 'none', child: Text('None')),
+                  DropdownMenuItem(value: 'http', child: Text('HTTP')),
+                ],
+                onChanged: (value) => setState(() {
+                  _fields['headerType']!.text = value ?? 'none';
+                }),
+              ),
               if (_value('headerType') == 'http') ...[
                 _field('host', 'HTTP Host'),
                 _field('path', 'HTTP Path'),
@@ -256,7 +267,7 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
           ]),
           _section('TLS & Reality', [
             DropdownButtonFormField<String>(
-              value: _security,
+              initialValue: _security,
               decoration: const InputDecoration(labelText: 'Security'),
               items: const [
                 DropdownMenuItem(value: 'none', child: Text('None')),

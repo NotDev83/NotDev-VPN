@@ -96,7 +96,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     final result = await showDialog<({String name, String url})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(editing == null ? 'Add Subscription Link' : 'Edit Subscription Link'),
+        title: Text(editing == null ? 'Add Subscription Links Manually' : 'Edit Subscription Link'),
         content: SizedBox(
           width: 430,
           child: Column(
@@ -222,11 +222,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
           results[item.$1] = item.$2;
         }
       }
-      if (mounted) setState(() {
-        _pings
-          ..clear()
-          ..addAll(results);
-      });
+      if (mounted) {
+        setState(() {
+          _pings
+            ..clear()
+            ..addAll(results);
+        });
+      }
       if (mounted) {
         AppToast.showSnackBar(context, const SnackBar(
           content: Text('Endpoint TCP ping finished. This measures server reachability, not the full Xray proxy handshake.'),
@@ -426,7 +428,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           children: [
                             Expanded(
                               child: Text(
-                                '${_formatUsage(selected)}',
+                                _formatUsage(selected),
                                 style: theme.textTheme.bodyMedium,
                               ),
                             ),
@@ -460,7 +462,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                 SettingsCard(
                   children: [
                     ListTile(
-                      leading: const Icon(Symbols.info_outline_rounded),
+                      leading: const Icon(Symbols.info_rounded),
                       title: const Text('No configs loaded'),
                       subtitle: const Text('Refresh this subscription to download its configs.'),
                       trailing: IconButton(

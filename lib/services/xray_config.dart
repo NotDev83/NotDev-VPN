@@ -665,7 +665,7 @@ class XrayConfigBuilder {
           'spiderX': p['spx'],
           'show': false,
         },
-      if (device.v2rayMode == 'fragment' && security == 'tls')
+      if (device.v2rayMode == 'fragment' && (security == 'tls' || security == 'reality'))
         'finalmask': _finalMask(fragment: true, fragments: profile.v2rayFragments),
       'sockopt': _sockopt(domainStrategy: 'UseIP'),
     };
