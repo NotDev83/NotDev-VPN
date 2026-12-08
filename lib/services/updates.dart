@@ -324,7 +324,31 @@ class UpdateDownloader {
   Future<File?> findVerifiedDownload(AppUpdate update) async {
     final expectedDigest = update.sha256;
     if (expectedDigest == null ||
-        !RegExp(r'^[0-9a-f]{64}
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      return null;
+    }
+    final home = Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) return null;
+    final downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
+    final target = File(
+      '${downloads.path}${Platform.pathSeparator}'
+      '${update.assetName ?? desktopInstallerAssetName(update.version)}',
+    );
+    if (!await target.exists()) return null;
+    if (update.size != null && await target.length() != update.size) return null;
+
+    final digest = SHA256Digest()..reset();
+    await for (final chunk in target.openRead()) {
+      final bytes = Uint8List.fromList(chunk);
+      digest.update(bytes, 0, bytes.length);
+    }
+    final digestBytes = Uint8List(digest.digestSize);
+    digest.doFinal(digestBytes, 0);
+    final actualDigest = digestBytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return actualDigest == expectedDigest ? target : null;
+  }
 
   Future<File> download(
     AppUpdate update, {
