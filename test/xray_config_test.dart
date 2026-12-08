@@ -82,12 +82,77 @@ void main() {
   test('Worker, WARP, MASQUE, Aether, Firefox VPN and SSH use connection verification', () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
+      ConnectionMode.v2ray,
       ConnectionMode.warp,
       ConnectionMode.masque,
       ConnectionMode.aether,
       ConnectionMode.firefox,
       ConnectionMode.ssh,
     ]);
+  });
+
+  test('V2Ray builds a direct VLESS outbound without Worker or Exit Node', () async {
+    const link =
+        'vless://11111111-1111-4111-8111-111111111111@vless.example.com:443'
+        '?type=ws&security=tls&sni=cdn.example.com&fp=chrome&host=cdn.example.com&path=%2Fedge';
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {'id': 'config-1', 'name': 'VLESS WS', 'link': link},
+          ],
+        },
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['protocol'], 'vless');
+    expect(proxy['settings']['address'], 'vless.example.com');
+    expect(proxy['streamSettings']['network'], 'ws');
+    expect(proxy['streamSettings']['tlsSettings']['serverName'], 'cdn.example.com');
+    expect((config['dns']['servers'] as List).any((server) =>
+        server is Map && server['address'] == '1.1.1.1'), isTrue);
+    expect(outbounds.any((item) => item['protocol'] == 'freedom' && item['tag'] == 'direct'), isTrue);
+    expect(outbounds.any((item) => item['tag'] == 'exit'), isFalse);
+  });
+
+  test('V2Ray Fragment mode applies TCP fragmentation to TLS outbounds', () async {
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {
+              'id': 'config-1',
+              'name': 'Reality',
+              'link': 'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443?type=tcp&security=tls&sni=reality.example.com',
+            },
+          ],
+        },
+      ],
+      'fragments': [
+        {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayMode': 'fragment',
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
   });
 
   test('SSH uses its local SOCKS proxy as the base connection', () async {
