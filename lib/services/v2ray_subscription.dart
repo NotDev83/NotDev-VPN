@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
 import '../models/settings.dart';
 import 'chain_proxy.dart';
 import 'proxy_uri.dart';
@@ -105,6 +109,27 @@ String _decodeSubscriptionBody(String body) {
     }
   }
   return (upload: upload, download: download, total: total, expire: expire);
+}
+
+/// Fetches a subscription over HTTP(S), retaining the last successful data on caller failure.
+Future<V2raySubscriptionPayload> fetchV2raySubscription(String address) async {
+  final uri = Uri.tryParse(address.trim());
+  if (uri == null ||
+      (uri.scheme != 'https' && uri.scheme != 'http') ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty) {
+    throw const FormatException('Enter a valid HTTP or HTTPS subscription URL.');
+  }
+  final response = await http
+      .get(uri, headers: const {'Accept': 'text/plain', 'User-Agent': 'NotDev-VPN'})
+      .timeout(const Duration(seconds: 25));
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw HttpException('Subscription server returned HTTP ${response.statusCode}.', uri: uri);
+  }
+  return V2raySubscriptionPayload.parse(
+    response.body,
+    subscriptionUserInfo: response.headers['subscription-userinfo'],
+  );
 }
 
 /// Formats subscription bytes using decimal units, matching the subscription panel display.
