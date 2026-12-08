@@ -408,7 +408,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                       dimension: 18,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
-                                  : const Icon(Symbols.bolt_rounded),
+                                  : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107)),
                             ),
                             IconButton(
                               tooltip: 'Edit subscription',
