@@ -240,10 +240,9 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
     return Positioned.fill(
       child: Stack(
         children: [
-          IgnorePointer(
-            ignoring: _minimized,
-            child: Material(
-              color: _minimized ? Colors.transparent : Colors.black.withValues(alpha: 0.34),
+          if (!_minimized)
+            Material(
+              color: Colors.black.withValues(alpha: 0.34),
               child: ListenableBuilder(
             listenable: widget.state,
             builder: (context, _) {
@@ -266,8 +265,6 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
               final title = widget.useDelta
                   ? 'Downloading Delta Update'
                   : 'Downloading Full Update';
-
-              if (_minimized) return const SizedBox.expand();
 
               return Center(child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460, maxHeight: 520),
@@ -461,7 +458,6 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
             },
           ),
         ),
-      ),
       if (_minimized)
         ListenableBuilder(
           listenable: widget.state,
