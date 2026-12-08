@@ -211,6 +211,7 @@ func FetchSSHHostKeyFingerprint(configJSON string) (string, error) {
 
 // Controller runs one Xray instance at a time.
 type Controller struct {
+	probeMu   sync.Mutex
 	mu        sync.Mutex
 	instance  *core.Instance
 	stats     stats.Manager
@@ -331,6 +332,8 @@ func (c *Controller) Start(config string, tunFd int32) error {
 
 // Stop stops the running instance, if any.
 func (c *Controller) Stop() error {
+	c.probeMu.Lock()
+	defer c.probeMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.instance == nil && c.sshServer == nil {
@@ -347,6 +350,19 @@ func (c *Controller) Stop() error {
 	}
 	releaseCore()
 	return err
+}
+
+// ProbeOutbounds measures saved V2Ray configs without stopping an active VPN tunnel.
+func (c *Controller) ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
+	c.probeMu.Lock()
+	defer c.probeMu.Unlock()
+	c.mu.Lock()
+	instance := c.instance
+	c.mu.Unlock()
+	if instance == nil {
+		return ProbeOutbounds(probes)
+	}
+	return probeOutboundsOnInstance(instance, probes)
 }
 
 // OutboundTraffic reads and resets the outbound traffic counters (the config's policy turns
@@ -475,10 +491,29 @@ type OutboundProbeResult struct {
 // ProbeOutbounds starts one isolated Xray instance and measures each config through its
 // actual protocol, transport and TLS handshake. It never substitutes raw TCP connect time.
 func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
-	if len(probes) == 0 { return nil, errors.New("no V2Ray configs to probe") }
+	if len(probes) == 0 {
+		return nil, errors.New("no V2Ray configs to probe")
+	}
 	probe, err := newScannerProbe()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer probe.Close()
+	return probeOutboundsWithProbe(probe, probes)
+}
+
+func probeOutboundsOnInstance(instance *core.Instance, probes []OutboundProbe) ([]OutboundProbeResult, error) {
+	if len(probes) == 0 {
+		return nil, errors.New("no V2Ray configs to probe")
+	}
+	probe, err := scannerProbeForInstance(instance)
+	if err != nil {
+		return nil, err
+	}
+	return probeOutboundsWithProbe(probe, probes)
+}
+
+func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe) ([]OutboundProbeResult, error) {
 	probe.url = "https://www.gstatic.com/generate_204"
 	results := make([]OutboundProbeResult, 0, len(probes))
 	for _, item := range probes {
@@ -488,14 +523,16 @@ func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
 			results = append(results, result)
 			continue
 		}
-		var config struct { Settings struct { Address string `json:"address"` } `json:"settings"` }
+		var config struct {
+			Settings struct {
+				Address string `json:"address"`
+			} `json:"settings"`
+		}
 		if err := json.Unmarshal(item.Config, &config); err != nil || config.Settings.Address == "" {
 			result.Error = "invalid outbound settings or server address"
 			results = append(results, result)
 			continue
 		}
-		// Open clones this outbound as its template and rewrites only the endpoint host.
-		// Keep the full URI-derived outbound (transport, TLS, Reality, WS, XHTTP, etc.).
 		probe.template = append(json.RawMessage(nil), item.Config...)
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		proxySession, openErr := probe.Open(ctx, config.Settings.Address)
@@ -509,9 +546,12 @@ func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
 		closeErr := proxySession.Close()
 		cancel()
 		switch {
-		case pingErr != nil: result.Error = pingErr.Error()
-		case closeErr != nil: result.Error = closeErr.Error()
-		default: result.Delay = delay.Milliseconds()
+		case pingErr != nil:
+			result.Error = pingErr.Error()
+		case closeErr != nil:
+			result.Error = closeErr.Error()
+		default:
+			result.Delay = delay.Milliseconds()
 		}
 		results = append(results, result)
 	}
