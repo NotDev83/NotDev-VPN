@@ -231,46 +231,61 @@ jobs:
             # Prefer the machine-readable marker. For older Releases created before
             # that marker was consistently present, recover the run ID from the
             # visible Source build link already included in the Release notes.
-            $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->              if ($LASTEXITCODE -eq 0) {
-                $baseArtifactNames = @(($baseArtifactsJson | ConvertFrom-Json).artifacts |
-                  Where-Object { !$_.expired } | ForEach-Object { [string]$_.name })
-                $hasNormalPortable = 'notdev-vpn-windows-x64-portable' -in $baseArtifactNames
-                $hasFPortable = 'notdev-vpn-windows-x64-f-portable' -in $baseArtifactNames
-                if ($hasNormalPortable -and $hasFPortable) {
-                  New-Item -ItemType Directory -Force base-portable-normal, base-portable-f | Out-Null
-                  gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-portable --dir base-portable-normal
-                  if ($LASTEXITCODE -ne 0) { throw "Could not download the previous Normal Portable artifact from build $candidateBaseRunId." }
-                  gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-f-portable --dir base-portable-f
-                  if ($LASTEXITCODE -ne 0) { throw "Could not download the previous F Portable artifact from build $candidateBaseRunId." }
+            # Prefer the machine-readable marker. For older Releases, fall back
+            # to the visible Source build link in the release notes.
+            $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->$')
+            if (!$baseRunMatch.Success) {
+              $baseRunMatch = [regex]::Match([string]$latest.body, 'https://github\.com/NotDev83/NotDev-VPN-Dev/actions/runs/(\d+)')
+            }
 
-                  $normalBaseZip = Get-ChildItem base-portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
-                  $fBaseZip = Get-ChildItem base-portable-f -Recurse -File -Filter '*.zip' | Select-Object -First 1
-                  if ($null -eq $normalBaseZip -or $normalBaseZip.Length -le 0) { throw "Previous Normal Portable ZIP is missing or empty." }
-                  if ($null -eq $fBaseZip -or $fBaseZip.Length -le 0) { throw "Previous F Portable ZIP is missing or empty." }
-                  $normalBase = Join-Path (Get-Location) 'base/normal'
-                  $fBase = Join-Path (Get-Location) 'base/f'
-                  Expand-Archive -LiteralPath $normalBaseZip.FullName -DestinationPath $normalBase -Force
-                  Expand-Archive -LiteralPath $fBaseZip.FullName -DestinationPath $fBase -Force
-                  foreach ($payload in @(@{Path=$normalBase; Label='Previous Normal'}, @{Path=$fBase; Label='Previous F'})) {
-                    if (!(Test-Path -LiteralPath (Join-Path $payload.Path 'NotDev-VPN.exe') -PathType Leaf)) {
-                      throw "$($payload.Label) portable payload does not contain NotDev-VPN.exe at its root."
-                    }
-                  }
+            if ($baseRunMatch.Success) {
+              $candidateBaseRunId = $baseRunMatch.Groups[1].Value
+              $baseRunJson = gh api "repos/$sourceRepo/actions/runs/$candidateBaseRunId"
+              if ($LASTEXITCODE -ne 0) {
+                throw "Previous Release $baseTag references source run $candidateBaseRunId, but that run cannot be found."
+              }
+              $baseRun = $baseRunJson | ConvertFrom-Json
+              if ($baseRun.path -ne '.github/workflows/desktop-smoke.yml' -or $baseRun.conclusion -ne 'success') {
+                throw "Previous Release $baseTag references run $candidateBaseRunId, which is not a successful Desktop smoke build."
+              }
 
-                  pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
-                  if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation from Portable payloads failed." }
-                  pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
-                  if ($LASTEXITCODE -ne 0) { throw "F Delta generation from Portable payloads failed." }
-                  $basePortableRunId = $candidateBaseRunId
-                } else {
-                  Write-Host "Previous Release $baseTag has no retained Normal/F Portable artifacts. Publishing full installers only; Delta is skipped."
+              $baseArtifactsJson = gh api "repos/$sourceRepo/actions/runs/$candidateBaseRunId/artifacts?per_page=100"
+              if ($LASTEXITCODE -ne 0) { throw "Could not inspect Portable artifacts from previous build $candidateBaseRunId." }
+              $baseArtifactNames = @(($baseArtifactsJson | ConvertFrom-Json).artifacts |
+                Where-Object { !$_.expired } | ForEach-Object { [string]$_.name })
+              $hasNormalPortable = 'notdev-vpn-windows-x64-portable' -in $baseArtifactNames
+              $hasFPortable = 'notdev-vpn-windows-x64-f-portable' -in $baseArtifactNames
+              if (!$hasNormalPortable -or !$hasFPortable) {
+                throw "Previous Release $baseTag source build $candidateBaseRunId is missing retained Normal/F Portable artifacts. Keep both Portable artifacts until the next Delta is published."
+              }
+
+              New-Item -ItemType Directory -Force base-portable-normal, base-portable-f | Out-Null
+              gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-portable --dir base-portable-normal
+              if ($LASTEXITCODE -ne 0) { throw "Could not download the previous Normal Portable artifact from build $candidateBaseRunId." }
+              gh run download $candidateBaseRunId --repo $sourceRepo --name notdev-vpn-windows-x64-f-portable --dir base-portable-f
+              if ($LASTEXITCODE -ne 0) { throw "Could not download the previous F Portable artifact from build $candidateBaseRunId." }
+
+              $normalBaseZip = Get-ChildItem base-portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
+              $fBaseZip = Get-ChildItem base-portable-f -Recurse -File -Filter '*.zip' | Select-Object -First 1
+              if ($null -eq $normalBaseZip -or $normalBaseZip.Length -le 0) { throw "Previous Normal Portable ZIP is missing or empty." }
+              if ($null -eq $fBaseZip -or $fBaseZip.Length -le 0) { throw "Previous F Portable ZIP is missing or empty." }
+              $normalBase = Join-Path (Get-Location) 'base/normal'
+              $fBase = Join-Path (Get-Location) 'base/f'
+              Expand-Archive -LiteralPath $normalBaseZip.FullName -DestinationPath $normalBase -Force
+              Expand-Archive -LiteralPath $fBaseZip.FullName -DestinationPath $fBase -Force
+              foreach ($payload in @(@{Path=$normalBase; Label='Previous Normal'}, @{Path=$fBase; Label='Previous F'})) {
+                if (!(Test-Path -LiteralPath (Join-Path $payload.Path 'NotDev-VPN.exe') -PathType Leaf)) {
+                  throw "$($payload.Label) portable payload does not contain NotDev-VPN.exe at its root."
                 }
-              } else {
-                Write-Warning "Could not inspect Portable artifacts from previous build $candidateBaseRunId. Publishing full installers only; Delta is skipped."
               }
-              }
+
+              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+              if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation from Portable payloads failed." }
+              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+              if ($LASTEXITCODE -ne 0) { throw "F Delta generation from Portable payloads failed." }
+              $basePortableRunId = $candidateBaseRunId
             } else {
-              Write-Host "Previous Release $baseTag does not contain a source build link or source-run-id marker. Publishing full installers only; Delta is skipped."
+              throw "Previous Release $baseTag has no source build link or source-run-id marker. Cannot safely generate a Delta."
             }
 
             foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
