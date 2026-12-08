@@ -1022,12 +1022,12 @@ class XrayConfigBuilder {
       final inboundTags = rule['inboundTag'] as List?;
       if (inboundTags != null && inboundTags.isEmpty) {
         if (!_chainedExit) {
-      // The upstream v23 template defaults to 10808; use the selected local proxy port.
-      inbounds.firstWhere((inbound) => inbound['tag'] == 'mixed-in')['port'] =
-          _localProxyPort;
-    }
-
-    if (_chainedExit) {
+          // The upstream v23 template defaults to 10808; use the selected local proxy port.
+          inbounds.firstWhere(
+            (inbound) => inbound['tag'] == 'mixed-in',
+          )['port'] = _localProxyPort;
+        }
+        if (_chainedExit) {
           rule['inboundTag'] = [_exitInbound];
         } else {
           rule.remove('inboundTag');
