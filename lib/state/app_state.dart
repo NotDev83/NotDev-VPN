@@ -1855,7 +1855,6 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
-    _syncLocalProxyPort(force: true);
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // A background first-run Aether scan must not hold up a user-initiated connection.
       try {
@@ -1927,6 +1926,8 @@ class AppState extends ChangeNotifier {
       await saveSshHostKey(fingerprint);
       sshConfig = profile.ssh.toJson();
     }
+    // Keep the Dart proxy endpoint in sync with the listener in the config being started.
+    _syncLocalProxyPort(force: true);
     await VpnChannel.start(
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
