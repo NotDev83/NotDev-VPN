@@ -129,6 +129,7 @@ class _FirefoxNavigationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
+      mouseCursor: WidgetStateMouseCursor.clickable,
       borderRadius: BorderRadius.circular(13),
       onTap: onTap,
       child: Padding(
