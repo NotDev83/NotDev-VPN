@@ -446,10 +446,16 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                         SizedBox(
                           width: 52,
                           height: 40,
-                          child: Switch(
-                            value: selected.autoUpdate,
-                            onChanged: (value) =>
-                                state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                          child: Transform.scale(
+                            scale: 0.42,
+                            alignment: Alignment.centerRight,
+                            child: Switch(
+                              value: selected.autoUpdate,
+                              activeTrackColor: const Color(0xFF16A34A),
+                              activeThumbColor: Colors.white,
+                              onChanged: (value) =>
+                                  state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -691,7 +697,7 @@ class _V2rayConfigTile extends StatelessWidget {
         ? theme.colorScheme.error
         : delay == null
             ? theme.colorScheme.onSurfaceVariant
-            : delay <= 500
+            : delay < 500
                 ? const Color(0xFF2EAD67)
                 : const Color(0xFFE59A32);
 
@@ -747,17 +753,27 @@ class _V2rayConfigTile extends StatelessWidget {
           SizedBox(
             width: 56,
             height: 40,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                ping == null ? '-' : failed ? 'F' : ping!,
-                textAlign: TextAlign.left,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: pingColor,
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
-            ),
+            child: ping == null
+                ? Center(
+                    child: Text(
+                      '-',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: pingColor,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      failed ? 'F' : ping!,
+                      textAlign: TextAlign.left,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: pingColor,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(width: 8),
           Expanded(
