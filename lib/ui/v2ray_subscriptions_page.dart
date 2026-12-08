@@ -14,7 +14,6 @@ import 'app_toast.dart';
 import 'chain_proxies_page.dart';
 import 'flag_text.dart';
 import 'prefs.dart';
-import 'chip_menu.dart';
 import '../services/v2ray_subscription.dart';
 import 'v2ray_config_editor_page.dart';
 
