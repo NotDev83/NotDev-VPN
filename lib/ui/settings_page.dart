@@ -858,7 +858,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ListTile(
                 leading: const Icon(Symbols.settings_rounded),
                 title: const Text('V2ray Settings'),
-                subtitle: const Text('DNS and TCP fragmentation options'),
+                subtitle: const Text('DNS, local proxy port, and TCP fragmentation options'),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const _V2raySettingsPage())),
