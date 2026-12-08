@@ -120,7 +120,7 @@ void main() {
     expect(proxy['streamSettings']['network'], 'ws');
     expect(proxy['streamSettings']['tlsSettings']['serverName'], 'cdn.example.com');
     expect((config['dns']['servers'] as List).any((server) =>
-        server is Map && server['address'] == '1.1.1.1'), isTrue);
+        server is Map && server['address'] == 'https://1.1.1.1/dns-query'), isTrue);
     expect(outbounds.any((item) => item['protocol'] == 'freedom' && item['tag'] == 'direct'), isTrue);
     expect(outbounds.any((item) => item['tag'] == 'exit'), isFalse);
   });
