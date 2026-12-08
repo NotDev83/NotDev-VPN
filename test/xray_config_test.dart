@@ -141,9 +141,11 @@ void main() {
           ],
         },
       ],
-      'fragments': [
-        {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
-      ],
+      'v2ray': {
+        'fragments': [
+          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
+        ],
+      },
     }, {
       'connection': {
         'v2raySubscriptionId': 'sub-1',
@@ -152,6 +154,42 @@ void main() {
       },
     }).build(ConnectionMode.v2ray)).config;
     final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
+  });
+
+  test('V2Ray XHTTP Reality settings are mapped to the Xray outbound', () async {
+    const link =
+        'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443'
+        '?type=xhttp&mode=packet-up&security=reality&sni=front.example.com'
+        '&fp=chrome&pbk=public-key&sid=abcd&spx=%2Fedge';
+    final config = (await builder({
+      'v2raySubscriptions': [
+        {
+          'id': 'sub-1',
+          'name': 'Personal',
+          'url': 'https://sub.example.com/link',
+          'configs': [
+            {'id': 'config-1', 'name': 'Reality XHTTP', 'link': link},
+          ],
+        },
+      ],
+    }, {
+      'connection': {
+        'v2raySubscriptionId': 'sub-1',
+        'v2rayConfigId': 'config-1',
+        'v2rayMode': 'fragment',
+      },
+      'v2ray': {
+        'fragments': [
+          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
+        ],
+      },
+    }).build(ConnectionMode.v2ray)).config;
+    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['streamSettings']['network'], 'xhttp');
+    expect(proxy['streamSettings']['xhttpSettings']['mode'], 'packet-up');
+    expect(proxy['streamSettings']['realitySettings']['publicKey'], 'public-key');
+    expect(proxy['streamSettings']['realitySettings']['shortId'], 'abcd');
     expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
   });
 

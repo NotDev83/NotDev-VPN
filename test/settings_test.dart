@@ -94,7 +94,7 @@ void main() {
     expect(restored.v2raySubscriptions.single.upload + restored.v2raySubscriptions.single.download, 46);
     expect(restored.v2rayFragments.single.lengths, [const Range(3, 5)]);
     expect(profile.toExportJson().containsKey('v2raySubscriptions'), isFalse);
-    expect(Profile.fromJson({}).keepingPrivate(profile).v2raySubscriptions.single.url, subscription.url);
+    expect(profile.keepingPrivate(Profile.fromJson({})).v2raySubscriptions.single.url, subscription.url);
   });
 
   test('Geo routing defaults to Iran and tracks the installed country separately', () {
