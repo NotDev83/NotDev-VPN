@@ -51,3 +51,5 @@
 # Worker
 !/worker/worker.js
 !/worker/package.json
+!/worker/vless/
+!/worker/vless/**
