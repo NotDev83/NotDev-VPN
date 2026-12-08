@@ -126,8 +126,11 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
           ),
         ),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE05252)),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE05252),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancel'),
           ),
