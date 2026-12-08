@@ -102,6 +102,16 @@ jobs:
           rm .github/workflows/vendor-xray-core.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add xray/go.mod xray/third_party/xray-core .github/workflows/vendor-xray-core.yml
+          cat >> .gitignore <<'IGNORE'
+
+          # Vendored Xray Core source (upstream MPL-2.0)
+          !/xray/third_party/
+          !/xray/third_party/xray-core/
+          !/xray/third_party/xray-core/**
+          IGNORE
+          git add .gitignore xray/go.mod .github/workflows/vendor-xray-core.yml
+          git add -f xray/third_party/xray-core
+          tracked_count="$(git ls-files xray/third_party/xray-core | wc -l)"
+          test "$tracked_count" -gt 1000
           git commit -m "Vendor pinned Xray core and allow unencrypted VLESS"
           git push origin HEAD:main
