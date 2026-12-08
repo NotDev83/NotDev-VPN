@@ -470,6 +470,22 @@ class AppState extends ChangeNotifier {
                 : item)
             .toJson(),
     ]);
+    _syncV2rayAutoUpdateTimer();
+  }
+
+  /// Only keep a scheduler while at least one subscription has auto-update enabled.
+  /// This avoids a permanent background timer on installs that do not use subscriptions.
+  void _syncV2rayAutoUpdateTimer() {
+    final hasAutoUpdate = profile.v2raySubscriptions.any((item) => item.autoUpdate);
+    if (!hasAutoUpdate) {
+      _v2rayAutoUpdateTimer?.cancel();
+      _v2rayAutoUpdateTimer = null;
+      return;
+    }
+    _v2rayAutoUpdateTimer ??= Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _refreshDueV2raySubscriptions(),
+    );
   }
 
   void deleteV2raySubscription(String id) {
@@ -838,10 +854,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (Platform.isWindows) unawaited(_restoreUserFonts());
     _redeployDue();
-    _v2rayAutoUpdateTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshDueV2raySubscriptions(),
-    );
+    _syncV2rayAutoUpdateTimer();
     unawaited(refreshUsage());
     if (startLanTimer) {
       unawaited(refreshLanIp());
