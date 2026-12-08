@@ -267,9 +267,9 @@ class AppState extends ChangeNotifier {
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
-      ConnectionMode.v2ray,
       ConnectionMode.masque,
       ConnectionMode.firefox,
+      ConnectionMode.v2ray,
       ConnectionMode.ssh,
       ConnectionMode.warp,
       ConnectionMode.psiphon,

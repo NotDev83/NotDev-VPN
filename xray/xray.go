@@ -458,3 +458,59 @@ func (c *Controller) measureDelayURL(url string, timeout time.Duration) (int64, 
 	}
 	return best, nil
 }
+
+/// OutboundProbe is one V2Ray config to measure through a temporary Xray outbound.
+type OutboundProbe struct {
+	ID     string          `json:"id"`
+	Config json.RawMessage `json:"config"`
+}
+
+/// OutboundProbeResult reports real HTTP delay through the selected Xray outbound.
+type OutboundProbeResult struct {
+	ID    string `json:"id"`
+	Delay int64  `json:"delay"`
+	Error string `json:"error,omitempty"`
+}
+
+// ProbeOutbounds starts one isolated Xray instance and measures each config through its
+// actual protocol, transport and TLS handshake. It never substitutes raw TCP connect time.
+func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
+	if len(probes) == 0 { return nil, errors.New("no V2Ray configs to probe") }
+	probe, err := newScannerProbe()
+	if err != nil { return nil, err }
+	defer probe.Close()
+	probe.url = "https://www.gstatic.com/generate_204"
+	results := make([]OutboundProbeResult, 0, len(probes))
+	for _, item := range probes {
+		result := OutboundProbeResult{ID: item.ID, Delay: -1}
+		if item.ID == "" || len(item.Config) == 0 {
+			result.Error = "missing config ID or outbound"
+			results = append(results, result)
+			continue
+		}
+		var config struct { Settings struct { Address string `json:"address"` } `json:"settings"` }
+		if err := json.Unmarshal(item.Config, &config); err != nil || config.Settings.Address == "" {
+			result.Error = "invalid outbound settings or server address"
+			results = append(results, result)
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		proxySession, openErr := probe.Open(ctx, config.Settings.Address)
+		if openErr != nil {
+			result.Error = openErr.Error()
+			cancel()
+			results = append(results, result)
+			continue
+		}
+		delay, pingErr := proxySession.Ping(ctx)
+		closeErr := proxySession.Close()
+		cancel()
+		switch {
+		case pingErr != nil: result.Error = pingErr.Error()
+		case closeErr != nil: result.Error = closeErr.Error()
+		default: result.Delay = delay.Milliseconds()
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}

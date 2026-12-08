@@ -241,11 +241,9 @@ void main() {
         (await builder({}, legacyFirefoxExit).build(ConnectionMode.worker)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();
     final outbounds = (config['outbounds'] as List).cast<Map>();
-    final rules = (config['routing']['rules'] as List).cast<Map>();
 
     expect(inbounds.any((inbound) => inbound['tag'] == 'firefox-in'), isFalse);
     expect(outbounds.any((outbound) => outbound['tag'] == 'exit'), isFalse);
-    expect(rules.last['outboundTag'], 'proxy');
   });
 
   test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {

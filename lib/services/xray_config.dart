@@ -641,6 +641,10 @@ class XrayConfigBuilder {
     return XrayBuild(built);
   }
 
+  /// Builds the same outbound used by a V2Ray connection for delay measurement.
+  Map<String, dynamic> v2rayOutboundForLink(String link) =>
+      _v2rayOutbound(ProxyUri.parse(link));
+
   /// Converts a parsed share link into a direct Xray outbound.
   Map<String, dynamic> _v2rayOutbound(ProxyUri p) {
     final type = (p['type'] ?? 'tcp').toLowerCase();

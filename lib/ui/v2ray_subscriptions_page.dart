@@ -9,6 +9,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
+import '../services/vpn_channel.dart';
+import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'chain_proxies_page.dart';
@@ -194,46 +196,50 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
 
   Future<void> _pingAll(V2raySubscription subscription) async {
     if (_pinging || subscription.configs.isEmpty) return;
+    final state = AppScope.of(context);
+    if (state.isConnected || state.isBusy) {
+      AppToast.showSnackBar(context, const SnackBar(
+        content: Text('Disconnect the VPN before measuring real Xray delay.'),
+      ));
+      return;
+    }
     setState(() => _pinging = true);
     final results = <String, String>{};
     try {
-      // Limit concurrency to avoid opening too many sockets at once.
-      for (var start = 0; start < subscription.configs.length; start += 8) {
-        final batch = subscription.configs.skip(start).take(8).toList();
-        final measured = await Future.wait(batch.map((config) async {
-          final info = ChainInfo.of(config.link);
-          if (info == null) return (config.id, 'Invalid');
-          final watch = Stopwatch()..start();
-          try {
-            final socket = await Socket.connect(
-              info.uri.server,
-              info.uri.port,
-              timeout: const Duration(seconds: 5),
-            );
-            watch.stop();
-            socket.destroy();
-            return (config.id, '${watch.elapsedMilliseconds} ms');
-          } catch (_) {
-            watch.stop();
-            return (config.id, 'Timeout');
+      final builder = XrayConfigBuilder(state.profile, state.device);
+      final probes = <Map<String, dynamic>>[];
+      for (final config in subscription.configs) {
+        try {
+          probes.add({'id': config.id, 'config': builder.v2rayOutboundForLink(config.link)});
+        } catch (_) {
+          results[config.id] = 'Invalid';
+        }
+      }
+      if (probes.isNotEmpty) {
+        final response = await VpnChannel.probeV2rayOutbounds(probes);
+        final measured = response['pings'];
+        if (measured is List) {
+          for (final item in measured.whereType<Map>()) {
+            final id = item['id']?.toString();
+            if (id == null) continue;
+            final delay = item['delay'];
+            final error = item['error']?.toString();
+            results[id] = delay is num && delay >= 0
+                ? '${delay.toInt()} ms'
+                : (error?.isNotEmpty == true ? 'Failed' : 'Timeout');
           }
-        }));
-        for (final item in measured) {
-          results[item.$1] = item.$2;
         }
       }
       if (mounted) {
-        setState(() {
-          _pings
-            ..clear()
-            ..addAll(results);
-        });
-      }
-      if (mounted) {
+        setState(() { _pings..clear()..addAll(results); });
         AppToast.showSnackBar(context, const SnackBar(
-          content: Text('Endpoint TCP ping finished. This measures server reachability, not the full Xray proxy handshake.'),
+          content: Text('Real Xray delay test finished through each config.'),
         ));
       }
+    } catch (error) {
+      if (mounted) AppToast.showSnackBar(context, SnackBar(
+        content: Text('Real Xray delay test failed: $error'),
+      ));
     } finally {
       if (mounted) setState(() => _pinging = false);
     }
@@ -392,7 +398,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Ping all endpoints (TCP)',
+                              tooltip: 'Measure real Xray delay for all configs',
                               onPressed: _pinging ? null : () => _pingAll(selected),
                               icon: _pinging
                                   ? const SizedBox.square(

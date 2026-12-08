@@ -19,6 +19,8 @@ import (
 )
 
 type request struct {
+	Outbounds []xray.OutboundProbe `json:"outbounds,omitempty"`
+
 	Command string `json:"command"`
 	Config  string `json:"config,omitempty"`
 	Mode    string `json:"mode,omitempty"`
@@ -44,6 +46,8 @@ type request struct {
 }
 
 type response struct {
+	Pings []xray.OutboundProbeResult `json:"pings,omitempty"`
+
 	OK      bool   `json:"ok"`
 	Event   string `json:"event,omitempty"`
 	Detail  string `json:"detail,omitempty"`
@@ -324,6 +328,9 @@ func main() {
 			} else {
 				res.Delay = ms
 			}
+		case "probeV2ray":
+			pings, err := xray.ProbeOutbounds(req.Outbounds)
+			if err != nil { res = response{Error: err.Error()} } else { res.Pings = pings }
         case "testTorBridge":
             if err := testTorBridgeWindows(filepath.Dir(executable), req.TorBridgeLine); err != nil {
                 res = response{Error: err.Error()}
