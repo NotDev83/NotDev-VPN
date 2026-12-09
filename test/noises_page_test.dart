@@ -52,7 +52,7 @@ void main() {
     );
     Finder dropdown(String label) => find.ancestor(
       of: find.text(label),
-      matching: find.byType(DropdownButtonFormField<String>),
+      matching: find.byType(CompactDialogDropdown<String>),
     );
     Future<void> select(String label, String value) async {
       await tester.tap(dropdown(label));
