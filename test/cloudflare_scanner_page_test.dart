@@ -183,7 +183,7 @@ void main() {
     await tester.enterText(input('Probes count'), '42');
     await tester.enterText(input('Probes interval (ms)'), '180');
     await tester.enterText(input('Attempts interval (ms)'), '75');
-    await tester.tap(find.byType(CompactDialogDropdown<int>).last);
+    await tester.tap(find.byType(DropdownButtonFormField<int>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('4').last);
     await tester.pumpAndSettle();
@@ -266,11 +266,14 @@ void main() {
       expect(find.text('Batch size'), findsNothing);
       expect(find.text('50'), findsOneWidget);
       expect(find.text('100'), findsNWidgets(2));
-      final modePicker = tester.widget<CompactDialogDropdown<String>>(
-        find.byType(CompactDialogDropdown<String>),
+      final menu = tester.widget<DropdownButtonFormField<String>>(
+        find.byType(DropdownButtonFormField<String>),
       );
-      expect(modePicker.value, 'normal');
-      expect(modePicker.values, ['normal', alternate]);
+      expect(menu.initialValue, 'normal');
+      final dropdown = tester.widget<DropdownButton<String>>(
+        find.byType(DropdownButton<String>),
+      );
+      expect(dropdown.items!.map((item) => item.value), ['normal', alternate]);
       expect(find.byType(SettingsCard), findsNothing);
       await tester.tap(find.text('Normal'));
       await tester.pumpAndSettle();
@@ -278,10 +281,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<CompactDialogDropdown<String>>(
-              find.byType(CompactDialogDropdown<String>),
+            .widget<DropdownButtonFormField<String>>(
+              find.byType(DropdownButtonFormField<String>),
             )
-            .value,
+            .initialValue,
         alternate,
       );
     });
@@ -331,13 +334,13 @@ void main() {
       findsNothing,
     );
     final fields = [
-      find.byType(CompactDialogDropdown<String>),
-      find.byType(CompactDialogDropdown<int>).first,
+      find.byType(DropdownButtonFormField<String>),
+      find.byType(DropdownButtonFormField<int>).first,
       ...find
           .byType(TextField)
           .evaluate()
           .map((element) => find.byWidget(element.widget)),
-      find.byType(CompactDialogDropdown<int>).last,
+      find.byType(DropdownButtonFormField<int>).last,
     ];
     final orderedFields = [
       fields[0],

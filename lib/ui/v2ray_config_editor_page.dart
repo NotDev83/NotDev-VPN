@@ -283,29 +283,29 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
             _field('flow', 'Flow', hint: 'xtls-rprx-vision'),
           ]),
           _section('Transport', [
-            CompactDialogDropdown<String>(
-              value: _transport,
-              values: const ['tcp', 'raw', 'ws', 'grpc', 'xhttp', 'httpupgrade'],
-              labelBuilder: (value) => switch (value) {
-                'tcp' => 'TCP',
-                'raw' => 'Raw',
-                'ws' => 'WebSocket',
-                'grpc' => 'gRPC',
-                'xhttp' => 'XHTTP',
-                'httpupgrade' => 'HTTP Upgrade',
-                _ => value,
-              },
+            DropdownButtonFormField<String>(
+              initialValue: _transport,
               decoration: const InputDecoration(labelText: 'Network'),
-              onChanged: (value) => setState(() => _transport = value),
+              items: const [
+                DropdownMenuItem(value: 'tcp', height: 30, child: Text('TCP', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'raw', height: 30, child: Text('Raw', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'ws', height: 30, child: Text('WebSocket', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'grpc', height: 30, child: Text('gRPC', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'xhttp', height: 30, child: Text('XHTTP', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'httpupgrade', height: 30, child: Text('HTTP Upgrade', style: TextStyle(fontSize: 12.5))),
+              ],
+              onChanged: (value) => setState(() => _transport = value ?? 'tcp'),
             ),
             if (_transport == 'tcp' || _transport == 'raw') ...[
-              CompactDialogDropdown<String>(
-                value: _value('headerType') == 'http' ? 'http' : 'none',
-                values: const ['none', 'http'],
-                labelBuilder: (value) => value == 'http' ? 'HTTP' : 'None',
+              DropdownButtonFormField<String>(
+                initialValue: _value('headerType') == 'http' ? 'http' : 'none',
                 decoration: const InputDecoration(labelText: 'Header Type'),
+                items: const [
+                  DropdownMenuItem(value: 'none', height: 30, child: Text('None', style: TextStyle(fontSize: 12.5))),
+                  DropdownMenuItem(value: 'http', height: 30, child: Text('HTTP', style: TextStyle(fontSize: 12.5))),
+                ],
                 onChanged: (value) => setState(() {
-                  _fields['headerType']!.text = value;
+                  _fields['headerType']!.text = value ?? 'none';
                 }),
               ),
               if (_value('headerType') == 'http') ...[
@@ -329,16 +329,16 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
             ],
           ]),
           _section('TLS & Reality', [
-            CompactDialogDropdown<String>(
-              value: _security,
-              values: const ['none', 'tls', 'reality'],
-              labelBuilder: (value) => switch (value) {
-                'tls' => 'TLS',
-                'reality' => 'Reality',
-                _ => 'None',
-              },
+            DropdownButtonFormField<String>(
+              initialValue: _security,
               decoration: const InputDecoration(labelText: 'Security'),
-              onChanged: (value) => setState(() => _security = value),
+              items: const [
+                DropdownMenuItem(
+          height: 30,value: 'none', child: Text('None')),
+                DropdownMenuItem(value: 'tls', height: 30, child: Text('TLS', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'reality', height: 30, child: Text('Reality', style: TextStyle(fontSize: 12.5))),
+              ],
+              onChanged: (value) => setState(() => _security = value ?? 'none'),
             ),
             if (_security != 'none') ...[
               const SizedBox(height: 12),

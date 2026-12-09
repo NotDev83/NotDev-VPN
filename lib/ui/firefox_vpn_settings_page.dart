@@ -856,73 +856,60 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final regionValues = [
-      'fastest',
-      ..._locations.map(
-        (location) => location['code'].toString().toLowerCase(),
-      ),
-    ];
-
-    Widget regionOption(BuildContext optionContext, String value) {
-      if (value == 'fastest') {
-        return const Row(
+    final items = <DropdownMenuItem<String>>[
+      const DropdownMenuItem<String>(
+        value: 'fastest',
+        height: 30,
+        child: Row(
           children: [
             Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 21),
             SizedBox(width: 10),
             Text('Fastest', style: TextStyle(fontSize: 12.5)),
           ],
+        ),
+      ),
+      ..._locations.map((location) {
+        final code = location['code'].toString().toUpperCase();
+        final name = location['name']?.toString() ?? code;
+        return DropdownMenuItem<String>(
+          value: code.toLowerCase(),
+          height: 30,
+          child: Row(
+            children: [
+              CountryFlagImage(countryCode: code, width: 26, height: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(name, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5), overflow: TextOverflow.ellipsis),
+              ),
+              const SizedBox(width: 8),
+              ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
+                valueListenable: _pingResults,
+                builder: (context, pings, _) {
+                  final measured = pings[code];
+                  final ping = measured?['ping_ms'] ?? location['ping_ms'];
+                  final error = measured?['ping_error'] ?? location['ping_error'];
+                  if (_pingLoading) {
+                    return const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 1.7));
+                  }
+                  final pingText = ping is num && ping > 0
+                      ? '${ping.toInt()} ms'
+                      : error != null ? 'Timeout' : '—';
+                  return Text(
+                    pingText,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: ping is num && ping > 0
+                          ? const Color(0xFF16A34A)
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         );
-      }
-
-      final location = _locations.firstWhere(
-        (entry) => entry['code'].toString().toLowerCase() == value,
-      );
-      final code = location['code'].toString().toUpperCase();
-      final name = location['name']?.toString() ?? code;
-      return Row(
-        children: [
-          CountryFlagImage(countryCode: code, width: 26, height: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              style: Theme.of(optionContext).textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 8),
-          ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
-            valueListenable: _pingResults,
-            builder: (context, pings, _) {
-              final measured = pings[code];
-              final ping = measured?['ping_ms'] ?? location['ping_ms'];
-              final error = measured?['ping_error'] ?? location['ping_error'];
-              if (_pingLoading) {
-                return const SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 1.7),
-                );
-              }
-              final pingText = ping is num && ping > 0
-                  ? '${ping.toInt()} ms'
-                  : error != null
-                      ? 'Timeout'
-                      : '—';
-              return Text(
-                pingText,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: ping is num && ping > 0
-                      ? const Color(0xFF16A34A)
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.normal,
-                ),
-              );
-            },
-          ),
-        ],
-      );
-    }
+      }),
+    ];
 
     return _FirefoxSubPage(
       wrapChildInCard: false,
@@ -948,26 +935,27 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    CompactDialogDropdown<String>(
-                      value: _selected,
-                      values: regionValues,
-                      labelBuilder: (value) {
-                        if (value == 'fastest') return 'Fastest';
-                        final location = _locations.firstWhere(
-                          (entry) => entry['code'].toString().toLowerCase() == value,
-                        );
-                        return location['name']?.toString() ??
-                            location['code'].toString().toUpperCase();
-                      },
-                      optionBuilder: regionOption,
-                      selectedBuilder: regionOption,
+                    InputDecorator(
                       decoration: const InputDecoration(
                         labelText: 'Region',
                         prefixIcon: Icon(Symbols.location_on_rounded, color: Color(0xFF62B878)),
                         border: OutlineInputBorder(),
                       ),
-                      enabled: !_saving,
-                      onChanged: _select,
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          value: _selected,
+                          isExpanded: true,
+                          menuMaxHeight: 300,
+                          items: items,
+                          onChanged: _saving
+                              ? null
+                              : (value) {
+                                  if (value != null) _select(value);
+                                },
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(

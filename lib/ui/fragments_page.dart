@@ -6,7 +6,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'theme.dart';
-import 'prefs.dart';
 
 const _pad = 24.0;
 
@@ -333,12 +332,16 @@ class _FragmentCardState extends State<_FragmentCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Fixed presets: the TLS ClientHello or the first 1, 2, 3 or 5 packets.
-                CompactDialogDropdown<FragmentPackets>(
-                  value: f.packets,
-                  values: FragmentPackets.values,
-                  labelBuilder: (packet) => packet.label,
+                DropdownButtonFormField<FragmentPackets>(
+                  borderRadius: BorderRadius.circular(kMenuRadius),
+                  initialValue: f.packets,
                   decoration: const InputDecoration(labelText: 'Packets'),
-                  onChanged: (value) => _update(() => f.packets = value),
+                  items: [
+                    for (final p in FragmentPackets.values)
+                      DropdownMenuItem(value: p, height: 30, child: Text(p.label, style: const TextStyle(fontSize: 12.5))),
+                  ],
+                  onChanged: (v) =>
+                      _update(() => f.packets = v ?? FragmentPackets.tlsHello),
                 ),
                 _RangeList(
                   title: 'Lengths',

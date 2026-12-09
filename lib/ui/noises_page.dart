@@ -9,7 +9,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'theme.dart';
-import 'prefs.dart';
 
 const _pad = 24.0;
 
@@ -448,27 +447,38 @@ class _NoiseCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CompactDialogDropdown<String>(
-                  value: noise.type,
-                  values: _NoisesPageState.modes.keys.toList(),
-                  labelBuilder: (value) => _NoisesPageState.modes[value] ?? value,
+                DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(kMenuRadius),
+                  initialValue: noise.type,
                   decoration: const InputDecoration(labelText: 'Mode'),
-                  onChanged: (value) {
-                    if (value == noise.type) return;
-                    noise.type = value;
+                  items: [
+                    for (final e in _NoisesPageState.modes.entries)
+                      DropdownMenuItem(value: e.key, height: 30, child: Text(e.value, style: const TextStyle(fontSize: 12.5))),
+                  ],
+                  onChanged: (v) {
+                    if (v == null || v == noise.type) return;
+                    noise.type = v;
                     _generate();
                   },
                 ),
                 const SizedBox(height: kFieldGap),
                 if (noise.type == 'exp') ...[
-                  CompactDialogDropdown<String>(
+                  DropdownButtonFormField<String>(
                     key: ValueKey(noise.packetType),
-                    value: noise.packetType,
-                    values: [...noiseExpPresets.keys, 'None'],
-                    labelBuilder: (value) => value,
+                    borderRadius: BorderRadius.circular(kMenuRadius),
+                    initialValue: noise.packetType,
                     decoration: const InputDecoration(labelText: 'Packet preset'),
+                    items: [
+                      for (final name in noiseExpPresets.keys)
+                        DropdownMenuItem(value: name, height: 30, child: Text(name, style: const TextStyle(fontSize: 12.5))),
+                      const DropdownMenuItem(
+                        value: 'None',
+                        height: 30,
+                        child: Text('None', style: TextStyle(fontSize: 12.5)),
+                      ),
+                    ],
                     onChanged: (value) {
-                      if (value == noise.packetType) return;
+                      if (value == null || value == noise.packetType) return;
                       noise.packetType = value;
                       noise.packet.text =
                           noiseExpPresets[value] ?? generateCustomNoiseExp();
