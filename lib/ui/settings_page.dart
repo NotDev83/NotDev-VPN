@@ -1237,22 +1237,17 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                     }, icon: Symbols.language_rounded)),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue: _outputCount,
+                      child: CompactDialogDropdown<int>(
+                        value: _outputCount,
+                        values: [for (var count = 1; count <= 10; count++) count],
+                        labelBuilder: (count) => '$count',
                         decoration: const InputDecoration(
                           labelText: 'Output count',
                           border: OutlineInputBorder(),
                           isDense: true,
                         ),
-                        items: [
-                          for (var count = 1; count <= 10; count++)
-                            DropdownMenuItem(value: count, height: 30, child: Text('$count', style: const TextStyle(fontSize: 12.5))),
-                        ],
-                        onChanged: _loading
-                            ? null
-                            : (value) {
-                                if (value != null) setState(() => _outputCount = value);
-                              },
+                        enabled: !_loading,
+                        onChanged: (value) => setState(() => _outputCount = value),
                       ),
                     ),
                   ],

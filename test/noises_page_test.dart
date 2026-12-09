@@ -1,6 +1,7 @@
 import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/app_toast.dart';
 import 'package:bpb/ui/noises_page.dart';
+import 'package:bpb/ui/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,7 +53,7 @@ void main() {
     );
     Finder dropdown(String label) => find.ancestor(
       of: find.text(label),
-      matching: find.byType(DropdownButtonFormField<String>),
+      matching: find.byType(CompactDialogDropdown<String>),
     );
     Future<void> select(String label, String value) async {
       await tester.tap(dropdown(label));

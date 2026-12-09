@@ -527,6 +527,103 @@ class IntPref extends StatelessWidget {
   }
 }
 
+/// A compact settings picker using the same SimpleDialogOption layout as
+/// the Firefox TLS ClientHello fragmentation selector.
+class CompactDialogDropdown<T> extends StatelessWidget {
+  final T value;
+  final List<T> values;
+  final String Function(T value) labelBuilder;
+  final ValueChanged<T> onChanged;
+  final InputDecoration decoration;
+  final bool enabled;
+  final Widget Function(BuildContext context, T value)? optionBuilder;
+  final Widget Function(BuildContext context, T value)? selectedBuilder;
+
+  const CompactDialogDropdown({
+    super.key,
+    required this.value,
+    required this.values,
+    required this.labelBuilder,
+    required this.onChanged,
+    required this.decoration,
+    this.enabled = true,
+    this.optionBuilder,
+    this.selectedBuilder,
+  });
+
+  Future<void> _showOptions(BuildContext context) async {
+    if (!enabled) return;
+    final selected = await showDialog<T>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(decoration.labelText ?? 'Select'),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (final option in values)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+              onPressed: () => Navigator.of(dialogContext).pop(option),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: optionBuilder?.call(dialogContext, option) ??
+                        Text(
+                          labelBuilder(option),
+                          style: Theme.of(dialogContext)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(fontSize: 12.5),
+                        ),
+                  ),
+                  if (option == value)
+                    const Icon(
+                      Icons.check_rounded,
+                      color: Color(0xFF16A36A),
+                      size: 18,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selected != null && selected != value) onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: InkWell(
+        onTap: enabled ? () => _showOptions(context) : null,
+        child: InputDecorator(
+          decoration: decoration.copyWith(enabled: enabled),
+          isEmpty: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: selectedBuilder?.call(context, value) ??
+                    Text(
+                      labelBuilder(value),
+                      style: theme.textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              ),
+              Icon(
+                Icons.arrow_drop_down,
+                color: enabled
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.disabledColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ChoicePref extends StatelessWidget {
   final String path;
   final String title;
