@@ -73,9 +73,7 @@ NotDev VPN stands on the work of upstream projects and their contributors. We ar
 
 The foundation of NotDev VPN comes from **[BPB VPN](https://github.com/bia-pain-bache/BPB-VPN)**, an open-source project whose work made it possible to build on an established collection of VPN technologies and bring them together in one application. We want to express our sincere appreciation to the original author and everyone who has contributed to the BPB VPN project.
 
-NotDev VPN takes that foundation in a different direction: a dedicated **Windows desktop application**. This has involved much more than simply wrapping the original project in a desktop window. The codebase has been adapted to Windows, its application structure and workflows have been reshaped for a native desktop experience, and its components have been integrated into a cohesive application with its own identity.
-
-Throughout this process, the aim has been to respect the original work while making meaningful improvements and creating something that serves a distinct purpose. BPB VPN deserves clear credit for the foundation and inspiration it provided; the work built on top of it represents the ongoing effort to adapt, integrate, maintain, and evolve that foundation as NotDev VPN.
+NotDev VPN takes that foundation in a different direction: a dedicated **Windows desktop application**. This has involved much more than simply wrapping the original project in a desktop window. The work built on top of it represents the ongoing effort to adapt, integrate, maintain, and evolve that foundation as NotDev VPN.
 
 **Thank you to the BPB VPN author and contributors** for sharing your work with the open-source community. Your effort has helped make this project possible, and we deeply appreciate the time, knowledge, and engineering behind it.
 
@@ -83,15 +81,15 @@ Throughout this process, the aim has been to respect the original work while mak
 
 The Aether connection engine integrated into NotDev VPN is based on **[Aether](https://github.com/CluvexStudio/Aether)**, an open-source, Rust-based user-space core developed and maintained by **[CluvexStudio](https://github.com/CluvexStudio)**. 
 
-NotDev VPN incorporates Aether as a dedicated core alongside its other connection engine. Integrating a networking core into a Windows desktop application requires more than including its executable: NotDev VPN's Aether integration and surrounding application logic are developed to make the core work within the app's Windows-specific architecture and connection workflows.
+NotDev VPN incorporates Aether as a dedicated core alongside its other connection engine. Integrating a networking core into a Windows desktop application requires more than including its executable.
 
-We are sincerely grateful to **CluvexStudio and all Aether contributors** for creating, maintaining, and sharing this sophisticated networking project with the open-source community. The engineering behind Aether provides valuable capabilities that would be difficult to recreate independently, and we greatly appreciate the continued work invested in its development.
+We are sincerely grateful to **CluvexStudio and all Aether contributors** for creating, maintaining, and sharing this sophisticated networking project with the open-source community.
 
 ### 🦊 Arman VPN — Firefox VPN Core
 
 The Firefox VPN edition incorporates a fork of the core from **[Arman VPN](https://github.com/armanlife/arman-vpn-client)**.
 
-We adapted and integrated this core as a separate local component so it could work with NotDev VPN's Windows desktop architecture. This required application-specific changes and integration work across the connection workflow, account management, region selection, relay support, and interaction with the main application.
+We adapted and integrated this core as a separate local component so it could work with NotDev VPN's Windows desktop architecture.
 
 Many thanks to **Arman** for the original work that made this integration possible. NotDev VPN is an independent project; this integration does not imply endorsement by the upstream author.
 
