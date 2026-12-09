@@ -133,7 +133,7 @@ class UpdateChecker {
     final installerName = desktopInstallerAssetName(latestVersion);
     final deltaName = desktopDeltaInstallerAssetName(latestVersion, currentVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    // Prefer the canonical Firefox asset name; accept the previous release name during migration.
+    // Prefer the canonical Firefox asset name; retain the legacy ...F.exe fallback for existing Releases.
     final legacyFirefoxInstallerName = 'notdev-vpn-windows-x64-v.${latestVersion}F.exe';
     final fullAsset = assets.where((asset) =>
         asset['name'] == installerName ||
