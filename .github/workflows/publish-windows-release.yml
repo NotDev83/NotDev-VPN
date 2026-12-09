@@ -11,7 +11,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
+          $sourceRepo = $env:GITHUB_REPOSITORY
           $runId = ([string]$env:BUILD_RUN_ID).Trim()
           $run = $null
           $requiredArtifacts = @(
@@ -138,7 +138,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-installer
           run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
+          repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: target/installer-normal
 
@@ -147,7 +147,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-f-installer
           run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
+          repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: target/installer-f
 
@@ -156,7 +156,7 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-portable
           run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
+          repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: target/portable-normal
 
@@ -165,18 +165,18 @@ jobs:
         with:
           name: notdev-vpn-windows-x64-f-portable
           run-id: ${{ steps.build.outputs.run_id }}
-          repository: NotDev83/NotDev-VPN-Dev
+          repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: target/portable-f
 
       - name: Assemble versioned full assets and prepare previous release
         id: assemble
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $version = '${{ steps.build.outputs.version }}'
-          $sourceRepo = 'NotDev83/NotDev-VPN-Dev'
+          $sourceRepo = $env:GITHUB_REPOSITORY
           New-Item -ItemType Directory -Force release-assets | Out-Null
 
           $normalInstaller = Get-ChildItem target/installer-normal -Recurse -File -Filter '*.exe' | Select-Object -First 1
@@ -203,7 +203,7 @@ jobs:
           }
 
 
-          $targetRepo = 'NotDev83/NotDev-VPN'
+          $targetRepo = $sourceRepo
           $releaseJson = gh api "repos/$targetRepo/releases?per_page=100"
           if ($LASTEXITCODE -ne 0) { throw "Could not list Releases in $targetRepo." }
           $releaseList = $releaseJson | ConvertFrom-Json
@@ -314,7 +314,7 @@ jobs:
 
       - name: Publish one shared Release to NotDev-VPN
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
           BUILD_RUN_ID: ${{ steps.build.outputs.run_id }}
         shell: pwsh
@@ -326,7 +326,7 @@ jobs:
           $sourceReadToken = $env:GITHUB_TOKEN
           if ([string]::IsNullOrWhiteSpace($sourceReadToken)) { throw "No read token is available for source repository $sourceRepo." }
           $tag = "v$version"
-          gh release view $tag --repo NotDev83/NotDev-VPN *> $null
+          gh release view $tag --repo $sourceRepo *> $null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists; refusing to overwrite it." }
 
           $noteLines = @(
@@ -351,7 +351,7 @@ jobs:
           }
           $baseSha = ''
           if (![string]::IsNullOrWhiteSpace($baseTag)) {
-            $previousJson = gh release view $baseTag --repo NotDev83/NotDev-VPN --json body
+            $previousJson = gh release view $baseTag --repo $sourceRepo --json body
             if ($LASTEXITCODE -ne 0) { throw "Could not read previous Release notes for $baseTag." }
             $previous = $previousJson | ConvertFrom-Json
             $baseCommitMatch = [regex]::Match([string]$previous.body, '(?m)^<!-- source-commit: ([0-9a-f]{40}) -->$')
@@ -508,5 +508,5 @@ jobs:
           $files = @($orderedAssets | ForEach-Object { $_.FullName })
           Write-Host "Release asset upload order:"
           $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo NotDev83/NotDev-VPN --title "NotDev VPN $version" --notes-file $notesFile
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
           if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
