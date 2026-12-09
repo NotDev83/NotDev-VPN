@@ -886,7 +886,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
           Expanded(
             child: Text(
               name,
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+              style: Theme.of(optionContext).textTheme.bodyMedium?.copyWith(fontSize: 12.5),
               overflow: TextOverflow.ellipsis,
             ),
           ),
