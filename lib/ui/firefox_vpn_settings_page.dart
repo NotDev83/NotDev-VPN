@@ -115,6 +115,8 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
 
 class _FirefoxSettingsCard extends StatelessWidget {
   const _FirefoxSettingsCard({
+    // ignore: unused_element_parameter
+    super.key,
     this.margin,
     this.color,
     this.clipBehavior,
