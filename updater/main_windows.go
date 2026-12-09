@@ -996,7 +996,7 @@ func paintDeltaProgressWindow(hwnd uintptr) {
 	createFont := gdi32.NewProc("CreateFontW")
 	selectObject := gdi32.NewProc("SelectObject")
 	drawText := user32.NewProc("DrawTextW")
-	roundRect := user32.NewProc("RoundRect")
+	roundRect := gdi32.NewProc("RoundRect")
 	drawIconEx := user32.NewProc("DrawIconEx")
 
 	var ps winPaintStruct
