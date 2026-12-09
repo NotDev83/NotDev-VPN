@@ -384,7 +384,7 @@ class _Metrics extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: (constraints.maxWidth - (flag == null ? 0 : flagWidth + 8))
-                        .clamp(0.0, constraints.maxWidth),
+                        .clamp(0.0, constraints.maxWidth).toDouble(),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
