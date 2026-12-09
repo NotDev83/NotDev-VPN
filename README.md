@@ -156,3 +156,13 @@ Found a bug or have an idea to improve NotDev VPN? Please open an issue in the *
 </table>
 
 ---
+
+## 📄 License
+
+NotDev VPN is licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
+You may use, study, modify, and redistribute the project under the terms of this license.
+If you distribute a modified version covered by GPL-3.0, you must also comply with its corresponding source-code and license-notice requirements.
+
+See the full license text in the [LICENSE](LICENSE) file.
+
+Third-party components may be distributed under their own respective licenses and remain subject to those license terms.
