@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/License-GPL--3.0-8B5CF6?style=for-the-badge&logo=gnu&logoColor=white" alt="GPL 3.0" />
 </p>
 
-<h3 align="center">A modern Windows VPN client focused on flexibility, control, and a polished desktop experience.</h3>
+<h3 align="center">A modern Windows VPN client focused on flexibility, control and Good experience.</h3>
 
 <p align="center">
   <a href="https://github.com/NotDev83/NotDev-VPN/releases/latest"><strong>⬇️ Download Latest Release</strong></a>
