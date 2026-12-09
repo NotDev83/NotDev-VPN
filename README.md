@@ -81,21 +81,17 @@ Throughout this process, the aim has been to respect the original work while mak
 
 ### ⚡ Aether Core — CluvexStudio
 
-The Aether connection engine integrated into NotDev VPN is based on **[Aether](https://github.com/CluvexStudio/Aether)**, an open-source, Rust-based user-space core developed and maintained by **[CluvexStudio](https://github.com/CluvexStudio)**. Aether is designed to provide Cloudflare WARP connectivity in restricted network environments, with support for modern tunnel technologies including **MASQUE over HTTP/3 and HTTP/2**. Its architecture brings together tunnel handling, endpoint discovery, and a local proxy interface, providing a capable foundation for applications that need to manage WARP connections.
+The Aether connection engine integrated into NotDev VPN is based on **[Aether](https://github.com/CluvexStudio/Aether)**, an open-source, Rust-based user-space core developed and maintained by **[CluvexStudio](https://github.com/CluvexStudio)**. 
 
-NotDev VPN incorporates Aether as a dedicated core alongside its other connection engine. Integrating a networking core into a Windows desktop application requires more than including its executable: the application must coordinate how the core is packaged, launched, configured, monitored, and stopped, and how its connection state and local networking interface fit into the desktop experience. NotDev VPN's Aether integration and surrounding application logic are developed to make the core work within the app's Windows-specific architecture and connection workflows.
+NotDev VPN incorporates Aether as a dedicated core alongside its other connection engine. Integrating a networking core into a Windows desktop application requires more than including its executable: NotDev VPN's Aether integration and surrounding application logic are developed to make the core work within the app's Windows-specific architecture and connection workflows.
 
 We are sincerely grateful to **CluvexStudio and all Aether contributors** for creating, maintaining, and sharing this sophisticated networking project with the open-source community. The engineering behind Aether provides valuable capabilities that would be difficult to recreate independently, and we greatly appreciate the continued work invested in its development.
-
-Please visit the [Aether repository](https://github.com/CluvexStudio/Aether) for the upstream source, documentation, releases, contributors, and license information. Aether remains an independent upstream project; its inclusion in NotDev VPN does not imply endorsement by its maintainers.
 
 ### 🦊 Arman VPN — Firefox VPN Core
 
 The Firefox VPN edition incorporates a fork of the core from **[Arman VPN](https://github.com/armanlife/arman-vpn-client)**.
 
 We adapted and integrated this core as a separate local component so it could work with NotDev VPN's Windows desktop architecture. This required application-specific changes and integration work across the connection workflow, account management, region selection, relay support, and interaction with the main application.
-
-We have also continued refining the integration with a focus on compatibility, reliability, and a smoother user experience. The goal is not simply to bundle the upstream core, but to make it work cohesively within NotDev VPN while respecting and acknowledging the original project and its contributors.
 
 Many thanks to **Arman** for the original work that made this integration possible. NotDev VPN is an independent project; this integration does not imply endorsement by the upstream author.
 
