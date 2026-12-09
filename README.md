@@ -101,10 +101,48 @@ Found a bug or have an idea to improve NotDev VPN? Please open an issue in the *
 
 ## 📸 Screenshots
 
-Add the application screenshots to **`images/Screenshots/`** in the repository. Reference each image below using that same relative path.
+<table>
+  <tr>
+    <td width="50%">
+      <img src="images/Screenshots/1.png" alt="Wizard">
+    </td>
+    <td width="50%">
+      <img src="images/Screenshots/2.png" alt="Main Screen">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="images/Screenshots/3.png" alt="Settings">
+    </td>
+    <td width="50%">
+      <img src="images/Screenshots/4.png" alt="Connection">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="images/Screenshots/5.png" alt="V2ray Config Managment">
+    </td>
+    <td width="50%">
+      <img src="images/Screenshots/6.png" alt="Firefox VPN Region">
+    </td>
+  </tr>
+    <tr>
+    <td width="50%">
+      <img src="images/Screenshots/7.png" alt="Statistics">
+    </td>
+    <td width="50%">
+      <img src="images/Screenshots/8.png" alt="Delta Update Download">
+    </td>
+  </tr>
+    <tr>
+    <td width="50%">
+      <img src="images/Screenshots/9.png" alt="About">
+    </td>
+    <td width="50%">
+      <img src="images/Screenshots/10.png" alt="Security Test">
+    </td>
+  </tr>
+   <tr>
+</table>
 
-<!-- Example: replace the filename with the actual image filename, then uncomment the image element.
-<p align="center">
-  <img src="images/Screenshots/main-screen.png" alt="NotDev VPN main screen" width="900" />
-</p>
--->
+---
