@@ -1,72 +1,105 @@
-# NotDev VPN
+<!-- ===================== HEADER ===================== -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B1020,45:1D4ED8,100:7C3AED&height=250&section=header&text=NotDev%20VPN&fontSize=58&fontColor=FFFFFF&animation=fadeIn&fontAlignY=38&desc=A%20powerful%20Windows%20VPN%20client&descAlignY=60&descAlign=50&descSize=19" alt="NotDev VPN header" />
+</p>
 
-**A Windows desktop VPN client forked from the BPB VPN project.**
+<p align="center">
+  <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&weight=600&size=19&pause=1100&color=60A5FA&center=true&vCenter=true&width=720&lines=One+desktop+app.+Multiple+ways+to+connect.;Flexible+VPN+protocols+and+core+engines;Smart+routing+and+advanced+DNS+controls;Optional+integrated+Firefox+VPN+edition;Built+for+Windows%2C+refined+by+NotDev" alt="NotDev VPN animated introduction" />
+</p>
 
-NotDev VPN brings the proxy, tunnelling and deployment capabilities of [BPB VPN](https://github.com/bia-pain-bache/BPB-VPN), an Android-focused project, to Windows through a native desktop interface. It is distributed as a Windows installer and a portable application.
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Framework-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Language-Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white" alt="Dart" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0-8B5CF6?style=for-the-badge&logo=gnu&logoColor=white" alt="GPL 3.0" />
+</p>
 
-This is an independent Windows fork maintained by NotDev; it is not an official BPB release. Development has focused on adapting the project for Windows, improving reliability, fixing bugs and refining the desktop experience.
+<h3 align="center">A modern Windows VPN client focused on flexibility, control, and a polished desktop experience.</h3>
 
-> VPN availability, connection quality and privacy depend on your network, server, configuration and local restrictions. No VPN can guarantee anonymity or uninterrupted access.
+<p align="center">
+  <a href="https://github.com/NotDev83/NotDev-VPN/releases/latest"><strong>⬇️ Download Latest Release</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/NotDev83/NotDev-VPN/issues"><strong>🐛 Report an Issue</strong></a>
+</p>
 
-## Features
+---
 
-- VLESS / Cloudflare Workers connections.
-- WARP (WireGuard) and MASQUE support.
-- BPB and Aether core integration with separate core selection.
-- Alternative WARP/MASQUE registration methods and endpoint discovery.
-- Cloudflare and Aether endpoint scanners.
-- SSH, Tor, Psiphon and Serverless connection options.
-- Tor bridge retrieval, custom bridge management and bridge testing.
-- Exit-node selection, proxy chaining and region selection.
-- Advanced DNS options: Local DNS, Anti-Sanctions DNS and Fake DNS.
-- IPv6, MTU and LAN proxy sharing controls.
-- Routing presets for Iran, China and Russia, plus custom bypass, sanction and block rules.
-- In-app GeoIP and GeoSite asset updates.
-- Browser security features, including WebRTC leak protection and browser privacy guidance.
-- Companion browser extensions for Firefox and Microsoft Edge.
-- Live upload/download traffic and Worker Request usage statistics.
-- Public IP, Cloudflare IP, ping and connection-duration information.
-- Windows system-tray integration and in-app release update checking.
-- Light/dark/system themes, accent colors and adjustable font size.
-- Built-in fonts and support for custom TTF/OTF fonts.
-- Settings import, export and sharing.
+## ✨ Feature Highlights
 
-Availability of individual protocols and options can vary with the selected connection type and bundled core version.
+NotDev VPN brings multiple connection technologies together in one native Windows desktop application.
 
-## Geo routing by country
+- 🌐 **Multiple connection methods** — VLESS, WARP (WireGuard), MASQUE, SSH, Tor, Psiphon, and Serverless options.
+- ⚙️ **Powerful core engines** — integrated Xray and Aether engines, with independent selection and endpoint discovery.
+- 🧭 **Flexible traffic routing** — country-based routing presets for Iran, China, and Russia, plus custom bypass, sanction, and block rules.
+- 🛡️ **Advanced network controls** — system-wide TUN and Proxy modes, configurable DNS, IPv6, MTU, and LAN proxy sharing.
+- ☁️ **Cloudflare Worker integration** — deploy and use a personal Worker relay through your own Cloudflare account.
+- 🦊 **Optional Firefox VPN edition** — manage a Firefox VPN account, select regions, check latency, and optionally use a private Worker relay.
+- 📊 **Useful connection insights** — public IP, ping, connection status, traffic statistics, and Windows system-tray controls.
+- 🔄 **Built-in updater** — check for new releases and use available Full or Delta update packages.
 
-Choose one country in **Settings → Routing → Bypass rules**: Iran (the default), China or Russia. The initial Windows package includes Iran's `geoip.dat` and `geosite.dat` files in its `assets` folder. The app keeps one active pair and automatically selects the appropriate download source for the country you chose when you use **Update Geo**.
+*Available protocols and options depend on the selected connection type, edition, and bundled core.*
 
-- **Iran:** [FDeghy/Iran-v2ray-rules](https://github.com/FDeghy/Iran-v2ray-rules) — GeoIP and GeoSite.
-- **China:** [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) — GeoIP and GeoSite.
-- **Russia:** GeoIP from [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) (for the `geoip:ru` country tag), and GeoSite from [runetfreedom/russia-v2ray-rules-dat](https://github.com/runetfreedom/russia-v2ray-rules-dat) (for Russia-specific domain categories).
+## ⬇️ Download
 
-**Important:** After changing the selected country, you must run **Update Geo** once before relying on country-based routing. Until the matching files have been downloaded and verified, Geo-based routing rules are held back so the previous country's files are not used by mistake. Your custom domain/IP rules and the independent BitTorrent switch remain separate.
+Get the latest version from the **[NotDev VPN Releases](https://github.com/NotDev83/NotDev-VPN/releases/latest)** page.
 
-## Download
+| Package | Description |
+| --- | --- |
+| **Installer** | Standard Windows setup experience. |
+| **Portable** | Run the application from a folder without a conventional installation. |
 
-Get the latest Windows release from the [Releases page](https://github.com/NotDev83/NotDev-VPN/releases/latest).
+## 🪟 Windows Editions
 
-- **Setup** — the standard Windows installer.
-- **Portable** — the application bundle, which can run without a conventional installation.
+Choose the edition that fits your needs:
 
-## Windows editions
+- **NotDev VPN Standard** — the complete desktop VPN experience without the integrated Firefox VPN module.
+- **NotDev VPN F** — includes the additional Firefox VPN connection workflow.
 
-NotDev VPN is available in two Windows editions:
+Both editions share the same main desktop interface and standard connection capabilities. The Firefox VPN integration is optional and is available only in the F edition.
 
-- **With Firefox VPN** — includes the integrated Firefox VPN connection option, in addition to the standard NotDev VPN features.
-- **Without Firefox VPN** — the standard, lighter edition without the Firefox VPN integration.
+## 🦊 About the Firefox VPN Integration
 
-Both editions share the same core desktop experience and the usual Windows connection options. Choose the edition that matches whether you want Firefox VPN built into the app.
+The F edition includes a dedicated Firefox VPN workflow powered by a separate local core. Sign in with a Firefox Account, choose an available region, and check its latency directly from NotDev VPN.
 
-### About Firefox VPN
+The integration also supports configurable Remote DNS and dashboard settings, along with an optional private Cloudflare Worker relay. Worker deployment is initiated by the user and uses their own Cloudflare account.
 
-The Firefox VPN integration adds a dedicated connection workflow based on the Firefox VPN service. It lets you manage your Firefox VPN account, choose an available region and view region latency from within NotDev VPN. You can also configure the Remote DNS and dashboard port, and optionally create and use a private Cloudflare Worker relay to help establish the connection. Worker deployment is initiated by the user and uses their own Cloudflare account. Availability and performance depend on the Firefox VPN service, account eligibility, region and network conditions.
+Firefox VPN availability, account eligibility, regional access, and performance are subject to the upstream service and network conditions.
 
-## Credits and acknowledgements
+## 🤝 Credits & Open-Source Acknowledgements
 
-NotDev VPN is a Windows desktop fork of [BPB VPN](https://github.com/bia-pain-bache/BPB-VPN). Sincere thanks to the BPB project and its contributors for creating and maintaining the original project and for making this work possible.
+NotDev VPN stands on the work of upstream projects and their contributors. We are grateful for the foundations they have provided.
 
-Thanks also to the maintainers of the open-source projects and data sources used by this application. Please refer to the licenses and notices shipped with the application for applicable license terms.
+### 🔹 BPB VPN
 
-For bug reports and feature requests, use the [NotDev VPN issue tracker](https://github.com/NotDev83/NotDev-VPN/issues).
+The main VPN application is based on the work of **[BPB VPN](https://github.com/bia-pain-bache/BPB-VPN)**. NotDev VPN carries that foundation into a dedicated Windows desktop application, with extensive platform adaptation, new integrations, refinements, and ongoing improvements to the user experience.
+
+Our sincere thanks to the BPB project and its contributors.
+
+### 🦊 Arman VPN — Firefox VPN Core
+
+The Firefox VPN edition incorporates a fork of the core from **[Arman VPN](https://github.com/armanlife/arman-vpn-client)**.
+
+We adapted and integrated this core as a separate local component so it could work with NotDev VPN's Windows desktop architecture. This required application-specific changes and integration work across the connection workflow, account management, region selection, relay support, and interaction with the main application.
+
+We have also continued refining the integration with a focus on compatibility, reliability, and a smoother user experience. The goal is not simply to bundle the upstream core, but to make it work cohesively within NotDev VPN while respecting and acknowledging the original project and its contributors.
+
+Many thanks to **Arman** for the original work that made this integration possible. NotDev VPN is an independent project; this integration does not imply endorsement by the upstream author.
+
+### 🌍 Other Projects & Data Sources
+
+We also thank the maintainers of the open-source components, protocol implementations, and GeoIP/GeoSite data sources used by the application. Their respective licenses and notices remain applicable; please refer to the license and notices distributed with the project.
+
+## 🔐 Important Note
+
+NotDev VPN is a connection client, not a guarantee of anonymity or uninterrupted access. Availability, privacy, and connection quality depend on the selected service, configuration, network, and local restrictions. Always use the application in accordance with applicable laws and the terms of the services you connect to.
+
+## 🐞 Issues & Contributions
+
+Found a bug or have an idea to improve NotDev VPN? Please open an issue in the **[NotDev VPN issue tracker](https://github.com/NotDev83/NotDev-VPN/issues)**. Contributions and thoughtful feedback are welcome.
+
+---
+
+## 📸 Screenshots
+
+<!-- Add current Windows application screenshots here. Keep this section at the end of the README. -->
+<p align="center"><em>Application screenshots will be added here.</em></p>
