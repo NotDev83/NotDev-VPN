@@ -71,9 +71,15 @@ NotDev VPN stands on the work of upstream projects and their contributors. We ar
 
 ### 🔹 BPB VPN
 
-The main VPN application is based on the work of **[BPB VPN](https://github.com/bia-pain-bache/BPB-VPN)**. NotDev VPN carries that foundation into a dedicated Windows desktop application, with extensive platform adaptation, new integrations, refinements, and ongoing improvements to the user experience.
+The foundation of NotDev VPN comes from **[BPB VPN](https://github.com/bia-pain-bache/BPB-VPN)**, an open-source project whose work made it possible to build on an established collection of VPN technologies and bring them together in one application. We want to express our sincere appreciation to the original author and everyone who has contributed to the BPB VPN project.
 
-Our sincere thanks to the BPB project and its contributors.
+NotDev VPN takes that foundation in a different direction: a dedicated **Windows desktop application**. This has involved much more than simply wrapping the original project in a desktop window. The codebase has been adapted to Windows, its application structure and workflows have been reshaped for a native desktop experience, and its components have been integrated into a cohesive application with its own identity.
+
+A substantial amount of development has gone into extending and refining that foundation: bringing together connection methods and core components, adapting setup and configuration flows, improving routing and network controls, integrating system-level features, and building a desktop interface designed around everyday Windows use. The installer and portable editions, system-tray behavior, update mechanism, and other Windows-specific details are also part of this independent desktop development.
+
+Throughout this process, the aim has been to respect the original work while making meaningful improvements and creating something that serves a distinct purpose. BPB VPN deserves clear credit for the foundation and inspiration it provided; the work built on top of it represents the ongoing effort to adapt, integrate, maintain, and evolve that foundation as NotDev VPN.
+
+**Thank you to the BPB VPN author and contributors** for sharing your work with the open-source community. Your effort has helped make this project possible, and we deeply appreciate the time, knowledge, and engineering behind it.
 
 ### 🦊 Arman VPN — Firefox VPN Core
 
