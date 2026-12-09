@@ -15,6 +15,7 @@ import 'app_toast.dart';
 import 'firefox_signin_dialog.dart';
 import 'flag_text.dart';
 import 'prefs.dart';
+import 'theme.dart';
 
 class FirefoxVpnSettingsPage extends StatefulWidget {
   final void Function(String? title, IconData? icon, VoidCallback? back)? onSubpageChanged;
@@ -40,7 +41,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
+        _FirefoxSettingsCard(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
@@ -51,7 +52,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
             onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
           ),
         ),
-        Card(
+        _FirefoxSettingsCard(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
@@ -62,7 +63,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
             onTap: () => _open(_FirefoxAccountPage(), 'Account', Icons.person_outline_rounded),
           ),
         ),
-        Card(
+        _FirefoxSettingsCard(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
@@ -73,7 +74,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
             onTap: () => _open(_FirefoxLocationPage(), 'Region', Icons.location_on_rounded),
           ),
         ),
-        Card(
+        _FirefoxSettingsCard(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           clipBehavior: Clip.antiAlias,
           child: _FirefoxNavigationTile(
@@ -85,7 +86,7 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
+        _FirefoxSettingsCard(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -107,6 +108,58 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FirefoxSettingsCard extends StatelessWidget {
+  const _FirefoxSettingsCard({
+    super.key,
+    this.margin,
+    this.color,
+    this.clipBehavior,
+    required this.child,
+  });
+
+  final EdgeInsetsGeometry? margin;
+  final Color? color;
+  final Clip? clipBehavior;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final device = context
+            .dependOnInheritedWidgetOfExactType<AppScope>()
+            ?.notifier
+            ?.device ??
+        const DeviceSettings();
+    return Padding(
+      padding: margin ?? const EdgeInsets.all(4),
+      child: CardBorderStyleOverlay(
+        style: device.settingsCardBorderStyle,
+        glowColor: cardGlowColor(device.settingsCardGlowColor, scheme.primary),
+        radius: kCardRadius,
+        strokeWidth: 0.75,
+        child: Card(
+          margin: EdgeInsets.zero,
+          shape: roundedShape(
+            kCardRadius,
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.75),
+              width: 0.75,
+            ),
+          ),
+          elevation: 0,
+          color: color ??
+              scheme.surfaceContainer.withValues(
+                alpha: device.settingsCardsGlass ? 0.58 : 0.80,
+              ),
+          clipBehavior: clipBehavior ?? Clip.antiAlias,
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -236,7 +289,7 @@ class _FirefoxSubPage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: wrapChildInCard
-                ? Card(
+                ? _FirefoxSettingsCard(
                     margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                     color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
                     clipBehavior: Clip.antiAlias,
@@ -425,7 +478,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 14),
-          Card(
+          _FirefoxSettingsCard(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -508,7 +561,7 @@ class _FirefoxAccountCard extends StatelessWidget {
     final resetAt = DateTime.tryParse(usage?['reset_at']?.toString() ?? '');
     return Opacity(
       opacity: enabled ? 1 : 0.62,
-      child: Card(
+      child: _FirefoxSettingsCard(
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
@@ -942,7 +995,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               ),
             )
           else ...[
-            Card(
+            _FirefoxSettingsCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -981,7 +1034,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
               ),
             ),
             const SizedBox(height: 12),
-            Card(
+            _FirefoxSettingsCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -1472,7 +1525,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   @override
   Widget build(BuildContext context) {
-    Widget relayCard(Widget child) => Card(
+    Widget relayCard(Widget child) => _FirefoxSettingsCard(
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
       child: Padding(

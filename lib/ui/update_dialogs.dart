@@ -10,7 +10,7 @@ import '../state/app_state.dart';
 import 'theme.dart';
 
 String _formatUpdateSize(int? bytes) {
-  if (bytes == null || bytes <= 0) return 'Size unavailable';
+  if (bytes == null || bytes <= 0) return 'Unknown';
   final mb = bytes / (1024 * 1024);
   return mb >= 1024
       ? '${(mb / 1024).toStringAsFixed(2)} GB'
@@ -111,34 +111,68 @@ Future<void> showUpdateAvailableDialog(
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.tonal(
-                          onPressed: update.deltaAvailable
-                              ? () => Navigator.of(dialogContext).pop('delta')
-                              : null,
-                          child: Text('Delta Update · ${_formatUpdateSize(update.deltaSize)}', textAlign: TextAlign.center),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.tonal(
+                                onPressed: update.deltaAvailable
+                                    ? () => Navigator.of(dialogContext).pop('delta')
+                                    : null,
+                                child: const Text('Delta Update', textAlign: TextAlign.center),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SizedBox(
+                              width: 66,
+                              child: Text(
+                                _formatUpdateSize(update.deltaSize),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: update.deltaAvailable
+                                      ? Theme.of(dialogContext).colorScheme.onSurfaceVariant
+                                      : Colors.red,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A36A),
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () => Navigator.of(dialogContext).pop('full'),
-                          child: Text('Full Update · ${_formatUpdateSize(update.fullSize)}', textAlign: TextAlign.center),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF16A36A),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: update.fullAvailable
+                                    ? () => Navigator.of(dialogContext).pop('full')
+                                    : null,
+                                child: const Text('Full Update', textAlign: TextAlign.center),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            SizedBox(
+                              width: 66,
+                              child: Text(
+                                _formatUpdateSize(update.fullSize),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: update.fullAvailable
+                                      ? Theme.of(dialogContext).colorScheme.onSurfaceVariant
+                                      : Colors.red,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  if (!update.deltaAvailable) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Delta Update is not available for this installed version.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ],
                 ],
               ),
             ),

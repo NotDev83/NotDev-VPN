@@ -509,24 +509,6 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           ),
                         ),
                         SizedBox(
-                          width: 52,
-                          height: 40,
-                          child: Tooltip(
-                            message: 'Auto-update this subscription every 24 hours',
-                            child: Transform.scale(
-                              scale: 0.42,
-                              alignment: Alignment.centerLeft,
-                              child: Switch(
-                                value: selected.autoUpdate,
-                                activeTrackColor: const Color(0xFF16A34A),
-                                activeThumbColor: Colors.white,
-                                onChanged: (value) =>
-                                    state.setV2raySubscriptionAutoUpdate(selected.id, value),
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
                           width: 56,
                           height: 40,
                           child: Center(
@@ -542,6 +524,24 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
                                   : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107), size: 20),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          height: 40,
+                          child: Tooltip(
+                            message: 'Auto-update this subscription every 24 hours',
+                            child: Transform.scale(
+                              scale: 0.42,
+                              alignment: Alignment.centerLeft,
+                              child: Switch(
+                                value: selected.autoUpdate,
+                                activeTrackColor: const Color(0xFF16A34A),
+                                activeThumbColor: Colors.white,
+                                onChanged: (value) =>
+                                    state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                              ),
                             ),
                           ),
                         ),

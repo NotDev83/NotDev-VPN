@@ -19,6 +19,7 @@ class AppUpdate {
   final int? fullSize;
   final String? assetName;
   final bool deltaAvailable;
+  final bool fullAvailable;
 
   bool get isDelta => assetName?.endsWith('.delta.zip') ?? false;
 
@@ -33,6 +34,7 @@ class AppUpdate {
     this.fullSize,
     this.assetName,
     this.deltaAvailable = false,
+    this.fullAvailable = false,
   });
 }
 
@@ -131,16 +133,31 @@ class UpdateChecker {
     final installerName = desktopInstallerAssetName(latestVersion);
     final deltaName = desktopDeltaInstallerAssetName(latestVersion, currentVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    // Delta is offered only when the release contains a package for this exact installed base.
-    // The user explicitly chooses between this package and the full installer.
-    final deltaAsset = assets.where((asset) => asset['name'] == deltaName).firstOrNull;
-    final fullAsset = assets.where((asset) => asset['name'] == installerName).firstOrNull;
-    final useDelta = preferDelta && deltaAsset != null;
-    final installerAsset = useDelta ? deltaAsset : fullAsset;
-    final selectedAssetName = useDelta ? deltaName : installerName;
-    final installerUrl = installerAsset == null
+    // Prefer the canonical Firefox asset name; accept the previous release name during migration.
+    final legacyFirefoxInstallerName = 'notdev-vpn-windows-x64-v.$latestVersion${'F'}.exe';
+    final fullAsset = assets.where((asset) =>
+        asset['name'] == installerName ||
+        (isFirefoxProduct && asset['name'] == legacyFirefoxInstallerName)).firstOrNull;
+    final fullAssetName = fullAsset == null ? installerName : '${fullAsset['name']}';
+    final fullAssetUrl = fullAsset == null
         ? null
-        : '${installerAsset['browser_download_url']}';
+        : '${fullAsset['browser_download_url']}'.trim();
+    final fullAvailable = fullAssetUrl != null &&
+        fullAssetUrl.isNotEmpty &&
+        fullAssetUrl != 'null';
+
+    // Delta is offered only when the exact-base asset has a usable download URL.
+    final deltaAsset = assets.where((asset) => asset['name'] == deltaName).firstOrNull;
+    final deltaAssetUrl = deltaAsset == null
+        ? null
+        : '${deltaAsset['browser_download_url']}'.trim();
+    final deltaAvailable = deltaAssetUrl != null &&
+        deltaAssetUrl.isNotEmpty &&
+        deltaAssetUrl != 'null';
+    final useDelta = preferDelta && deltaAvailable;
+    final installerAsset = useDelta ? deltaAsset : (fullAvailable ? fullAsset : null);
+    final selectedAssetName = useDelta ? deltaName : fullAssetName;
+    final installerUrl = useDelta ? deltaAssetUrl : (fullAvailable ? fullAssetUrl : null);
     if (installerUrl == null || installerUrl.isEmpty || installerUrl == 'null') {
       throw UpdateException(
         'A newer desktop release exists, but its matching installer ($installerName) is not attached yet.',
@@ -162,10 +179,11 @@ class UpdateChecker {
       apkUrl: installerUrl,
       sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
       size: (installerAsset?['size'] as num?)?.toInt(),
-      deltaSize: (deltaAsset?['size'] as num?)?.toInt(),
-      fullSize: (fullAsset?['size'] as num?)?.toInt(),
+      deltaSize: deltaAvailable ? (deltaAsset?['size'] as num?)?.toInt() : null,
+      fullSize: fullAvailable ? (fullAsset?['size'] as num?)?.toInt() : null,
       assetName: selectedAssetName,
-      deltaAvailable: deltaAsset != null,
+      deltaAvailable: deltaAvailable,
+      fullAvailable: fullAvailable,
     );
   }
 
