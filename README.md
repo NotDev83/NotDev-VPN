@@ -101,5 +101,10 @@ Found a bug or have an idea to improve NotDev VPN? Please open an issue in the *
 
 ## 📸 Screenshots
 
-<!-- Add current Windows application screenshots here. Keep this section at the end of the README. -->
-<p align="center"><em>Application screenshots will be added here.</em></p>
+Add the application screenshots to **`images/Screenshots/`** in the repository. Reference each image below using that same relative path.
+
+<!-- Example: replace the filename with the actual image filename, then uncomment the image element.
+<p align="center">
+  <img src="images/Screenshots/main-screen.png" alt="NotDev VPN main screen" width="900" />
+</p>
+-->
