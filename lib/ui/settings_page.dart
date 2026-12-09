@@ -2116,7 +2116,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.normal),
                   bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
                   bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.normal),
-                  labelLarge: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal),
+                  labelLarge: theme.textTheme.labelLarge?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
                   labelMedium: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
                   labelSmall: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.normal),
                 ),
