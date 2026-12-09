@@ -10,6 +10,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 
 import '../services/vpn_channel.dart';
+import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
 import 'firefox_signin_dialog.dart';
