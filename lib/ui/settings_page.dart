@@ -2170,13 +2170,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   ),
                 ),
               ),
-              child: DropdownButtonTheme(
-                data: DropdownButtonThemeData(
-                  isDense: true,
-                  menuMaxHeight: 320,
-                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-                ),
-                child: RoutingNavigationScope(
+              child: RoutingNavigationScope(
                 onOpen: _openRoutingPage,
                 child: _VersionNavigation(
                   onOpen: _openVersions,
@@ -2188,7 +2182,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                     ),
                   ),
                 ),
-              ),
               ),
             ),
           ),
