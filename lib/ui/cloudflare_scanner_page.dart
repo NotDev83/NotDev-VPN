@@ -711,21 +711,12 @@ class _DropdownSetting<T> extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<T>(
-    initialValue: value,
+  Widget build(BuildContext context) => CompactDialogDropdown<T>(
+    value: value,
+    values: values,
+    labelBuilder: (item) => itemLabel?.call(item) ?? '$item',
     decoration: InputDecoration(labelText: label, enabled: enabled),
-    items: [
-      for (final item in values)
-        DropdownMenuItem(
-          value: item,
-          height: 32,
-          child: Text(itemLabel?.call(item) ?? '$item', style: const TextStyle(fontSize: 12.5)),
-        ),
-    ],
-    onChanged: enabled
-        ? (value) {
-            if (value != null) onChanged(value);
-          }
-        : null,
+    enabled: enabled,
+    onChanged: onChanged,
   );
 }

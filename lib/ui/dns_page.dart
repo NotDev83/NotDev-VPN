@@ -521,18 +521,18 @@ class _DnsPageState extends State<DnsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedType,
-                    decoration: const InputDecoration(labelText: 'Protocol'),
-                    items: const [
-                      DropdownMenuItem(value: 'udp', height: 32, child: Text('UDP DNS', style: TextStyle(fontSize: 12.5))),
-                      DropdownMenuItem(value: 'tcp', height: 32, child: Text('TCP DNS', style: TextStyle(fontSize: 12.5))),
-                      DropdownMenuItem(value: 'doh', height: 32, child: Text('DoH · DNS over HTTPS ', style: TextStyle(fontSize: 12.5))),
-                      DropdownMenuItem(value: 'doq', height: 32, child: Text('DoQ · DNS over QUIC', style: TextStyle(fontSize: 12.5))),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) _saveDnsType(value);
+                  CompactDialogDropdown<String>(
+                    value: _selectedType,
+                    values: const ['udp', 'tcp', 'doh', 'doq'],
+                    labelBuilder: (value) => switch (value) {
+                      'udp' => 'UDP DNS',
+                      'tcp' => 'TCP DNS',
+                      'doh' => 'DoH · DNS over HTTPS',
+                      'doq' => 'DoQ · DNS over QUIC',
+                      _ => value,
                     },
+                    decoration: const InputDecoration(labelText: 'Protocol'),
+                    onChanged: _saveDnsType,
                   ),
                   TextField(
                     controller: _testUrlController,
