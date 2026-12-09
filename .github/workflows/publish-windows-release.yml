@@ -185,7 +185,7 @@ jobs:
           if ($null -eq $fInstaller -or $fInstaller.Length -le 0) { throw "F installer artifact is missing or empty." }
 
           Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
-          Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version`F.exe"
+          Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.${version}F.exe"
 
           # Use the exact portable payloads produced by the same successful build as the Setup files.
           $normalPortableZip = Get-ChildItem target/portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
@@ -277,7 +277,7 @@ jobs:
 
               pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
               if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation from Portable payloads failed." }
-              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version`F.exe"
+              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.${version}F.exe"
               if ($LASTEXITCODE -ne 0) { throw "F Delta generation from Portable payloads failed." }
               $basePortableRunId = $candidateBaseRunId
             } else {
