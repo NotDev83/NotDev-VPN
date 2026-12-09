@@ -525,10 +525,10 @@ class _DnsPageState extends State<DnsPage> {
                     initialValue: _selectedType,
                     decoration: const InputDecoration(labelText: 'Protocol'),
                     items: const [
-                      DropdownMenuItem(value: 'udp', child: Text('UDP DNS')),
-                      DropdownMenuItem(value: 'tcp', child: Text('TCP DNS')),
-                      DropdownMenuItem(value: 'doh', child: Text('DoH · DNS over HTTPS ')),
-                      DropdownMenuItem(value: 'doq', child: Text('DoQ · DNS over QUIC')),
+                      DropdownMenuItem(value: 'udp', height: 32, child: Text('UDP DNS', style: TextStyle(fontSize: 12.5))),
+                      DropdownMenuItem(value: 'tcp', height: 32, child: Text('TCP DNS', style: TextStyle(fontSize: 12.5))),
+                      DropdownMenuItem(value: 'doh', height: 32, child: Text('DoH · DNS over HTTPS ', style: TextStyle(fontSize: 12.5))),
+                      DropdownMenuItem(value: 'doq', height: 32, child: Text('DoQ · DNS over QUIC', style: TextStyle(fontSize: 12.5))),
                     ],
                     onChanged: (value) {
                       if (value != null) _saveDnsType(value);

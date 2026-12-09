@@ -718,7 +718,8 @@ class _DropdownSetting<T> extends StatelessWidget {
       for (final item in values)
         DropdownMenuItem(
           value: item,
-          child: Text(itemLabel?.call(item) ?? '$item'),
+          height: 32,
+          child: Text(itemLabel?.call(item) ?? '$item', style: const TextStyle(fontSize: 12.5)),
         ),
     ],
     onChanged: enabled

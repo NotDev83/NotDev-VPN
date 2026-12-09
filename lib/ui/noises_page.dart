@@ -453,7 +453,7 @@ class _NoiseCard extends StatelessWidget {
                   decoration: const InputDecoration(labelText: 'Mode'),
                   items: [
                     for (final e in _NoisesPageState.modes.entries)
-                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                      DropdownMenuItem(value: e.key, height: 32, child: Text(e.value, style: const TextStyle(fontSize: 12.5))),
                   ],
                   onChanged: (v) {
                     if (v == null || v == noise.type) return;
@@ -470,10 +470,11 @@ class _NoiseCard extends StatelessWidget {
                     decoration: const InputDecoration(labelText: 'Packet preset'),
                     items: [
                       for (final name in noiseExpPresets.keys)
-                        DropdownMenuItem(value: name, child: Text(name)),
+                        DropdownMenuItem(value: name, height: 32, child: Text(name, style: const TextStyle(fontSize: 12.5))),
                       const DropdownMenuItem(
                         value: 'None',
-                        child: Text('None'),
+                        height: 32,
+                        child: Text('None', style: TextStyle(fontSize: 12.5)),
                       ),
                     ],
                     onChanged: (value) {

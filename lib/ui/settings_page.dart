@@ -1246,7 +1246,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                         ),
                         items: [
                           for (var count = 1; count <= 10; count++)
-                            DropdownMenuItem(value: count, child: Text('$count')),
+                            DropdownMenuItem(value: count, height: 32, child: Text('$count', style: const TextStyle(fontSize: 12.5))),
                         ],
                         onChanged: _loading
                             ? null

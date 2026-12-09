@@ -610,18 +610,28 @@ class _FirefoxAccountCard extends StatelessWidget {
                       itemBuilder: (_) => const [
                         PopupMenuItem(
                           value: 'refresh',
+                          height: 40,
                           mouseCursor: WidgetStateMouseCursor.clickable,
                           child: ListTile(
-                            leading: Icon(Icons.sync_rounded),
-                            title: Text('Refresh quota'),
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                            minLeadingWidth: 24,
+                            leading: Icon(Icons.sync_rounded, size: 18),
+                            title: Text('Refresh quota', style: TextStyle(fontSize: 12.5)),
                           ),
                         ),
                         PopupMenuItem(
                           value: 'delete',
+                          height: 40,
                           mouseCursor: WidgetStateMouseCursor.clickable,
                           child: ListTile(
-                            leading: Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252)),
-                            title: Text('Delete account'),
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                            minLeadingWidth: 24,
+                            leading: Icon(Icons.delete_outline_rounded, color: Color(0xFFE05252), size: 18),
+                            title: Text('Delete account', style: TextStyle(fontSize: 12.5)),
                           ),
                         ),
                       ],
@@ -849,11 +859,12 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     final items = <DropdownMenuItem<String>>[
       const DropdownMenuItem<String>(
         value: 'fastest',
+        height: 32,
         child: Row(
           children: [
             Icon(Icons.speed_rounded, color: Color(0xFF0D9488), size: 21),
             SizedBox(width: 10),
-            Text('Fastest'),
+            Text('Fastest', style: TextStyle(fontSize: 12.5)),
           ],
         ),
       ),
@@ -862,12 +873,13 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
         final name = location['name']?.toString() ?? code;
         return DropdownMenuItem<String>(
           value: code.toLowerCase(),
+          height: 34,
           child: Row(
             children: [
               CountryFlagImage(countryCode: code, width: 26, height: 18),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(name, style: theme.textTheme.bodyMedium, overflow: TextOverflow.ellipsis),
+                child: Text(name, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5), overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 8),
               ValueListenableBuilder<Map<String, Map<String, dynamic>>>(
@@ -931,6 +943,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
+                          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
                           mouseCursor: WidgetStateMouseCursor.clickable,
                           value: _selected,
                           isExpanded: true,

@@ -287,12 +287,12 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
               initialValue: _transport,
               decoration: const InputDecoration(labelText: 'Network'),
               items: const [
-                DropdownMenuItem(value: 'tcp', child: Text('TCP')),
-                DropdownMenuItem(value: 'raw', child: Text('Raw')),
-                DropdownMenuItem(value: 'ws', child: Text('WebSocket')),
-                DropdownMenuItem(value: 'grpc', child: Text('gRPC')),
-                DropdownMenuItem(value: 'xhttp', child: Text('XHTTP')),
-                DropdownMenuItem(value: 'httpupgrade', child: Text('HTTP Upgrade')),
+                DropdownMenuItem(value: 'tcp', height: 32, child: Text('TCP', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'raw', height: 32, child: Text('Raw', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'ws', height: 32, child: Text('WebSocket', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'grpc', height: 32, child: Text('gRPC', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'xhttp', height: 32, child: Text('XHTTP', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'httpupgrade', height: 32, child: Text('HTTP Upgrade', style: TextStyle(fontSize: 12.5))),
               ],
               onChanged: (value) => setState(() => _transport = value ?? 'tcp'),
             ),
@@ -301,8 +301,8 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
                 initialValue: _value('headerType') == 'http' ? 'http' : 'none',
                 decoration: const InputDecoration(labelText: 'Header Type'),
                 items: const [
-                  DropdownMenuItem(value: 'none', child: Text('None')),
-                  DropdownMenuItem(value: 'http', child: Text('HTTP')),
+                  DropdownMenuItem(value: 'none', height: 32, child: Text('None', style: TextStyle(fontSize: 12.5))),
+                  DropdownMenuItem(value: 'http', height: 32, child: Text('HTTP', style: TextStyle(fontSize: 12.5))),
                 ],
                 onChanged: (value) => setState(() {
                   _fields['headerType']!.text = value ?? 'none';
@@ -334,8 +334,8 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
               decoration: const InputDecoration(labelText: 'Security'),
               items: const [
                 DropdownMenuItem(value: 'none', child: Text('None')),
-                DropdownMenuItem(value: 'tls', child: Text('TLS')),
-                DropdownMenuItem(value: 'reality', child: Text('Reality')),
+                DropdownMenuItem(value: 'tls', height: 32, child: Text('TLS', style: TextStyle(fontSize: 12.5))),
+                DropdownMenuItem(value: 'reality', height: 32, child: Text('Reality', style: TextStyle(fontSize: 12.5))),
               ],
               onChanged: (value) => setState(() => _security = value ?? 'none'),
             ),

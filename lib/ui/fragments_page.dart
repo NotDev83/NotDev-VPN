@@ -312,8 +312,10 @@ class _FragmentCardState extends State<_FragmentCard> {
                     for (final e in _FragmentsPageState.presets.entries)
                       PopupMenuItem(
                         value: e.key,
+                        height: 32,
                         child: Text(
                           '${e.key}  ·  ${e.value.$1} / ${e.value.$2} ms',
+                          style: const TextStyle(fontSize: 12.5),
                         ),
                       ),
                   ],
@@ -336,7 +338,7 @@ class _FragmentCardState extends State<_FragmentCard> {
                   decoration: const InputDecoration(labelText: 'Packets'),
                   items: [
                     for (final p in FragmentPackets.values)
-                      DropdownMenuItem(value: p, child: Text(p.label)),
+                      DropdownMenuItem(value: p, height: 32, child: Text(p.label, style: const TextStyle(fontSize: 12.5))),
                   ],
                   onChanged: (v) =>
                       _update(() => f.packets = v ?? FragmentPackets.tlsHello),
