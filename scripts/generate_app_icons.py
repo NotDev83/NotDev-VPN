@@ -54,6 +54,7 @@ def save_ico(source_path: Path, output_path: Path, zoom: float = 1.0) -> None:
 
 
 # Generate every raster asset path consumed by Flutter from the replacement PNG.
+# Always derive the Windows app/EXE/installer icon from the current NotDev-Icon-all.png.
 save_png(APP_SOURCE, APP_PNG)
 save_png(APP_SOURCE, TRAY_PNG)
 save_png(APP_SOURCE, LEGACY_FLUTTER_PNG)
