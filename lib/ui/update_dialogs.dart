@@ -111,64 +111,50 @@ Future<void> showUpdateAvailableDialog(
                   Row(
                     children: [
                       Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.tonal(
-                                onPressed: update.deltaAvailable
-                                    ? () => Navigator.of(dialogContext).pop('delta')
-                                    : null,
-                                child: const Text('Delta Update', textAlign: TextAlign.center),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            SizedBox(
-                              width: 66,
-                              child: Text(
-                                _formatUpdateSize(update.deltaSize),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: update.deltaAvailable
-                                      ? Theme.of(dialogContext).colorScheme.onSurfaceVariant
-                                      : Colors.red,
+                        child: FilledButton.tonal(
+                          onPressed: update.deltaAvailable
+                              ? () => Navigator.of(dialogContext).pop('delta')
+                              : null,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Delta Update · '),
+                                TextSpan(
+                                  text: _formatUpdateSize(update.deltaSize),
+                                  style: TextStyle(
+                                    color: update.deltaAvailable ? null : Colors.red,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF16A36A),
-                                  foregroundColor: Colors.white,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A36A),
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: update.fullAvailable
+                              ? () => Navigator.of(dialogContext).pop('full')
+                              : null,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(text: 'Full Update · '),
+                                TextSpan(
+                                  text: _formatUpdateSize(update.fullSize),
+                                  style: TextStyle(
+                                    color: update.fullAvailable ? null : Colors.red,
+                                  ),
                                 ),
-                                onPressed: update.fullAvailable
-                                    ? () => Navigator.of(dialogContext).pop('full')
-                                    : null,
-                                child: const Text('Full Update', textAlign: TextAlign.center),
-                              ),
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            SizedBox(
-                              width: 66,
-                              child: Text(
-                                _formatUpdateSize(update.fullSize),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: update.fullAvailable
-                                      ? Theme.of(dialogContext).colorScheme.onSurfaceVariant
-                                      : Colors.red,
-                                ),
-                              ),
-                            ),
-                          ],
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                     ],
