@@ -1705,8 +1705,10 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
-        content: TextField(
-          controller: editController,
+        content: SizedBox(
+          width: 400,
+          child: TextField(
+            controller: editController,
           autofocus: true,
           autocorrect: false,
           keyboardType: numeric ? TextInputType.number : TextInputType.text,
@@ -1715,7 +1717,8 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
             hintText: hint,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+            onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+          ),
         ),
         actions: [
           TextButton(
@@ -1747,13 +1750,15 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: const Text('TLS ClientHello fragmentation'),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final entry in choices.entries)
             SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
               onPressed: () => Navigator.of(dialogContext).pop(entry.key),
               child: Row(
                 children: [
-                  Expanded(child: Text(entry.value)),
+                  Expanded(child: Text(entry.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5))),
                   if (_helloSplit == entry.key)
                     const Icon(Icons.check_rounded, color: Color(0xFF16A36A)),
                 ],
@@ -1784,7 +1789,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                   leading: const Icon(Icons.dns_rounded),
                   title: const Text('Remote DNS'),
                   subtitle: Text(_remoteDns.text.isEmpty ? 'Not set' : _remoteDns.text),
-                  trailing: const Icon(Icons.edit_rounded, size: 19),
                   onTap: _saving ? null : () => _editTextValue(
                     _remoteDns,
                     'Remote DNS',
@@ -1795,7 +1799,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                   leading: const Icon(Icons.settings_ethernet_rounded),
                   title: const Text('Local dashboard port'),
                   subtitle: Text(_port.text),
-                  trailing: const Icon(Icons.edit_rounded, size: 19),
                   onTap: _saving ? null : () => _editTextValue(
                     _port,
                     'Local dashboard port',
@@ -1813,7 +1816,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                     'record' => 'TLS record',
                     _ => 'Auto',
                   }),
-                  trailing: const Icon(Icons.edit_rounded, size: 19),
                   onTap: _saving ? null : _editHelloSplit,
                 ),
                 if (_saving)

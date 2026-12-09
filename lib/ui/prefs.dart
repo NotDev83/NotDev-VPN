@@ -572,23 +572,26 @@ class ChoicePref extends StatelessWidget {
       onTap: () async {
         final result = await showDialog<String>(
           context: context,
-          builder: (context) => SimpleDialog(
+          builder: (dialogContext) => SimpleDialog(
             title: Text(title),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8),
             children: [
-              RadioGroup<String>(
-                groupValue: value,
-                onChanged: (v) => Navigator.of(context).pop(v),
-                child: Column(
-                  children: [
-                    for (final e in options.entries)
-                      RadioListTile<String>(
-                        value: e.key,
-                        title: _labelled(context, e.key, Text(e.value)),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16),
+              for (final e in options.entries)
+                SimpleDialogOption(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+                  onPressed: () => Navigator.of(dialogContext).pop(e.key),
+                  child: Row(children: [
+                    Expanded(
+                      child: _labelled(
+                        context,
+                        e.key,
+                        Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
                       ),
-                  ],
+                    ),
+                    if (value == e.key)
+                      const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
+                  ]),
                 ),
-              ),
             ],
           ),
         );

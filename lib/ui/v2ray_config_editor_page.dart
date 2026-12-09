@@ -51,6 +51,10 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
       'sni': TextEditingController(text: _parsed['sni'] ?? ''),
       'fingerprint': TextEditingController(text: _parsed['fp'] ?? 'chrome'),
       'alpn': TextEditingController(text: _parsed['alpn'] ?? ''),
+      'minVersion': TextEditingController(text: _parsed['minVersion'] ?? 'default'),
+      'maxVersion': TextEditingController(text: _parsed['maxVersion'] ?? 'default'),
+      'ech': TextEditingController(text: _parsed['ech'] ?? ''),
+      'pcs': TextEditingController(text: _parsed['pcs'] ?? ''),
       'publicKey': TextEditingController(text: _parsed['pbk'] ?? ''),
       'shortId': TextEditingController(text: _parsed['sid'] ?? ''),
       'spiderX': TextEditingController(text: _parsed['spx'] ?? ''),
@@ -101,7 +105,11 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
       ..remove('headerType')
       ..remove('authority')
       ..remove('serviceName')
-      ..remove('mode');
+      ..remove('mode')
+      ..remove('minVersion')
+      ..remove('maxVersion')
+      ..remove('ech')
+      ..remove('pcs');
 
     void put(String key, String value) {
       if (value.isEmpty) {
@@ -118,6 +126,12 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
     put('sni', _value('sni'));
     put('fp', _value('fingerprint'));
     put('alpn', _value('alpn'));
+    if (_security == 'tls') {
+      put('minVersion', _value('minVersion') == 'default' ? '' : _value('minVersion'));
+      put('maxVersion', _value('maxVersion') == 'default' ? '' : _value('maxVersion'));
+      put('ech', _value('ech'));
+      put('pcs', _value('pcs'));
+    }
     put('pbk', _value('publicKey'));
     put('sid', _value('shortId'));
     put('spx', _value('spiderX'));
@@ -146,6 +160,53 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  static const _fingerprints = {
+    'chrome': 'Chrome', 'firefox': 'Firefox', 'safari': 'Safari',
+    'ios': 'iOS', 'android': 'Android', 'edge': 'Edge',
+    '360': '360', 'qq': 'QQ', 'random': 'Random',
+    'randomized': 'Randomized', 'unsafe': 'Unsafe',
+  };
+  static const _tlsVersions = {
+    'default': 'Default', '1.0': 'TLS 1.0', '1.1': 'TLS 1.1',
+    '1.2': 'TLS 1.2', '1.3': 'TLS 1.3',
+  };
+
+  Future<void> _selectOption(String key, String title, Map<String, String> options) async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(title),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (final entry in options.entries)
+            SimpleDialogOption(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+              onPressed: () => Navigator.of(dialogContext).pop(entry.key),
+              child: Row(children: [
+                Expanded(child: Text(entry.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5))),
+                if (_value(key) == entry.key)
+                  const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (selected != null && mounted) setState(() => _fields[key]!.text = selected);
+  }
+
+  Widget _choiceField(String key, String label, Map<String, String> options) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _selectOption(key, label, options),
+          child: InputDecorator(
+            decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.arrow_drop_down_rounded)),
+            child: Text(options[_value(key)] ?? _value(key), style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ),
+      );
+
   Widget _field(String key, String label, {
     String? hint,
     int maxLines = 1,
@@ -159,6 +220,7 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.48)),
         prefixIcon: const Icon(Symbols.tune_rounded),
       ),
     ),
@@ -202,6 +264,7 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
         actions: [
           TextButton.icon(
             onPressed: _saving ? null : _save,
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF16A34A)),
             icon: const Icon(Symbols.save_rounded),
             label: const Text('Save'),
           ),
@@ -277,10 +340,25 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
               onChanged: (value) => setState(() => _security = value ?? 'none'),
             ),
             if (_security != 'none') ...[
+              const SizedBox(height: 12),
               _field('sni', 'Server Name (SNI)'),
-              _field('fingerprint', 'Fingerprint', hint: 'chrome'),
+              _choiceField('fingerprint', 'Fingerprint', _fingerprints),
             ],
-            if (_security == 'tls') _field('alpn', 'ALPN', hint: 'h2,http/1.1'),
+            if (_security == 'tls') ...[
+              _field('alpn', 'ALPN', hint: 'h2,http/1.1'),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                title: const Text('Advanced Settings'),
+                leading: const Icon(Icons.tune_rounded),
+                children: [
+                  _choiceField('minVersion', 'Minimum TLS Version', _tlsVersions),
+                  _choiceField('maxVersion', 'Maximum TLS Version', _tlsVersions),
+                  _field('ech', 'ECH Config List', hint: 'udp://1.1.1.1 or Base64 ECHConfig', maxLines: 2),
+                  _field('pcs', 'Certificate Pinning (SHA-256)', hint: 'SHA-256 certificate hash · comma-separated for multiple pins', maxLines: 2),
+                ],
+              ),
+            ],
             if (_security == 'reality') ...[
               _field('publicKey', 'Reality Public Key'),
               _field('shortId', 'Reality Short ID'),
@@ -288,10 +366,16 @@ class _V2rayConfigEditorPageState extends State<V2rayConfigEditorPage> {
             ],
           ]),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: const Icon(Symbols.save_rounded),
-            label: const Text('Save Config'),
+          Center(
+            child: SizedBox(
+              width: 140,
+              height: 40,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+                onPressed: _saving ? null : _save,
+                child: const Text('Save'),
+              ),
+            ),
           ),
         ],
       ),

@@ -664,6 +664,9 @@ class XrayConfigBuilder {
           'serverName': p['sni'] ?? p.server,
           'fingerprint': p['fp'],
           'alpn': p['alpn']?.split(','),
+          if (p['minVersion'] != null) 'minVersion': p['minVersion'],
+          if (p['maxVersion'] != null) 'maxVersion': p['maxVersion'],
+          if (p['ech'] != null) 'echConfigList': p['ech'],
           ..._pinning(p),
         },
       if (security == 'reality')

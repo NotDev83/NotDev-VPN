@@ -370,18 +370,8 @@ class _Metrics extends StatelessWidget {
 
       final ipText = info?.ip ?? '—';
       final flag = info?.country;
-      final ipTextPainter = TextPainter(
-        text: TextSpan(text: ipText, style: DefaultTextStyle.of(context).style),
-        textDirection: Directionality.of(context),
-        maxLines: 1,
-      )..layout();
-      final ipTextWidth = ipTextPainter.width;
       const flagHeight = 14.0;
       const flagWidth = 21.0;
-      final textTop = (24 - ipTextPainter.height) / 2;
-      final textBaselineY = textTop +
-          ipTextPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-      ipTextPainter.dispose();
       const yellow = Color(0xFFFFD54F);
       return SizedBox(
         height: 24,
@@ -390,26 +380,26 @@ class _Metrics extends StatelessWidget {
           builder: (context, constraints) => Stack(
             alignment: Alignment.center,
             children: [
-              Positioned.fill(
-                child: Center(
-                  child: Text(
-                    ipText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: (constraints.maxWidth - (flag == null ? 0 : flagWidth + 8))
+                        .clamp(0.0, constraints.maxWidth),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(ipText, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                      ),
+                      if (flag != null) ...[
+                        const SizedBox(width: 8),
+                        _WavingCountryFlag(countryCode: flag, height: flagHeight, width: flagWidth),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              if (flag != null)
-                Positioned(
-                  left: constraints.maxWidth / 2 + ipTextWidth / 2 + 8,
-                  top: textBaselineY - flagHeight,
-                  child: _WavingCountryFlag(
-                    countryCode: flag,
-                    height: flagHeight,
-                    width: flagWidth,
-                  ),
-                ),
               if (cloudflare)
                 Positioned(
                   left: 0,

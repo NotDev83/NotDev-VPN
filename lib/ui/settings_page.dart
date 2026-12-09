@@ -1437,6 +1437,17 @@ class _V2raySettingsNavigation extends InheritedWidget {
   bool updateShouldNotify(_V2raySettingsNavigation oldWidget) => oldWidget.onOpen != onOpen;
 }
 
+class _VersionNavigation extends InheritedWidget {
+  final VoidCallback onOpen;
+  const _VersionNavigation({required this.onOpen, required super.child});
+
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_VersionNavigation>()?.onOpen;
+
+  @override
+  bool updateShouldNotify(_VersionNavigation oldWidget) => oldWidget.onOpen != onOpen;
+}
+
 class _SettingsSections extends StatefulWidget {
   final List<Widget> children;
   final ValueChanged<bool>? onSectionChanged;
@@ -1579,6 +1590,7 @@ class _SettingsNavigation {
 class _SettingsSectionsState extends State<_SettingsSections> {
   String _selectedId = 'root::Global';
   bool _v2raySettingsOpen = false;
+  bool _versionsOpen = false;
   String? _connectionGroup;
   String? _connectionSection;
   String? _appearanceSubsection;
@@ -1653,11 +1665,17 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     return _SettingsNavigation(rootSections, connectionItems);
   }
 
-  void _openV2raySettings() => setState(() => _v2raySettingsOpen = true);
+  void _openV2raySettings() => setState(() {
+    _v2raySettingsOpen = true;
+    _versionsOpen = false;
+  });
+
+  void _openVersions() => setState(() => _versionsOpen = true);
 
   void _openConnection() {
     setState(() {
       _v2raySettingsOpen = false;
+      _versionsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1673,6 +1691,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   void _openGroup(String title) {
     setState(() {
       _v2raySettingsOpen = false;
+      _versionsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1688,6 +1707,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   void _openConnectionSection(_SettingsSectionEntry section, {String? group}) {
     setState(() {
       _v2raySettingsOpen = false;
+      _versionsOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -1726,7 +1746,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       return;
     }
     setState(() {
-      if (_v2raySettingsOpen) {
+      if (_versionsOpen) {
+        _versionsOpen = false;
+      } else if (_v2raySettingsOpen) {
         _v2raySettingsOpen = false;
       } else if (_routingPage != null) {
         _routingPage = null;
@@ -1916,6 +1938,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     if (_routingPage != null && rootSelected?.title == 'Routing') {
       children.add(_pageHeader(_routingPage!.title, _back, theme));
       children.add(RoutingPage(config: _routingPage!));
+    } else if (rootSelected?.title == 'About' && _versionsOpen) {
+      children.add(_pageHeader('Version', _back, theme));
+      children.add(const _VersionsPage());
     } else if (rootSelected != null && rootSelected.title != 'Appearance') {
       children.addAll(rootSelected.children);
     } else if (isConnectionHome) {
@@ -2027,6 +2052,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                           _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
                             setState(() {
                               _routingPage = null;
+                              _versionsOpen = false;
                               _selectedId = section.id;
                               _connectionGroup = null;
                               _connectionSection = null;
@@ -2042,6 +2068,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                           _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
                             setState(() {
                               _routingPage = null;
+                              _versionsOpen = false;
                               _selectedId = section.id;
                               _connectionGroup = null;
                               _connectionSection = null;
@@ -2056,6 +2083,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                           _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
                             setState(() {
                               _routingPage = null;
+                              _versionsOpen = false;
                               _selectedId = section.id;
                               _connectionGroup = null;
                               _connectionSection = null;
@@ -2103,6 +2131,11 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   iconColor: contentIconColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
+                dropdownButtonTheme: DropdownButtonThemeData(
+                  isDense: true,
+                  menuMaxHeight: 320,
+                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+                ),
                 cardTheme: theme.cardTheme.copyWith(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   color: theme.colorScheme.surfaceContainer.withValues(
@@ -2144,11 +2177,14 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               ),
               child: RoutingNavigationScope(
                 onOpen: _openRoutingPage,
-                child: _V2raySettingsNavigation(
-                  onOpen: _openV2raySettings,
-                  child: ListView(
+                child: _VersionNavigation(
+                  onOpen: _openVersions,
+                  child: _V2raySettingsNavigation(
+                    onOpen: _openV2raySettings,
+                    child: ListView(
                     padding: const EdgeInsets.only(bottom: 32, top: 4),
                     children: children,
+                    ),
                   ),
                 ),
               ),
@@ -3776,9 +3812,7 @@ class _VersionTile extends StatelessWidget {
             );
           },
         ),
-        onTap: () =>
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const _VersionsPage()))),
+        onTap: () => _VersionNavigation.maybeOf(context)?.call(),
       ),
     );
   }
@@ -3788,85 +3822,68 @@ class _VersionTile extends StatelessWidget {
 class _VersionsPage extends StatelessWidget {
   const _VersionsPage();
 
-  /// Psiphon reports a Go pseudo-version; show that version instead of only its commit hash.
   static String _psiphon(String s) => s.replaceFirst(RegExp('^v'), '');
-
-  /// "Tor version 0.4.8.17." → 0.4.8.17.
   static String _tor(String s) =>
       RegExp(r'Tor version (\S+?)\.?(\s|$)').firstMatch(s)?.group(1) ??
       s.split('\n').first;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Version')),
-      body: FutureBuilder(
-        future: VpnChannel.versions(),
-        builder: (context, snapshot) {
-          final v = snapshot.data;
-          String shown(String Function(String) format, String? raw) =>
-              switch (raw) {
-                null => snapshot.hasError ? 'Unknown' : '…',
-                '' => 'Unknown',
-                final r => format(r),
-              };
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              SettingsCard(
-                children: [
-                  ListTile(
-                    leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
-                    title: Text.rich(TextSpan(children: [
-                      const TextSpan(text: 'Xray core · '),
-                      TextSpan(
-                        text: 'NotDev Mod',
-                        style: const TextStyle(
-                          color: Color(0xFFFF1744),
-                          shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
-                        ),
-                      ),
-                    ])),
-                    subtitle: Text(shown((s) => s, v?.xray)),
-                  ),
-                  ListTile(
-                    leading: const Icon(Symbols.cloud_rounded, color: Color(0xFFF48120)),
-                    title: const Text('Worker version'),
-                    subtitle: Text('v${CloudflareApi.workerVersion}'),
-                  ),
-                  ListTile(
-                    leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
-                    title: Text.rich(TextSpan(children: [
-                      const TextSpan(text: 'Psiphon tunnel core · '),
-                      TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
-                    ])),
-                    subtitle: Text(shown(_psiphon, v?.psiphon)),
-                  ),
-                  ListTile(
-                    leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7D4698)),
-                    title: const Text('Tor Expert Bundle'),
-                    subtitle: Text(shown(_tor, v?.tor)),
-                  ),
-                  ListTile(
-                    leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
-                    title: Text.rich(TextSpan(children: [
-                      const TextSpan(text: 'Firefox VPN Core · '),
-                      const TextSpan(
-                        text: 'NotDev Mod',
-                        style: TextStyle(
-                          color: Color(0xFFFF1744),
-                          shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
-                        ),
-                      ),
-                    ])),
-                    subtitle: const Text('2.0.22'),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+    return FutureBuilder(
+      future: VpnChannel.versions(),
+      builder: (context, snapshot) {
+        final v = snapshot.data;
+        String shown(String Function(String) format, String? raw) =>
+            switch (raw) {
+              null => snapshot.hasError ? 'Unknown' : '…',
+              '' => 'Unknown',
+              final r => format(r),
+            };
+        return SettingsCard(
+          children: [
+            ListTile(
+              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
+              title: Text.rich(TextSpan(children: [
+                const TextSpan(text: 'Xray core · '),
+                TextSpan(text: 'NotDev Mod', style: const TextStyle(
+                  color: Color(0xFFFF1744),
+                  shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
+                )),
+              ])),
+              subtitle: Text(shown((s) => s, v?.xray)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.cloud_rounded, color: Color(0xFFF48120)),
+              title: const Text('Worker version'),
+              subtitle: Text('v${CloudflareApi.workerVersion}'),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
+              title: Text.rich(TextSpan(children: [
+                const TextSpan(text: 'Psiphon tunnel core · '),
+                TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
+              ])),
+              subtitle: Text(shown(_psiphon, v?.psiphon)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7D4698)),
+              title: const Text('Tor Expert Bundle'),
+              subtitle: Text(shown(_tor, v?.tor)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
+              title: Text.rich(TextSpan(children: [
+                const TextSpan(text: 'Firefox VPN Core · '),
+                const TextSpan(text: 'NotDev Mod', style: TextStyle(
+                  color: Color(0xFFFF1744),
+                  shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
+                )),
+              ])),
+              subtitle: const Text('2.0.22'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
