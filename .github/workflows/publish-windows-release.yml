@@ -231,7 +231,7 @@ jobs:
             # older Releases are resolved through their visible Source build link.
             $baseRunMatch = [regex]::Match([string]$latest.body, '(?m)^<!-- source-run-id: (\d+) -->$')
             if (!$baseRunMatch.Success) {
-              $baseRunMatch = [regex]::Match([string]$latest.body, 'https://github\.com/NotDev83/NotDev-VPN-Dev/actions/runs/(\d+)')
+              $baseRunMatch = [regex]::Match([string]$latest.body, 'https://github\.com/[^/]+/[^/]+/actions/runs/(\d+)')
             }
 
             if ($baseRunMatch.Success) {
