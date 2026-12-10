@@ -501,97 +501,30 @@ jobs:
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
-          # Upload order: Normal EXE, Firefox EXE, Delta packages, checksums, and remaining files.
+          # Upload order: Normal EXE, canonical Firefox EXE, compatibility aliases, Delta packages, checksums, and remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
-            # Normal assets never end their version with F.
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+[^F]\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            # Canonical Firefox assets and legacy aliases.
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+[^F]-from-v\..+[^F]\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- }
+            # Normal installer: versioned filename without the Firefox F suffix.
+            $allAssets | Where-Object {
+              $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch 'F\.exe$'
+            }
+            # Canonical Firefox installer: F follows the complete version.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe$' }
+            # Legacy Firefox installer alias retained for compatibility.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
+            # Normal Delta package.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and $_.Name -notmatch 'F-from-v\..+F\.delta\.zip$' }
+            # Canonical Firefox Delta package.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip$' }
+            # Legacy Firefox Delta alias retained for compatibility.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
             $allAssets | Where-Object {
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+[^F]\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+[^F]-from-v\..+[^F]\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
-          $files = @($orderedAssets | ForEach-Object { $_.FullName })
-          Write-Host "Release asset upload order:"
-          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
-          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
-          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
- -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
               $_.Name -ne 'SHA256SUMS.txt'
             } | Sort-Object Name
           )
