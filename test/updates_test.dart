@@ -59,7 +59,7 @@ void main() {
 
   test('both Windows products use one v1.3.2-ND12 release and choose their own asset', () async {
     const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND12.exe';
-    const firefoxName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND12.exe';
+    const firefoxName = 'notdev-vpn-windows-x64-v.1.3.2-ND12F.exe';
     final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$normalName';
     final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
@@ -171,7 +171,7 @@ void main() {
 
   test('Firefox updater accepts the previous installer filename during migration', () async {
     if (!isFirefoxProduct) return;
-    const legacyName = 'notdev-vpn-windows-x64-v.1.3.2-ND12F.exe';
+    const legacyName = 'notdev-vpn-windows-x64-f-v.1.3.2-ND12.exe';
     const legacyUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$legacyName';
     const digest = 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
     final client = MockClient((_) async => http.Response(
@@ -192,6 +192,35 @@ void main() {
     expect(update, isNotNull);
     expect(update!.fullAvailable, isTrue);
     expect(update.fullSize, 4096);
+    expect(update.assetName, legacyName);
+    expect(update.apkUrl, legacyUrl);
+  });
+
+  test('Firefox updater accepts the legacy Delta filename during migration', () async {
+    if (!isFirefoxProduct) return;
+    const legacyName =
+        'notdev-vpn-windows-x64-f-v.1.3.2-ND12-from-v.1.3.2-ND11.delta.zip';
+    const legacyUrl =
+        'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$legacyName';
+    const digest = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+    final client = MockClient((_) async => http.Response(
+      jsonEncode({
+        'tag_name': 'v1.3.2-ND12',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {'name': legacyName, 'browser_download_url': legacyUrl, 'digest': 'sha256:$digest', 'size': 1024},
+        ],
+      }),
+      200,
+    ));
+    final update = await UpdateChecker(client).checkDesktop(
+      installed: '1.3.2-ND11 F',
+    );
+    expect(update, isNotNull);
+    expect(update!.deltaAvailable, isTrue);
+    expect(update.deltaSize, 1024);
+    expect(update.isDelta, isTrue);
     expect(update.assetName, legacyName);
     expect(update.apkUrl, legacyUrl);
   });
