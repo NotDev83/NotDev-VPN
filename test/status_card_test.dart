@@ -46,7 +46,7 @@ void main() {
     final state = AppState()
       ..status = VpnStatus.connecting
       ..exitDetail = 'Failed · Retrying…';
-    const channel = MethodChannel('bpb/core');
+    const channel = MethodChannel('notdev/core');
     final calls = <String>[];
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
