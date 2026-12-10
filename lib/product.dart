@@ -26,7 +26,7 @@ String productVersionLabel(String version) {
   return match?.group(1) ?? version;
 }
 
-/// Both products use one release tag; installer asset names must remain distinct without a product marker.
+/// Both products use one release tag; Firefox assets carry an F suffix on the version.
 String desktopInstallerAssetName(String version) => isFirefoxProduct
     ? 'notdev-vpn-windows-x64-v.${version}F.exe'
     : 'notdev-vpn-windows-x64-v.$version.exe';
