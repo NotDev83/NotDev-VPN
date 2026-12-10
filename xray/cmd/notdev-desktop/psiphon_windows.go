@@ -44,8 +44,8 @@ func startPsiphonWindows(root string, req request, cancel <-chan struct{}) error
 	config["DataRootDirectory"] = dataDir
 	config["EgressRegion"] = req.ExitRegion
 	if !req.ExitDirect { config["UpstreamProxyURL"] = "socks5://127.0.0.1:10828" }
-	config["BpbSocksListen"] = "127.0.0.1:10829"
-	config["BpbDnsListen"] = "127.0.0.1:10830"
+	config["NotDevSocksListen"] = "127.0.0.1:10829"
+	config["NotDevDnsListen"] = "127.0.0.1:10830"
 	if strings.TrimSpace(req.PsiphonConfig) != "" {
 		var extra map[string]any
 		if err := json.Unmarshal([]byte(req.PsiphonConfig), &extra); err != nil { return fmt.Errorf("parse Psiphon mode settings: %w", err) }

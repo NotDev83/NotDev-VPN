@@ -69,7 +69,7 @@ type options struct {
 const coreModule = "github.com/Psiphon-Labs/psiphon-tunnel-core"
 
 func main() {
-	configFile := flag.String("config", "", "Psiphon config file, with this program's Bpb* fields")
+	configFile := flag.String("config", "", "Psiphon config file, with this program's NotDev* fields")
 	version := flag.Bool("version", false, "print the Psiphon core's module version and exit")
 	flag.Parse()
 
