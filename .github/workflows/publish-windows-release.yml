@@ -504,16 +504,22 @@ jobs:
           # Upload order: Normal EXE, Firefox EXE, Delta packages, checksums, and remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
+            # Normal assets never end their version with F.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+[^F]\.exe$' }
+            # Canonical Firefox assets and legacy aliases.
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+[^F]-from-v\..+[^F]\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
             $allAssets | Where-Object {
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F\.exe
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
-              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+[^F]\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+[^F]-from-v\..+[^F]\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
               $_.Name -ne 'SHA256SUMS.txt'
             } | Sort-Object Name
           )
