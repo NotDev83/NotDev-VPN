@@ -155,21 +155,21 @@ class UpdateChecker {
         deltaAssetUrl.isNotEmpty &&
         deltaAssetUrl != 'null';
     final useDelta = preferDelta && deltaAvailable;
+    // Keep the release visible even when one or both packages are absent. The dialog
+    // displays Unknown and disables each missing package independently.
     final installerAsset = useDelta ? deltaAsset : (fullAvailable ? fullAsset : null);
-    final selectedAssetName = useDelta ? deltaName : fullAssetName;
+    final selectedAssetName =
+        installerAsset == null ? null : '${installerAsset['name']}';
     final installerUrl = useDelta ? deltaAssetUrl : (fullAvailable ? fullAssetUrl : null);
-    if (installerUrl == null || installerUrl.isEmpty || installerUrl == 'null') {
-      throw UpdateException(
-        'A newer desktop release exists, but its matching installer ($installerName) is not attached yet.',
-      );
-    }
 
     final rawDigest = '${installerAsset?['digest'] ?? ''}'.trim();
     var digest = rawDigest.startsWith('sha256:')
         ? rawDigest.substring('sha256:'.length).toLowerCase()
         : rawDigest.toLowerCase();
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(digest)) {
-      digest = await _readManifestDigest(json, selectedAssetName) ?? '';
+      digest = selectedAssetName == null
+          ? ''
+          : await _readManifestDigest(json, selectedAssetName) ?? '';
     }
 
     return AppUpdate(
