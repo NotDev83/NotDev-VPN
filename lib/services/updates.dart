@@ -130,10 +130,14 @@ class UpdateChecker {
     }
     if (compareVersions(latestVersion, currentVersion) <= 0) return null;
 
+    final installerName = desktopInstallerAssetName(latestVersion);
     final deltaName = desktopDeltaInstallerAssetName(latestVersion, currentVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    // Prefer the canonical Firefox asset name; retain the legacy ...F.exe fallback for existing Releases.
-    final legacyFirefoxInstallerName = 'notdev-vpn-windows-x64-v.${latestVersion}F.exe';
+    // Keep old Firefox asset aliases readable while publishing the new canonical F-suffixed names.
+    final legacyFirefoxInstallerName =
+        'notdev-vpn-windows-x64-f-v.$latestVersion.exe';
+    final legacyFirefoxDeltaName =
+        'notdev-vpn-windows-x64-f-v.$latestVersion-from-v.$currentVersion.delta.zip';
     final fullAsset = assets.where((asset) =>
         asset['name'] == installerName ||
         (isFirefoxProduct && asset['name'] == legacyFirefoxInstallerName)).firstOrNull;
@@ -145,7 +149,9 @@ class UpdateChecker {
         fullAssetUrl != 'null';
 
     // Delta is offered only when the exact-base asset has a usable download URL.
-    final deltaAsset = assets.where((asset) => asset['name'] == deltaName).firstOrNull;
+    final deltaAsset = assets.where((asset) =>
+        asset['name'] == deltaName ||
+        (isFirefoxProduct && asset['name'] == legacyFirefoxDeltaName)).firstOrNull;
     final deltaAssetUrl = deltaAsset == null
         ? null
         : '${deltaAsset['browser_download_url']}'.trim();
