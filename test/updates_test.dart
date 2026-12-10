@@ -115,6 +115,55 @@ void main() {
     expect(update.assetName, deltaName);
   });
 
+  test('missing Delta keeps its option unavailable while the full installer remains usable', () async {
+    final fullName = desktopInstallerAssetName('1.3.2-ND12');
+    final fullUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$fullName';
+    const digest = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+    final client = MockClient((_) async => http.Response(
+      jsonEncode({
+        'tag_name': 'v1.3.2-ND12',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {'name': fullName, 'browser_download_url': fullUrl, 'digest': 'sha256:$digest', 'size': 4096},
+        ],
+      }),
+      200,
+    ));
+    final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
+    final update = await UpdateChecker(client).checkDesktop(installed: installed);
+    expect(update, isNotNull);
+    expect(update!.deltaAvailable, isFalse);
+    expect(update.deltaSize, isNull);
+    expect(update.fullAvailable, isTrue);
+    expect(update.fullSize, 4096);
+    expect(update.assetName, fullName);
+    expect(update.apkUrl, fullUrl);
+    expect(update.isDelta, isFalse);
+  });
+
+  test('a newer release with no installer assets returns two unavailable options', () async {
+    final client = MockClient((_) async => http.Response(
+      jsonEncode({
+        'tag_name': 'v1.3.2-ND12',
+        'draft': false,
+        'prerelease': false,
+        'assets': [],
+      }),
+      200,
+    ));
+    final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
+    final update = await UpdateChecker(client).checkDesktop(installed: installed);
+    expect(update, isNotNull);
+    expect(update!.deltaAvailable, isFalse);
+    expect(update.deltaSize, isNull);
+    expect(update.fullAvailable, isFalse);
+    expect(update.fullSize, isNull);
+    expect(update.apkUrl, isNull);
+    expect(update.assetName, isNull);
+    expect(update.isDelta, isFalse);
+  });
+
   test('Firefox updater accepts the previous installer filename during migration', () async {
     if (!isFirefoxProduct) return;
     const legacyName = 'notdev-vpn-windows-x64-v.1.3.2-ND12F.exe';
