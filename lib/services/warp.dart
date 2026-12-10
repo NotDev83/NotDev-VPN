@@ -77,7 +77,7 @@ class WarpRegistrar {
 
   /// Registers one WARP account.
   Future<WarpRegistration> register() async {
-    final client = CloudflareClient();
+    final client = CloudflareClient(preferTunnel: true);
     try {
       return await _register(client);
     } finally {

@@ -70,7 +70,7 @@ class MasqueRegistrar {
   const MasqueRegistrar();
 
   Future<MasqueRegistration> register() async {
-    final client = CloudflareClient();
+    final client = CloudflareClient(preferTunnel: true);
     try {
       return await _register(client);
     } finally {

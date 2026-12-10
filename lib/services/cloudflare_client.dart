@@ -46,9 +46,12 @@ class CloudflareClient extends http.BaseClient {
   }();
 
   /// The routes are [routes] for tests, else the three above.
-  CloudflareClient({this.routes});
+  CloudflareClient({this.routes, this.preferTunnel = false});
 
   final List<CloudflareRoute>? routes;
+
+  /// Prefer the currently active app tunnel before trying a direct connection.
+  final bool preferTunnel;
   final _owned = <http.Client>[];
   http.Client? _direct, _tunnel, _ech, _tor;
 
@@ -57,26 +60,30 @@ class CloudflareClient extends http.BaseClient {
     return client;
   }
 
-  late final List<CloudflareRoute> _defaultRoutes = [
-    () async => _direct ??= _own(
-      proxiedClient(null, connectTimeout: const Duration(seconds: 8)),
-    ),
-    () async {
-      final port = tunnelPort?.call();
-      return port == null ? null : _tunnel ??= _own(proxiedClient(port));
-    },
-    () async {
-      await _startGateway();
-      return _ech ??= _own(
-        EchClient(
-          dial: {
-            'api.cloudflareclient.com': '188.114.96.0:443', // WARP and MASQUE
-            'api.cloudflare.com': '188.114.97.0:443',
-          },
-        ),
-      );
-    },
-  ];
+  late final CloudflareRoute _directRoute = () async => _direct ??= _own(
+    proxiedClient(null, connectTimeout: const Duration(seconds: 8)),
+  );
+
+  late final CloudflareRoute _tunnelRoute = () async {
+    final port = tunnelPort?.call();
+    return port == null ? null : _tunnel ??= _own(proxiedClient(port));
+  };
+
+  late final CloudflareRoute _echRoute = () async {
+    await _startGateway();
+    return _ech ??= _own(
+      EchClient(
+        dial: {
+          'api.cloudflareclient.com': '188.114.96.0:443', // WARP and MASQUE
+          'api.cloudflare.com': '188.114.97.0:443',
+        },
+      ),
+    );
+  };
+
+  late final List<CloudflareRoute> _defaultRoutes = preferTunnel
+      ? [_tunnelRoute, _directRoute, _echRoute]
+      : [_directRoute, _tunnelRoute, _echRoute];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
