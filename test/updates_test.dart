@@ -106,13 +106,18 @@ void main() {
       200,
     ));
     final installed = isFirefoxProduct ? '1.3.2-ND11 F' : '1.3.2-ND11';
-    final update = await UpdateChecker(client).checkDesktop(installed: installed);
+    final update = await UpdateChecker(client).checkDesktop(
+      installed: installed,
+      preferDelta: false,
+    );
     expect(update, isNotNull);
     expect(update!.deltaAvailable, isTrue);
+    expect(update.deltaSize, 1024);
     expect(update.fullAvailable, isFalse);
     expect(update.fullSize, isNull);
     expect(update.isDelta, isTrue);
     expect(update.assetName, deltaName);
+    expect(update.apkUrl, deltaUrl);
   });
 
   test('missing Delta keeps its option unavailable while the full installer remains usable', () async {
