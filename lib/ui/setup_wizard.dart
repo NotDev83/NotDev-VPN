@@ -988,6 +988,12 @@ class _InstallStepState extends State<_InstallStep> {
     final theme = Theme.of(context);
     final accounts = widget.token.accounts;
     final failed = _failed.toList();
+    final canContinueWithoutRegistration =
+        !widget.addingAccount &&
+        _saved &&
+        failed.any((i) => i == _Item.warp || i == _Item.masque) &&
+        failed.every((i) => i == _Item.warp || i == _Item.masque || i == _Item.aether) &&
+        failed.any((i) => _rows[i]!.network);
     final offerTor = defaultTargetPlatform != TargetPlatform.windows &&
         _bridges != null && failed.any((i) => _rows[i]!.network);
     final List<Widget> buttons;
@@ -1008,7 +1014,15 @@ class _InstallStepState extends State<_InstallStep> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!failed.contains(_Item.aether)) ...[
+              if (canContinueWithoutRegistration) ...[
+                Center(
+                  child: TextButton(
+                    onPressed: _skip,
+                    child: const Text('Continue'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ] else if (!failed.contains(_Item.aether)) ...[
                 Center(
                   child: TextButton(
                     onPressed: _skip,
