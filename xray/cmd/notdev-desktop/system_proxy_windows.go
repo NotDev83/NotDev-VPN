@@ -33,7 +33,7 @@ func proxySnapshotPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(root, "BPB")
+	dir := filepath.Join(root, "NotDev")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
@@ -88,11 +88,11 @@ func readStringValue(k registry.Key, name string) string {
 	return v
 }
 
-// applySystemProxy stores the user's previous settings before enabling BPB's local proxy.
+// applySystemProxy stores the user's previous settings before enabling NotDev's local proxy.
 // It does not require administrator privileges and never overwrites the saved snapshot.
 func applySystemProxy(address string) error {
 	if proxySnapshot != nil {
-		return fmt.Errorf("system proxy is already managed by BPB")
+		return fmt.Errorf("system proxy is already managed by NotDev")
 	}
 	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Internet Settings`, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {

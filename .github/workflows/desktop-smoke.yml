@@ -41,7 +41,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 12
+  NOTDEV_DEV_REVISION: 13
 
 permissions:
   contents: read
@@ -111,7 +111,7 @@ jobs:
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 
       - name: Generate the missing Flutter desktop runner
-        run: flutter create --platforms=${{ matrix.platform }} --project-name=bpb .
+        run: flutter create --platforms=${{ matrix.platform }} --project-name=notdev_vpn .
 
       - name: Generate NotDev app icons
         if: matrix.platform == 'windows'
@@ -134,7 +134,7 @@ jobs:
           $source = $source.Replace('Win32Window::Size size(1280, 720);', 'Win32Window::Size size(680, 656);')
           $windowTitle = 'NotDev VPN v${{ steps.app_version.outputs.version }}'
           $replacement = 'const wchar_t* window_title = L"' + $windowTitle + '";' + [Environment]::NewLine + '  if (!window.Create(window_title, origin, size))'
-          $source = $source.Replace('if (!window.Create(L"bpb", origin, size))', $replacement)
+          $source = $source.Replace('if (!window.Create(L"notdev_vpn", origin, size))', $replacement)
           if ($source -notmatch 'Win32Window::Size size\(680, 656\);' -or
               !$source.Contains($windowTitle)) {
             throw "Could not apply product-specific Windows window identity/size patch."
@@ -142,7 +142,7 @@ jobs:
           Set-Content -Path $path -Value $source -Encoding utf8
           $cmake = "windows/CMakeLists.txt"
           $cmakeSource = Get-Content $cmake -Raw
-          $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "bpb"\)', 'set(BINARY_NAME "${{ matrix.executable_name }}")'
+          $cmakeUpdated = $cmakeSource -replace 'set\(BINARY_NAME "notdev_vpn"\)', 'set(BINARY_NAME "${{ matrix.executable_name }}")'
           if ($cmakeUpdated -eq $cmakeSource) { throw "Could not set the product executable name in $cmake" }
           Set-Content -Path $cmake -Value $cmakeUpdated -Encoding utf8
 
@@ -186,7 +186,7 @@ jobs:
         run: bash scripts/fetch_tor_bridges.sh
 
       # flutter create generates a sample MyApp widget test that does not
-      # match BPB's BpbApp entry point. Remove only that generated template.
+      # match NotDevApp entry point. Remove only that generated template.
       - name: Remove generated Flutter sample test
         shell: bash
         run: |
@@ -241,7 +241,7 @@ jobs:
           $rc = Get-Content "windows/runner/Runner.rc" -Raw
           if (!(Test-Path $app)) { throw "Built NotDev executable not found: $app" }
           if (!(Test-Path $icon)) { throw "NotDev Windows icon not found: $icon" }
-          if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the BPB application icon." }
+          if ($rc -notmatch 'app_icon\.ico') { throw "Runner.rc does not reference the NotDev application icon." }
 
           # Use Win32 version.dll directly. .NET FileVersionInfo retries language/code-page
           # fallbacks when FileVersion is intentionally absent; that fallback can overwrite
@@ -250,7 +250,7 @@ jobs:
           using System;
           using System.Runtime.InteropServices;
 
-          public static class BpbWin32ResourceVerifier
+          public static class NotDevWin32ResourceVerifier
           {
               [DllImport("version.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetFileVersionInfoSizeW")]
               public static extern uint GetFileVersionInfoSize(string fileName, out uint handle);
@@ -326,8 +326,8 @@ jobs:
           Add-Type -TypeDefinition $nativeSource
 
           # Confirm the actual compiled PE contains an icon group and icon image resources.
-          $groupIconCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 14)
-          $iconImageCount = [BpbWin32ResourceVerifier]::CountResourceNames($app, 3)
+          $groupIconCount = [NotDevWin32ResourceVerifier]::CountResourceNames($app, 14)
+          $iconImageCount = [NotDevWin32ResourceVerifier]::CountResourceNames($app, 3)
           if ($groupIconCount -lt 1 -or $iconImageCount -lt 1) {
             throw "NotDev icon is not embedded in the EXE (group icons=$groupIconCount, icon images=$iconImageCount)."
           }
@@ -335,17 +335,17 @@ jobs:
           # Read VERSIONINFO using its declared Translation table, not FileVersionInfo's
           # FileVersion-dependent fallback behavior.
           [uint32]$ignoredHandle = 0
-          $infoSize = [BpbWin32ResourceVerifier]::GetFileVersionInfoSize($app, [ref]$ignoredHandle)
+          $infoSize = [NotDevWin32ResourceVerifier]::GetFileVersionInfoSize($app, [ref]$ignoredHandle)
           if ($infoSize -eq 0) { throw "GetFileVersionInfoSize found no VERSIONINFO resource in $app." }
           $data = [Runtime.InteropServices.Marshal]::AllocHGlobal([int]$infoSize)
           try {
-            if (![BpbWin32ResourceVerifier]::GetFileVersionInfo($app, 0, $infoSize, $data)) {
+            if (![NotDevWin32ResourceVerifier]::GetFileVersionInfo($app, 0, $infoSize, $data)) {
               throw "GetFileVersionInfo failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
             }
 
             $translation = [IntPtr]::Zero
             [uint32]$translationBytes = 0
-            if (![BpbWin32ResourceVerifier]::VerQueryValue($data, '\VarFileInfo\Translation', [ref]$translation, [ref]$translationBytes)) {
+            if (![NotDevWin32ResourceVerifier]::VerQueryValue($data, '\VarFileInfo\Translation', [ref]$translation, [ref]$translationBytes)) {
               throw "VERSIONINFO has no VarFileInfo Translation table."
             }
             if ($translationBytes -lt 4 -or ($translationBytes % 4) -ne 0) {
@@ -370,20 +370,20 @@ jobs:
             $forbidden = @('Comments', 'FileDescription', 'FileVersion')
             foreach ($table in $tables) {
               foreach ($field in $expected.Keys) {
-                $actual = [BpbWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
+                $actual = [NotDevWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
                 if ($actual -cne $expected[$field]) {
                   throw "Embedded EXE VERSIONINFO mismatch for $field in $table. Expected '$($expected[$field])', got '$actual'."
                 }
               }
               foreach ($field in $forbidden) {
-                $actual = [BpbWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
+                $actual = [NotDevWin32ResourceVerifier]::ReadString($data, "\StringFileInfo\$table\$field")
                 if (![string]::IsNullOrEmpty($actual)) {
                   throw "Embedded EXE VERSIONINFO field $field in $table must be empty, got '$actual'."
                 }
               }
             }
 
-            $fixed = [BpbWin32ResourceVerifier]::ReadFixedVersions($data)
+            $fixed = [NotDevWin32ResourceVerifier]::ReadFixedVersions($data)
             $versionParts = '${{ steps.app_version.outputs.base_version }}'.Split('.')
             $revision = [uint32]${{ env.NOTDEV_DEV_REVISION }}
             $expectedHigh = ([uint32]$versionParts[0] -shl 16) -bor [uint32]$versionParts[1]
@@ -417,7 +417,7 @@ jobs:
           cd xray
           if [ "${{ matrix.platform }}" = "windows" ]; then
             GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Scanner.exe ./cmd/bpb-scanner
-            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Core.exe ./cmd/bpb-desktop
+            GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Core.exe ./cmd/notdev-desktop
             mkdir -p ../build/windows/x64/runner/Release/assets
             cp ../android/app/src/main/assets/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
             cp ../android/app/src/main/assets/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat

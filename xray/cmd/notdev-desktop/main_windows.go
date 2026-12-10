@@ -1,6 +1,6 @@
 //go:build windows
 
-// bpb-desktop is the Windows process host for BPB's existing Xray configuration.
+// notdev-desktop is the Windows process host for NotDev's existing Xray configuration.
 // Firefox VPN runs as a separate local SOCKS5 core; Xray retains the app's TUN and route lifecycle.
 package main
 
@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"bpb/xray"
+	"notdev/xray"
 )
 
 type request struct {
@@ -244,7 +244,7 @@ func writeResponse(res response) {
 	if err != nil {
 		return
 	}
-	fmt.Fprintln(os.Stdout, "BPB:"+string(encoded))
+	fmt.Fprintln(os.Stdout, "NOTDEV:"+string(encoded))
 }
 
 func writeState(detail string) {
@@ -261,7 +261,7 @@ func binaryVersion(path string, args ...string) string {
 func main() {
 	executable, err := os.Executable()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "locate BPB core executable:", err)
+		fmt.Fprintln(os.Stderr, "locate NotDev core executable:", err)
 		os.Exit(1)
 	}
 	if err := restoreSystemProxy(); err != nil {

@@ -1,12 +1,12 @@
 # Desktop port plan
 
-This document tracks the desktop adaptation of BPB. The Android application remains the feature and UI reference; desktop support is added behind platform-specific services rather than by replacing the Flutter screens.
+This document tracks the desktop adaptation of NotDev VPN. The existing Android source remains a feature and UI reference only; the released product is Windows-only. Desktop support is implemented behind platform-specific services rather than by replacing the Flutter screens.
 
 ## Repository findings
 
 - The application is a Flutter/Dart project. The existing screens, configuration models, Cloudflare deployment flow, connection profiles and much of the settings UI are reusable.
-- The current VPN bridge in `lib/services/vpn_channel.dart` is an Android MethodChannel/EventChannel adapter (`bpb/core`, `bpb/state`, and scanner events). It is not a desktop implementation.
-- Android VPN lifecycle and TUN setup live in `BpbVpnService.kt`; Android-only behavior also includes app allow/deny lists, notifications, Android file/share pickers, certificate installation and the browser dialer.
+- The current VPN bridge in `lib/services/vpn_channel.dart` is an Android MethodChannel/EventChannel adapter (`notdev/core`, `notdev/state`, and scanner events). It is not a desktop implementation.
+- Android VPN lifecycle and TUN setup live in `NotDevVpnService.kt`; Android-only behavior also includes app allow/deny lists, notifications, Android file/share pickers, certificate installation and the browser dialer.
 - `xray/xray.go` already contains the Xray controller, scanner bridge, DNS helper and ECH gateway in Go. `scripts/build_xray.sh` currently packages it as an Android AAR using gomobile.
 - `psiphon/` and the Tor helper are built for Android by dedicated scripts. Their current Android packaging cannot be assumed to work on Windows or Linux.
 - The dependency graph includes desktop-capable secure storage implementations, but every plugin and every Android-only action still needs a platform audit.
@@ -36,13 +36,13 @@ A successful Flutter build is not proof that a VPN works. Before a desktop relea
 
 ## Reference implementation reviewed
 
-The supplied [Spider Firefox VPN repository](https://github.com/ppj30088-hash/firefox-spider-vpn) confirms that a Flutter-based client can ship desktop builds while keeping platform-specific networking behind a native core. Its public project description also separates the local proxy/system-proxy path from full-device TUN behavior. For BPB, the useful design lessons are to keep Proxy mode usable without administrator privileges, treat TUN as a separately permissioned subsystem, and make cleanup/recovery part of the service lifecycle. This is an architectural reference only; BPB will retain its own Xray-based protocol/configuration logic and will not copy unrelated account or service code.
+The supplied [Spider Firefox VPN repository](https://github.com/ppj30088-hash/firefox-spider-vpn) confirms that a Flutter-based client can ship desktop builds while keeping platform-specific networking behind a native core. Its public project description also separates the local proxy/system-proxy path from full-device TUN behavior. For NotDev VPN, the useful design lessons are to keep Proxy mode usable without administrator privileges, treat TUN as a separately permissioned subsystem, and make cleanup/recovery part of the service lifecycle. This is an architectural reference only; NotDev VPN will retain its own Xray-based protocol/configuration logic and will not copy unrelated account or service code.
 
 ## UI reference and desktop scanner decision
 
-- The Android screenshot supplied by the project owner is the visual source of truth for the desktop home screen: BPB header/mode selector/tool icons; Connection, Mode, Exit Node and Chain selectors; prominent connection-status/power card; Duration/Ping/My IP/LAN IP; and separate download/upload rate and total-traffic cards. Preserve the dark palette, thin outlines, rounded cards and blue connect control. Adapt spacing and card width responsively for desktop rather than redesigning the visual language.
+- The Android screenshot supplied by the project owner is the visual source of truth for the desktop home screen: NotDev VPN header/mode selector/tool icons; Connection, Mode, Exit Node and Chain selectors; prominent connection-status/power card; Duration/Ping/My IP/LAN IP; and separate download/upload rate and total-traffic cards. Preserve the dark palette, thin outlines, rounded cards and blue connect control. Adapt spacing and card width responsively for desktop rather than redesigning the visual language.
 - PattN (patterniha/PattN) is documented by its own README as an Iranian-focused fork of v2rayN, not as a standalone scanner library. It is a C# desktop client with Windows/Linux/macOS build workflows and Xray/sing-box support. Its README does not document a reusable scanner API or a separate scanner module. Therefore do not copy PattN wholesale or claim that its scanner has been ported.
-- PattN/v2rayN is still a useful behavioral reference for desktop node testing and core lifecycle. Before reusing any implementation, inspect the exact latency-test path, probe method, timeout/concurrency controls, result model and licensing in the source. Prefer implementing a BPB-native scanner adapter around the desktop Xray process and BPB's existing scan UI/model, so Android and desktop can use different probe backends while returning the same normalized results.
+- PattN/v2rayN is still a useful behavioral reference for desktop node testing and core lifecycle. Before reusing any implementation, inspect the exact latency-test path, probe method, timeout/concurrency controls, result model and licensing in the source. Prefer implementing a NotDev-native scanner adapter around the desktop Xray process and NotDev VPN's existing scan UI/model, so Android and desktop can use different probe backends while returning the same normalized results.
 - Desktop scan backends must distinguish at least: TCP reachability/connect latency, protocol/handshake or core-based test latency, and real URL download/throughput tests. These metrics are not interchangeable. Do not label a TCP connect result as a successful VPN handshake or as real internet speed.
 
 ## Desktop scanner implementation (in progress)

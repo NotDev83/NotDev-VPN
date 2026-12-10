@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.content.Context
 import android.util.Log
@@ -18,7 +18,7 @@ import java.util.TimeZone
  * Only the app's own few status lines are added to them (see [append]).
  */
 object CoreLog {
-    private const val TAG = "BpbCoreLog"
+    private const val TAG = "NotDevCoreLog"
     const val XRAY = "xray"
     const val TOR = "tor"
     const val PSIPHON = "psiphon"

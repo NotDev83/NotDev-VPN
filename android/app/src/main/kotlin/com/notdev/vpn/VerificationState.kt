@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 /** Serializes verification attempts, including shutdown from the service lifecycle. */
 internal class VerificationState {

@@ -1,4 +1,4 @@
-// Command bpb_scanner exposes BPB's existing Go/Xray scanner to desktop Flutter.
+// Command bpb_scanner exposes the independent BPB scanner build to desktop Flutter.
 // The line-delimited JSON protocol keeps the scanner algorithm and result format identical
 // to Android's gomobile ScannerBridge.
 package main
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"bpb/xray"
+	"notdev/xray"
 )
 
 type command struct {

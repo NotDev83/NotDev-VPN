@@ -528,13 +528,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           ),
                         ),
                         SizedBox(
-                          width: 52,
+                          width: 40,
                           height: 40,
                           child: Tooltip(
                             message: 'Auto-update this subscription every 24 hours',
                             child: Transform.scale(
                               scale: 0.42,
-                              alignment: Alignment.centerLeft,
+                              alignment: Alignment.center,
                               child: Switch(
                                 value: selected.autoUpdate,
                                 activeTrackColor: const Color(0xFF16A34A),
@@ -823,8 +823,8 @@ class _V2rayConfigTile extends StatelessWidget {
                     ),
                   ),
           ),
-          // Reserve the switch's new leftmost position, matching the subscription control row.
-          const SizedBox(width: 52),
+          // Keep the config rows aligned with the compact auto-update control above.
+          const SizedBox(width: 40),
           const SizedBox(width: 8),
           Expanded(
             child: Column(

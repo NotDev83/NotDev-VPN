@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.content.Context
 import android.os.Process
@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  * go through. Its own data directory and ports, so it never meets [TorExit].
  */
 object SetupTor {
-    private const val TAG = "BpbSetupTor"
+    private const val TAG = "NotDevSetupTor"
     const val HTTP_PORT = 10840
     private const val CONTROL_PORT = 10841
     private const val COOKIE = "control_auth_cookie"

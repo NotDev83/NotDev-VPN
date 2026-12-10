@@ -53,7 +53,7 @@ class _BrowserPrivacyTile extends StatelessWidget {
           'To reduce mismatches between your VPN exit IP and the information '
           'websites receive from your browser, install GeoSpoof. It can align '
           'your browser time zone and reported language with your VPN location.\n\n'
-          'GeoSpoof is an independent third-party extension, not part of BPB. '
+          'GeoSpoof is an independent third-party extension, not part of NotDev VPN. '
           'You can review its details and choose the store for your browser '
           'on its official website. Installation and setup are always your choice.',
         ),
@@ -1053,13 +1053,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
                 onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN'),
               ),
-              ListTile(
-                leading: const Icon(Symbols.code_rounded, color: Color(0xFF3B82F6)),
-                title: const Text('BPB Source Code'),
-                subtitle: const Text('github.com/bia-pain-bache/BPB-VPN'),
-                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF3B82F6)),
-                onTap: () => VpnChannel.openUrl('https://github.com/bia-pain-bache/BPB-VPN'),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1094,13 +1087,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               ListTile(
                 leading: const Icon(Symbols.favorite_rounded, color: Color(0xFFE0528A)),
-                title: const Text('Donation (BPB)'),
+                title: const Text('Original BPB Project Donation'),
                 subtitle: const Text('Keep this project alive'),
                 trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFFE0528A)),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => _CompactSettingsTheme(
-                      child: const DonationPage(title: 'Donation (BPB)'),
+                      child: const DonationPage(title: 'Original BPB Project Donation'),
                     ),
                   ),
                 ),
@@ -1212,7 +1205,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            'Choose how Aether scans the network. These are Aether-native options, not BPB scanner settings.',
+            'Choose how Aether scans the network. These are Aether-native options, not bpb-scanner settings.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -2985,7 +2978,7 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
       help:
           'The domain must be registered on the same Cloudflare account. '
           'Just add a desired subdomain which is not available on Cloudflare yet. '
-          'BPB creates the DNS record and adds it to the worker.',
+          'NotDev VPN creates the DNS record and adds it to the worker.',
       validator: (v) => isDomain(v) ? null : 'Invalid domain',
     );
     if (domain == null || !mounted) return;
@@ -3227,7 +3220,7 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
   }
 }
 
-/// Domain Fronting's CA (bpb-cert.crt / .key): created on this device on first install, then
+/// Domain Fronting's CA (NotDev-Cert.crt / .key): created on this device on first install, then
 /// handed to Android's certificate install (like [_WarpAccountTile]).
 class _MitmCaTile extends StatefulWidget {
   const _MitmCaTile();
@@ -3250,7 +3243,7 @@ class _MitmCaTileState extends State<_MitmCaTile> {
         content: const Text(
           'Certificate will be saved to Downloads folder. Install it in Settings → '
           'Security → Encryption & credentials → Install a certificate → CA certificate.\n\n'
-          'Never share BPB certificate files with anyone. Whoever has them can sniff your '
+          'Never share NotDev VPN certificate files with anyone. Whoever has them can sniff your '
           'browser traffic.',
         ),
         actions: [

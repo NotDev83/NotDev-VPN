@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -23,14 +23,14 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-class BpbVpnService : VpnService() {
+class NotDevVpnService : VpnService() {
 
     companion object {
-        private const val TAG = "BpbVpnService"
-        private const val ACTION_START = "com.bpb.START"
-        private const val ACTION_STOP = "com.bpb.STOP"
-        private const val ACTION_REFRESH_NOTIFICATION = "com.bpb.REFRESH_NOTIFICATION"
-        private const val CHANNEL_ID = "bpb"
+        private const val TAG = "NotDevVpnService"
+        private const val ACTION_START = "com.notdev.vpn.START"
+        private const val ACTION_STOP = "com.notdev.vpn.STOP"
+        private const val ACTION_REFRESH_NOTIFICATION = "com.notdev.vpn.REFRESH_NOTIFICATION"
+        private const val CHANNEL_ID = "notdev"
         private const val NOTIFICATION_ID = 1
 
         private const val TUN_IPV4 = "10.10.14.1"
@@ -39,7 +39,7 @@ class BpbVpnService : VpnService() {
         private const val LOCAL_HTTP_PROXY_PORT = 10808
 
         fun start(context: Context) {
-            val intent = Intent(context, BpbVpnService::class.java).setAction(ACTION_START)
+            val intent = Intent(context, NotDevVpnService::class.java).setAction(ACTION_START)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
@@ -51,12 +51,12 @@ class BpbVpnService : VpnService() {
         // (a notification posted before the grant was dropped and isn't shown later).
         fun refreshNotification(context: Context) {
             if (CoreManager.state == CoreManager.State.DISCONNECTED) return
-            context.startService(Intent(context, BpbVpnService::class.java).setAction(ACTION_REFRESH_NOTIFICATION))
+            context.startService(Intent(context, NotDevVpnService::class.java).setAction(ACTION_REFRESH_NOTIFICATION))
         }
 
         fun stop(context: Context) {
             if (CoreManager.state == CoreManager.State.DISCONNECTED) return
-            context.startService(Intent(context, BpbVpnService::class.java).setAction(ACTION_STOP))
+            context.startService(Intent(context, NotDevVpnService::class.java).setAction(ACTION_STOP))
         }
     }
 
@@ -520,7 +520,7 @@ class BpbVpnService : VpnService() {
 
         val stopIntent = PendingIntent.getService(
             this, 1,
-            Intent(this, BpbVpnService::class.java).setAction(ACTION_STOP),
+            Intent(this, NotDevVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -532,7 +532,7 @@ class BpbVpnService : VpnService() {
             builder
                 .setContentText(proxy)
                 .setStyle(Notification.BigTextStyle().bigText("$proxy\n$direct"))
-                // Live connection timer in the header: "BPB · Worker · 01:23".
+                // Live connection timer in the header: "NotDev VPN · Worker · 01:23".
                 .setWhen(CoreManager.connectedAt)
                 .setUsesChronometer(true)
         } else {

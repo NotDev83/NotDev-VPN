@@ -1,4 +1,4 @@
-import 'package:bpb/services/scanner_channel.dart';
+import 'package:notdev_vpn/services/scanner_channel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

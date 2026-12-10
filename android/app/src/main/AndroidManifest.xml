@@ -44,7 +44,7 @@
         </activity>
 
         <service
-            android:name=".BpbVpnService"
+            android:name=".NotDevVpnService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
@@ -60,10 +60,10 @@
         </service>
 
         <service
-            android:name=".BpbTileService"
+            android:name=".NotDevTileService"
             android:exported="true"
             android:icon="@drawable/ic_stat_vpn"
-            android:label="BPB"
+            android:label="NotDev VPN"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

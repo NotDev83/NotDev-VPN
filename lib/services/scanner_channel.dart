@@ -70,8 +70,8 @@ class ScannerEvent {
 }
 
 class ScannerChannel {
-  static const _methods = MethodChannel('bpb/core');
-  static const _events = EventChannel('bpb/scanner');
+  static const _methods = MethodChannel('notdev/core');
+  static const _events = EventChannel('notdev/scanner');
   static Process? _desktopProcess;
   static final StreamController<ScannerEvent> _desktopEvents =
       StreamController<ScannerEvent>.broadcast();

@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 /** Tracks the internet-capable non-VPN networks reported by ConnectivityManager. */
 internal class PhysicalNetworks<N, L>(initial: Map<N, L?>) {

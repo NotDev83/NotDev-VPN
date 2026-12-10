@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -9,7 +9,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /** Quick settings tile: toggles the VPN with the last used config. */
-class BpbTileService : TileService() {
+class NotDevTileService : TileService() {
 
     private val listener = CoreManager.Listener { _, _ -> updateTile() }
 
@@ -24,14 +24,14 @@ class BpbTileService : TileService() {
 
     override fun onClick() {
         when (CoreManager.state) {
-            CoreManager.State.CONNECTED, CoreManager.State.CONNECTING -> BpbVpnService.stop(this)
+            CoreManager.State.CONNECTED, CoreManager.State.CONNECTING -> NotDevVpnService.stop(this)
             CoreManager.State.DISCONNECTING -> Unit
             CoreManager.State.DISCONNECTED -> {
                 // Permission and first-time setup need the app UI.
                 if (VpnService.prepare(this) != null || !ConfigStore.hasConfig(this)) {
                     openApp()
                 } else {
-                    BpbVpnService.start(this)
+                    NotDevVpnService.start(this)
                 }
             }
         }
@@ -43,7 +43,7 @@ class BpbTileService : TileService() {
             CoreManager.State.CONNECTED -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
-        tile.label = "BPB"
+        tile.label = "NotDev VPN"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when (CoreManager.state) {
                 CoreManager.State.CONNECTED -> "Connected"

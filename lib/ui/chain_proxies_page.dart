@@ -148,7 +148,7 @@ class ChainProxiesPage extends StatelessWidget {
   }
 }
 
-/// Hides BPB temporarily, captures the primary desktop work area, decodes a QR code and restores BPB.
+/// Hides NotDev VPN temporarily, captures the primary desktop work area, decodes a QR code and restores BPB.
 Future<String?> scanDesktopQr() async {
   var hidden = false;
   try {
@@ -156,14 +156,14 @@ Future<String?> scanDesktopQr() async {
     hidden = true;
     // Match v2rayN's screen-scan delay before taking the desktop screenshot.
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    final captureDirectory = await Directory.systemTemp.createTemp('bpb-qr-scan-');
+    final captureDirectory = await Directory.systemTemp.createTemp('notdev-qr-scan-');
     try {
       final capturePath = '${captureDirectory.path}${Platform.pathSeparator}desktop.png';
       const script = r'''
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class BpbDpiAwareness {
+public static class NotDevDpiAwareness {
   [DllImport("user32.dll", SetLastError = true)]
   public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
   [DllImport("user32.dll", SetLastError = true)]
@@ -171,8 +171,8 @@ public static class BpbDpiAwareness {
 }
 "@
 # Use physical desktop coordinates, including high-DPI displays.
-if (-not [BpbDpiAwareness]::SetProcessDpiAwarenessContext([IntPtr](-4))) {
-  [void][BpbDpiAwareness]::SetProcessDPIAware()
+if (-not [NotDevDpiAwareness]::SetProcessDpiAwarenessContext([IntPtr](-4))) {
+  [void][NotDevDpiAwareness]::SetProcessDPIAware()
 }
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -183,7 +183,7 @@ $bitmap = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 try {
   $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size)
-  $bitmap.Save($env:BPB_QR_CAPTURE_PATH, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bitmap.Save($env:NOTDEV_QR_CAPTURE_PATH, [System.Drawing.Imaging.ImageFormat]::Png)
 } finally {
   $graphics.Dispose()
   $bitmap.Dispose()
@@ -192,7 +192,7 @@ try {
       final result = await Process.run(
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-STA', '-Command', script],
-        environment: {'BPB_QR_CAPTURE_PATH': capturePath},
+        environment: {'NOTDEV_QR_CAPTURE_PATH': capturePath},
       );
       if (result.exitCode != 0) {
         throw StateError('Windows screen capture failed: ${result.stderr}');

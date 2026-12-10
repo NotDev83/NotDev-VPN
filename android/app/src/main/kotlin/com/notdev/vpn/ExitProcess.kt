@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.content.Context
 import android.util.Log
@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  * psiphon-in / tor-in inbound on [UPSTREAM_PORT]. The ports match XrayConfigBuilder.
  */
 object ExitProcess {
-    private const val TAG = "BpbExit"
+    private const val TAG = "NotDevExit"
     const val UPSTREAM_PORT = 10828
     const val SOCKS_PORT = 10829
     const val DNS_PORT = 10830

@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -16,7 +16,7 @@ import xray.Xray
  * outside the TUN, so the WebView connects directly.
  */
 object BrowserDialer {
-    private const val TAG = "BpbBrowserDialer"
+    private const val TAG = "NotDevBrowserDialer"
     // Not 10831: TorExit's control port.
     private const val ADDRESS = "127.0.0.1:10832"
 

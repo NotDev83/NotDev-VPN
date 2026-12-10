@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.content.Context
 import android.os.Handler
@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * the same process and talk to each other through this object.
  */
 object CoreManager {
-    private const val TAG = "BpbCore"
+    private const val TAG = "NotDevCore"
     const val DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204"
 
     enum class State { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING }
@@ -116,7 +116,7 @@ object CoreManager {
     }
 
     private fun copyGeoAssets(context: Context) {
-        val prefs = context.getSharedPreferences("bpb_native", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("notdev_native", Context.MODE_PRIVATE)
         @Suppress("DEPRECATION")
         val installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
         val upToDate = prefs.getLong("geoCopiedFor", 0L) == installedAt &&
@@ -192,7 +192,7 @@ object CoreManager {
 
 /** Persists the last config so the service can restart without the Flutter UI (tile, always-on VPN). */
 object ConfigStore {
-    private const val PREFS = "bpb_native"
+    private const val PREFS = "notdev_native"
     private const val CONFIG_FILE = "config.json"
     private const val LEGACY_CONFIG_FILE = "active_config.json"
 
@@ -257,7 +257,7 @@ object ConfigStore {
     fun loadOptions(context: Context): Options {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Options(
-            remark = prefs.getString("remark", null) ?: "BPB",
+            remark = prefs.getString("remark", null) ?: "NotDev VPN",
             perAppMode = prefs.getString("perAppMode", null) ?: "off",
             apps = prefs.getStringSet("apps", null) ?: emptySet(),
             mtu = prefs.getInt("mtu", 1500),

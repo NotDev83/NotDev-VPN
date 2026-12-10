@@ -14,10 +14,10 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
-  await state.init(cleanStart: args.contains('--bpb-clean-start'));
+  await state.init(cleanStart: args.contains('--notdev-clean-start'));
   await WindowsLifecycle.initialize(_navigatorKey, state);
-  runApp(BpbApp(state: state));
-  if (args.contains('--bpb-elevated-tun')) {
+  runApp(NotDevApp(state: state));
+  if (args.contains('--notdev-elevated-tun')) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Let the unelevated copy and its core process exit before binding port 10880 again.
       unawaited(Future<void>.delayed(const Duration(seconds: 2), state.connect));
@@ -25,9 +25,9 @@ Future<void> main(List<String> args) async {
   }
 }
 
-class BpbApp extends StatelessWidget {
+class NotDevApp extends StatelessWidget {
   final AppState state;
-  const BpbApp({super.key, required this.state});
+  const NotDevApp({super.key, required this.state});
 
   @override
   Widget build(BuildContext context) {

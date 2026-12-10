@@ -48,11 +48,11 @@ class InstalledApp {
 
 /// Bridge to the Android VPN service and Xray core (see MainActivity.kt).
 class VpnChannel {
-  static const _methods = MethodChannel('bpb/core');
-  static const _events = EventChannel('bpb/state');
+  static const _methods = MethodChannel('notdev/core');
+  static const _events = EventChannel('notdev/state');
   static Future<bool>? _supportsAppendHttpProxy;
 
-  // Windows runs BPB's Go/Xray host as a child process. BPB: marks protocol replies,
+  // Windows runs NotDev's Go/Xray host as a child process. NOTDEV: marks protocol replies,
   // leaving ordinary Xray log lines separate from the command channel.
   static Process? _windowsProcess;
   static bool _windowsShuttingDown = false;
@@ -108,12 +108,12 @@ class VpnChannel {
     final executable = File(Platform.resolvedExecutable).parent.uri
         .resolve('NotDev-Core.exe').toFilePath();
     if (!await File(executable).exists()) {
-      throw StateError('BPB core executable was not found: $executable');
+      throw StateError('NotDev core executable was not found: $executable');
     }
     final process = await Process.start(executable, const []);
     _windowsProcess = process;
     process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
-      if (!line.startsWith('BPB:')) {
+      if (!line.startsWith('NOTDEV:')) {
         _appendWindowsLog(line);
         return;
       }
@@ -132,7 +132,7 @@ class VpnChannel {
           pending.complete(Map<String, dynamic>.from(value));
         }
       } catch (error) {
-        _appendWindowsLog('BPB protocol decode error: $error');
+        _appendWindowsLog('NotDev protocol decode error: $error');
       }
     });
     process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
@@ -142,10 +142,10 @@ class VpnChannel {
       if (identical(_windowsProcess, process)) _windowsProcess = null;
       final pending = _windowsPending;
       if (pending != null && !pending.isCompleted) {
-        pending.completeError(StateError('BPB core exited (code $code).'));
+        pending.completeError(StateError('NotDev core exited (code $code).'));
       }
       _windowsPending = null;
-      _emitWindowsState(VpnStatus.disconnected, 'BPB core exited (code $code).');
+      _emitWindowsState(VpnStatus.disconnected, 'NotDev core exited (code $code).');
     }));
   }
 
@@ -153,7 +153,7 @@ class VpnChannel {
     Map<String, dynamic> request, {
     Duration timeout = const Duration(seconds: 30),
   }) async {
-    if (_windowsShuttingDown) throw StateError('BPB is shutting down.');
+    if (_windowsShuttingDown) throw StateError('NotDev is shutting down.');
     // Serialize all requests on the single-line Go protocol. Polling must queue
     // behind long startup commands rather than fail as a competing command.
     final previous = _windowsCommandTail;
@@ -161,7 +161,7 @@ class VpnChannel {
     _windowsCommandTail = release.future;
     await previous;
     try {
-      if (_windowsShuttingDown) throw StateError('BPB is shutting down.');
+      if (_windowsShuttingDown) throw StateError('NotDev is shutting down.');
       await _ensureWindowsProcess();
       final process = _windowsProcess!;
       final completer = Completer<Map<String, dynamic>>();
@@ -177,7 +177,7 @@ class VpnChannel {
           process.kill();
           try { await process.exitCode.timeout(const Duration(seconds: 3)); } catch (_) {}
           if (identical(_windowsProcess, process)) _windowsProcess = null;
-          throw StateError('BPB core command timed out; the core process was terminated.');
+          throw StateError('NotDev core command timed out; the core process was terminated.');
         }
       } finally {
         if (identical(_windowsPending, completer)) _windowsPending = null;
@@ -248,7 +248,7 @@ class VpnChannel {
   static Future<void> _sendAetherScanControl(String command) async {
     if (!Platform.isWindows) return;
     final process = _windowsProcess;
-    if (process == null) throw StateError('BPB core process is not running.');
+    if (process == null) throw StateError('NotDev core process is not running.');
     process.stdin.writeln(jsonEncode({'command': command}));
     await process.stdin.flush();
   }
@@ -367,7 +367,7 @@ class VpnChannel {
               ? const Duration(seconds: 30)
               : const Duration(minutes: 16));
       if (result['ok'] != true) {
-        throw StateError(result['error'] as String? ?? 'BPB core failed to start.');
+        throw StateError(result['error'] as String? ?? 'NotDev core failed to start.');
       }
       if (browserDialer) await WindowsBrowserDialer.load();
       _emitWindowsState(VpnStatus.connected);
@@ -426,7 +426,7 @@ class VpnChannel {
       final result = await _sendWindowsCommand({'command': 'stop'})
           .timeout(const Duration(seconds: 12));
       if (result['ok'] != true) {
-        throw StateError(result['error'] as String? ?? 'BPB core failed to stop.');
+        throw StateError(result['error'] as String? ?? 'NotDev core failed to stop.');
       }
       _emitWindowsState(VpnStatus.disconnected);
     } catch (error) {
@@ -503,7 +503,7 @@ class VpnChannel {
       if (browserDialer) await WindowsBrowserDialer.prepare();
       if (appMode == 'vpn' && !await isWindowsElevated()) {
         final executable = Platform.resolvedExecutable.replaceAll("'", "''");
-        final script = "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--bpb-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
+        final script = "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--notdev-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
         final launch = await Process.run('powershell.exe', [
           '-NoProfile',
           '-NonInteractive',
@@ -697,8 +697,8 @@ class VpnChannel {
     const script = r'''
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.SaveFileDialog
-$d.Title = $env:BPB_DIALOG_TITLE
-$d.FileName = $env:BPB_DEFAULT_FILE_NAME
+$d.Title = $env:NOTDEV_DIALOG_TITLE
+$d.FileName = $env:NOTDEV_DEFAULT_FILE_NAME
 $d.Filter = 'NotDev settings (*.json)|*.json|All files (*.*)|*.*'
 $d.AddExtension = $true
 $d.DefaultExt = 'json'
@@ -710,8 +710,8 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       'powershell.exe',
       ['-NoProfile', '-STA', '-Command', script],
       environment: {
-        'BPB_DIALOG_TITLE': title,
-        'BPB_DEFAULT_FILE_NAME': name,
+        'NOTDEV_DIALOG_TITLE': title,
+        'NOTDEV_DEFAULT_FILE_NAME': name,
       },
     );
     if (result.exitCode != 0) {
@@ -1003,7 +1003,7 @@ if (\$match) { 'true' } else { 'false' }
     );
   }
 
-  /// Opens Android's CA install; on Android 11+ after saving bpb-cert.crt to Downloads,
+  /// Opens Android's CA install; on Android 11+ after saving NotDev-Cert.crt to Downloads,
   /// whose path it returns.
   static Future<String?> installMitmCa() => _methods.invokeMethod<String>('installMitmCa');
 

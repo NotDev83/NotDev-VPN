@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

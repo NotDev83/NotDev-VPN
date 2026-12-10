@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import java.util.Locale
 

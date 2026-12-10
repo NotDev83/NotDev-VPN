@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.content.Context
 import android.os.Process

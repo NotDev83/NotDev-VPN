@@ -136,7 +136,7 @@ func FetchHostKeyFingerprintJSON(configJSON string) (string, error) {
 	var fingerprint string
 	abortAfterCapture := errors.New("host key captured")
 	clientConfig := &ssh.ClientConfig{
-		User: "bpb-host-key-check",
+		User: "notdev-host-key-check",
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			fingerprint = ssh.FingerprintSHA256(key)
 			return abortAfterCapture

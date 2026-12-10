@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -15,13 +15,13 @@ import android.util.Base64
 import java.io.File
 
 /**
- * Domain Fronting's CA (made by the app, see lib/services/mitm_ca.dart): bpb-cert.crt and
- * bpb-cert.key in the app's files directory, which is Xray's certificate location
+ * Domain Fronting's CA (made by the app, see lib/services/mitm_ca.dart): NotDev-Cert.crt and
+ * NotDev-Cert.key in the app's files directory, which is Xray's certificate location
  * (Xray.initEnv), so the config names them without a path. The key never leaves it.
  */
 object MitmCa {
-    private const val CERT = "bpb-cert.crt"
-    private const val KEY = "bpb-cert.key"
+    private const val CERT = "NotDev-Cert.crt"
+    private const val KEY = "NotDev-Cert.key"
 
     fun exists(activity: Activity): Boolean =
         File(activity.filesDir, CERT).isFile && File(activity.filesDir, KEY).isFile
@@ -32,7 +32,7 @@ object MitmCa {
     }
 
     /**
-     * Lets the user install bpb-cert.crt as a trusted CA. Android 10 and older take it
+     * Lets the user install NotDev-Cert.crt as a trusted CA. Android 10 and older take it
      * straight from the app; since Android 11 only Settings installs CAs, from a file, so it
      * goes to Downloads and Settings opens. Returns where the file went, or null.
      */
@@ -43,7 +43,7 @@ object MitmCa {
             activity.startActivity(
                 KeyChain.createInstallIntent()
                     .putExtra(KeyChain.EXTRA_CERTIFICATE, der)
-                    .putExtra(KeyChain.EXTRA_NAME, "BPB"),
+                    .putExtra(KeyChain.EXTRA_NAME, "NotDev VPN"),
             )
             return null
         }
@@ -53,7 +53,7 @@ object MitmCa {
             resolver.openOutputStream(existing, "wt")?.use { it.write(pem.toByteArray()) }
                 ?: throw IllegalStateException("Can't write the file")
         } ?: create(activity, pem)
-        // Android renames a new file whose name is taken ("bpb-cert (1).crt"); report the real name.
+        // Android renames a new file whose name is taken ("NotDev-Cert (1).crt"); report the real name.
         val saved = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: CERT
         openInstallScreen(activity)
@@ -80,7 +80,7 @@ object MitmCa {
         }
     }
 
-    /** A new bpb-cert.crt in Downloads holding [pem]. */
+    /** A new NotDev-Cert.crt in Downloads holding [pem]. */
     private fun create(activity: Activity, pem: String): Uri {
         val resolver = activity.contentResolver
         val values = ContentValues().apply {
@@ -103,9 +103,9 @@ object MitmCa {
     }
 
     /**
-     * The bpb-cert*.crt this installation saved to Downloads before, if any. Android only lists
+     * The NotDev-Cert*.crt this installation saved to Downloads before, if any. Android only lists
      * files the app created itself, so a copy from an earlier install isn't found (and a new
-     * one beside it becomes "bpb-cert (1).crt").
+     * one beside it becomes "NotDev-Cert (1).crt").
      */
     private fun earlierCopy(activity: Activity): Uri? {
         val downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI
@@ -113,7 +113,7 @@ object MitmCa {
             downloads,
             arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
-            arrayOf("bpb-cert%.crt"),
+            arrayOf("NotDev-Cert%.crt"),
             "${MediaStore.MediaColumns.DATE_ADDED} DESC",
         )?.use { if (it.moveToFirst()) ContentUris.withAppendedId(downloads, it.getLong(0)) else null }
     }

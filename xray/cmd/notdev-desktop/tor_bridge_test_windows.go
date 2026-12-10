@@ -38,7 +38,7 @@ func testTorBridgeWindows(root, bridge string) (retErr error) {
 	}
 	socksPort, err := allocPort(); if err != nil { return err }
 	controlPort, err := allocPort(); if err != nil { return err }
-	tmp, err := os.MkdirTemp("", "bpb-tor-bridge-test-"); if err != nil { return err }
+	tmp, err := os.MkdirTemp("", "notdev-tor-bridge-test-"); if err != nil { return err }
 	defer os.RemoveAll(tmp)
 	cookie := filepath.Join(tmp, "control_auth_cookie")
 	q := strconv.Quote

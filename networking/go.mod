@@ -1,4 +1,4 @@
-module bpb/networking
+module notdev/networking
 
 go 1.27
 

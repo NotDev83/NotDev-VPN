@@ -1,4 +1,4 @@
-package com.bpb
+package com.notdev.vpn
 
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -32,9 +32,9 @@ import xray.Xray
 class MainActivity : FlutterActivity() {
 
     companion object {
-        private const val METHOD_CHANNEL = "bpb/core"
-        private const val EVENT_CHANNEL = "bpb/state"
-        private const val SCANNER_EVENT_CHANNEL = "bpb/scanner"
+        private const val METHOD_CHANNEL = "notdev/core"
+        private const val EVENT_CHANNEL = "notdev/state"
+        private const val SCANNER_EVENT_CHANNEL = "notdev/scanner"
         private const val REQUEST_VPN = 0x0B9B
         private const val REQUEST_NOTIFICATIONS = 0x0B9C
         private const val REQUEST_PICK_FILE = 0x0B9D
@@ -154,7 +154,7 @@ class MainActivity : FlutterActivity() {
                 ConfigStore.save(
                     this, config,
                     ConfigStore.Options(
-                        remark = call.argument<String>("remark") ?: "BPB",
+                        remark = call.argument<String>("remark") ?: "NotDev VPN",
                         perAppMode = call.argument<String>("perAppMode") ?: "off",
                         apps = call.argument<List<String>>("apps")?.toSet() ?: emptySet(),
                         mtu = call.argument<Int>("mtu") ?: 1500,
@@ -170,11 +170,11 @@ class MainActivity : FlutterActivity() {
                         verifyConnection = call.argument<Boolean>("verifyConnection") ?: false,
                     )
                 )
-                BpbVpnService.start(this)
+                NotDevVpnService.start(this)
                 result.success(null)
             }
             "stop" -> {
-                BpbVpnService.stop(this)
+                NotDevVpnService.stop(this)
                 result.success(null)
             }
             "state" -> result.success(stateEvent(CoreManager.state, CoreManager.lastError))
@@ -229,7 +229,7 @@ class MainActivity : FlutterActivity() {
                 }
                 runInBackground(result) {
                     if (CoreManager.state != CoreManager.State.DISCONNECTED) {
-                        BpbVpnService.stop(this)
+                        NotDevVpnService.stop(this)
                         val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
                         while (CoreManager.state != CoreManager.State.DISCONNECTED && System.nanoTime() < deadline) {
                             Thread.sleep(50)
@@ -397,7 +397,7 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         // The VPN usually starts while this dialog is open, so its notification was blocked.
         if (requestCode == REQUEST_NOTIFICATIONS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            BpbVpnService.refreshNotification(this)
+            NotDevVpnService.refreshNotification(this)
         }
     }
 
