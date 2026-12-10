@@ -188,8 +188,6 @@ jobs:
           # Canonical Firefox filename places F after the complete version.
           $fInstallerName = "notdev-vpn-windows-x64-v.${version}F.exe"
           Copy-Item $fInstaller.FullName "release-assets/$fInstallerName"
-          # Retain the former name as a compatibility alias for already-installed clients.
-          Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
           # Use the exact portable payloads produced by the same successful build as the Setup files.
           $normalPortableZip = Get-ChildItem target/portable-normal -Recurse -File -Filter '*.zip' | Select-Object -First 1
@@ -290,17 +288,12 @@ jobs:
             }
 
             $normalDeltaName = "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip"
-            $fLegacyDeltaName = "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip"
             $fDeltaName = "notdev-vpn-windows-x64-v.${version}F-from-v.${baseVersion}F.delta.zip"
             foreach ($deltaName in @($normalDeltaName, $fDeltaName)) {
               $deltaPath = Join-Path 'delta-output' $deltaName
               if (Test-Path -LiteralPath $deltaPath -PathType Leaf) {
                 if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
                 Copy-Item -LiteralPath $deltaPath -Destination release-assets
-                if ($deltaName -eq $fDeltaName) {
-                  # Keep the old Firefox Delta name as an alias for older app versions.
-                  Copy-Item -LiteralPath $deltaPath -Destination (Join-Path 'release-assets' $fLegacyDeltaName)
-                }
               } else {
                 Write-Host "No Delta asset was produced for $deltaName; the Delta may not be smaller than its full installer."
               }
@@ -501,7 +494,6 @@ jobs:
 
           $notesFile = Join-Path (Get-Location) 'release-notes.md'
           $noteLines | Set-Content -LiteralPath $notesFile -Encoding utf8
-          # Upload order: Normal EXE, canonical Firefox EXE, compatibility aliases, Delta packages, checksums, and remaining files.
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
             # Normal installer: versioned filename without the Firefox F suffix.
@@ -511,14 +503,10 @@ jobs:
             }
             # Canonical Firefox installer: F follows the complete version.
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe$' }
-            # Legacy Firefox installer alias retained for compatibility.
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
             # Normal Delta package.
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and $_.Name -notmatch 'F-from-v\..+F\.delta\.zip$' }
             # Canonical Firefox Delta package.
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip$' }
-            # Legacy Firefox Delta alias retained for compatibility.
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
             $allAssets | Where-Object {
               $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
