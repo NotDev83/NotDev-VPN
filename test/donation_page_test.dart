@@ -46,7 +46,7 @@ void main() {
       greaterThan(tester.getTopLeft(find.text('Open Source License')).dy),
     );
     expect(
-      tester.getTopLeft(find.text('Donation (BPB)')).dy,
+      tester.getTopLeft(find.text('Original BPB Project Donation')).dy,
       greaterThan(tester.getTopLeft(find.text('Donation (NotDev)')).dy),
     );
     await tester.tap(find.text('Donation (NotDev)'));
