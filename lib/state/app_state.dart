@@ -1687,6 +1687,16 @@ class AppState extends ChangeNotifier {
     };
   }
 
+  /// SOCKS5 endpoint for Aether registration through the currently active app connection.
+  String? get _aetherRegistrationUpstream {
+    if (!isConnected) return null;
+    final credentials = LocalProxy.credentials;
+    final auth = credentials == null
+        ? ''
+        : '${Uri.encodeComponent(credentials.user)}:${Uri.encodeComponent(credentials.pass)}@';
+    return 'socks5://${auth}127.0.0.1:${LocalProxy.port}';
+  }
+
   /// Ensures both Aether identities exist and reuses the WARP / MASQUE endpoints registered for Xray.
   Future<void> ensureAetherIdentitiesRegistered() async {
     if (defaultTargetPlatform != TargetPlatform.windows) return;
@@ -1702,7 +1712,10 @@ class AppState extends ChangeNotifier {
       }
     }
     if (!identitiesReady) {
-      await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+      await VpnChannel.provisionAetherIdentities(
+        _aetherConfigDir,
+        upstream: _aetherRegistrationUpstream,
+      );
       _aetherProvisioning = Future<void>.value();
       _aetherMasqueIdentityCheck = null;
       _aetherWgIdentityCheck = null;
@@ -1762,13 +1775,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> renewAetherMasqueIdentity() async {
     if (renewingAetherMasque) return;
-    if (isConnected || isBusy) {
-      throw StateError('Disconnect before renewing the Aether MASQUE identity.');
+    if (isBusy) {
+      throw StateError('Wait until the connection attempt finishes before registering Aether MASQUE.');
     }
     renewingAetherMasque = true;
     notifyListeners();
     try {
-      await VpnChannel.renewAetherMasqueIdentity(_aetherConfigDir);
+      await VpnChannel.renewAetherMasqueIdentity(
+        _aetherConfigDir,
+        upstream: _aetherRegistrationUpstream,
+      );
       _aetherMasqueIdentityCheck = Future.value(true);
     } finally {
       renewingAetherMasque = false;
@@ -1787,13 +1803,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> renewAetherWgIdentity() async {
     if (renewingAetherWg) return;
-    if (isConnected || isBusy) {
-      throw StateError('Disconnect before renewing the Aether WARP identity.');
+    if (isBusy) {
+      throw StateError('Wait until the connection attempt finishes before registering Aether WARP.');
     }
     renewingAetherWg = true;
     notifyListeners();
     try {
-      await VpnChannel.renewAetherWgIdentity(_aetherConfigDir);
+      await VpnChannel.renewAetherWgIdentity(
+        _aetherConfigDir,
+        upstream: _aetherRegistrationUpstream,
+      );
       _aetherWgIdentityCheck = Future.value(true);
     } finally {
       renewingAetherWg = false;

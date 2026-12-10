@@ -1069,14 +1069,6 @@ class _InstallStepState extends State<_InstallStep> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
         ),
-        if (!widget.addingAccount) ...[
-          const SizedBox(height: 8),
-          const Text(
-            'You might need to run a VPN to get the Warp key.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 13),
-          ),
-        ],
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -1114,9 +1106,12 @@ class _InstallStepState extends State<_InstallStep> {
         if (!_busy && failed.any((i) => _rows[i]!.network)) ...[
           const SizedBox(height: 12),
           Text(
-            "Some steps couldn't reach the server. Connect through another VPN or proxy and retry"
-            '${offerTor ? ', retry through Tor' : ''}, or skip them and finish later from Settings.',
-            style: theme.textTheme.bodySmall,
+            canContinueWithoutRegistration
+                ? 'Connect to a VPN, or click Continue to finish setup. You can register WARP and MASQUE later from inside NotDev VPN.'
+                : "Some steps couldn't reach the server. Connect through another VPN or proxy and retry"
+                    '${offerTor ? ', retry through Tor' : ''}, or skip them and finish later from Settings.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
           ),
         ],
         if (!_busy && failed.any((i) => (i == _Item.workers || i == _Item.pages) && !_rows[i]!.network)) ...[

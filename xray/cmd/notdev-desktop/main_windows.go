@@ -35,6 +35,7 @@ type request struct {
 	TorCustomBridges []string `json:"torCustomBridges,omitempty"`
 	TorBridgeLine string `json:"torBridgeLine,omitempty"`
 	AetherConfigDir string `json:"aetherConfigDir,omitempty"`
+	AetherUpstream string `json:"aetherUpstream,omitempty"`
 	AetherProtocol string `json:"aetherProtocol,omitempty"`
 	AetherOutputCount int `json:"aetherOutputCount,omitempty"`
 	AetherScanTimeoutSeconds int `json:"aetherScanTimeoutSeconds,omitempty"`
@@ -373,30 +374,32 @@ func main() {
 		case "provisionAether":
 			root := filepath.Dir(executable)
 			exe := filepath.Join(root, "aether", "aether.exe")
-			if err := ensureAetherIdentities(exe, req.AetherConfigDir, nil, ""); err != nil {
+			if controller.IsRunning() && strings.TrimSpace(req.AetherUpstream) == "" {
+				res = response{Error: "The active connection proxy was not provided for Aether registration."}
+			} else if err := ensureAetherIdentities(exe, req.AetherConfigDir, nil, req.AetherUpstream); err != nil {
 				res = response{Error: err.Error()}
 			} else {
 				res = response{OK: true}
 			}
 		case "renewAetherMasque":
-			if controller.IsRunning() {
-				res = response{Error: "Disconnect before renewing the Aether MASQUE identity."}
+			if controller.IsRunning() && strings.TrimSpace(req.AetherUpstream) == "" {
+				res = response{Error: "The active connection proxy was not provided for Aether MASQUE registration."}
 			} else {
 				root := filepath.Dir(executable)
 				exe := filepath.Join(root, "aether", "aether.exe")
-				if err := renewAetherMasqueIdentity(exe, req.AetherConfigDir); err != nil {
+				if err := renewAetherMasqueIdentity(exe, req.AetherConfigDir, req.AetherUpstream); err != nil {
 					res = response{Error: err.Error()}
 				} else {
 					res = response{OK: true}
 				}
 			}
 		case "renewAetherWg":
-			if controller.IsRunning() {
-				res = response{Error: "Disconnect before renewing the Aether WARP identity."}
+			if controller.IsRunning() && strings.TrimSpace(req.AetherUpstream) == "" {
+				res = response{Error: "The active connection proxy was not provided for Aether WARP registration."}
 			} else {
 				root := filepath.Dir(executable)
 				exe := filepath.Join(root, "aether", "aether.exe")
-				if err := renewAetherWgIdentity(exe, req.AetherConfigDir); err != nil {
+				if err := renewAetherWgIdentity(exe, req.AetherConfigDir, req.AetherUpstream); err != nil {
 					res = response{Error: err.Error()}
 				} else {
 					res = response{OK: true}

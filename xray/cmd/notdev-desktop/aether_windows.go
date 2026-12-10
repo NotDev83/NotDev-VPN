@@ -186,18 +186,18 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 }
 
 // renewAetherMasqueIdentity registers a fresh MASQUE identity atomically.
-func renewAetherMasqueIdentity(exe, configDir string) error {
-	return renewAetherIdentity(exe, configDir, "masque")
+func renewAetherMasqueIdentity(exe, configDir, upstream string) error {
+	return renewAetherIdentity(exe, configDir, "masque", upstream)
 }
 
 // renewAetherWgIdentity registers a fresh WireGuard/WARP identity atomically.
-func renewAetherWgIdentity(exe, configDir string) error {
-	return renewAetherIdentity(exe, configDir, "wg")
+func renewAetherWgIdentity(exe, configDir, upstream string) error {
+	return renewAetherIdentity(exe, configDir, "wg", upstream)
 }
 
 // MASQUE and WireGuard have separate config and last-connection files.
 // Register into a temporary file first; only replace the active identity after validation.
-func renewAetherIdentity(exe, configDir, protocol string) error {
+func renewAetherIdentity(exe, configDir, protocol, upstream string) error {
 	if protocol != "masque" && protocol != "wg" {
 		return fmt.Errorf("unsupported Aether identity protocol %q", protocol)
 	}
@@ -232,7 +232,11 @@ func renewAetherIdentity(exe, configDir, protocol string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, exe)
+	args := []string{}
+	if strings.TrimSpace(upstream) != "" {
+		args = append(args, "--upstream", upstream)
+	}
+	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = configDir
 	cmd.Env = env
 	output, err := cmd.CombinedOutput()

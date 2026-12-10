@@ -220,24 +220,32 @@ class VpnChannel {
     }
   }
 
-  static Future<void> provisionAetherIdentities(String configDir) async {
+  static Future<void> provisionAetherIdentities(
+    String configDir, {
+    String? upstream,
+  }) async {
     if (!Platform.isWindows) return;
     final result = await _sendWindowsCommand({
       'command': 'provisionAether',
       'aetherConfigDir': configDir,
+      'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Aether first-run provisioning failed.');
     }
   }
 
-  static Future<void> renewAetherMasqueIdentity(String configDir) async {
+  static Future<void> renewAetherMasqueIdentity(
+    String configDir, {
+    String? upstream,
+  }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Aether MASQUE identity renewal is available on Windows only.');
     }
     final result = await _sendWindowsCommand({
       'command': 'renewAetherMasque',
       'aetherConfigDir': configDir,
+      'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Aether MASQUE identity renewal failed.');
@@ -267,13 +275,17 @@ class VpnChannel {
     await process.stdin.flush();
   }
 
-  static Future<void> renewAetherWgIdentity(String configDir) async {
+  static Future<void> renewAetherWgIdentity(
+    String configDir, {
+    String? upstream,
+  }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('Aether WARP identity renewal is available on Windows only.');
     }
     final result = await _sendWindowsCommand({
       'command': 'renewAetherWg',
       'aetherConfigDir': configDir,
+      'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
       throw StateError(result['error'] as String? ?? 'Aether WARP identity renewal failed.');

@@ -3385,11 +3385,9 @@ class _AetherMasqueAccountTile extends StatelessWidget {
               Text(snapshot.connectionState == ConnectionState.waiting
                   ? 'Checking…'
                   : registered ? 'Registered' : 'Not registered'),
-              if (state.isConnected || state.isBusy)
+              if (state.isBusy)
                 Text(
-                  registered
-                      ? 'Please disconnect before renewing.'
-                      : 'Please disconnect before registering.',
+                  'Wait until the connection attempt finishes before registering.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.error,
                   ),
@@ -3403,7 +3401,7 @@ class _AetherMasqueAccountTile extends StatelessWidget {
                   icon: const Icon(Symbols.autorenew_rounded, size: 18),
                   label: Text(registered ? 'Renew' : 'Register'),
                   onPressed: snapshot.connectionState == ConnectionState.waiting ||
-                          state.isConnected || state.isBusy
+                          state.isBusy
                       ? null
                       : () async {
                           if (registered) {
@@ -3465,11 +3463,9 @@ class _AetherWgAccountTile extends StatelessWidget {
               Text(snapshot.connectionState == ConnectionState.waiting
                   ? 'Checking…'
                   : registered ? 'Registered' : 'Not registered'),
-              if (state.isConnected || state.isBusy)
+              if (state.isBusy)
                 Text(
-                  registered
-                      ? 'Please disconnect before renewing.'
-                      : 'Please disconnect before registering.',
+                  'Wait until the connection attempt finishes before registering.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.error,
                   ),
@@ -3483,7 +3479,7 @@ class _AetherWgAccountTile extends StatelessWidget {
                   icon: const Icon(Symbols.autorenew_rounded, size: 18),
                   label: Text(registered ? 'Renew' : 'Register'),
                   onPressed: snapshot.connectionState == ConnectionState.waiting ||
-                          state.isConnected || state.isBusy
+                          state.isBusy
                       ? null
                       : () async {
                           if (registered) {
