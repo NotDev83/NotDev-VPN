@@ -181,9 +181,18 @@ jobs:
       - name: Generate VLESS scanner CIDRs from geoip:cloudflare
         run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
 
-      - name: Fetch Tor bridges required by the setup wizard
+      - name: Prepare Tor bridge asset
         shell: bash
-        run: bash scripts/fetch_tor_bridges.sh
+        run: |
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            # The Windows setup wizard does not offer Retry with Tor.
+            # Keep the declared asset present without making Windows builds depend on Tor Project uptime.
+            mkdir -p assets/tor
+            printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+            echo "Windows build: embedded Tor bridges are not required."
+          else
+            bash scripts/fetch_tor_bridges.sh
+          fi
 
       # flutter create generates a sample MyApp widget test that does not
       # match NotDevApp entry point. Remove only that generated template.
