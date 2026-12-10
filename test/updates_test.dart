@@ -60,6 +60,16 @@ void main() {
   test('both Windows products use one v1.3.2-ND12 release and choose their own asset', () async {
     const normalName = 'notdev-vpn-windows-x64-v.1.3.2-ND12.exe';
     const firefoxName = 'notdev-vpn-windows-x64-v.1.3.2-ND12F.exe';
+    expect(
+      desktopInstallerAssetName('1.3.2-ND12'),
+      isFirefoxProduct ? firefoxName : normalName,
+    );
+    expect(
+      desktopDeltaInstallerAssetName('1.3.2-ND12', '1.3.2-ND11'),
+      isFirefoxProduct
+          ? 'notdev-vpn-windows-x64-v.1.3.2-ND12F-from-v.1.3.2-ND11F.delta.zip'
+          : 'notdev-vpn-windows-x64-v.1.3.2-ND12-from-v.1.3.2-ND11.delta.zip',
+    );
     final normalUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$normalName';
     final firefoxUrl = 'https://github.com/NotDev83/NotDev-VPN/releases/download/v1.3.2-ND12/$firefoxName';
     final selectedUrl = isFirefoxProduct ? firefoxUrl : normalUrl;
