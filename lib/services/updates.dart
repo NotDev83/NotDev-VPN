@@ -130,7 +130,6 @@ class UpdateChecker {
     }
     if (compareVersions(latestVersion, currentVersion) <= 0) return null;
 
-    final installerName = desktopInstallerAssetName(latestVersion);
     final deltaName = desktopDeltaInstallerAssetName(latestVersion, currentVersion);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
     // Prefer the canonical Firefox asset name; retain the legacy ...F.exe fallback for existing Releases.
@@ -138,7 +137,6 @@ class UpdateChecker {
     final fullAsset = assets.where((asset) =>
         asset['name'] == installerName ||
         (isFirefoxProduct && asset['name'] == legacyFirefoxInstallerName)).firstOrNull;
-    final fullAssetName = fullAsset == null ? installerName : '${fullAsset['name']}';
     final fullAssetUrl = fullAsset == null
         ? null
         : '${fullAsset['browser_download_url']}'.trim();
@@ -154,7 +152,8 @@ class UpdateChecker {
     final deltaAvailable = deltaAssetUrl != null &&
         deltaAssetUrl.isNotEmpty &&
         deltaAssetUrl != 'null';
-    final useDelta = preferDelta && deltaAvailable;
+    // Fall back to Delta when the full installer is absent, even for a full-first check.
+    final useDelta = deltaAvailable && (preferDelta || !fullAvailable);
     // Keep the release visible even when one or both packages are absent. The dialog
     // displays Unknown and disables each missing package independently.
     final installerAsset = useDelta ? deltaAsset : (fullAvailable ? fullAsset : null);
