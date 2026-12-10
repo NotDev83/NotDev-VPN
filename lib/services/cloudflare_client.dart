@@ -60,16 +60,16 @@ class CloudflareClient extends http.BaseClient {
     return client;
   }
 
-  late final CloudflareRoute _directRoute = () async => _direct ??= _own(
+  Future<http.Client?> _directRoute() async => _direct ??= _own(
     proxiedClient(null, connectTimeout: const Duration(seconds: 8)),
   );
 
-  late final CloudflareRoute _tunnelRoute = () async {
+  Future<http.Client?> _tunnelRoute() async {
     final port = tunnelPort?.call();
     return port == null ? null : _tunnel ??= _own(proxiedClient(port));
-  };
+  }
 
-  late final CloudflareRoute _echRoute = () async {
+  Future<http.Client?> _echRoute() async {
     await _startGateway();
     return _ech ??= _own(
       EchClient(
@@ -79,13 +79,12 @@ class CloudflareClient extends http.BaseClient {
         },
       ),
     );
-  };
+  }
 
   late final List<CloudflareRoute> _defaultRoutes = preferTunnel
       ? [_tunnelRoute, _directRoute, _echRoute]
       : [_directRoute, _tunnelRoute, _echRoute];
 
-  @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     // A request can be sent once; keep its body to send copies.
     final body = await request.finalize().toBytes();
