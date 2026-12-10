@@ -33,8 +33,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    const methods = MethodChannel('bpb/core');
-    const events = MethodChannel('bpb/scanner');
+    const methods = MethodChannel('notdev/core');
+    const events = MethodChannel('notdev/scanner');
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(methods, (call) async => null);
     messenger.setMockMethodCallHandler(events, (call) async => null);
@@ -113,7 +113,7 @@ void main() {
     await tester.pump();
     expect(find.byType(AlertDialog), findsNothing);
     await messenger.handlePlatformMessage(
-      'bpb/scanner',
+      'notdev/scanner',
       const StandardMethodCodec().encodeSuccessEnvelope(
         jsonEncode({'type': 'done'}),
       ),
@@ -141,8 +141,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final messenger = tester.binding.defaultBinaryMessenger;
-    const methods = MethodChannel('bpb/core');
-    const events = MethodChannel('bpb/scanner');
+    const methods = MethodChannel('notdev/core');
+    const events = MethodChannel('notdev/scanner');
     Map<String, dynamic>? sentOptions;
     messenger.setMockMethodCallHandler(methods, (call) async {
       if (call.method == 'scannerStart') {
@@ -201,7 +201,7 @@ void main() {
     expect(sentOptions!.keys, isNot(contains('ipIntervalMs')));
     expect(sentOptions!.keys, isNot(contains('trialIntervalMs')));
     await messenger.handlePlatformMessage(
-      'bpb/scanner',
+      'notdev/scanner',
       const StandardMethodCodec().encodeSuccessEnvelope(
         jsonEncode({
           'type': 'done',
