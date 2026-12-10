@@ -85,6 +85,7 @@ class CloudflareClient extends http.BaseClient {
       ? [_tunnelRoute, _directRoute, _echRoute]
       : [_directRoute, _tunnelRoute, _echRoute];
 
+  @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     // A request can be sent once; keep its body to send copies.
     final body = await request.finalize().toBytes();
