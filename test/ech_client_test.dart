@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:bpb/services/cloudflare_client.dart';
-import 'package:bpb/services/ech_client.dart';
+import 'package:notdev_vpn/services/cloudflare_client.dart';
+import 'package:notdev_vpn/services/ech_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

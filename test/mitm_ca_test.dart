@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bpb/services/mitm_ca.dart';
+import 'package:notdev_vpn/services/mitm_ca.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

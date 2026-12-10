@@ -1,4 +1,4 @@
-import 'package:bpb/ui/noises_page.dart';
+import 'package:notdev_vpn/ui/noises_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/tor_bridges.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/tor_bridges.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

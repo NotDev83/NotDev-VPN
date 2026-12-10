@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:bpb/services/updates.dart';
-import 'package:bpb/product.dart';
+import 'package:notdev_vpn/services/updates.dart';
+import 'package:notdev_vpn/product.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,12 +10,12 @@ http.Response androidRelease(String tag) => http.Response(
   jsonEncode({
     'tag_name': tag,
     'body': 'Fixes',
-    'html_url': 'https://github.com/bia-pain-bache/BPB-VPN/releases/tag/$tag',
+    'html_url': 'https://github.com/NotDev83/NotDev-VPN/releases/tag/$tag',
     'assets': [
       for (final abi in ['arm64-v8a', 'armeabi-v7a', 'x86_64'])
         {
-          'name': 'bpb-${tag.substring(1)}-$abi.apk',
-          'browser_download_url': 'https://github.com/x/releases/download/$tag/bpb-${tag.substring(1)}-$abi.apk',
+          'name': 'notdev-${tag.substring(1)}-$abi.apk',
+          'browser_download_url': 'https://github.com/x/releases/download/$tag/notdev-${tag.substring(1)}-$abi.apk',
         },
       {'name': 'SHA256SUMS', 'browser_download_url': 'https://github.com/x/SHA256SUMS'},
     ],
@@ -41,13 +41,13 @@ void main() {
 
   test('Android release selects the first available ABI asset', () async {
     final client = MockClient((req) async {
-      expect(req.url.toString(), 'https://api.github.com/repos/bia-pain-bache/BPB-VPN/releases/latest');
+      expect(req.url.toString(), 'https://api.github.com/repos/NotDev83/NotDev-VPN/releases/latest');
       return androidRelease('v1.1.0');
     });
     final update = await UpdateChecker(client).check(installed: '1.0.0', abis: ['riscv64', 'armeabi-v7a']);
     expect(update!.version, '1.1.0');
     expect(update.notes, 'Fixes');
-    expect(update.apkUrl, endsWith('/bpb-1.1.0-armeabi-v7a.apk'));
+    expect(update.apkUrl, endsWith('/notdev-1.1.0-armeabi-v7a.apk'));
   });
 
   test('no Android update when the latest is this version or older', () async {

@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bpb/models/cf_account.dart';
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/masque.dart';
-import 'package:bpb/services/net_errors.dart';
-import 'package:bpb/services/warp.dart';
+import 'package:notdev_vpn/models/cf_account.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/masque.dart';
+import 'package:notdev_vpn/services/net_errors.dart';
+import 'package:notdev_vpn/services/warp.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

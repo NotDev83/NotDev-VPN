@@ -1,5 +1,5 @@
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/xray_config.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bpb/models/settings.dart';
+import 'package:notdev_vpn/models/settings.dart';
 
 void main() {
   test('SSH settings round-trip through the profile model', () {

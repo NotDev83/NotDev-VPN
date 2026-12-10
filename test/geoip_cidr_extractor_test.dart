@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:bpb/services/geoip_cidr_extractor.dart';
+import 'package:notdev_vpn/services/geoip_cidr_extractor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<int> varint(int value) {

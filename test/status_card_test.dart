@@ -1,6 +1,6 @@
-import 'package:bpb/state/app_state.dart';
-import 'package:bpb/ui/status_card.dart';
-import 'package:bpb/services/vpn_channel.dart';
+import 'package:notdev_vpn/state/app_state.dart';
+import 'package:notdev_vpn/ui/status_card.dart';
+import 'package:notdev_vpn/services/vpn_channel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

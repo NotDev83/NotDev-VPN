@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bpb/services/v2ray_subscription.dart';
+import 'package:notdev_vpn/services/v2ray_subscription.dart';
 
 void main() {
   test('parses plain V2Ray links and subscription usage metadata', () {

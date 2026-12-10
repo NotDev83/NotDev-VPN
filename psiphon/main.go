@@ -1,4 +1,4 @@
-// Command psiphon runs a Psiphon tunnel for the BPB app and serves it as a local SOCKS5
+// Command psiphon runs a Psiphon tunnel for the NotDev app and serves it as a local SOCKS5
 // proxy, TCP and UDP, for Xray's "exit" outbound, and optionally as a local DNS server
 // answered by Psiphon's own resolver (see dns.go). TCP from the SOCKS proxy is port forwarded
 // through the tunnel; UDP goes over Psiphon's udpgw (see udpgw.go), which the stock local SOCKS
@@ -9,8 +9,8 @@
 // UpstreamProxyURL, EgressRegion, DataRootDirectory, LimitTunnelProtocols…) plus this
 // program's own fields:
 //
-//	BpbSocksListen  the SOCKS5 address to serve (required)
-//	BpbDnsListen    the DNS address to serve; empty for none
+//	NotDevSocksListen  the SOCKS5 address to serve (required)
+//	NotDevDnsListen    the DNS address to serve; empty for none
 //
 // Stdout carries JSON lines for the app: every Psiphon notice as is ({"noticeType":…}), plus
 // this program's own {"event":"ready"} and {"event":"error",…}. The process exits when
@@ -61,8 +61,8 @@ func fatal(format string, args ...any) {
 
 // options are this program's own fields in the config file, next to Psiphon's.
 type options struct {
-	BpbSocksListen string
-	BpbDnsListen   string
+	NotDevSocksListen string
+	NotDevDnsListen   string
 }
 
 // coreModule is the Psiphon core this program is built with.
@@ -92,8 +92,8 @@ func main() {
 	if err := json.Unmarshal(raw, &opts); err != nil {
 		fatal("config file: %v", err)
 	}
-	if opts.BpbSocksListen == "" {
-		fatal("config file: BpbSocksListen is required")
+	if opts.NotDevSocksListen == "" {
+		fatal("config file: NotDevSocksListen is required")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -107,18 +107,18 @@ func main() {
 	}()
 
 	// Listen first so a busy port fails at once, not after the tunnel is up.
-	ln, err := net.Listen("tcp", opts.BpbSocksListen)
+	ln, err := net.Listen("tcp", opts.NotDevSocksListen)
 	if err != nil {
-		fatal("listen %s: %v", opts.BpbSocksListen, err)
+		fatal("listen %s: %v", opts.NotDevSocksListen, err)
 	}
 	var dnsConn *net.UDPConn
-	if opts.BpbDnsListen != "" {
-		addr, err := net.ResolveUDPAddr("udp", opts.BpbDnsListen)
+	if opts.NotDevDnsListen != "" {
+		addr, err := net.ResolveUDPAddr("udp", opts.NotDevDnsListen)
 		if err == nil {
 			dnsConn, err = net.ListenUDP("udp", addr)
 		}
 		if err != nil {
-			fatal("listen %s: %v", opts.BpbDnsListen, err)
+			fatal("listen %s: %v", opts.NotDevDnsListen, err)
 		}
 	}
 	controller := startPsiphon(ctx, raw)

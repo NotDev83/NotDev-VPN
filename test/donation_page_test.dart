@@ -1,6 +1,6 @@
-import 'package:bpb/state/app_state.dart';
-import 'package:bpb/ui/donation_page.dart';
-import 'package:bpb/ui/settings_page.dart';
+import 'package:notdev_vpn/state/app_state.dart';
+import 'package:notdev_vpn/ui/donation_page.dart';
+import 'package:notdev_vpn/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';

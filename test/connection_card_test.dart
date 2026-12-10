@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bpb/state/app_state.dart';
-import 'package:bpb/ui/connection_card.dart';
-import 'package:bpb/ui/theme.dart';
+import 'package:notdev_vpn/state/app_state.dart';
+import 'package:notdev_vpn/ui/connection_card.dart';
+import 'package:notdev_vpn/ui/theme.dart';
 
 void main() {
   testWidgets(

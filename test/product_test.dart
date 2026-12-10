@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bpb/product.dart';
+import 'package:notdev_vpn/product.dart';
 
 void main() {
   test('compile-time product identity selects version labels and installer assets', () {

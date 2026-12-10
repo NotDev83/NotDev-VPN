@@ -1,4 +1,4 @@
-import 'package:bpb/models/traffic_usage.dart';
+import 'package:notdev_vpn/models/traffic_usage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

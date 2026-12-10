@@ -47,8 +47,8 @@ object PsiphonExit {
             put("EgressRegion", region)
             if (!direct) put("UpstreamProxyURL", "socks5://127.0.0.1:${ExitProcess.UPSTREAM_PORT}")
             // The binary's own servers: SOCKS5 (TCP and UDP) for Xray's exit outbound, and DNS.
-            put("BpbSocksListen", "127.0.0.1:${ExitProcess.SOCKS_PORT}")
-            put("BpbDnsListen", "127.0.0.1:${ExitProcess.DNS_PORT}")
+            put("NotDevSocksListen", "127.0.0.1:${ExitProcess.SOCKS_PORT}")
+            put("NotDevDnsListen", "127.0.0.1:${ExitProcess.DNS_PORT}")
             extra?.let { JSONObject(it) }?.let { fields -> fields.keys().forEach { put(it, fields.get(it)) } }
         }
         val configFile = File(dataDir, CONFIG).apply { writeText(config.toString()) }

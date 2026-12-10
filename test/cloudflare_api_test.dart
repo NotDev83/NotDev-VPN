@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:bpb/models/cf_account.dart';
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/cloudflare_api.dart';
+import 'package:notdev_vpn/models/cf_account.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/cloudflare_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,16 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/product.dart';
-import 'package:bpb/services/chain_proxy.dart';
-import 'package:bpb/services/domain_fronting_v23.dart';
-import 'package:bpb/services/mitm_ca.dart';
-import 'package:bpb/services/proxy_uri.dart';
-import 'package:bpb/services/public_dns.dart';
-import 'package:bpb/services/warp.dart';
-import 'package:bpb/services/xray_config.dart';
-import 'package:bpb/ui/noises_page.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/product.dart';
+import 'package:notdev_vpn/services/chain_proxy.dart';
+import 'package:notdev_vpn/services/domain_fronting_v23.dart';
+import 'package:notdev_vpn/services/mitm_ca.dart';
+import 'package:notdev_vpn/services/proxy_uri.dart';
+import 'package:notdev_vpn/services/public_dns.dart';
+import 'package:notdev_vpn/services/warp.dart';
+import 'package:notdev_vpn/services/xray_config.dart';
+import 'package:notdev_vpn/ui/noises_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const worker = ActiveWorker(

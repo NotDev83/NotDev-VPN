@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bpb/state/connection_health.dart';
+import 'package:notdev_vpn/state/connection_health.dart';
 
 void main() {
   group('connection health schedule', () {

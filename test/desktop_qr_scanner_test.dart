@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:bpb/services/desktop_qr_scanner.dart';
+import 'package:notdev_vpn/services/desktop_qr_scanner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';

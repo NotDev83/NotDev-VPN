@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/scanner_channel.dart';
-import 'package:bpb/services/warp.dart';
-import 'package:bpb/state/app_state.dart';
-import 'package:bpb/ui/cloudflare_scanner_page.dart';
-import 'package:bpb/ui/prefs.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/scanner_channel.dart';
+import 'package:notdev_vpn/services/warp.dart';
+import 'package:notdev_vpn/state/app_state.dart';
+import 'package:notdev_vpn/ui/cloudflare_scanner_page.dart';
+import 'package:notdev_vpn/ui/prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

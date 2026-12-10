@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bpb/models/settings.dart';
-import 'package:bpb/services/der.dart';
-import 'package:bpb/services/masque.dart';
-import 'package:bpb/services/xray_config.dart';
+import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/services/der.dart';
+import 'package:notdev_vpn/services/masque.dart';
+import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const account = {

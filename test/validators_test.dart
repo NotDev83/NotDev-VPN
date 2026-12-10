@@ -1,4 +1,4 @@
-import 'package:bpb/ui/prefs.dart';
+import 'package:notdev_vpn/ui/prefs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

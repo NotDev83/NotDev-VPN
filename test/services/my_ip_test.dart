@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:bpb/services/my_ip.dart';
+import 'package:notdev_vpn/services/my_ip.dart';
 
 void main() {
   group('IP country lookup parsing', () {
