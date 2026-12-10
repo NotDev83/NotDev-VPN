@@ -185,6 +185,10 @@ jobs:
           if ($null -eq $fInstaller -or $fInstaller.Length -le 0) { throw "F installer artifact is missing or empty." }
 
           Copy-Item $normalInstaller.FullName "release-assets/notdev-vpn-windows-x64-v.$version.exe"
+          # Canonical Firefox filename places F after the complete version.
+          $fInstallerName = "notdev-vpn-windows-x64-v.${version}F.exe"
+          Copy-Item $fInstaller.FullName "release-assets/$fInstallerName"
+          # Retain the former name as a compatibility alias for already-installed clients.
           Copy-Item $fInstaller.FullName "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
 
           # Use the exact portable payloads produced by the same successful build as the Setup files.
@@ -277,18 +281,26 @@ jobs:
 
               pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $normalBase -CurrentDirectory $currentNormal -Version $version -BaseVersion $baseVersion -Product normal -DeltaFileName "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-v.$version.exe"
               if ($LASTEXITCODE -ne 0) { throw "Normal Delta generation from Portable payloads failed." }
-              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip" -FullInstallerPath "release-assets/notdev-vpn-windows-x64-f-v.$version.exe"
+              $fDeltaName = "notdev-vpn-windows-x64-v.${version}F-from-v.${baseVersion}F.delta.zip"
+              pwsh -NoProfile -File scripts/build_delta_installer.ps1 -BaseDirectory $fBase -CurrentDirectory $currentF -Version $version -BaseVersion $baseVersion -Product firefox -DeltaFileName $fDeltaName -FullInstallerPath "release-assets/$fInstallerName"
               if ($LASTEXITCODE -ne 0) { throw "F Delta generation from Portable payloads failed." }
               $basePortableRunId = $candidateBaseRunId
             } else {
               throw "Previous Release $baseTag has no source build link or source-run-id marker. Cannot safely generate a Delta."
             }
 
-            foreach ($deltaName in @("notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip", "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip")) {
+            $normalDeltaName = "notdev-vpn-windows-x64-v.$version-from-v.$baseVersion.delta.zip"
+            $fLegacyDeltaName = "notdev-vpn-windows-x64-f-v.$version-from-v.$baseVersion.delta.zip"
+            $fDeltaName = "notdev-vpn-windows-x64-v.${version}F-from-v.${baseVersion}F.delta.zip"
+            foreach ($deltaName in @($normalDeltaName, $fDeltaName)) {
               $deltaPath = Join-Path 'delta-output' $deltaName
               if (Test-Path -LiteralPath $deltaPath -PathType Leaf) {
                 if ((Get-Item -LiteralPath $deltaPath).Length -le 0) { throw "Generated Delta is empty: $deltaName" }
                 Copy-Item -LiteralPath $deltaPath -Destination release-assets
+                if ($deltaName -eq $fDeltaName) {
+                  # Keep the old Firefox Delta name as an alias for older app versions.
+                  Copy-Item -LiteralPath $deltaPath -Destination (Join-Path 'release-assets' $fLegacyDeltaName)
+                }
               } else {
                 Write-Host "No Delta asset was produced for $deltaName; the Delta may not be smaller than its full installer."
               }
@@ -493,7 +505,1319 @@ jobs:
           $allAssets = @(Get-ChildItem release-assets -File)
           $orderedAssets = @(
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+\.exe$' }
-            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F\.exe
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+F-from-v\..+F\.delta\.zip
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+\.exe
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
+            $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
+            $allAssets | Where-Object {
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+\.exe$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -notmatch '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' -and
+              $_.Name -ne 'SHA256SUMS.txt'
+            } | Sort-Object Name
+          )
+          $files = @($orderedAssets | ForEach-Object { $_.FullName })
+          Write-Host "Release asset upload order:"
+          $orderedAssets | ForEach-Object { Write-Host " - $($_.Name)" }
+          gh release create $tag @files --repo $sourceRepo --title "NotDev VPN $version" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw "Publishing Release $tag failed." }
+ }
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -match '^notdev-vpn-windows-x64-f-v\..+-from-v\..+\.delta\.zip$' }
             $allAssets | Where-Object { $_.Name -eq 'SHA256SUMS.txt' }
