@@ -25,7 +25,7 @@ Future<void> main(List<String> args) async {
     );
     await output.parent.create(recursive: true);
     final temporary = File('${output.path}.tmp');
-    await temporary.writeAsString('${cidrs.join('\\n')}\\n', flush: true);
+    await temporary.writeAsString('${cidrs.join('\n')}\n', flush: true);
     if (await output.exists()) await output.delete();
     await temporary.rename(output.path);
 
