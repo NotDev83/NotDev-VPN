@@ -779,11 +779,13 @@ class _RangeNotSupported implements Exception {
 }
 
 /// Names a product-specific file-level delta installer for one exact base version.
-String desktopDeltaInstallerAssetName(String version, String fromVersion) =>
-    desktopInstallerAssetName(version).replaceFirst(
-      '.exe',
-      '-from-v.$fromVersion.delta.zip',
-    );
+String desktopDeltaInstallerAssetName(String version, String fromVersion) {
+  final baseVersion = isFirefoxProduct ? '${fromVersion}F' : fromVersion;
+  return desktopInstallerAssetName(version).replaceFirst(
+    '.exe',
+    '-from-v.$baseVersion.delta.zip',
+  );
+}
 
 /// Compares the numeric upstream version first, then the NotDev revision.
 /// An official X.Y.Z build is older than X.Y.Z-ND1; ND counters are compared numerically.
