@@ -12,7 +12,7 @@ void main() {
       expect(productVersionLabel('1.3.2-ND2 F'), '1.3.2-ND2 F');
       expect(
         desktopInstallerAssetName('1.3.2-ND2'),
-        'notdev-vpn-windows-x64-f-v.1.3.2-ND2.exe',
+        'notdev-vpn-windows-x64-v.1.3.2-ND2F.exe',
       );
     } else {
       expect(appProductName, 'NotDev VPN');
