@@ -118,7 +118,7 @@ class VpnChannel {
         return;
       }
       try {
-        final value = jsonDecode(line.substring(4));
+        final value = jsonDecode(line.substring('NOTDEV:'.length));
         if (value is Map && value['event'] == 'state') {
           _emitWindowsState(
             _windowsStatus,
