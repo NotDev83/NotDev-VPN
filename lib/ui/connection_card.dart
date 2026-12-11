@@ -300,8 +300,13 @@ class ConnectionCardState extends State<ConnectionCard> {
             glowColor: cardGlowColor(state.device.homeCardGlowColor, scheme.primary),
             radius: kHeroRadius,
             strokeWidth: 0.75,
-            child: Card(
-              margin: EdgeInsets.zero,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kHeroRadius),
+              child: BackdropFilter(
+                enabled: state.device.homeCardsGlass,
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Card(
+                  margin: EdgeInsets.zero,
               shape: roundedShape(kHeroRadius,
                 side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),
               color: scheme.surfaceContainer.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 1),
@@ -336,6 +341,8 @@ class ConnectionCardState extends State<ConnectionCard> {
                       Icon(_panelEntry == null ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
                         color: scheme.onSurfaceVariant),
                     ],
+                  ),
+                ),
                   ),
                 ),
               ),
