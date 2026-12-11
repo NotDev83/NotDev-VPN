@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/xtls/xray-core/common/errors"
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -29,6 +30,25 @@ func setTFO(fd syscall.Handle, tfo int) error {
 		}
 	}
 	return nil
+}
+
+// ipv6InterfaceIndex retrieves the family-specific Windows index for the named adapter.
+func ipv6InterfaceIndex(iface net.Interface) (int, error) {
+	row := windows.MibIfRow2{InterfaceIndex: uint32(iface.Index)}
+	if err := windows.GetIfEntry2Ex(windows.MibIfEntryNormal, &row); err != nil {
+		return 0, errors.New("failed to read interface details").Base(err)
+	}
+	ipRow := windows.MibIpInterfaceRow{
+		Family:        windows.AF_INET6,
+		InterfaceLuid: row.InterfaceLuid,
+	}
+	if err := windows.GetIpInterfaceEntry(&ipRow); err != nil {
+		return 0, errors.New("failed to read IPv6 interface index").Base(err)
+	}
+	if ipRow.InterfaceIndex == 0 {
+		return 0, errors.New("interface has no IPv6 index")
+	}
+	return int(ipRow.InterfaceIndex), nil
 }
 
 func applyOutboundSocketOptions(network string, address string, fd uintptr, config *SocketConfig) error {
@@ -55,11 +75,15 @@ func applyOutboundSocketOptions(network string, address string, fd uintptr, conf
 				}
 			}
 		} else {
-			if err := syscall.SetsockoptInt(syscall.Handle(fd), syscall.IPPROTO_IPV6, IPV6_UNICAST_IF, inf.Index); err != nil {
+			ipv6Index, err := ipv6InterfaceIndex(*inf)
+			if err != nil {
+				return NewBindError(errors.New("failed to resolve IPv6 interface index").Base(err))
+			}
+			if err := syscall.SetsockoptInt(syscall.Handle(fd), syscall.IPPROTO_IPV6, IPV6_UNICAST_IF, ipv6Index); err != nil {
 				return NewBindError(errors.New("failed to set IPV6_UNICAST_IF").Base(err))
 			}
 			if ip := net.ParseIP(host); ip != nil && ip.IsMulticast() && isUDPSocket(network) {
-				if err := syscall.SetsockoptInt(syscall.Handle(fd), syscall.IPPROTO_IPV6, syscall.IPV6_MULTICAST_IF, inf.Index); err != nil {
+				if err := syscall.SetsockoptInt(syscall.Handle(fd), syscall.IPPROTO_IPV6, syscall.IPV6_MULTICAST_IF, ipv6Index); err != nil {
 					return NewBindError(errors.New("failed to set IPV6_MULTICAST_IF").Base(err))
 				}
 			}

@@ -20,6 +20,83 @@ import (
 	"time"
 )
 
+
+func TestScannerPhysicalInterfaceIsScopedToCandidateOutbound(t *testing.T) {
+	config := map[string]json.RawMessage{
+		"streamSettings": json.RawMessage(`{"network":"ws","sockopt":{"mark":7,"tcpFastOpen":true}}`),
+	}
+	if err := setScannerPhysicalInterface(config, "Wi-Fi"); err != nil {
+		t.Fatal(err)
+	}
+	var stream map[string]json.RawMessage
+	if err := json.Unmarshal(config["streamSettings"], &stream); err != nil {
+		t.Fatal(err)
+	}
+	var socket map[string]json.RawMessage
+	if err := json.Unmarshal(stream["sockopt"], &socket); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := json.Unmarshal(socket["interface"], &got); err != nil || got != "Wi-Fi" {
+		t.Fatalf("interface = %q, err = %v", got, err)
+	}
+	if _, ok := socket["mark"]; !ok {
+		t.Fatal("existing socket options were not preserved")
+	}
+	if _, ok := socket["tcpFastOpen"]; !ok {
+		t.Fatal("existing TCP options were not preserved")
+	}
+}
+
+func TestScannerPreservesHostnameAfterPhysicalResolution(t *testing.T) {
+	config := map[string]json.RawMessage{
+		"streamSettings": json.RawMessage(`{
+			"security":"tls",
+			"tlsSettings":{},
+			"wsSettings":{"path":"/probe"}
+		}`),
+	}
+	if err := preserveScannerHostname(config, "proxy.example.test"); err != nil {
+		t.Fatal(err)
+	}
+	var stream map[string]json.RawMessage
+	if err := json.Unmarshal(config["streamSettings"], &stream); err != nil {
+		t.Fatal(err)
+	}
+	var tlsSettings map[string]json.RawMessage
+	if err := json.Unmarshal(stream["tlsSettings"], &tlsSettings); err != nil {
+		t.Fatal(err)
+	}
+	var serverName string
+	if err := json.Unmarshal(tlsSettings["serverName"], &serverName); err != nil || serverName != "proxy.example.test" {
+		t.Fatalf("TLS serverName = %q, err = %v", serverName, err)
+	}
+	var ws map[string]json.RawMessage
+	if err := json.Unmarshal(stream["wsSettings"], &ws); err != nil {
+		t.Fatal(err)
+	}
+	var headers map[string]json.RawMessage
+	if err := json.Unmarshal(ws["headers"], &headers); err != nil {
+		t.Fatal(err)
+	}
+	var host string
+	if err := json.Unmarshal(headers["Host"], &host); err != nil || host != "proxy.example.test" {
+		t.Fatalf("WebSocket Host = %q, err = %v", host, err)
+	}
+}
+
+func TestScannerLoopbackSkipsPhysicalInterface(t *testing.T) {
+	for _, address := range []string{"127.0.0.1", "::1", "::1%12", "localhost"} {
+		if !scannerAddressIsLoopback(address) {
+			t.Errorf("%q was not recognized as loopback", address)
+		}
+	}
+	for _, address := range []string{"8.8.8.8", "2001:4860:4860::8888", "example.com"} {
+		if scannerAddressIsLoopback(address) {
+			t.Errorf("%q was incorrectly recognized as loopback", address)
+		}
+	}
+}
 func TestScannerProbePingAndCleanup(t *testing.T) {
 	probe, err := newScannerProbe()
 	if err != nil {
