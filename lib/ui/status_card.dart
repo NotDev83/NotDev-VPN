@@ -609,7 +609,14 @@ class _ConnectionTypeMetric extends StatelessWidget {
       glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,
-      child: card,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: BackdropFilter(
+          enabled: state.device.homeCardsGlass,
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: card,
+        ),
+      ),
     );
   }
 }
