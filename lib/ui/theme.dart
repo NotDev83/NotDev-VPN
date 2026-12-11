@@ -241,7 +241,6 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     fontFamily: fontFamily,
     hoverColor: Colors.transparent,
     splashColor: Colors.transparent,
-    animationDuration: Duration.zero,
     listTileTheme: ListTileThemeData(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
       mouseCursor: WidgetStateMouseCursor.clickable,
