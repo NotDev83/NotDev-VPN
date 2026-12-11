@@ -1489,9 +1489,8 @@ class _ConnectionNode {
 
 class _SettingsNavIcon extends StatelessWidget {
   final Widget child;
-  final bool active;
 
-  const _SettingsNavIcon({super.key, required this.child, required this.active});
+  const _SettingsNavIcon({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) => child;
@@ -1688,7 +1687,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   Widget _navTile(BuildContext context, String title, String id, bool active,
       ThemeData theme, VoidCallback onTap) {
-    final iconKey = GlobalKey<_SettingsNavIconState>();
     final device = AppScope.of(context).device;
     final dividerColor = cardGlowColor(device.sidePanelGlowColor, theme.colorScheme.primary);
     return Column(
@@ -1696,31 +1694,24 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: MouseRegion(
-            onEnter: (_) => iconKey.currentState?._play(),
-            child: Material(
-              color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
+          child: Material(
+            color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               borderRadius: BorderRadius.circular(10),
-              child: InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                borderRadius: BorderRadius.circular(10),
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-                  child: Row(children: [
-                    _SettingsNavIcon(
-                      key: iconKey,
-                      active: active,
-                      child: _sectionIconWidget(title, 18),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.normal,
-                      ))),
-                  ]),
-                ),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+                child: Row(children: [
+                  _SettingsNavIcon(child: _sectionIconWidget(title, 18)),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                    ))),
+                ]),
               ),
             ),
           ),
