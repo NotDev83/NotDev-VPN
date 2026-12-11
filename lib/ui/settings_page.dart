@@ -1941,9 +1941,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(15),
                 child: BackdropFilter(
-                  filter: state.device.settingsCardsGlass
-                      ? ui.ImageFilter.blur(sigmaX: 13, sigmaY: 13)
-                      : ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                  enabled: state.device.settingsCardsGlass,
+                  filter: ui.ImageFilter.blur(sigmaX: 13, sigmaY: 13),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerLow.withValues(
@@ -3793,40 +3792,20 @@ class _VersionsPage extends StatelessWidget {
   }
 }
 
-class _UpdateAvailableButton extends StatefulWidget {
+class _UpdateAvailableButton extends StatelessWidget {
   final VoidCallback onPressed;
   const _UpdateAvailableButton({required this.onPressed});
 
   @override
-  State<_UpdateAvailableButton> createState() => _UpdateAvailableButtonState();
-}
-
-class _UpdateAvailableButtonState extends State<_UpdateAvailableButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 850),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
-    child: FilledButton(
-      style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFF16A36A),
-        foregroundColor: Colors.white,
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-      ),
-      onPressed: widget.onPressed,
-      child: const Text('Update Available', style: TextStyle(fontSize: 11)),
+  Widget build(BuildContext context) => FilledButton(
+    style: FilledButton.styleFrom(
+      backgroundColor: const Color(0xFF16A36A),
+      foregroundColor: Colors.white,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
     ),
+    onPressed: onPressed,
+    child: const Text('Update Available', style: TextStyle(fontSize: 11)),
   );
 }
 
