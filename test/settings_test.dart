@@ -16,7 +16,7 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['glow', 'gradient', 'gradient', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
+      ['classic', 'classic', 'classic', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
     );
 
     final configured = DeviceSettings.fromJson({
@@ -49,7 +49,7 @@ void main() {
     final invalid = DeviceSettings.fromJson({
       'theme': {'homeCardBorderStyle': 'invalid'},
     });
-    expect(invalid.homeCardBorderStyle, 'glow');
+    expect(invalid.homeCardBorderStyle, 'classic');
   });
 
   test('V2Ray selections, private subscriptions and fragment presets persist safely', () {
