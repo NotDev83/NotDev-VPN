@@ -109,10 +109,8 @@ class ConnectionCardState extends State<ConnectionCard> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(kHeroRadius),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: state.device.settingsCardsGlass ? 14 : 0,
-                      sigmaY: state.device.settingsCardsGlass ? 14 : 0,
-                    ),
+                    enabled: state.device.settingsCardsGlass,
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                     child: Material(
               elevation: 18,
               color: Color.lerp(scheme.surfaceContainer, Colors.black, 0.18)!.withValues(alpha: state.device.settingsCardsGlass ? 0.42 : 1),
@@ -306,7 +304,7 @@ class ConnectionCardState extends State<ConnectionCard> {
               margin: EdgeInsets.zero,
               shape: roundedShape(kHeroRadius,
                 side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75), width: 0.75)),
-              color: scheme.surfaceContainer.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 0.72),
+              color: scheme.surfaceContainer.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 1),
               elevation: 0,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
