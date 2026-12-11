@@ -935,7 +935,6 @@ class _PowerButton extends StatelessWidget {
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
