@@ -3,7 +3,7 @@ name: Desktop smoke build
 
 on:
   push:
-    branches: [main, desktop/**, 'feature/**', 'integration/**', 'notdev-core22-integration']
+    branches: [main, desktop/**, 'feature/**', 'integration/**', 'perf/**', 'notdev-core22-integration']
     paths-ignore:
       - '.github/workflows/**'
       - '*.md'
@@ -18,7 +18,7 @@ on:
       - 'images/**'
       - 'image/**'
   pull_request:
-    branches: [main, 'desktop/**']
+    branches: [main, 'desktop/**', 'perf/**']
     paths-ignore:
       - '.github/workflows/**'
       - '*.md'
