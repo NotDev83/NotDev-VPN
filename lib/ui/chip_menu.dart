@@ -156,11 +156,7 @@ class ChipMenu<T> extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  AnimatedRotation(
-                    turns: controller.isOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Symbols.expand_more_rounded, size: 20, color: scheme.onSurfaceVariant),
-                  ),
+                  Icon(Symbols.expand_more_rounded, size: 20, color: scheme.onSurfaceVariant),
                 ],
               ),
             ),
