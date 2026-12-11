@@ -2518,7 +2518,7 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
                   Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: activeColor, boxShadow: [BoxShadow(color: activeColor.withValues(alpha: 0.72), blurRadius: 7)])),
                   const SizedBox(width: 5),
                 ],
-                if (value == 'gradient') ...[const _AnimatedGradientBorderPreview(), const SizedBox(width: 5)],
+                if (value == 'gradient') ...[const _GradientBorderPreview(), const SizedBox(width: 5)],
                 Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurface, fontWeight: FontWeight.normal))),
               ])),
             ),
@@ -2565,8 +2565,8 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
   }
 }
 
-class _AnimatedGradientBorderPreview extends StatelessWidget {
-  const _AnimatedGradientBorderPreview();
+class _GradientBorderPreview extends StatelessWidget {
+  const _GradientBorderPreview();
 
   @override
   Widget build(BuildContext context) => Container(
