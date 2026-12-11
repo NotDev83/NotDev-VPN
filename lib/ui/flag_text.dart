@@ -42,10 +42,9 @@ class FlagText extends StatelessWidget {
           alignment: PlaceholderAlignment.middle,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 1),
-            child: _GlossyCountryFlag(
-              countryCode: country,
-              width: 18,
-              height: 12,
+            child: CountryFlag.fromCountryCode(
+              country,
+              theme: const ImageTheme(width: 18, height: 12),
             ),
           ),
         ));
@@ -65,73 +64,6 @@ class FlagText extends StatelessWidget {
   }
 }
 
-/// A small, glossy treatment shared by inline and standalone country flags.
-class _GlossyCountryFlag extends StatelessWidget {
-  final String countryCode;
-  final double height;
-  final double width;
-
-  const _GlossyCountryFlag({
-    required this.countryCode,
-    required this.height,
-    required this.width,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(2);
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.24),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CountryFlag.fromCountryCode(
-              countryCode,
-              theme: ImageTheme(width: width, height: height),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0, 0.38, 1],
-                  colors: [
-                    Color(0x35FFFFFF),
-                    Color(0x00FFFFFF),
-                    Color(0x10000000),
-                  ],
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.62),
-                  width: 0.55,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Small rectangular image flag for IP rows.
 class CountryFlagImage extends StatelessWidget {
   final String countryCode;
@@ -146,9 +78,8 @@ class CountryFlagImage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => _GlossyCountryFlag(
-    countryCode: countryCode,
-    height: height,
-    width: width,
+  Widget build(BuildContext context) => CountryFlag.fromCountryCode(
+    countryCode,
+    theme: ImageTheme(width: width, height: height),
   );
 }
