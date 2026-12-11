@@ -2575,21 +2575,29 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
   }
 }
 
-class _AnimatedGradientBorderPreview extends StatefulWidget {
+class _AnimatedGradientBorderPreview extends StatelessWidget {
   const _AnimatedGradientBorderPreview();
+
   @override
-  State<_AnimatedGradientBorderPreview> createState() => _AnimatedGradientBorderPreviewState();
+  Widget build(BuildContext context) => Container(
+    width: 13,
+    height: 13,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const SweepGradient(
+        colors: [
+          Color(0xFF9B5DE5),
+          Color(0xFF172B78),
+          Color(0xFFFF9F43),
+          Color(0xFFE84855),
+          Color(0xFF9B5DE5),
+        ],
+      ),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.72), width: 0.7),
+    ),
+  );
 }
-class _AnimatedGradientBorderPreviewState extends State<_AnimatedGradientBorderPreview> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
-  @override
-  void dispose() { _controller.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(animation: _controller, builder: (context, _) => Transform.rotate(
-    angle: _controller.value * 6.283185307179586,
-    child: Container(width: 13, height: 13, decoration: BoxDecoration(shape: BoxShape.circle, gradient: const SweepGradient(colors: [Color(0xFF9B5DE5), Color(0xFF172B78), Color(0xFFFF9F43), Color(0xFFE84855), Color(0xFF9B5DE5)]), border: Border.all(color: Colors.white.withValues(alpha: 0.72), width: 0.7))),
-  ));
-}
+
 /// Light / dark / follow the OS.
 class _ThemeModeTile extends StatelessWidget {
   const _ThemeModeTile();
