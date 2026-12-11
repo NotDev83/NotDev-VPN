@@ -58,8 +58,8 @@ RoundedSuperellipseBorder roundedShape(
   side: side,
 );
 
-/// Paints a configurable, animated border without changing card geometry or hit-testing.
-class CardBorderStyleOverlay extends StatefulWidget {
+/// Static card wrapper for the classic-border performance build.
+class CardBorderStyleOverlay extends StatelessWidget {
   final String style;
   final double radius;
   final double strokeWidth;
@@ -76,76 +76,7 @@ class CardBorderStyleOverlay extends StatefulWidget {
   });
 
   @override
-  State<CardBorderStyleOverlay> createState() => _CardBorderStyleOverlayState();
-}
-
-class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _rotation;
-
-  @override
-  void initState() {
-    super.initState();
-    _rotation = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    );
-  }
-
-  bool? _reduceMotion;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (_reduceMotion == reduceMotion) return;
-    _reduceMotion = reduceMotion;
-    if (reduceMotion || widget.style == 'classic') {
-      _rotation.stop();
-    } else {
-      _rotation.repeat();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant CardBorderStyleOverlay oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_reduceMotion == true || widget.style == 'classic') {
-      _rotation.stop();
-    } else if (oldWidget.style == 'classic') {
-      _rotation.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _rotation.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.style == 'classic') return widget.child;
-    final scheme = Theme.of(context).colorScheme;
-    final color = widget.glowColor ?? scheme.primary;
-    Widget paint(Widget? child) => CustomPaint(
-      foregroundPainter: _CardBorderStylePainter(
-        style: widget.style,
-        color: color,
-        secondary: scheme.tertiary,
-        radius: widget.radius,
-        strokeWidth: widget.strokeWidth,
-        phase: _reduceMotion == true ? 0 : _rotation.value,
-      ),
-      child: child,
-    );
-    if (_reduceMotion == true) return paint(widget.child);
-    return AnimatedBuilder(
-      animation: _rotation,
-      child: widget.child,
-      builder: (context, child) => paint(child),
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 /// Styles the app's superellipse-corner cards while preserving their existing geometry.
@@ -164,39 +95,8 @@ class StyledCardShape extends RoundedSuperellipseBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    // Keep only the underlying classic border; no glow, blur, or gradient pass.
     super.paint(canvas, rect, textDirection: textDirection);
-    if (style == 'classic') return;
-    final width = side.width > 0 ? side.width : 1.0;
-    final path = getOuterPath(rect.deflate(width / 2), textDirection: textDirection);
-    if (style == 'glow') {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width + 2
-          ..color = glowColor.withValues(alpha: 0.30)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..color = glowColor.withValues(alpha: 0.95),
-      );
-    } else if (style == 'gradient') {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width + 0.35
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [glowColor, gradientColor, glowColor],
-          ).createShader(rect),
-      );
-    }
   }
 }
 
@@ -329,6 +229,9 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
   );
   return ThemeData(
     colorScheme: scheme,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    focusColor: Colors.transparent,
     scaffoldBackgroundColor: Color.lerp(
       scheme.surface,
       Colors.black,
@@ -336,33 +239,55 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
     ),
     useMaterial3: true,
     fontFamily: fontFamily,
-    hoverColor: scheme.primary.withValues(alpha: 0.08),
-    splashColor: scheme.primary.withValues(alpha: 0.10),
+    hoverColor: Colors.transparent,
+    splashColor: Colors.transparent,
+    animationDuration: Duration.zero,
     listTileTheme: ListTileThemeData(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
       mouseCursor: WidgetStateMouseCursor.clickable,
       shape: roundedShape(11),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
+      style: ButtonStyle(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        shape: WidgetStatePropertyAll(roundedShape(10)),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        animationDuration: Duration.zero,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         mouseCursor: WidgetStateMouseCursor.clickable,
         shape: WidgetStatePropertyAll(roundedShape(12)),
-        elevation: const WidgetStatePropertyAll(2),
-        shadowColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.24)),
-        overlayColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.10)),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        animationDuration: Duration.zero,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
+      style: ButtonStyle(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        shape: WidgetStatePropertyAll(roundedShape(10)),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        animationDuration: Duration.zero,
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
+      style: ButtonStyle(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        shape: WidgetStatePropertyAll(roundedShape(10)),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        animationDuration: Duration.zero,
+      ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ButtonStyle(mouseCursor: WidgetStateMouseCursor.clickable, shape: WidgetStatePropertyAll(roundedShape(10))),
+      style: ButtonStyle(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        shape: WidgetStatePropertyAll(roundedShape(10)),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        animationDuration: Duration.zero,
+      ),
     ),
     // Superellipse corners for every card and dialog.
     cardTheme: CardThemeData(
