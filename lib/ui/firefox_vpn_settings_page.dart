@@ -864,8 +864,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hoveredQuickPick = code),
       onExit: (_) => setState(() { if (_hoveredQuickPick == code) _hoveredQuickPick = null; }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+      child: Container(
         decoration: BoxDecoration(
           color: selected || hovered ? theme.colorScheme.secondaryContainer : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
