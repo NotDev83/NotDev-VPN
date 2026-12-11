@@ -380,6 +380,13 @@ class _Metrics extends StatelessWidget {
   }
 }
 
+// Places the icon midway between the card's left edge and the reserved number area.
+double _centeredIconLeft({
+  required double cardLeft,
+  required double numberStart,
+  required double iconWidth,
+}) => (cardLeft + numberStart) / 2 - iconWidth / 2;
+
 class _SpeedMetric extends StatelessWidget {
   final IconData icon;
   final int value;
