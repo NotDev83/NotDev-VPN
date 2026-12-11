@@ -197,7 +197,7 @@ class _StatusCardState extends State<StatusCard> {
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: TapRegion(
                     groupId: kConnectionMenuTapRegionGroup,
-                    child: _AnimatedStatusBorder(
+                    child: _StatusBorder(
                       color: statusBorderColor,
                       child: SegmentedButton<AppMode>(
                         segments: [
@@ -260,11 +260,11 @@ class _StatusCardState extends State<StatusCard> {
 }
 
 /// A fixed status-coloured outline; it does not animate.
-class _AnimatedStatusBorder extends StatelessWidget {
+class _StatusBorder extends StatelessWidget {
   final Color color;
   final Widget child;
 
-  const _AnimatedStatusBorder({required this.color, required this.child});
+  const _StatusBorder({required this.color, required this.child});
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
