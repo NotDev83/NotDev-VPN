@@ -58,8 +58,8 @@ RoundedSuperellipseBorder roundedShape(
   side: side,
 );
 
-/// Static card wrapper for the classic-border performance build.
-class CardBorderStyleOverlay extends StatelessWidget {
+/// Paints a configurable, animated border without changing card geometry or hit-testing.
+class CardBorderStyleOverlay extends StatefulWidget {
   final String style;
   final double radius;
   final double strokeWidth;
@@ -76,7 +76,95 @@ class CardBorderStyleOverlay extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => child;
+  State<CardBorderStyleOverlay> createState() => _CardBorderStyleOverlayState();
+}
+
+class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _rotation;
+  bool? _reduceMotion;
+
+  @override
+  void initState() {
+    super.initState();
+    // Classic is deliberately animation-free: do not even allocate a ticker.
+    if (widget.style != 'classic') _createController();
+  }
+
+  void _createController() {
+    if (_rotation != null) return;
+    _rotation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    );
+    if (_reduceMotion != true) _rotation!.repeat();
+  }
+
+  void _stopAndDisposeController() {
+    _rotation?.stop();
+    _rotation?.dispose();
+    _rotation = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
+    if (reduceMotion) {
+      _rotation?.stop();
+    } else if (widget.style != 'classic') {
+      _createController();
+      _rotation?.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CardBorderStyleOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.style == 'classic') {
+      _stopAndDisposeController();
+    } else {
+      _createController();
+      if (_reduceMotion == true) {
+        _rotation?.stop();
+      } else {
+        _rotation?.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopAndDisposeController();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.style == 'classic') return widget.child;
+    final scheme = Theme.of(context).colorScheme;
+    final color = widget.glowColor ?? scheme.primary;
+    Widget paint(Widget? child) => CustomPaint(
+      foregroundPainter: _CardBorderStylePainter(
+        style: widget.style,
+        color: color,
+        secondary: scheme.tertiary,
+        radius: widget.radius,
+        strokeWidth: widget.strokeWidth,
+        phase: _reduceMotion == true ? 0 : (_rotation?.value ?? 0),
+      ),
+      child: child,
+    );
+    final controller = _rotation;
+    if (_reduceMotion == true || controller == null) return paint(widget.child);
+    return AnimatedBuilder(
+      animation: controller,
+      child: widget.child,
+      builder: (context, child) => paint(child),
+    );
+  }
 }
 
 /// Styles the app's superellipse-corner cards while preserving their existing geometry.
@@ -95,9 +183,129 @@ class StyledCardShape extends RoundedSuperellipseBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    // Keep only the underlying classic border; no glow, blur, or gradient pass.
     super.paint(canvas, rect, textDirection: textDirection);
+    if (style == 'classic') return;
+    final width = side.width > 0 ? side.width : 1.0;
+    final path = getOuterPath(rect.deflate(width / 2), textDirection: textDirection);
+    if (style == 'glow') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 2
+          ..color = glowColor.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = glowColor.withValues(alpha: 0.95),
+      );
+    } else if (style == 'gradient') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width + 0.35
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [glowColor, gradientColor, glowColor],
+          ).createShader(rect),
+      );
+    }
   }
+}
+
+class _CardBorderStylePainter extends CustomPainter {
+  final String style;
+  final Color color;
+  final Color secondary;
+  final double radius;
+  final double strokeWidth;
+  final double phase;
+
+  const _CardBorderStylePainter({
+    required this.style,
+    required this.color,
+    required this.secondary,
+    required this.radius,
+    required this.strokeWidth,
+    required this.phase,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= strokeWidth || size.height <= strokeWidth) return;
+    final rect = Offset(strokeWidth / 2, strokeWidth / 2) &
+        Size(size.width - strokeWidth, size.height - strokeWidth);
+    final path = roundedShape(radius).getOuterPath(rect);
+
+    if (style == 'glow') {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 2.4
+          ..color = color.withValues(alpha: 0.22)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..color = color.withValues(alpha: 0.88),
+      );
+      final sweep = SweepGradient(
+        colors: [
+          color.withValues(alpha: 0.02),
+          Colors.white.withValues(alpha: 0.98),
+          color.withValues(alpha: 0.08),
+          color.withValues(alpha: 0.02),
+        ],
+        stops: const [0.58, 0.68, 0.78, 1],
+        transform: GradientRotation(2 * 3.141592653589793 * phase),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 0.15
+          ..shader = sweep.createShader(rect),
+      );
+    } else if (style == 'gradient') {
+      final sweep = SweepGradient(
+        colors: const [
+          Color(0xFF9B5DE5),
+          Color(0xFF172B78),
+          Color(0xFFFF9F43),
+          Color(0xFFE84855),
+          Color(0xFF9B5DE5),
+        ],
+        stops: const [0, 0.25, 0.52, 0.76, 1],
+        transform: GradientRotation(2 * 3.141592653589793 * phase),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth + 0.25
+          ..shader = sweep.createShader(rect),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardBorderStylePainter oldDelegate) =>
+      style != oldDelegate.style ||
+      color != oldDelegate.color ||
+      secondary != oldDelegate.secondary ||
+      radius != oldDelegate.radius ||
+      strokeWidth != oldDelegate.strokeWidth ||
+      phase != oldDelegate.phase;
 }
 
 Color cardGlowColor(String value, Color fallback) {
