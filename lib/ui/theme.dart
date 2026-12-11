@@ -80,7 +80,7 @@ class CardBorderStyleOverlay extends StatefulWidget {
 }
 
 class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   AnimationController? _rotation;
   bool? _reduceMotion;
 
