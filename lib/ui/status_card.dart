@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -298,47 +298,70 @@ class _Metrics extends StatelessWidget {
       final flag = info?.country;
       const flagHeight = 14.0;
       const flagWidth = 21.0;
+      const flagGap = 8.0;
       const yellow = Color(0xFFFFD54F);
       return SizedBox(
         height: 24,
         width: double.infinity,
         child: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            alignment: Alignment.center,
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: (constraints.maxWidth - (flag == null ? 0 : flagWidth + 8))
-                        .clamp(0.0, constraints.maxWidth).toDouble(),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(ipText, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+          builder: (context, constraints) {
+            final availableTextWidth = (constraints.maxWidth -
+                    (flag == null ? 0 : flagWidth + flagGap))
+                .clamp(0.0, constraints.maxWidth)
+                .toDouble();
+            final textStyle = DefaultTextStyle.of(context).style;
+            final painter = TextPainter(
+              text: TextSpan(text: ipText, style: textStyle),
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              ellipsis: '…',
+            )..layout(maxWidth: availableTextWidth);
+            final measuredWidth = painter.width;
+            final centerX = constraints.maxWidth / 2;
+            return Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                Positioned.fill(
+                  child: Center(
+                    child: SizedBox(
+                      width: availableTextWidth,
+                      child: Text(
+                        ipText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.center,
                       ),
-                      if (flag != null) ...[
-                        const SizedBox(width: 8),
-                        CountryFlagImage(countryCode: flag, height: flagHeight, width: flagWidth),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (cloudflare)
-                Positioned(
-                  left: 0,
-                  child: Text(
-                    'CF',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: yellow,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-            ],
-          ),
+                if (flag != null)
+                  Positioned(
+                    left: (centerX + measuredWidth / 2 + flagGap)
+                        .clamp(0.0, constraints.maxWidth - flagWidth)
+                        .toDouble(),
+                    top: (24 - flagHeight) / 2,
+                    child: CountryFlagImage(
+                      countryCode: flag,
+                      height: flagHeight,
+                      width: flagWidth,
+                    ),
+                  ),
+                if (cloudflare)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: Text(
+                      'CF',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: yellow,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -428,7 +451,7 @@ class _SpeedMetric extends StatelessWidget {
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: cardHorizontalPadding),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 1),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
@@ -500,7 +523,14 @@ class _SpeedMetric extends StatelessWidget {
       glowColor: cardGlowColor(state.device.homeCardGlowColor, Theme.of(context).colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,
-      child: card,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: BackdropFilter(
+          enabled: state.device.homeCardsGlass,
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: card,
+        ),
+      ),
     );
   }
 }
@@ -546,7 +576,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 1),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
@@ -610,7 +640,7 @@ class _Metric extends StatelessWidget {
     final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.54 : 1),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
@@ -666,7 +696,14 @@ class _Metric extends StatelessWidget {
       style: state.device.homeCardBorderStyle,
       radius: 14,
       strokeWidth: 0.7,
-      child: content,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: BackdropFilter(
+          enabled: state.device.homeCardsGlass,
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: content,
+        ),
+      ),
     );
     if (onTap == null) return styledContent;
     return TapRegion(
@@ -781,8 +818,6 @@ class _PowerButton extends StatefulWidget {
 }
 
 class _PowerButtonState extends State<_PowerButton> {
-  bool _pressed = false;
-
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -792,7 +827,6 @@ class _PowerButtonState extends State<_PowerButton> {
       VpnStatus.disconnected => _red,
       _ => _connecting,
     };
-    const duration = Duration(milliseconds: 500);
 
     return Semantics(
       button: true,
@@ -804,18 +838,7 @@ class _PowerButtonState extends State<_PowerButton> {
           _PowerGlow(
             size: widget.size,
             color: fill,
-            strong: state.isConnected,
           ),
-          if (state.isConnected)
-            Positioned.fill(
-              child: OverflowBox(
-                minWidth: 0,
-                minHeight: 0,
-                maxWidth: widget.size * 1.68,
-                maxHeight: widget.size * 1.68,
-                child: _PowerPulse(size: widget.size),
-              ),
-            ),
           if (busy)
             Positioned.fill(
               child: OverflowBox(
@@ -834,20 +857,10 @@ class _PowerButtonState extends State<_PowerButton> {
                 ),
               ),
             ),
-          AnimatedScale(
-            scale: _pressed ? 0.92 : 1,
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOut,
-            child: AnimatedContainer(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              width: widget.size,
-              height: widget.size,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.transparent,
-              ),
-              child: Material(
+          SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: Material(
                 type: MaterialType.transparency,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
@@ -880,7 +893,6 @@ class _PowerButtonState extends State<_PowerButton> {
                           showSshHostKeyDialog(context, fingerprint),
                     );
                   },
-                  onHighlightChanged: (v) => setState(() => _pressed = v),
                   child: Center(
                     child: busy
                         ? _SpinningArtwork(
@@ -925,35 +937,32 @@ class _PowerButtonState extends State<_PowerButton> {
 }
 
 
-/// Soft, colour-matched glow kept visible for every button state.
+/// Static status-coloured halo; same intensity in Disconnected and Connected states.
 class _PowerGlow extends StatelessWidget {
   final double size;
   final Color color;
-  final bool strong;
 
   const _PowerGlow({
     required this.size,
     required this.color,
-    required this.strong,
   });
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size.square(size + 60),
-    painter: _PowerGlowPainter(color: color, strong: strong),
+    painter: _PowerGlowPainter(color: color),
   );
 }
 
 class _PowerGlowPainter extends CustomPainter {
   final Color color;
-  final bool strong;
-  const _PowerGlowPainter({required this.color, required this.strong});
+  const _PowerGlowPainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final radius = size.shortestSide / 2;
-    final alpha = strong ? 0.34 : 0.27;
+    const alpha = 0.27;
     final gradient = RadialGradient(
       colors: [
         Colors.transparent,
@@ -969,86 +978,7 @@ class _PowerGlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PowerGlowPainter oldDelegate) =>
-      color != oldDelegate.color || strong != oldDelegate.strong;
-}
-
-/// Three staggered green rings expand outward and fade as they move away.
-class _PowerPulse extends StatefulWidget {
-  final double size;
-  const _PowerPulse({required this.size});
-
-  @override
-  State<_PowerPulse> createState() => _PowerPulseState();
-}
-
-class _PowerPulseState extends State<_PowerPulse>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) => CustomPaint(
-        size: Size.square(widget.size * 1.68),
-        painter: _PowerPulsePainter(
-          buttonSize: widget.size,
-          progress: _pulse.value,
-        ),
-      ),
-    ),
-  );
-}
-
-class _PowerPulsePainter extends CustomPainter {
-  final double buttonSize;
-  final double progress;
-
-  const _PowerPulsePainter({
-    required this.buttonSize,
-    required this.progress,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    for (var i = 0; i < 3; i++) {
-      final t = (progress + i / 3) % 1;
-      final eased = Curves.easeOutCubic.transform(t);
-      // Start just outside the image's protected circle and travel smoothly outward.
-      final diameter = buttonSize * (1.04 + 0.64 * eased);
-      final opacity = 0.34 * math.sin(math.pi * t);
-      final rect = Rect.fromCircle(center: center, radius: diameter / 2);
-      canvas.drawOval(
-        rect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.8
-          ..color = _green.withValues(alpha: opacity * 0.42)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 + 4 * eased),
-      );
-      canvas.drawOval(
-        rect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.8
-          ..color = _green.withValues(alpha: opacity),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PowerPulsePainter oldDelegate) =>
-      progress != oldDelegate.progress || buttonSize != oldDelegate.buttonSize;
+      color != oldDelegate.color;
 }
 
 class _SpinningArtwork extends StatefulWidget {
