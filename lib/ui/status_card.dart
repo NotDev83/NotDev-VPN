@@ -840,7 +840,7 @@ class _PowerButton extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           _PowerGlow(
-            size: widget.size,
+            size: size,
             color: fill,
           ),
           if (busy)
@@ -848,11 +848,11 @@ class _PowerButton extends StatelessWidget {
               child: OverflowBox(
                 minWidth: 0,
                 minHeight: 0,
-                maxWidth: widget.size + 16,
-                maxHeight: widget.size + 16,
+                maxWidth: size + 16,
+                maxHeight: size + 16,
                 child: SizedBox(
-                  width: widget.size + 16,
-                  height: widget.size + 16,
+                  width: size + 16,
+                  height: size + 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
                     strokeCap: StrokeCap.round,
@@ -862,8 +862,8 @@ class _PowerButton extends StatelessWidget {
               ),
             ),
           SizedBox(
-            width: widget.size,
-            height: widget.size,
+            width: size,
+            height: size,
             child: Material(
                 type: MaterialType.transparency,
                 shape: const CircleBorder(),
@@ -901,7 +901,7 @@ class _PowerButton extends StatelessWidget {
                     child: busy
                         ? _SpinningArtwork(
                             asset: 'images/icon/NotDev-connecting.png',
-                            size: widget.size,
+                            size: size,
                           )
                         : ColorFiltered(
                             colorFilter: _powerArtworkFilter,
@@ -911,20 +911,20 @@ class _PowerButton extends StatelessWidget {
                                       ? 'images/icon/NotDev-Connected-Firefox.png'
                                       : 'images/icon/NotDev-connected.png')
                                   : 'images/icon/NotDev-Disconnected.png',
-                              width: widget.size,
-                              height: widget.size,
+                              width: size,
+                              height: size,
                               fit: BoxFit.contain,
                               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                                 if (wasSynchronouslyLoaded || frame != null) return child;
                                 return Icon(
                                   Icons.power_settings_new_rounded,
-                                  size: widget.size * 0.42,
+                                  size: size * 0.42,
                                   color: Colors.white,
                                 );
                               },
                               errorBuilder: (_, _, _) => Icon(
                                 Icons.power_settings_new_rounded,
-                                size: widget.size * 0.42,
+                                size: size * 0.42,
                                 color: Colors.white,
                               ),
                             ),
