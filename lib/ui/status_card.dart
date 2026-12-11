@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -378,3 +379,706 @@ class _Metrics extends StatelessWidget {
     );
   }
 }
+
+class _SpeedMetric extends StatelessWidget {
+  final IconData icon;
+  final int value;
+  final Color color;
+  const _SpeedMetric({required this.icon, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final kbps = value / 1024.0;
+    final isMegabytes = kbps >= 1024.0;
+    final displayedSpeed = isMegabytes ? kbps / 1024.0 : kbps;
+    final roundedSpeed = (displayedSpeed * 10).round() / 10.0;
+    final speedText = (value > 0 && roundedSpeed == 0 ? 0.1 : roundedSpeed).toStringAsFixed(1);
+    final speedUnit = isMegabytes ? 'MB/s' : 'KB/s';
+    final valueStyle = theme.textTheme.titleSmall?.copyWith(
+      color: color,
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    const iconSize = 16.0;
+    const cardHorizontalPadding = 8.0;
+    const unitGap = 4.0;
+    const unitWidth = 34.0;
+
+    // Reserve exactly the width needed by the longest displayed value (555/55).
+    // The value itself is centered in this area; the unit never affects its center.
+    final numberPainter = TextPainter(
+      text: TextSpan(text: '555/55', style: valueStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final numberWidth = numberPainter.width;
+
+    final card = Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: cardHorizontalPadding),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final centerX = constraints.maxWidth / 2;
+          return SizedBox.expand(
+            child: Stack(
+              textDirection: TextDirection.ltr,
+              children: [
+                // The numeric value is centered on the center of the whole card.
+                Positioned(
+                  left: centerX - numberWidth / 2,
+                  top: 0,
+                  bottom: 0,
+                  width: numberWidth,
+                  child: Center(
+                    child: Text(
+                      speedText,
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: valueStyle,
+                    ),
+                  ),
+                ),
+                // Fixed unit position: one constant gap after the widest number.
+                Positioned(
+                  left: centerX + numberWidth / 2 + unitGap,
+                  top: 0,
+                  bottom: 0,
+                  width: unitWidth,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      speedUnit,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: valueStyle,
+                    ),
+                  ),
+                ),
+                // Fixed icon position, measured from the widest number's left edge.
+                Positioned(
+                  left: _centeredIconLeft(
+                    cardLeft: -cardHorizontalPadding,
+                    numberStart: centerX - numberWidth / 2,
+                    iconWidth: iconSize,
+                  ),
+                  top: 0,
+                  bottom: 0,
+                  width: iconSize,
+                  child: Center(child: Icon(icon, size: iconSize, color: color)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    return CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(state.device.homeCardGlowColor, Theme.of(context).colorScheme.primary),
+      radius: 14,
+      strokeWidth: 0.7,
+      child: card,
+    );
+  }
+}
+
+class _ConnectionTypeMetric extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final connected = state.isConnected;
+    final (type, badge) = switch (state.mode) {
+      ConnectionMode.worker => ('Worker', 'VLESS'),
+      ConnectionMode.v2ray => ('V2ray', 'Xray'),
+      ConnectionMode.warp => ('WARP', state.core.label),
+      ConnectionMode.masque => ('MASQUE', state.core.label),
+      ConnectionMode.ssh => ('SSH', 'TCP'),
+      ConnectionMode.psiphon => ('Psiphon', 'SSH'),
+      ConnectionMode.tor => ('Tor', 'Onion'),
+      ConnectionMode.serverless => ('Serverless', 'Direct'),
+      ConnectionMode.aether => ('Aether', 'Aether'),
+      ConnectionMode.firefox => ('Firefox VPN', 'Mozilla'),
+    };
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final routeBadges = <String>[
+      if (state.exitNode == ExitNode.chain) 'Chain',
+      if (state.mode != ConnectionMode.tor && state.exitNode == ExitNode.tor) 'Tor',
+      if (state.mode != ConnectionMode.psiphon && state.exitNode == ExitNode.psiphon) 'Psiphon',
+      if (state.exitNode == ExitNode.firefox) 'Mozilla',
+    ];
+
+    Widget badgeChip(String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: connected ? color : muted.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(label, maxLines: 1,
+        style: const TextStyle(color: Colors.white,
+          fontSize: 10, height: 1.05, fontWeight: FontWeight.w700)),
+    );
+
+    final card = Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(type, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: const Color(0xFFF59E0B),
+                fontWeight: FontWeight.w700, fontSize: 14.5)),
+            const SizedBox(width: 6),
+            badgeChip(badge, const Color(0xFF2563EB)),
+            for (final route in routeBadges) ...[
+              const SizedBox(width: 4),
+              badgeChip(route, const Color(0xFFDC3545)),
+            ],
+          ],
+        ),
+      ),
+    );
+    return CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),
+      radius: 14,
+      strokeWidth: 0.7,
+      child: card,
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget value;
+  final Color? iconColor;
+
+  /// Tap action to refresh the displayed exit IP.
+  final VoidCallback? onTap;
+  final FontWeight valueWeight;
+
+  const _Metric({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.iconColor,
+    this.onTap,
+    this.valueWeight = FontWeight.w400,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final content = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: state.device.homeCardsGlass ? 0.30 : 0.48),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 17,
+                color: iconColor ?? theme.colorScheme.onSurfaceVariant,
+                weight: 500,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.normal,
+                    fontSize: 14.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          DefaultTextStyle.merge(
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: valueWeight, fontSize: 13)
+                .merge(_tabular),
+            child: SizedBox(
+              height: 38,
+              child: Align(
+                alignment: Alignment.center,
+                child: Center(child: value),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final styledContent = CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      radius: 14,
+      strokeWidth: 0.7,
+      child: content,
+    );
+    if (onTap == null) return styledContent;
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
+      message: 'Refresh IP address',
+      child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: styledContent,
+      ),
+      ),
+    );
+  }
+}
+
+/// Tests the tunnel ping and shows an image warning when no ping is available.
+class _PingButton extends StatelessWidget {
+  const _PingButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final ping = state.pingMs;
+    if (!state.isConnected) return const Text('—');
+    final noPing = ping == null || ping < 0;
+    const color = _green;
+    final pingColor = noPing
+        ? theme.colorScheme.error
+        : ping < 500
+            ? _green
+            : ping <= 1500
+                ? const Color(0xFFFFA726)
+                : _red;
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        textDirection: TextDirection.ltr,
+        children: [
+          if (state.pinging) ...[
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Text(
+              'Testing',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: color),
+            ),
+          ] else ...[
+            if (noPing) ...[
+              Image.asset(
+                'images/icon/Warning.png',
+                width: 18,
+                height: 18,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              noPing ? 'Timeout' : '$ping ms',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: pingColor,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return TapRegion(
+      groupId: kConnectionMenuTapRegionGroup,
+      child: Tooltip(
+      message: 'Test ping',
+      child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        borderRadius: BorderRadius.circular(16),
+        onTap: state.pinging ? null : state.testPing,
+        child: content,
+      ),
+      ),
+    );
+  }
+}
+
+/// Big round power button. All three source artworks are upright; the status effects
+/// stay outside the protected transparent icon circle.
+const _powerArtworkFilter = ColorFilter.matrix(<double>[
+  0.84, 0, 0, 0, 8,
+  0, 0.84, 0, 0, 8,
+  0, 0, 0.84, 0, 8,
+  0, 0, 0, 1, 0,
+]);
+
+class _PowerButton extends StatefulWidget {
+  final double size;
+  const _PowerButton({this.size = _button});
+
+  @override
+  State<_PowerButton> createState() => _PowerButtonState();
+}
+
+class _PowerButtonState extends State<_PowerButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final busy = state.isBusy;
+    final fill = switch (state.status) {
+      VpnStatus.connected => _green,
+      VpnStatus.disconnected => _red,
+      _ => _connecting,
+    };
+    const duration = Duration(milliseconds: 500);
+
+    return Semantics(
+      button: true,
+      label: state.status == VpnStatus.disconnected ? 'Connect' : 'Disconnect',
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          _PowerGlow(
+            size: widget.size,
+            color: fill,
+            strong: state.isConnected,
+          ),
+          if (state.isConnected)
+            Positioned.fill(
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: widget.size * 1.68,
+                maxHeight: widget.size * 1.68,
+                child: _PowerPulse(size: widget.size),
+              ),
+            ),
+          if (busy)
+            Positioned.fill(
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: widget.size + 16,
+                maxHeight: widget.size + 16,
+                child: SizedBox(
+                  width: widget.size + 16,
+                  height: widget.size + 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    strokeCap: StrokeCap.round,
+                    color: fill,
+                  ),
+                ),
+              ),
+            ),
+          AnimatedScale(
+            scale: _pressed ? 0.92 : 1,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              width: widget.size,
+              height: widget.size,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.transparent,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
+                  hoverColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  splashColor: Colors.transparent,
+                  // Keep the protected icon circle completely free of hover/splash tint.
+                  // Always tappable: while connecting (Psiphon may search for a long time) it cancels.
+                  onTap: () {
+                    if (state.status == VpnStatus.disconnected &&
+                        state.mode == ConnectionMode.worker &&
+                        state.variant == ConnectionVariant.browserDialer &&
+                        state.tunMode) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Browser Dialer is not supported in TUN mode. Switch to Proxy or System Proxy.',
+                            ),
+                          ),
+                        );
+                      return;
+                    }
+                    state.toggle(
+                      onSshHostKey: (fingerprint) =>
+                          showSshHostKeyDialog(context, fingerprint),
+                    );
+                  },
+                  onHighlightChanged: (v) => setState(() => _pressed = v),
+                  child: Center(
+                    child: busy
+                        ? _SpinningArtwork(
+                            asset: 'images/icon/NotDev-connecting.png',
+                            size: widget.size,
+                          )
+                        : ColorFiltered(
+                            colorFilter: _powerArtworkFilter,
+                            child: Image.asset(
+                              state.status == VpnStatus.connected
+                                  ? (state.mode == ConnectionMode.firefox
+                                      ? 'images/icon/NotDev-Connected-Firefox.png'
+                                      : 'images/icon/NotDev-connected.png')
+                                  : 'images/icon/NotDev-Disconnected.png',
+                              width: widget.size,
+                              height: widget.size,
+                              fit: BoxFit.contain,
+                              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                                if (wasSynchronouslyLoaded || frame != null) return child;
+                                return Icon(
+                                  Icons.power_settings_new_rounded,
+                                  size: widget.size * 0.42,
+                                  color: Colors.white,
+                                );
+                              },
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.power_settings_new_rounded,
+                                size: widget.size * 0.42,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Soft, colour-matched glow kept visible for every button state.
+class _PowerGlow extends StatelessWidget {
+  final double size;
+  final Color color;
+  final bool strong;
+
+  const _PowerGlow({
+    required this.size,
+    required this.color,
+    required this.strong,
+  });
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size + 60),
+    painter: _PowerGlowPainter(color: color, strong: strong),
+  );
+}
+
+class _PowerGlowPainter extends CustomPainter {
+  final Color color;
+  final bool strong;
+  const _PowerGlowPainter({required this.color, required this.strong});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final radius = size.shortestSide / 2;
+    final alpha = strong ? 0.34 : 0.27;
+    final gradient = RadialGradient(
+      colors: [
+        Colors.transparent,
+        Colors.transparent,
+        color.withValues(alpha: alpha),
+        color.withValues(alpha: alpha * 0.34),
+        Colors.transparent,
+      ],
+      stops: const [0, 0.69, 0.77, 0.91, 1],
+    );
+    canvas.drawCircle(rect.center, radius, Paint()..shader = gradient.createShader(rect));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PowerGlowPainter oldDelegate) =>
+      color != oldDelegate.color || strong != oldDelegate.strong;
+}
+
+/// Three staggered green rings expand outward and fade as they move away.
+class _PowerPulse extends StatefulWidget {
+  final double size;
+  const _PowerPulse({required this.size});
+
+  @override
+  State<_PowerPulse> createState() => _PowerPulseState();
+}
+
+class _PowerPulseState extends State<_PowerPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) => CustomPaint(
+        size: Size.square(widget.size * 1.68),
+        painter: _PowerPulsePainter(
+          buttonSize: widget.size,
+          progress: _pulse.value,
+        ),
+      ),
+    ),
+  );
+}
+
+class _PowerPulsePainter extends CustomPainter {
+  final double buttonSize;
+  final double progress;
+
+  const _PowerPulsePainter({
+    required this.buttonSize,
+    required this.progress,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    for (var i = 0; i < 3; i++) {
+      final t = (progress + i / 3) % 1;
+      final eased = Curves.easeOutCubic.transform(t);
+      // Start just outside the image's protected circle and travel smoothly outward.
+      final diameter = buttonSize * (1.04 + 0.64 * eased);
+      final opacity = 0.34 * math.sin(math.pi * t);
+      final rect = Rect.fromCircle(center: center, radius: diameter / 2);
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.8
+          ..color = _green.withValues(alpha: opacity * 0.42)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 + 4 * eased),
+      );
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.8
+          ..color = _green.withValues(alpha: opacity),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PowerPulsePainter oldDelegate) =>
+      progress != oldDelegate.progress || buttonSize != oldDelegate.buttonSize;
+}
+
+class _SpinningArtwork extends StatefulWidget {
+  final String asset;
+  final double size;
+
+  const _SpinningArtwork({required this.asset, required this.size});
+
+  @override
+  State<_SpinningArtwork> createState() => _SpinningArtworkState();
+}
+
+class _SpinningArtworkState extends State<_SpinningArtwork>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1250),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _rotation,
+    child: ColorFiltered(
+      colorFilter: _powerArtworkFilter,
+      child: Image.asset(
+        widget.asset,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+      ),
+    ),
+  );
+}
+
