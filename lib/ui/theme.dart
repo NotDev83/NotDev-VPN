@@ -123,6 +123,7 @@ class _CardBorderStyleOverlayState extends State<CardBorderStyleOverlay>
   @override
   void didUpdateWidget(covariant CardBorderStyleOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.style == widget.style) return;
     if (widget.style == 'classic') {
       _stopAndDisposeController();
     } else {
