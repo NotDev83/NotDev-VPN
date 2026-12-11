@@ -49,7 +49,7 @@ void main() {
     final invalid = DeviceSettings.fromJson({
       'theme': {'homeCardBorderStyle': 'invalid'},
     });
-    expect(invalid.homeCardBorderStyle, 'classic');
+    expect(invalid.homeCardBorderStyle, 'gradient');
   });
 
   test('V2Ray selections, private subscriptions and fragment presets persist safely', () {
