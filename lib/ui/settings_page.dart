@@ -1490,7 +1490,7 @@ class _ConnectionNode {
 class _SettingsNavIcon extends StatelessWidget {
   final Widget child;
 
-  const _SettingsNavIcon({super.key, required this.child});
+  const _SettingsNavIcon({required this.child});
 
   @override
   Widget build(BuildContext context) => child;
