@@ -3,7 +3,7 @@ import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('card border styles default to Classic and persist independently', () {
+  test('card border styles default to Gradient and persist independently', () {
     const defaults = DeviceSettings();
     expect(
       [
@@ -16,7 +16,7 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['classic', 'classic', 'classic', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
+      ['gradient', 'gradient', 'gradient', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
     );
 
     final configured = DeviceSettings.fromJson({
