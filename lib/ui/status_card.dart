@@ -701,6 +701,7 @@ class _Metric extends StatelessWidget {
     );
     final styledContent = CardBorderStyleOverlay(
       style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,
       child: ClipRRect(
@@ -816,15 +817,10 @@ const _powerArtworkFilter = ColorFilter.matrix(<double>[
   0, 0, 0, 1, 0,
 ]);
 
-class _PowerButton extends StatefulWidget {
+class _PowerButton extends StatelessWidget {
   final double size;
   const _PowerButton({this.size = _button});
 
-  @override
-  State<_PowerButton> createState() => _PowerButtonState();
-}
-
-class _PowerButtonState extends State<_PowerButton> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
