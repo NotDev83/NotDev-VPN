@@ -1487,86 +1487,14 @@ class _ConnectionNode {
         sections = const [];
 }
 
-class _SettingsNavIcon extends StatefulWidget {
+class _SettingsNavIcon extends StatelessWidget {
   final Widget child;
   final bool active;
 
   const _SettingsNavIcon({super.key, required this.child, required this.active});
 
   @override
-  State<_SettingsNavIcon> createState() => _SettingsNavIconState();
-}
-
-class _SettingsNavIconState extends State<_SettingsNavIcon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
-
-  late final Animation<double> _scale = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween<double>(begin: 1, end: 1.2).chain(
-        CurveTween(curve: Curves.easeOutBack),
-      ),
-      weight: 45,
-    ),
-    TweenSequenceItem(
-      tween: Tween<double>(begin: 1.2, end: 1).chain(
-        CurveTween(curve: Curves.easeInOut),
-      ),
-      weight: 55,
-    ),
-  ]).animate(_controller);
-
-  late final Animation<double> _rotation = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween<double>(begin: 0, end: 0.09).chain(
-        CurveTween(curve: Curves.easeOutBack),
-      ),
-      weight: 45,
-    ),
-    TweenSequenceItem(
-      tween: Tween<double>(begin: 0.09, end: 0).chain(
-        CurveTween(curve: Curves.easeInOut),
-      ),
-      weight: 55,
-    ),
-  ]).animate(_controller);
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _play();
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _SettingsNavIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active) _play();
-  }
-
-  void _play() => _controller.forward(from: 0);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    child: widget.child,
-    builder: (context, child) => Transform.rotate(
-      angle: _rotation.value,
-      child: Transform.scale(scale: _scale.value, child: child),
-    ),
-  );
+  Widget build(BuildContext context) => child;
 }
 
 class _SettingsNavigation {
@@ -2831,8 +2759,7 @@ class _ThemeColorTile extends StatelessWidget {
                         mouseCursor: WidgetStateMouseCursor.clickable,
                         customBorder: const CircleBorder(),
                         onTap: () => state.setThemeColor(c),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                        child: Container(
                           width: 34,
                           height: 34,
                           decoration: BoxDecoration(
