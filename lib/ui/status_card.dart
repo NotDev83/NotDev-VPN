@@ -317,6 +317,7 @@ class _Metrics extends StatelessWidget {
               ellipsis: '…',
             )..layout(maxWidth: availableTextWidth);
             final measuredWidth = painter.width;
+            // Keep the IP number centered; anchor the flag after the measured text width.
             final centerX = constraints.maxWidth / 2;
             return Stack(
               clipBehavior: Clip.hardEdge,
