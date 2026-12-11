@@ -517,7 +517,7 @@ class V2raySubscription {
     final j = _map(value);
     final id = _strOrNull(j['id']);
     final name = _strOrNull(j['name']);
-    final url = _strOrNull(j['url']);
+    final url = j['url'] is String ? (j['url'] as String).trim() : null;
     if (id == null || name == null || url == null) return null;
     final configs = (j['configs'] as List? ?? const [])
         .map(ChainProxy.parse)

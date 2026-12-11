@@ -473,7 +473,7 @@ class AppState extends ChangeNotifier {
                     total: item.total,
                     expireAt: item.expireAt,
                     updatedAt: item.updatedAt,
-                    autoUpdate: item.autoUpdate,
+                    autoUpdate: item.autoUpdate && url.trim().isNotEmpty,
                   )
                 : item)
             .toJson(),
