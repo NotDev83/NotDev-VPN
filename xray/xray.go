@@ -515,45 +515,56 @@ func probeOutboundsOnInstance(instance *core.Instance, probes []OutboundProbe) (
 
 func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe) ([]OutboundProbeResult, error) {
 	probe.url = "https://www.gstatic.com/generate_204"
-	results := make([]OutboundProbeResult, 0, len(probes))
-	for _, item := range probes {
-		result := OutboundProbeResult{ID: item.ID, Delay: -1}
-		if item.ID == "" || len(item.Config) == 0 {
-			result.Error = "missing config ID or outbound"
-			results = append(results, result)
-			continue
-		}
-		var config struct {
-			Settings struct {
-				Address string `json:"address"`
-			} `json:"settings"`
-		}
-		if err := json.Unmarshal(item.Config, &config); err != nil || config.Settings.Address == "" {
-			result.Error = "invalid outbound settings or server address"
-			results = append(results, result)
-			continue
-		}
-		probe.template = append(json.RawMessage(nil), item.Config...)
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		proxySession, openErr := probe.Open(ctx, config.Settings.Address)
-		if openErr != nil {
-			result.Error = openErr.Error()
+	results := make([]OutboundProbeResult, len(probes))
+	var wg sync.WaitGroup
+
+	for index := range probes {
+		item := probes[index]
+		wg.Add(1)
+		go func(index int, item OutboundProbe) {
+			defer wg.Done()
+			result := OutboundProbeResult{ID: item.ID, Delay: -1}
+			if item.ID == "" || len(item.Config) == 0 {
+				result.Error = "missing config ID or outbound"
+				results[index] = result
+				return
+			}
+
+			var config struct {
+				Settings struct {
+					Address string `json:"address"`
+				} `json:"settings"`
+			}
+			if err := json.Unmarshal(item.Config, &config); err != nil || config.Settings.Address == "" {
+				result.Error = "invalid outbound settings or server address"
+				results[index] = result
+				return
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			proxySession, openErr := probe.openWithTemplate(ctx, config.Settings.Address, item.Config)
+			if openErr != nil {
+				result.Error = openErr.Error()
+				cancel()
+				results[index] = result
+				return
+			}
+
+			delay, pingErr := proxySession.Ping(ctx)
+			closeErr := proxySession.Close()
 			cancel()
-			results = append(results, result)
-			continue
-		}
-		delay, pingErr := proxySession.Ping(ctx)
-		closeErr := proxySession.Close()
-		cancel()
-		switch {
-		case pingErr != nil:
-			result.Error = pingErr.Error()
-		case closeErr != nil:
-			result.Error = closeErr.Error()
-		default:
-			result.Delay = delay.Milliseconds()
-		}
-		results = append(results, result)
+			switch {
+			case pingErr != nil:
+				result.Error = pingErr.Error()
+			case closeErr != nil:
+				result.Error = closeErr.Error()
+			default:
+				result.Delay = delay.Milliseconds()
+			}
+			results[index] = result
+		}(index, item)
 	}
+
+	wg.Wait()
 	return results, nil
 }

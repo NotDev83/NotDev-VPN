@@ -1175,7 +1175,7 @@ if (\$match) { 'true' } else { 'false' }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return _sendWindowsCommand(
         {'command': 'probeV2ray', 'outbounds': outbounds},
-        timeout: const Duration(minutes: 5),
+        timeout: const Duration(seconds: 10),
       );
     }
     throw UnsupportedError('Real V2Ray subscription delay testing is available on Windows only.');

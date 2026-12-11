@@ -312,11 +312,15 @@ func (p *scannerProbe) Open(ctx context.Context, address string) (scanner.HTTPSe
 }
 
 func (p *scannerProbe) open(ctx context.Context, address string) (scanner.HTTPSession, error) {
+	return p.openWithTemplate(ctx, address, p.template)
+}
+
+func (p *scannerProbe) openWithTemplate(ctx context.Context, address string, template json.RawMessage) (scanner.HTTPSession, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var config map[string]json.RawMessage
-	if err := json.Unmarshal(p.template, &config); err != nil {
+	if err := json.Unmarshal(template, &config); err != nil {
 		return nil, fmt.Errorf("parse scanner outbound: %w", err)
 	}
 	if config == nil {
@@ -421,10 +425,10 @@ func (s *scannerSession) Close() error {
 
 // Ping performs the same two GETs as Controller.MeasureDelay.
 func (s *scannerSession) Ping(ctx context.Context) (time.Duration, error) {
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	transport := &http.Transport{
-		TLSHandshakeTimeout: 6 * time.Second,
+		TLSHandshakeTimeout: 4 * time.Second,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			dest, err := xnet.ParseDestination(network + ":" + addr)
 			if err != nil {
@@ -454,8 +458,6 @@ func (s *scannerSession) Ping(ctx context.Context) (time.Duration, error) {
 		_, readErr := io.Copy(io.Discard, resp.Body)
 		closeErr := resp.Body.Close()
 		switch {
-		case resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent:
-			lastErr = fmt.Errorf("HTTP %s", resp.Status)
 		case readErr != nil:
 			lastErr = readErr
 		case closeErr != nil:
