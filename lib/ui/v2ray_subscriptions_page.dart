@@ -51,7 +51,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
             ListTile(
               leading: const Icon(Symbols.content_paste_rounded),
               title: const Text('Import from clipboard'),
-              subtitle: const Text('Paste a subscription URL'),
+              subtitle: const Text('Paste a subscription URL or Config(s)'),
               onTap: () => Navigator.of(context).pop('clipboard'),
             ),
             ListTile(
@@ -78,23 +78,45 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         : (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (value == null || value.isEmpty) {
       AppToast.showSnackBar(context, SnackBar(
-        content: Text(source == 'qr' ? 'No subscription URL was found in the QR code.' : 'The clipboard is empty.'),
+        content: Text(source == 'qr'
+            ? 'No subscription URL or config was found in the QR code.'
+            : 'The clipboard is empty.'),
       ));
       return;
     }
     final uri = Uri.tryParse(value);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
-      AppToast.showSnackBar(context, const SnackBar(content: Text('The clipboard does not contain a valid subscription URL.')));
+    final state = AppScope.read(context);
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        ChainInfo.of(value) == null) {
+      final id = state.addV2raySubscription(name: uri.host, url: value);
+      setState(() => _selectedId = id);
+      await _refresh(context, id);
       return;
     }
-    final id = AppScope.read(context).addV2raySubscription(
-      name: uri.host,
-      url: value,
-    );
-    setState(() => _selectedId = id);
-    await _refresh(context, id);
+    try {
+      final payload = V2raySubscriptionPayload.parse(value);
+      var target = state.profile.v2raySubscriptions
+          .where((item) => item.id == _selectedId)
+          .firstOrNull ??
+          state.profile.v2raySubscriptions.firstOrNull;
+      if (target == null) {
+        final id = state.addV2raySubscription(name: 'Default', url: '');
+        target = state.profile.v2raySubscriptions.firstWhere((item) => item.id == id);
+      }
+      final targetId = target.id;
+      final targetName = target.name;
+      final added = state.addV2rayConfigs(targetId, payload.configs);
+      setState(() => _selectedId = targetId);
+      AppToast.showSnackBar(context, SnackBar(content: Text(added == 0
+          ? 'These configs are already in $targetName.'
+          : 'Added $added config(s) to $targetName.')));
+    } catch (error) {
+      AppToast.showSnackBar(context, SnackBar(content: Text('Could not import configs: $error')));
+    }
   }
-
   Future<void> _showSubscriptionDialog(
     BuildContext context, {
     V2raySubscription? editing,
@@ -152,12 +174,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
               final urlValue = url.text.trim();
               final uri = Uri.tryParse(urlValue);
               if (nameValue.isEmpty ||
-                  uri == null ||
-                  (uri.scheme != 'https' && uri.scheme != 'http') ||
-                  uri.host.isEmpty ||
-                  uri.userInfo.isNotEmpty) {
+                  (urlValue.isNotEmpty &&
+                      (uri == null ||
+                          (uri.scheme != 'https' && uri.scheme != 'http') ||
+                          uri.host.isEmpty ||
+                          uri.userInfo.isNotEmpty))) {
                 AppToast.showSnackBar(dialogContext, const SnackBar(
-                  content: Text('Enter a name and a valid HTTP or HTTPS subscription URL.'),
+                  content: Text('Enter a name and a valid HTTP or HTTPS URL, or leave the URL empty.'),
                 ));
                 return;
               }
@@ -175,14 +198,14 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     if (editing == null) {
       final id = state.addV2raySubscription(name: result.name, url: result.url);
       setState(() => _selectedId = id);
-      await _refresh(context, id);
+      if (result.url.isNotEmpty) await _refresh(context, id);
     } else {
       state.updateV2raySubscription(
         editing.id,
         name: result.name,
         url: result.url,
       );
-      await _refresh(context, editing.id);
+      if (result.url.isNotEmpty) await _refresh(context, editing.id);
     }
   }
 
@@ -399,7 +422,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
               FilledButton.icon(
                 onPressed: () => _add(context),
                 icon: const Icon(Symbols.add_rounded, size: 18),
-                label: const Text('Add Sub Link'),
+                label: const Text('Add'),
               ),
             ],
           ),
@@ -487,7 +510,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: () => _showSubscriptionQr(context, selected),
+                            onPressed: selected.url.trim().isEmpty ? null : () => _showSubscriptionQr(context, selected),
                             icon: const Icon(Symbols.qr_code_rounded, size: 19),
                           ),
                         ),
@@ -499,7 +522,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: _refreshing ? null : () => _refresh(context, selected.id),
+                            onPressed: _refreshing || selected.url.trim().isEmpty ? null : () => _refresh(context, selected.id),
                             icon: _refreshing
                                 ? const SizedBox.square(
                                     dimension: 16,
@@ -539,7 +562,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                 value: selected.autoUpdate,
                                 activeTrackColor: const Color(0xFF16A34A),
                                 activeThumbColor: Colors.white,
-                                onChanged: (value) =>
+                                onChanged: selected.url.trim().isEmpty ? null : (value) =>
                                     state.setV2raySubscriptionAutoUpdate(selected.id, value),
                               ),
                             ),
@@ -596,10 +619,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     ListTile(
                       leading: const Icon(Symbols.info_rounded),
                       title: const Text('No configs loaded'),
-                      subtitle: const Text('Refresh this subscription to download its configs.'),
+                      subtitle: Text(selected.url.trim().isEmpty ? 'Paste a config or scan a QR code to add configs to this tab.' : 'Refresh this subscription to download its configs.'),
                       trailing: IconButton(
                         tooltip: 'Refresh',
-                        onPressed: _refreshing ? null : () => _refresh(context, selected.id),
+                        onPressed: _refreshing || selected.url.trim().isEmpty ? null : () => _refresh(context, selected.id),
                         icon: const Icon(Symbols.refresh_rounded),
                       ),
                     ),
@@ -684,7 +707,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     child: FilledButton.icon(
                       onPressed: () => _add(context),
                       icon: const Icon(Symbols.add_rounded),
-                      label: const Text('Add Sub Link'),
+                      label: const Text('Add'),
                     ),
                   ),
                 ),

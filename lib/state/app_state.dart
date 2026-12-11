@@ -425,6 +425,36 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
+  /// Appends individually imported configs without replacing the tab's existing configs.
+  int addV2rayConfigs(String subscriptionId, List<ChainProxy> configs) {
+    final current = profile.v2raySubscriptions
+        .where((item) => item.id == subscriptionId)
+        .firstOrNull;
+    if (current == null || configs.isEmpty) return 0;
+
+    final seenLinks = current.configs.map((config) => config.link).toSet();
+    final additions = configs.where((config) => seenLinks.add(config.link)).toList();
+    if (additions.isEmpty) return 0;
+
+    final updated = V2raySubscription(
+      id: current.id,
+      name: current.name,
+      url: current.url,
+      configs: [...current.configs, ...additions],
+      upload: current.upload,
+      download: current.download,
+      total: current.total,
+      expireAt: current.expireAt,
+      updatedAt: current.updatedAt,
+      autoUpdate: current.autoUpdate,
+    );
+    write('v2raySubscriptions', [
+      for (final item in profile.v2raySubscriptions)
+        (item.id == subscriptionId ? updated : item).toJson(),
+    ]);
+    return additions.length;
+  }
+
   void updateV2raySubscription(
     String id, {
     required String name,
@@ -587,6 +617,7 @@ class AppState extends ChangeNotifier {
       final lastAttempt = _v2rayAutoUpdateLastAttemptAt[subscription.id] ??
           subscription.updatedAt;
       if (!subscription.autoUpdate ||
+          subscription.url.trim().isEmpty ||
           _v2rayAutoUpdatesInProgress.contains(subscription.id) ||
           (lastAttempt != null &&
               now.difference(lastAttempt) < const Duration(hours: 24))) {
@@ -608,6 +639,9 @@ class AppState extends ChangeNotifier {
         .where((item) => item.id == id)
         .firstOrNull;
     if (current == null) throw StateError('The selected subscription no longer exists.');
+    if (current.url.trim().isEmpty) {
+      throw StateError('This tab has no subscription URL. Import configs directly or add a URL first.');
+    }
     final payload = await fetchV2raySubscription(
       current.url,
       proxy: isConnected ? LocalProxy.proxyString : null,

@@ -704,7 +704,7 @@ class _Metric extends StatelessWidget {
     );
     // Public IP, Ping and Duration stay on their original flat card borders.
     final styledContent = CardBorderStyleOverlay(
-      style: 'classic',
+      style: state.device.homeCardBorderStyle,
       glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),
       radius: 14,
       strokeWidth: 0.7,

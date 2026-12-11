@@ -45,12 +45,26 @@ class AppToast {
         onDismiss: () {
           if (identical(_entry, entry)) _removeCurrent();
         },
+        onHover: (hovering) {
+          if (!identical(_entry, entry)) return;
+          if (hovering) {
+            _timer?.cancel();
+            _timer = null;
+          } else {
+            _scheduleHide();
+          }
+        },
       ),
     );
     _entry = entry;
     _stateKey = key;
     overlay.insert(entry);
-    _timer = Timer(const Duration(seconds: 5), hide);
+    _scheduleHide();
+  }
+
+  static void _scheduleHide() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 10), hide);
   }
 
   /// Starts the reverse slide/fade animation before removing the overlay.
@@ -78,10 +92,12 @@ class AppToast {
 class _ToastOverlay extends StatefulWidget {
   final String message;
   final VoidCallback onDismiss;
+  final ValueChanged<bool> onHover;
 
   const _ToastOverlay({
     required this.message,
     required this.onDismiss,
+    required this.onHover,
     super.key,
   });
 
@@ -115,71 +131,24 @@ class _ToastOverlayState extends State<_ToastOverlay>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final motion = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return Positioned(
-      top: 14,
-      left: 0,
-      right: 0,
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: TapRegion(
-            consumeOutsideTaps: false,
-            onTapOutside: (_) => dismiss(),
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, -1.25),
-                end: Offset.zero,
-              ).animate(motion),
-              child: FadeTransition(
-                opacity: motion,
-                child: SizedBox(
-                  width: MediaQuery.sizeOf(context).width * (2 / 3),
-                  child: Material(
-                    color: const Color(0xFF202329),
-                    elevation: 10,
-                    borderRadius: BorderRadius.circular(14),
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 13,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.lightbulb_rounded,
-                            color: Color(0xFFFFD166),
-                            size: 21,
-                          ),
-                          const SizedBox(width: 11),
-                          Flexible(
-                            child: Text(
-                              widget.message,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+    final motion = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return Positioned(top: 14, left: 0, right: 0, child: SafeArea(bottom: false, child: Center(
+      child: TapRegion(consumeOutsideTaps: false, onTapOutside: (_) => dismiss(), child: MouseRegion(
+        cursor: SystemMouseCursors.click, onEnter: (_) => widget.onHover(true), onExit: (_) => widget.onHover(false),
+        child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, -1.25), end: Offset.zero).animate(motion),
+          child: FadeTransition(opacity: motion, child: SizedBox(width: MediaQuery.sizeOf(context).width * (2 / 3),
+            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: dismiss, child: Material(
+              color: const Color(0xFF202329), elevation: 10, borderRadius: BorderRadius.circular(14), clipBehavior: Clip.antiAlias,
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13), child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.lightbulb_rounded, color: Color(0xFFFFD166), size: 21), const SizedBox(width: 11),
+                Flexible(child: Text(widget.message, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.white, fontSize: 14.5, height: 1.3,
+                ))),
+              ])),
+            )),
+          )),
+        )),
       ),
-    );
+    )));
   }
 }

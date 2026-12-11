@@ -1487,15 +1487,77 @@ class _ConnectionNode {
         sections = const [];
 }
 
-class _SettingsNavIcon extends StatelessWidget {
+class _SettingsNavIcon extends StatefulWidget {
   final Widget child;
+  final bool active;
 
-  const _SettingsNavIcon({required this.child});
+  const _SettingsNavIcon({super.key, required this.child, required this.active});
 
   @override
-  Widget build(BuildContext context) => child;
+  State<_SettingsNavIcon> createState() => _SettingsNavIconState();
 }
 
+class _SettingsNavIconState extends State<_SettingsNavIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 1, end: 1.2).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 45,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 1.2, end: 1).chain(CurveTween(curve: Curves.easeInOut)),
+      weight: 55,
+    ),
+  ]).animate(_controller);
+
+  late final Animation<double> _rotation = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 0, end: 0.09).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 45,
+    ),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 0.09, end: 0).chain(CurveTween(curve: Curves.easeInOut)),
+      weight: 55,
+    ),
+  ]).animate(_controller);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _play(); });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsNavIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) _play();
+  }
+
+  void _play() => _controller.forward(from: 0);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (context, child) => Transform.rotate(
+      angle: _rotation.value,
+      child: Transform.scale(scale: _scale.value, child: child),
+    ),
+  );
+}
 class _SettingsNavigation {
   final List<_SettingsSectionEntry> rootSections;
   final List<_ConnectionNode> connectionItems;
@@ -1687,6 +1749,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   Widget _navTile(BuildContext context, String title, String id, bool active,
       ThemeData theme, VoidCallback onTap) {
+    final iconKey = GlobalKey<_SettingsNavIconState>();
     final device = AppScope.of(context).device;
     final dividerColor = cardGlowColor(device.sidePanelGlowColor, theme.colorScheme.primary);
     return Column(
@@ -1694,24 +1757,27 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 2),
-          child: Material(
-            color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
+          child: MouseRegion(
+            onEnter: (_) => iconKey.currentState?._play(),
+            child: Material(
+              color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-                child: Row(children: [
-                  _SettingsNavIcon(child: _sectionIconWidget(title, 18)),
-                  const SizedBox(width: 9),
-                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.normal,
-                    ))),
-                ]),
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                borderRadius: BorderRadius.circular(10),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+                  child: Row(children: [
+                    _SettingsNavIcon(key: iconKey, active: active, child: _sectionIconWidget(title, 18)),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.normal,
+                      ))),
+                  ]),
+                ),
               ),
             ),
           ),
@@ -1727,7 +1793,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       ],
     );
   }
-
   String _description(String title) => switch (title) {
     'Xray Core' => 'VLESS, MASQUE and WARP connection settings',
     'Aether Core' => 'Alternative core and tunnel configurations',
