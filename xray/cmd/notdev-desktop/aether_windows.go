@@ -57,7 +57,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 
-	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, aetherUpstreamURL); err != nil {
+	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, aetherUpstreamURL, protocol); err != nil {
 		return err
 	}
 
@@ -69,12 +69,12 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 
 	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
 	if protocol == "" { protocol = "masque" }
-	if protocol != "masque" && protocol != "wg" {
+	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
 		_ = logFile.Close()
 		return fmt.Errorf("unsupported Aether protocol %q", protocol)
 	}
 	protocolFlag := "--masque"
-	if protocol == "wg" { protocolFlag = "--wg" }
+	if protocol == "wg" { protocolFlag = "--wg" } else if protocol == "gool" { protocolFlag = "--gool" }
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
 	if scanMode == "" { scanMode = "balanced" }
 	args := []string{
@@ -142,7 +142,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	}
 }
 
-func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream string) error {
+func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream, protocol string) error {
 	aetherProvisionMu.Lock()
 	defer aetherProvisionMu.Unlock()
 	if strings.TrimSpace(configDir) == "" {
@@ -156,9 +156,23 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 	configDir = absoluteDir
-	identities := []struct{ name, file string }{
-		{name: "masque", file: "aether-masque.toml"},
-		{name: "wg", file: "aether-wg.toml"},
+	var identities []struct{ name, file string }
+	switch strings.ToLower(strings.TrimSpace(protocol)) {
+	case "masque":
+		identities = []struct{ name, file string }{{name: "masque", file: "aether-masque.toml"}}
+	case "wg":
+		identities = []struct{ name, file string }{{name: "wg", file: "aether-wg.toml"}}
+	case "gool":
+		identities = []struct{ name, file string }{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "gool", file: "aether-masque-gool.toml"},
+		}
+	default:
+		// Setup keeps the existing MASQUE and WireGuard identities ready.
+		identities = []struct{ name, file string }{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "wg", file: "aether-wg.toml"},
+		}
 	}
 	for _, identity := range identities {
 		path := filepath.Join(configDir, identity.file)
@@ -294,6 +308,7 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 		"AETHER_QUIC_V2": true, "AETHER_MASQUE_H2_FRAGMENT": true,
 		"AETHER_MASQUE_H2_FRAGMENT_SIZE": true, "AETHER_MASQUE_H2_FRAGMENT_DELAY": true,
 		"AETHER_WG_KEEPALIVE": true, "AETHER_WG_NO_PROFILE_RETRY": true,
+		"AETHER_NAT64": true, "AETHER_GOOL_INNER": true,
 	}
 	for key, value := range settings {
 		if allowed[key] && strings.TrimSpace(value) != "" {
