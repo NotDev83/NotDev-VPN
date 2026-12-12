@@ -102,7 +102,9 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		close(runtime.done)
 	}()
 
-	writeState("Aether · Connecting to WARP…")
+	connectionLabel := "WARP"
+	if protocol == "masque" { connectionLabel = "MASQUE" } else if protocol == "gool" { connectionLabel = "GoL" }
+	writeState("Aether · Connecting via " + connectionLabel + "…")
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	timeout := time.NewTimer(15 * time.Minute)
