@@ -65,14 +65,12 @@ foreach ($repository in @($primaryRepository, $fallbackRepository)) {
     }
     $asset = @($release.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
     if ($repository -eq $primaryRepository) {
-      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})
-) {
+      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
         throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
       }
       $hash = $Matches[1]
     } else {
-      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})
-) {
+      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
         throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
       }
       $hash = $Matches[1]
