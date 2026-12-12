@@ -68,7 +68,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if candidateLimit < outputCount {
 		candidateLimit = outputCount
 	}
-	if protocol != "masque" && protocol != "wg" {
+	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
 		return nil, fmt.Errorf("unsupported Aether scan protocol %q", protocol)
 	}
 
@@ -88,7 +88,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if _, err := os.Stat(exe); err != nil {
 		return nil, fmt.Errorf("Aether executable missing: %w", err)
 	}
-	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, ""); err != nil {
+	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, "", protocol); err != nil {
 		return nil, err
 	}
 
