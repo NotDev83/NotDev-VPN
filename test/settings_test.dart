@@ -152,6 +152,31 @@ void main() {
     );
   });
 
+  test('GoL settings persist and invalid NAT64 regions fall back safely', () {
+    const defaults = DeviceSettings();
+    expect(defaults.aetherGoolEnabled, isFalse);
+    expect(defaults.aetherGoolNat64, 'auto');
+
+    final configured = DeviceSettings.fromJson({
+      'aether': {
+        'goolEnabled': true,
+        'goolNat64': 'GB',
+      },
+    });
+    final restored = DeviceSettings.fromJson(configured.toSparseJson());
+    expect(restored.aetherGoolEnabled, isTrue);
+    expect(restored.aetherGoolNat64, 'GB');
+
+    final invalid = DeviceSettings.fromJson({
+      'aether': {
+        'goolEnabled': true,
+        'goolNat64': 'XX',
+      },
+    });
+    expect(invalid.aetherGoolEnabled, isTrue);
+    expect(invalid.aetherGoolNat64, 'auto');
+  });
+
   test('selected DNS servers keep address and bootstrap lists', () {
     final settings = ServerlessDnsSettings.parse({
       'servers': [
