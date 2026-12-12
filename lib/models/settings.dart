@@ -855,14 +855,14 @@ class MasqueSettings {
   final MasqueAccount? account;
 
   static const defaultSni = 'openai.com';
-  static const sniOptions = [
-    'openai.com',
-    'chatgpt.com',
-    'grok.com',
-    'nodejs.org',
-    'hubspot.com',
-    'android.chat.openai.com',
-  ];
+  static const sniOptions = {
+    'openai.com': 'openai.com',
+    'chatgpt.com': 'chatgpt.com',
+    'grok.com': 'grok.com',
+    'nodejs.org': 'nodejs.org',
+    'hubspot.com': 'hubspot.com',
+    'android.chat.openai.com': 'android.chat.openai.com',
+  };
 
   const MasqueSettings({
     this.transport = 'h2',

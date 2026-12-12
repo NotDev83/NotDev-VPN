@@ -529,7 +529,7 @@ class _SettingsPageState extends State<SettingsPage> {
               const ChoicePref(
                 'masque.sni',
                 'SNI',
-                {for (final sni in MasqueSettings.sniOptions) sni: sni},
+                MasqueSettings.sniOptions,
                 icon: Symbols.host_rounded,
               ),
               const ChoicePref('masque.transport', 'Transport', {
