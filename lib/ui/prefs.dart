@@ -534,6 +534,7 @@ class HoverableDialogOption extends StatefulWidget {
   final Widget child;
 
   const HoverableDialogOption({
+    super.key,
     required this.selected,
     required this.onTap,
     required this.child,
