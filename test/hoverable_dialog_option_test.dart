@@ -30,9 +30,12 @@ void main() {
       of: option,
       matching: find.byType(MouseRegion),
     );
+    expect(mouseRegion, findsWidgets);
     expect(
-      tester.widget<MouseRegion>(mouseRegion).cursor,
-      SystemMouseCursors.click,
+      tester
+          .widgetList<MouseRegion>(mouseRegion)
+          .any((region) => region.cursor == SystemMouseCursors.click),
+      isTrue,
     );
 
     final background = find.descendant(
