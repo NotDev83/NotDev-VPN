@@ -1986,7 +1986,7 @@ class AppState extends ChangeNotifier {
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
-        mode.label,
+        aetherMode && device.aetherGoolEnabled ? 'GoL' : mode.label,
         if (exitInRemark)
           XrayConfigBuilder.exitLabel(ExitNode.values.byName(exit)),
         if (device.appMode == AppMode.proxy) 'Proxy',
