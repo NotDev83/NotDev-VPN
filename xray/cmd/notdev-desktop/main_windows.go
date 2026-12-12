@@ -376,7 +376,7 @@ func main() {
 			exe := filepath.Join(root, "aether", "aether.exe")
 			if controller.IsRunning() && strings.TrimSpace(req.AetherUpstream) == "" {
 				res = response{Error: "The active connection proxy was not provided for Aether registration."}
-			} else if err := ensureAetherIdentities(exe, req.AetherConfigDir, nil, req.AetherUpstream); err != nil {
+			} else if err := ensureAetherIdentities(exe, req.AetherConfigDir, nil, req.AetherUpstream, ""); err != nil {
 				res = response{Error: err.Error()}
 			} else {
 				res = response{OK: true}
