@@ -61,10 +61,10 @@ void main() {
             of: find.byKey(ValueKey(label)),
             matching: find.byType(AnimatedContainer),
           );
-          return tester
+          final decoration = tester
               .widget<AnimatedContainer>(background)
-              .decoration! as BoxDecoration
-              .color!;
+              .decoration! as BoxDecoration;
+          return decoration.color ?? Colors.transparent;
         }
 
         for (final label in _optionLabels) {
