@@ -527,6 +527,58 @@ class IntPref extends StatelessWidget {
   }
 }
 
+/// A dialog row with an explicit hand cursor and persistent selected / hover feedback.
+class _HoverableDialogOption extends StatefulWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _HoverableDialogOption({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  State<_HoverableDialogOption> createState() => _HoverableDialogOptionState();
+}
+
+class _HoverableDialogOptionState extends State<_HoverableDialogOption> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = widget.selected
+        ? scheme.primary.withValues(alpha: _hovered ? 0.22 : 0.14)
+        : _hovered
+            ? scheme.primary.withValues(alpha: 0.11)
+            : Colors.transparent;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(8),
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 100),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A compact settings picker using the same SimpleDialogOption layout as
 /// the Firefox TLS ClientHello fragmentation selector.
 class CompactDialogDropdown<T> extends StatelessWidget {
@@ -560,9 +612,9 @@ class CompactDialogDropdown<T> extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final option in values)
-            SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-              onPressed: () => Navigator.of(dialogContext).pop(option),
+            _HoverableDialogOption(
+              selected: option == value,
+              onTap: () => Navigator.of(dialogContext).pop(option),
               child: Row(
                 children: [
                   Expanded(
@@ -674,9 +726,9 @@ class ChoicePref extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             children: [
               for (final e in options.entries)
-                SimpleDialogOption(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-                  onPressed: () => Navigator.of(dialogContext).pop(e.key),
+                _HoverableDialogOption(
+                  selected: value == e.key,
+                  onTap: () => Navigator.of(dialogContext).pop(e.key),
                   child: Row(children: [
                     Expanded(
                       child: _labelled(
