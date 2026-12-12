@@ -1890,7 +1890,7 @@ class AppState extends ChangeNotifier {
     return results;
   }
 
-  /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
+  /// Stores GoL scan results as outer MASQUE endpoints; other protocols keep their own list.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
     if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
@@ -1994,7 +1994,7 @@ class AppState extends ChangeNotifier {
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
-        mode.label,
+        aetherMode && device.aetherGoolEnabled ? 'GoL' : mode.label,
         if (exitInRemark)
           XrayConfigBuilder.exitLabel(ExitNode.values.byName(exit)),
         if (device.appMode == AppMode.proxy) 'Proxy',
