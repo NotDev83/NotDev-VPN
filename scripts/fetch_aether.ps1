@@ -25,7 +25,7 @@ function Test-AetherPackage([string]$Directory) {
   }
   $help = (& $exe --help 2>&1 | Out-String)
   if ($LASTEXITCODE -ne 0) { throw "Aether --help exited with code $LASTEXITCODE" }
-  foreach ($flag in @("--masque", "--wg", "--scan", "--bind", "--upstream", "--stats")) {
+  foreach ($flag in @("--masque", "--wg", "--gool", "--gool-peer", "--nat64", "--register", "--scan", "--bind", "--upstream", "--stats")) {
     if ($help -notmatch [regex]::Escape($flag)) { throw "Aether compatibility check failed: required CLI option $flag is missing" }
   }
 }
