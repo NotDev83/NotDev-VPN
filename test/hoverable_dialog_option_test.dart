@@ -39,14 +39,17 @@ void main() {
       of: option,
       matching: find.byType(AnimatedContainer),
     );
-    BoxDecoration decoration() =>
-        tester.widget<AnimatedContainer>(background).decoration! as BoxDecoration;
+    BoxDecoration decoration() => tester
+        .widget<AnimatedContainer>(background)
+        .decoration! as BoxDecoration;
 
     expect(decoration().color, Colors.transparent);
 
-    await tester.sendMouseEvent(
-      PointerHoverEvent(position: tester.getCenter(option)),
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
     );
+    await mouse.addPointer(location: tester.getCenter(option));
+    await mouse.moveTo(tester.getCenter(option));
     await tester.pump(const Duration(milliseconds: 120));
 
     expect(decoration().color, isNot(Colors.transparent));
@@ -79,8 +82,9 @@ void main() {
       of: find.byKey(optionKey),
       matching: find.byType(AnimatedContainer),
     );
-    final decoration =
-        tester.widget<AnimatedContainer>(background).decoration! as BoxDecoration;
+    final decoration = tester
+        .widget<AnimatedContainer>(background)
+        .decoration! as BoxDecoration;
 
     expect(decoration.color, isNot(Colors.transparent));
   });
