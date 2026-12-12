@@ -3,6 +3,30 @@ import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Aether GoL settings default safely and persist', () {
+    const defaults = DeviceSettings();
+    expect(defaults.aetherGoolEnabled, isFalse);
+    expect(defaults.aetherGoolNat64, 'auto');
+    expect(defaults.aetherGoolInner, isEmpty);
+
+    final configured = DeviceSettings.fromJson({
+      'aether': {
+        'goolEnabled': true,
+        'goolNat64': 'GB',
+        'goolInner': '198.51.100.8:2408',
+      },
+    });
+    final restored = DeviceSettings.fromJson(configured.toSparseJson());
+    expect(restored.aetherGoolEnabled, isTrue);
+    expect(restored.aetherGoolNat64, 'GB');
+    expect(restored.aetherGoolInner, '198.51.100.8:2408');
+
+    final invalid = DeviceSettings.fromJson({
+      'aether': {'goolNat64': 'XX'},
+    });
+    expect(invalid.aetherGoolNat64, 'auto');
+  });
+
   test('card border styles default to Gradient and persist independently', () {
     const defaults = DeviceSettings();
     expect(
