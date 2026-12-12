@@ -3,63 +3,100 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notdev_vpn/ui/prefs.dart';
 
-void main() {
-  testWidgets('dialog option uses a click cursor and highlights on hover', (
-    tester,
-  ) async {
-    var tapped = false;
-    const optionKey = ValueKey('hoverable-dialog-option');
+const _optionLabels = [
+  'Worker',
+  'Chain Proxy',
+  'Firefox VPN',
+  'Psiphon',
+  'Tor',
+];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: HoverableDialogOption(
-              key: optionKey,
-              selected: false,
-              onTap: () => tapped = true,
-              child: const Text('Firefox VPN'),
+void main() {
+  for (final hoveredLabel in _optionLabels) {
+    testWidgets(
+      'shows the hand cursor and highlights only $hoveredLabel on hover',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final label in _optionLabels)
+                      HoverableDialogOption(
+                        key: ValueKey(label),
+                        selected: false,
+                        onTap: () {},
+                        child: SizedBox(
+                          width: 240,
+                          child: Text(label),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+
+        for (final label in _optionLabels) {
+          final option = find.byKey(ValueKey(label));
+          final mouseRegions = find.descendant(
+            of: option,
+            matching: find.byType(MouseRegion),
+          );
+          expect(mouseRegions, findsWidgets);
+          expect(
+            tester
+                .widgetList<MouseRegion>(mouseRegions)
+                .any((region) => region.cursor == SystemMouseCursors.click),
+            isTrue,
+            reason: '$label must use a hand cursor',
+          );
+        }
+
+        Color backgroundColor(String label) {
+          final background = find.descendant(
+            of: find.byKey(ValueKey(label)),
+            matching: find.byType(AnimatedContainer),
+          );
+          return tester
+              .widget<AnimatedContainer>(background)
+              .decoration! as BoxDecoration
+              .color!;
+        }
+
+        for (final label in _optionLabels) {
+          expect(
+            backgroundColor(label),
+            Colors.transparent,
+            reason: '$label must not be highlighted before hovering',
+          );
+        }
+
+        final target = find.byKey(ValueKey(hoveredLabel));
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(location: tester.getCenter(target));
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pump(const Duration(milliseconds: 120));
+
+        for (final label in _optionLabels) {
+          expect(
+            backgroundColor(label) == Colors.transparent,
+            label == hoveredLabel ? isFalse : isTrue,
+            reason: label == hoveredLabel
+                ? '$label must be highlighted while hovered'
+                : '$label must remain unhighlighted while another option is hovered',
+          );
+        }
+
+        await mouse.removePointer();
+      },
     );
-
-    final option = find.byKey(optionKey);
-    final mouseRegion = find.descendant(
-      of: option,
-      matching: find.byType(MouseRegion),
-    );
-    expect(mouseRegion, findsWidgets);
-    expect(
-      tester
-          .widgetList<MouseRegion>(mouseRegion)
-          .any((region) => region.cursor == SystemMouseCursors.click),
-      isTrue,
-    );
-
-    final background = find.descendant(
-      of: option,
-      matching: find.byType(AnimatedContainer),
-    );
-    BoxDecoration decoration() => tester
-        .widget<AnimatedContainer>(background)
-        .decoration! as BoxDecoration;
-
-    expect(decoration().color, Colors.transparent);
-
-    final mouse = await tester.createGesture(
-      kind: PointerDeviceKind.mouse,
-    );
-    await mouse.addPointer(location: tester.getCenter(option));
-    await mouse.moveTo(tester.getCenter(option));
-    await tester.pump(const Duration(milliseconds: 120));
-
-    expect(decoration().color, isNot(Colors.transparent));
-
-    await tester.tap(find.text('Firefox VPN'));
-    expect(tapped, isTrue);
-  });
+  }
 
   testWidgets('selected dialog option stays highlighted without hovering', (
     tester,
