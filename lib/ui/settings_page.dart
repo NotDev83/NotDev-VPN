@@ -766,6 +766,25 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 10),
           SettingsCard(children: [const _AetherMasqueAccountTile()]),
 
+          const SectionHeader('GoL · WireGuard over MASQUE'),
+          SettingsCard(children: [
+            const SwitchPref(
+              'device.aether.goolEnabled',
+              'Enable GoL',
+              icon: Symbols.public_rounded,
+              subtitle: 'Carry a dedicated WireGuard tunnel inside the MASQUE tunnel for a different exit address.',
+            ),
+            const ChoicePref('device.aether.goolNat64', 'NAT64 exit region', {
+              'auto': 'Automatic · recommended',
+              'off': 'Off · use the direct route',
+              'NL': 'Netherlands',
+              'GB': 'United Kingdom',
+              'FI': 'Finland',
+              'US': 'United States',
+            }, icon: Symbols.public_rounded),
+          ]),
+          const SizedBox(height: 10),
+
           const SectionHeader('WARP'),
           SettingsCard(children: [
               const TextPref(
