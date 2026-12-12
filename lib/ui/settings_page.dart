@@ -1231,7 +1231,11 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final protocolName = widget.protocol == 'masque' ? 'MASQUE' : 'WireGuard';
+    final protocolName = switch (widget.protocol) {
+      'masque' => 'MASQUE',
+      'gool' => 'GoL',
+      _ => 'WireGuard',
+    };
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text('Aether $protocolName Scanner')),
