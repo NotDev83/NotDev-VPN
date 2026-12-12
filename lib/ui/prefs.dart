@@ -528,22 +528,22 @@ class IntPref extends StatelessWidget {
 }
 
 /// A dialog row with an explicit hand cursor and persistent selected / hover feedback.
-class _HoverableDialogOption extends StatefulWidget {
+class HoverableDialogOption extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final Widget child;
 
-  const _HoverableDialogOption({
+  const HoverableDialogOption({
     required this.selected,
     required this.onTap,
     required this.child,
   });
 
   @override
-  State<_HoverableDialogOption> createState() => _HoverableDialogOptionState();
+  State<HoverableDialogOption> createState() => HoverableDialogOptionState();
 }
 
-class _HoverableDialogOptionState extends State<_HoverableDialogOption> {
+class HoverableDialogOptionState extends State<HoverableDialogOption> {
   bool _hovered = false;
 
   @override
@@ -612,7 +612,7 @@ class CompactDialogDropdown<T> extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final option in values)
-            _HoverableDialogOption(
+            HoverableDialogOption(
               selected: option == value,
               onTap: () => Navigator.of(dialogContext).pop(option),
               child: Row(
@@ -726,7 +726,7 @@ class ChoicePref extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             children: [
               for (final e in options.entries)
-                _HoverableDialogOption(
+                HoverableDialogOption(
                   selected: value == e.key,
                   onTap: () => Navigator.of(dialogContext).pop(e.key),
                   child: Row(children: [
