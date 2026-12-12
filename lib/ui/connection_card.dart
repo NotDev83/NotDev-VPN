@@ -69,13 +69,14 @@ class ConnectionCardState extends State<ConnectionCard> {
                 if (isFirefoxProduct) ExitNode.firefox,
               ],
         _ => [
-            for (final n in ExitNode.values)
-              if ((n != ExitNode.chain || state.usableChains.isNotEmpty) &&
-                  (n != ExitNode.firefox ||
-                      (isFirefoxProduct &&
-                          state.mode != ConnectionMode.firefox &&
-                          state.mode != ConnectionMode.worker)))
-                n,
+            ExitNode.worker,
+            if (state.usableChains.isNotEmpty) ExitNode.chain,
+            if (isFirefoxProduct &&
+                state.mode != ConnectionMode.firefox &&
+                state.mode != ConnectionMode.worker)
+              ExitNode.firefox,
+            ExitNode.psiphon,
+            ExitNode.tor,
           ],
       };
       final chain = state.exitChain;
