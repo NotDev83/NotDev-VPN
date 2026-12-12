@@ -829,6 +829,42 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 10),
           SettingsCard(children: [const _AetherWgAccountTile()]),
+
+          const SectionHeader('GoL'),
+          SettingsCard(children: [
+            const SwitchPref(
+              'device.aether.goolEnabled',
+              'Enable GoL',
+              icon: Symbols.layers_rounded,
+              subtitle: 'WireGuard inside MASQUE · Aether 2.5.0',
+            ),
+            const ChoicePref('device.aether.goolNat64', 'NAT64 exit region', {
+              'auto': 'Auto',
+              'off': 'Off · Direct',
+              'NL': 'Netherlands',
+              'GB': 'United Kingdom',
+              'FI': 'Finland',
+              'US': 'United States',
+            }, icon: Symbols.public_rounded),
+            const TextPref(
+              'device.aether.goolInner',
+              'Inner WireGuard peer (optional)',
+              icon: Symbols.hub_rounded,
+              hint: 'host:port',
+              help: 'Leave empty to use the WireGuard endpoint assigned to the GoL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
+              allowEmpty: true,
+              validator: validateEndpoint,
+            ),
+            ListTile(
+              leading: const Icon(Symbols.manage_search_rounded),
+              title: const Text('Scan GoL gateways'),
+              subtitle: const Text('Find fast outer MASQUE gateways for GoL'),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const AetherScannerPage(protocol: 'gool'))),
+              ),
+            ),
+          ]),
           const CoreGroupEnd(),
 
           const SectionHeader('V2ray'),
