@@ -57,6 +57,11 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 
+	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
+	if protocol == "" { protocol = "masque" }
+	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
+		return fmt.Errorf("unsupported Aether protocol %q", protocol)
+	}
 	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, aetherUpstreamURL, protocol); err != nil {
 		return err
 	}
@@ -67,12 +72,6 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("open Aether log: %w", err)
 	}
 
-	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
-	if protocol == "" { protocol = "masque" }
-	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
-		_ = logFile.Close()
-		return fmt.Errorf("unsupported Aether protocol %q", protocol)
-	}
 	protocolFlag := "--masque"
 	if protocol == "wg" { protocolFlag = "--wg" } else if protocol == "gool" { protocolFlag = "--gool" }
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
