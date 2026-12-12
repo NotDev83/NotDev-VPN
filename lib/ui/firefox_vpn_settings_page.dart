@@ -1832,9 +1832,9 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final entry in choices.entries)
-            SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-              onPressed: () => Navigator.of(dialogContext).pop(entry.key),
+            HoverableDialogOption(
+              selected: _helloSplit == entry.key,
+              onTap: () => Navigator.of(dialogContext).pop(entry.key),
               child: Row(
                 children: [
                   Expanded(child: Text(entry.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5))),
