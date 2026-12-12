@@ -1690,7 +1690,8 @@ class AppState extends ChangeNotifier {
     String protocol, {
     bool includeSavedEndpoint = true,
   }) {
-    final masque = protocol == 'masque';
+    final gool = protocol == 'gool';
+    final masque = protocol == 'masque' || gool;
     return {
       'AETHER_SCAN': device.aetherScanMode,
       'AETHER_IP': switch (device.aetherIpVersion) {
@@ -1711,6 +1712,11 @@ class AppState extends ChangeNotifier {
         },
         if (includeSavedEndpoint && device.aetherMasqueEndpoints.isNotEmpty)
           'AETHER_PEER': device.aetherMasqueEndpoints.first,
+      },
+      if (gool) ...{
+        'AETHER_NAT64': device.aetherGoolNat64,
+        if (device.aetherGoolInner.trim().isNotEmpty)
+          'AETHER_GOOL_INNER': device.aetherGoolInner.trim(),
       },
       if (!masque) ...{
         'AETHER_WG_KEEPALIVE': '${device.aetherWgKeepalive}',
@@ -1870,7 +1876,7 @@ class AppState extends ChangeNotifier {
     if (isBusy || isConnected) {
       throw StateError('Disconnect before scanning Aether endpoints.');
     }
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final results = await VpnChannel.scanAetherEndpoints(
@@ -1886,11 +1892,11 @@ class AppState extends ChangeNotifier {
 
   /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final path =
-        'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
+        'device.aether.${protocol == 'wg' ? 'wgEndpoints' : 'masqueEndpoints'}';
     final current = readList(path);
     final selected = endpoints
         .map((endpoint) => endpoint.trim())
@@ -1953,6 +1959,9 @@ class AppState extends ChangeNotifier {
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
     final aetherMode = core == CoreType.aether && mode.isWarpLike;
+    final aetherProtocol = device.aetherGoolEnabled
+        ? 'gool'
+        : (mode == ConnectionMode.masque ? 'masque' : 'wg');
     final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
     final exit = dnsMode
         ? null
@@ -1999,10 +2008,8 @@ class AppState extends ChangeNotifier {
       appMode: device.appMode.name,
       exit: exit,
       exitDirect: exitType != null,
-      aetherProtocol: aetherMode ? (mode == ConnectionMode.masque ? 'masque' : 'wg') : null,
-      aetherEnvironment: aetherMode
-          ? _aetherEnvironmentFor(mode == ConnectionMode.masque ? 'masque' : 'wg')
-          : null,
+      aetherProtocol: aetherMode ? aetherProtocol : null,
+      aetherEnvironment: aetherMode ? _aetherEnvironmentFor(aetherProtocol) : null,
       aetherConfigDir: aetherMode ? _aetherConfigDir : null,
       exitRegion: dnsMode ? '' : device.exitRegion,
       torBridge: mode == ConnectionMode.tor ? device.torBridge : null,
