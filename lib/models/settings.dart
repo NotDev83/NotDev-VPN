@@ -1348,6 +1348,9 @@ class DeviceSettings {
   final bool aetherWgNoProfileRetry;
   final List<String> aetherMasqueEndpoints;
   final List<String> aetherWgEndpoints;
+  final bool aetherGoolEnabled;
+  final String aetherGoolNat64;
+  final String aetherGoolInner;
 
   /// Worker's and WARP's ConnectionVariant names.
   final String workerVariant;
@@ -1426,6 +1429,9 @@ class DeviceSettings {
     this.aetherWgNoProfileRetry = false,
     this.aetherMasqueEndpoints = const [],
     this.aetherWgEndpoints = const [],
+    this.aetherGoolEnabled = false,
+    this.aetherGoolNat64 = 'auto',
+    this.aetherGoolInner = '',
     this.workerVariant = 'normal',
     this.warpVariant = 'normal',
     this.masqueVariant = 'normal',
@@ -1521,6 +1527,9 @@ class DeviceSettings {
       aetherWgNoProfileRetry: _bool(aether['wgNoProfileRetry'], d.aetherWgNoProfileRetry),
       aetherMasqueEndpoints: _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
+      aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
+      aetherGoolNat64: _choice(aether['goolNat64'], const {'auto', 'off', 'NL', 'GB', 'FI', 'US'}, d.aetherGoolNat64),
+      aetherGoolInner: _str(aether['goolInner'], d.aetherGoolInner),
       workerVariant: _choice(
         _str(
           connection['workerVariant'],
@@ -1612,6 +1621,9 @@ class DeviceSettings {
       'wgNoProfileRetry': aetherWgNoProfileRetry,
       'masqueEndpoints': aetherMasqueEndpoints,
       'wgEndpoints': aetherWgEndpoints,
+      'goolEnabled': aetherGoolEnabled,
+      'goolNat64': aetherGoolNat64,
+      'goolInner': aetherGoolInner,
     },
     'exit': {
       'node': exitNode.name,
