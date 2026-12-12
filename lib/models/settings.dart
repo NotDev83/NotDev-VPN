@@ -1346,6 +1346,8 @@ class DeviceSettings {
   final String aetherWgNoize;
   final int aetherWgKeepalive;
   final bool aetherWgNoProfileRetry;
+  final bool aetherGoolEnabled;
+  final String aetherGoolNat64;
   final List<String> aetherMasqueEndpoints;
   final List<String> aetherWgEndpoints;
 
@@ -1424,6 +1426,8 @@ class DeviceSettings {
     this.aetherWgNoize = 'balanced',
     this.aetherWgKeepalive = 5,
     this.aetherWgNoProfileRetry = false,
+    this.aetherGoolEnabled = false,
+    this.aetherGoolNat64 = 'auto',
     this.aetherMasqueEndpoints = const [],
     this.aetherWgEndpoints = const [],
     this.workerVariant = 'normal',
@@ -1519,6 +1523,8 @@ class DeviceSettings {
       ),
       aetherWgKeepalive: _int(aether['wgKeepalive'], d.aetherWgKeepalive).clamp(1, 120).toInt(),
       aetherWgNoProfileRetry: _bool(aether['wgNoProfileRetry'], d.aetherWgNoProfileRetry),
+      aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
+      aetherGoolNat64: _choice(aether['goolNat64'], const {'auto', 'off', 'NL', 'GB', 'FI', 'US'}, d.aetherGoolNat64),
       aetherMasqueEndpoints: _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       workerVariant: _choice(
@@ -1610,6 +1616,8 @@ class DeviceSettings {
       'wgNoize': aetherWgNoize,
       'wgKeepalive': aetherWgKeepalive,
       'wgNoProfileRetry': aetherWgNoProfileRetry,
+      'goolEnabled': aetherGoolEnabled,
+      'goolNat64': aetherGoolNat64,
       'masqueEndpoints': aetherMasqueEndpoints,
       'wgEndpoints': aetherWgEndpoints,
     },
