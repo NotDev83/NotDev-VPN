@@ -782,6 +782,19 @@ class _SettingsPageState extends State<SettingsPage> {
               'FI': 'Finland',
               'US': 'United States',
             }, icon: Symbols.public_rounded),
+            ListTile(
+              leading: const Icon(Symbols.manage_search_rounded),
+              title: const Text('Scan GoL gateways'),
+              subtitle: const Text('Find MASQUE outer gateways for GoL'),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => _CompactSettingsTheme(
+                    child: const AetherScannerPage(protocol: 'gool'),
+                  ),
+                ),
+              ),
+            ),
           ]),
           const SizedBox(height: 10),
 
