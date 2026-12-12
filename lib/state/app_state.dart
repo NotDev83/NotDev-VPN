@@ -1690,7 +1690,7 @@ class AppState extends ChangeNotifier {
     String protocol, {
     bool includeSavedEndpoint = true,
   }) {
-    final masque = protocol == 'masque';
+    final masque = protocol != 'wg';
     return {
       'AETHER_SCAN': device.aetherScanMode,
       'AETHER_IP': switch (device.aetherIpVersion) {
@@ -1700,6 +1700,7 @@ class AppState extends ChangeNotifier {
       },
       'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
       'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
+      if (protocol == 'gool') 'AETHER_NAT64': device.aetherGoolNat64,
       if (masque) ...{
         'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
         'AETHER_MASQUE_SNI': device.aetherMasqueSni,
@@ -1870,7 +1871,7 @@ class AppState extends ChangeNotifier {
     if (isBusy || isConnected) {
       throw StateError('Disconnect before scanning Aether endpoints.');
     }
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final results = await VpnChannel.scanAetherEndpoints(
@@ -1886,11 +1887,11 @@ class AppState extends ChangeNotifier {
 
   /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
-    final path =
-        'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
+    final endpointProtocol = protocol == 'wg' ? 'wg' : 'masque';
+    final path = 'device.aether.${endpointProtocol}Endpoints';
     final current = readList(path);
     final selected = endpoints
         .map((endpoint) => endpoint.trim())
@@ -1999,9 +2000,11 @@ class AppState extends ChangeNotifier {
       appMode: device.appMode.name,
       exit: exit,
       exitDirect: exitType != null,
-      aetherProtocol: aetherMode ? (mode == ConnectionMode.masque ? 'masque' : 'wg') : null,
+      aetherProtocol: aetherMode
+          ? (device.aetherGoolEnabled ? 'gool' : mode == ConnectionMode.masque ? 'masque' : 'wg')
+          : null,
       aetherEnvironment: aetherMode
-          ? _aetherEnvironmentFor(mode == ConnectionMode.masque ? 'masque' : 'wg')
+          ? _aetherEnvironmentFor(device.aetherGoolEnabled ? 'gool' : mode == ConnectionMode.masque ? 'masque' : 'wg')
           : null,
       aetherConfigDir: aetherMode ? _aetherConfigDir : null,
       exitRegion: dnsMode ? '' : device.exitRegion,
