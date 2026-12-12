@@ -695,10 +695,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 hint: '1.1.1.1,1.0.0.1',
                 help: 'DNS resolvers used inside the Aether MASQUE tunnel. Separate multiple resolvers with commas.',
               ),
-              const ChoicePref(
+              ChoicePref(
                 'device.aether.masqueSni',
                 'MASQUE SNI',
-                {for (final sni in MasqueSettings.sniOptions) sni: sni},
+                MasqueSettings.sniOptions,
                 icon: Symbols.host_rounded,
               ),
               const ChoicePref('device.aether.masqueTransport', 'Transport', {
