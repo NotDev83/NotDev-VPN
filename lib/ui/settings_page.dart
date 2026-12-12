@@ -526,12 +526,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 help: 'It can be an UDP DNS, TCP DNS or DoH.',
                 validator: validateTunnelDns,
               ),
-              const TextPref(
+              const ChoicePref(
                 'masque.sni',
                 'SNI',
+                {for (final sni in MasqueSettings.sniOptions) sni: sni},
                 icon: Symbols.host_rounded,
-                hint: MasqueSettings.defaultSni,
-                validator: validateHost,
               ),
               const ChoicePref('masque.transport', 'Transport', {
                 'h2': 'H2 · TCP',
@@ -696,12 +695,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 hint: '1.1.1.1,1.0.0.1',
                 help: 'DNS resolvers used inside the Aether MASQUE tunnel. Separate multiple resolvers with commas.',
               ),
-              const TextPref(
+              const ChoicePref(
                 'device.aether.masqueSni',
                 'MASQUE SNI',
+                {for (final sni in MasqueSettings.sniOptions) sni: sni},
                 icon: Symbols.host_rounded,
-                hint: 'www.cloudflare.com',
-                validator: validateHost,
               ),
               const ChoicePref('device.aether.masqueTransport', 'Transport', {
                 'h2': 'H2 · TCP',

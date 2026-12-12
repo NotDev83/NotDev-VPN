@@ -854,7 +854,15 @@ class MasqueSettings {
   /// Registered on first MASQUE connect (free); shared by every owner device.
   final MasqueAccount? account;
 
-  static const defaultSni = 'chatgpt.com';
+  static const defaultSni = 'openai.com';
+  static const sniOptions = [
+    'openai.com',
+    'chatgpt.com',
+    'grok.com',
+    'nodejs.org',
+    'hubspot.com',
+    'android.chat.openai.com',
+  ];
 
   const MasqueSettings({
     this.transport = 'h2',
@@ -876,7 +884,7 @@ class MasqueSettings {
     return MasqueSettings(
       transport: j['transport'] == 'h3' ? 'h3' : d.transport,
       remoteDns: _str(j['remoteDns'], d.remoteDns),
-      sni: _str(j['sni'], d.sni),
+      sni: _str(j['sni'], d.sni) == 'chatgpt.com' ? d.sni : _str(j['sni'], d.sni),
       tlsFingerprint: _str(j['tlsFingerprint'], d.tlsFingerprint),
       endpoints: _strList(j['endpoints'], d.endpoints),
       speedTestInterval: _int(j['speedTestInterval'], d.speedTestInterval),
@@ -1408,7 +1416,7 @@ class DeviceSettings {
     this.aetherWgDns = '1.1.1.1',
     this.aetherMasqueTransport = 'h2',
     this.aetherMasqueNoize = 'firewall',
-    this.aetherMasqueSni = 'chatgpt.com',
+    this.aetherMasqueSni = 'openai.com',
     this.aetherMasqueFragment = false,
     this.aetherMasqueFragmentSize = '8-16',
     this.aetherMasqueFragmentDelay = '2-10',
@@ -1499,7 +1507,7 @@ class DeviceSettings {
         const {'off', 'firewall', 'gfw'},
         d.aetherMasqueNoize,
       ),
-      aetherMasqueSni: _str(aether['masqueSni'], d.aetherMasqueSni),
+      aetherMasqueSni: _str(aether['masqueSni'], d.aetherMasqueSni) == 'chatgpt.com' ? d.aetherMasqueSni : _str(aether['masqueSni'], d.aetherMasqueSni),
       aetherMasqueFragment: _bool(aether['masqueFragment'], d.aetherMasqueFragment),
       aetherMasqueFragmentSize: _str(aether['masqueFragmentSize'], d.aetherMasqueFragmentSize),
       aetherMasqueFragmentDelay: _str(aether['masqueFragmentDelay'], d.aetherMasqueFragmentDelay),
