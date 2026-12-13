@@ -849,17 +849,22 @@ class _SettingsPageState extends State<SettingsPage> {
               allowEmpty: true,
               validator: validateEndpoint,
             ),
-          ]),
-          const SizedBox(height: 10),
-          SettingsCard(
-            children: [
-              const ListTile(
-                leading: Icon(Symbols.hub_rounded),
-                title: Text('GOOL gateway management'),
-                subtitle: Text('This section is controlled automatically by Aether Core.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                ),
+                child: const ListTile(
+                  leading: Icon(Symbols.hub_rounded),
+                  title: Text('GOOL gateway management'),
+                  subtitle: Text('This section is controlled automatically by Aether Core.'),
+                ),
               ),
-            ],
-          ),
+            ),
+          ]),
           const CoreGroupEnd(),
 
           const SectionHeader('V2ray'),
