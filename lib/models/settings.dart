@@ -12,6 +12,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import '../services/masque.dart';
 import '../services/warp.dart';
@@ -22,6 +23,25 @@ String _str(Object? v, String def) => v is String ? v : def;
 
 String _choice(Object? value, Set<String> choices, String fallback) =>
     value is String && choices.contains(value) ? value : fallback;
+
+String _nat64Setting(Object? value, String fallback) {
+  if (value is! String) return fallback;
+  final raw = value.trim();
+  final region = switch (raw.toLowerCase()) {
+    'auto' => 'auto',
+    'off' => 'off',
+    'nl' => 'NL',
+    'gb' => 'GB',
+    'fi' => 'FI',
+    'us' => 'US',
+    _ => null,
+  };
+  if (region != null) return region;
+  final parts = raw.split('/');
+  if (parts.length > 2 || (parts.length == 2 && parts[1].trim() != '96')) return fallback;
+  final address = InternetAddress.tryParse(parts.first.trim());
+  return address?.type == InternetAddressType.IPv6 ? raw : fallback;
+}
 
 String _hexColor(Object? value, String fallback) =>
     value is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)
@@ -1528,7 +1548,7 @@ class DeviceSettings {
       aetherMasqueEndpoints: _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
-      aetherGoolNat64: _choice(aether['goolNat64'], const {'auto', 'off', 'NL', 'GB', 'FI', 'US'}, d.aetherGoolNat64),
+      aetherGoolNat64: _nat64Setting(aether['goolNat64'], d.aetherGoolNat64),
       aetherGoolInner: _str(aether['goolInner'], d.aetherGoolInner),
       workerVariant: _choice(
         _str(

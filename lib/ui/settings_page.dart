@@ -526,11 +526,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 help: 'It can be an UDP DNS, TCP DNS or DoH.',
                 validator: validateTunnelDns,
               ),
-              const ChoicePref(
+              ChoicePref(
                 'masque.sni',
                 'SNI',
                 MasqueSettings.sniOptions,
                 icon: Symbols.host_rounded,
+                iconColor: const Color(0xFF8B5CF6),
+                allowCustom: true,
+                customHint: 'example.com',
+                customHelp: 'Choose a preset or enter your own TLS server-name domain.',
+                customValidator: validateDomain,
               ),
               const ChoicePref('masque.transport', 'Transport', {
                 'h2': 'H2 · TCP',
@@ -700,6 +705,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 'MASQUE SNI',
                 MasqueSettings.sniOptions,
                 icon: Symbols.host_rounded,
+                iconColor: const Color(0xFF06B6D4),
+                allowCustom: true,
+                customHint: 'example.com',
+                customHelp: 'Choose a preset or enter your own TLS server-name domain.',
+                customValidator: validateDomain,
               ),
               const ChoicePref('device.aether.masqueTransport', 'Transport', {
                 'h2': 'H2 · TCP',
@@ -830,39 +840,36 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 10),
           SettingsCard(children: [const _AetherWgAccountTile()]),
 
-          const SectionHeader('GOOL'),
+          SectionHeader(
+            'GOOL',
+            leading: Image.asset('images/icon/GOOL-Icon.png', width: 24, height: 24, fit: BoxFit.contain),
+          ),
           SettingsCard(children: [
-            const ChoicePref('device.aether.goolNat64', 'NAT64 exit region', {
-              'auto': 'Auto',
-              'off': 'Off · Direct',
-              'NL': 'Netherlands',
-              'GB': 'United Kingdom',
-              'FI': 'Finland',
-              'US': 'United States',
-            }, icon: Symbols.public_rounded),
+            ChoicePref(
+              'device.aether.goolNat64',
+              'NAT64 exit region',
+              const {'auto': 'Auto', 'off': 'Off · Direct', 'NL': 'Netherlands', 'GB': 'United Kingdom', 'FI': 'Finland', 'US': 'United States'},
+              icon: Symbols.public_rounded,
+              iconColor: const Color(0xFF14B8A6),
+              allowCustom: true,
+              customHint: '2a00:1098:2b::/96',
+              customHelp: 'Enter a public IPv6 NAT64 /96 prefix. Aether uses it for the inner WireGuard hop through the outer MASQUE tunnel.',
+              customValidator: validateNat64Prefix,
+            ),
             const TextPref(
               'device.aether.goolInner',
               'Inner WireGuard peer (optional)',
               icon: Symbols.hub_rounded,
+              iconColor: Color(0xFF38BDF8),
               hint: 'host:port',
               help: 'Leave empty to use the WireGuard endpoint assigned to the GOOL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
               allowEmpty: true,
               validator: validateEndpoint,
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                ),
-                child: const ListTile(
-                  leading: Icon(Symbols.hub_rounded),
-                  title: Text('GOOL gateway management'),
-                  subtitle: Text('This section is controlled automatically by Aether Core.'),
-                ),
-              ),
+            const ListTile(
+              leading: Icon(Symbols.travel_explore_rounded, color: Color(0xFFF59E0B)),
+              title: Text('GOOL gateway'),
+              subtitle: Text('Automatically discovered and managed by Aether Core.'),
             ),
           ]),
           const CoreGroupEnd(),
@@ -3825,13 +3832,13 @@ class _VersionTile extends StatelessWidget {
   }
 }
 
-/// The cores' versions: Xray, Psiphon and Tor.
+/// The core versions, in the order shown in About.
 class _VersionsPage extends StatelessWidget {
   const _VersionsPage();
 
   static String _psiphon(String s) => s.replaceFirst(RegExp('^v'), '');
   static String _tor(String s) =>
-      RegExp(r'Tor version (\S+?)\.?(\s|$)').firstMatch(s)?.group(1) ??
+      RegExp(r'Tor version (\S+?)\.?(s|$)').firstMatch(s)?.group(1) ??
       s.split('\n').first;
 
   @override
@@ -3846,18 +3853,41 @@ class _VersionsPage extends StatelessWidget {
               '' => 'Unknown',
               final r => format(r),
             };
+        const modOrange = Color(0xFFF48120);
         return SettingsCard(
           children: [
             ListTile(
               leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
               title: Text.rich(TextSpan(children: [
                 const TextSpan(text: 'Xray core · '),
-                TextSpan(text: 'NotDev Mod', style: const TextStyle(
-                  color: Color(0xFFFF1744),
-                  shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
+                const TextSpan(text: 'NotDev Mod', style: TextStyle(
+                  color: modOrange,
+                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
                 )),
               ])),
               subtitle: Text(shown((s) => s, v?.xray)),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.hub_rounded, color: Color(0xFF06B6D4)),
+              title: Text.rich(TextSpan(children: [
+                const TextSpan(text: 'Aether Core · 2.5.0 · '),
+                const TextSpan(text: 'NotDev Mod', style: TextStyle(
+                  color: modOrange,
+                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
+                )),
+              ])),
+              subtitle: const Text('GOOL · WireGuard over MASQUE'),
+            ),
+            ListTile(
+              leading: const Icon(Symbols.public_rounded, color: Color(0xFF7C3AED)),
+              title: Text.rich(TextSpan(children: [
+                const TextSpan(text: 'Firefox VPN Core · '),
+                const TextSpan(text: 'NotDev Mod', style: TextStyle(
+                  color: modOrange,
+                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
+                )),
+              ])),
+              subtitle: const Text('2.0.22'),
             ),
             ListTile(
               leading: const Icon(Symbols.cloud_rounded, color: Color(0xFFF48120)),
@@ -3873,20 +3903,9 @@ class _VersionsPage extends StatelessWidget {
               subtitle: Text(shown(_psiphon, v?.psiphon)),
             ),
             ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7D4698)),
+              leading: const Icon(Symbols.shield_rounded, color: Color(0xFF7D4698)),
               title: const Text('Tor Expert Bundle'),
               subtitle: Text(shown(_tor, v?.tor)),
-            ),
-            ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF7C3AED)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Firefox VPN Core · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: Color(0xFFFF1744),
-                  shadows: [Shadow(color: Color(0xFFFF1744), blurRadius: 8)],
-                )),
-              ])),
-              subtitle: const Text('2.0.22'),
             ),
           ],
         );

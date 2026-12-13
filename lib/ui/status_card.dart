@@ -319,28 +319,38 @@ class _Metrics extends StatelessWidget {
             final measuredWidth = painter.maxIntrinsicWidth
                 .clamp(0.0, availableTextWidth)
                 .toDouble();
-            // Keep the IP number centered; anchor the flag after the measured text width.
             final centerX = constraints.maxWidth / 2;
+            final needsGroupCentering =
+                flag != null && painter.maxIntrinsicWidth > availableTextWidth;
+            final groupWidth = measuredWidth + flagGap + flagWidth;
+            final groupLeft = ((constraints.maxWidth - groupWidth) / 2)
+                .clamp(0.0, constraints.maxWidth)
+                .toDouble();
+            final textLeft = needsGroupCentering ? groupLeft : centerX - availableTextWidth / 2;
+            final flagLeft = needsGroupCentering
+                ? groupLeft + measuredWidth + flagGap
+                : centerX + measuredWidth / 2 + flagGap;
             return Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                Positioned.fill(
+                Positioned(
+                  left: textLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: availableTextWidth,
                   child: Center(
-                    child: SizedBox(
-                      width: availableTextWidth,
-                      child: Text(
-                        ipText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.center,
-                      ),
+                    child: Text(
+                      ipText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
                 if (flag != null)
                   Positioned(
-                    left: (centerX + measuredWidth / 2 + flagGap)
+                    left: flagLeft
                         .clamp(0.0, constraints.maxWidth - flagWidth)
                         .toDouble(),
                     top: (24 - flagHeight) / 2,

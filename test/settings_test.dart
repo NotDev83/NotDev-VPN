@@ -2,6 +2,7 @@ import 'package:notdev_vpn/models/settings.dart';
 import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/services/vpn_channel.dart';
 import 'package:notdev_vpn/services/xray_config.dart';
+import 'package:notdev_vpn/ui/prefs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -151,7 +152,35 @@ void main() {
     expect(pathRestored.aetherGoolInner, '203.0.113.8:2408');
   });
 
-  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {
+  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {  test('custom SNI and NAT64 prefixes persist and reach their cores', () {
+    const customSni = 'edge.example.net';
+    const customNat64 = '2a00:1098:2b::1:0:0/96';
+    final profile = Profile.fromJson({'masque': {'sni': customSni}});
+    expect(profile.masque.sni, customSni);
+
+    final device = DeviceSettings.fromJson({
+      'aether': {'masqueSni': customSni, 'goolNat64': customNat64},
+    });
+    expect(device.aetherMasqueSni, customSni);
+    expect(device.aetherGoolNat64, customNat64);
+    final restored = DeviceSettings.fromJson(device.toSparseJson());
+    expect(restored.aetherMasqueSni, customSni);
+    expect(restored.aetherGoolNat64, customNat64);
+    expect(buildAetherEnvironment(device, 'masque')['AETHER_MASQUE_SNI'], customSni);
+    expect(buildAetherEnvironment(device, 'gool')['AETHER_NAT64'], customNat64);
+  });
+
+  test('custom SNI and NAT64 entry validators reject invalid values', () {
+    expect(validateDomain('edge.example.net'), isNull);
+    expect(validateDomain('not a domain'), isNotNull);
+    expect(validateNat64Prefix('2a00:1098:2b::/96'), isNull);
+    expect(validateNat64Prefix('2a00:1098:2b::1:0:0/96'), isNull);
+    expect(validateNat64Prefix('192.0.2.1/96'), isNotNull);
+    expect(validateNat64Prefix('2001:db8::/64'), isNotNull);
+    expect(validateNat64Prefix('not-an-ipv6-prefix'), isNotNull);
+  });
+
+
     final built = await XrayConfigBuilder(
       const Profile(),
       const DeviceSettings(),
