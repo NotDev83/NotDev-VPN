@@ -131,6 +131,14 @@ void main() {
     // Open the GOOL settings page before checking its lazy preferences.
     await _tapText(tester, 'GOOL');
     expect(find.byTooltip('Back'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName == 'images/icon/GOOL-Icon.png'),
+      findsOneWidget,
+      reason: 'The GOOL page header must use the dedicated GOOL icon asset.',
+    );
 
     // Anchor the scrollable to the visible GOOL page title, not the sidebar's
     // independent scrollable.
@@ -172,6 +180,26 @@ void main() {
     );
 
     // Browser Security is a root tab, separate from Connection.
+    await _tapText(tester, 'About');
+    expect(find.text('Version'), findsOneWidget);
+    await _tapText(tester, 'Version');
+    expect(find.text('2.5.0'), findsOneWidget);
+    expect(find.text('GOOL · WireGuard over MASQUE'), findsNothing);
+    final aetherRow = find.ancestor(
+      of: find.text('Aether Core'),
+      matching: find.byType(ListTile),
+    ).first;
+    expect(find.descendant(of: aetherRow, matching: find.text('NotDev Mod')), findsOneWidget);
+    final aetherTitle = tester.widget<Row>(
+      find.descendant(of: aetherRow, matching: find.byType(Row)).first,
+    );
+    expect(aetherTitle.children.first, isA<Expanded>());
+    final modLabel = tester.widget<Text>(
+      find.descendant(of: aetherRow, matching: find.text('NotDev Mod')).first,
+    );
+    expect(modLabel.style?.shadows, isNull);
+
+    await _tapBack(tester);
     await _tapText(tester, 'Browser Security');
     expect(find.text('WebRTC Leak Protection'), findsOneWidget);
     expect(find.text('Browser Privacy'), findsOneWidget);

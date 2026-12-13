@@ -867,21 +867,17 @@ class _SettingsPageState extends State<SettingsPage> {
               validator: validateEndpoint,
             ),
             ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Symbols.travel_explore_rounded,
-                  color: Color(0xFFFBBF24),
-                  size: 22,
-                ),
+              minVerticalPadding: 8,
+              leading: const Icon(
+                Symbols.travel_explore_rounded,
+                color: Color(0xFFFBBF24),
+                size: 24,
               ),
-              title: const Text('GOOL gateway'),
-              subtitle: const Text('Automatically discovered and managed by Aether Core.'),
+              title: const Text('GOOL gateway', maxLines: 1),
+              subtitle: const Text(
+                'Automatically discovered and managed by Aether Core.',
+                maxLines: 2,
+              ),
             ),
           ]),
           const CoreGroupEnd(),
@@ -1930,6 +1926,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           'Aether Core',
           'Xray Core',
           'Statistics',
+          'GOOL',
         }.contains(title)
             ? _sectionIconWidget(title, 19)
             : Icon(headerIcon, size: 19, color: _sectionColor(title)),
@@ -2262,6 +2259,7 @@ Widget _sectionIconWidget(String title, double size) {
     'Xray Core' => 'images/icon/xray-Icon.png',
     'V2ray' => 'images/icon/V2ray-Icon.png',
     'Statistics' => 'images/icon/Statistics-Icon.png',
+    'GOOL' => 'images/icon/GOOL-Icon.png',
     _ => null,
   };
   final Widget icon = asset == null
@@ -3870,35 +3868,35 @@ class _VersionsPage extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Xray core · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Xray Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
               subtitle: Text(shown((s) => s, v?.xray)),
             ),
             ListTile(
               leading: const Icon(Symbols.hub_rounded, color: Color(0xFF06B6D4)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Aether Core · 2.5.0 · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
-              subtitle: const Text('GOOL · WireGuard over MASQUE'),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Aether Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
+              subtitle: const Text('2.5.0'),
             ),
             ListTile(
               leading: const Icon(Symbols.public_rounded, color: Color(0xFF7C3AED)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Firefox VPN Core · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Firefox VPN Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
               subtitle: const Text('2.0.22'),
             ),
             ListTile(
@@ -3908,10 +3906,13 @@ class _VersionsPage extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Psiphon tunnel core · '),
-                TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
-              ])),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Psiphon tunnel core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  Text('Mod', style: TextStyle(color: Colors.red.shade400)),
+                ],
+              ),
               subtitle: Text(shown(_psiphon, v?.psiphon)),
             ),
             ListTile(
