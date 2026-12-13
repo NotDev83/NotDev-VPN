@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p assets/tor
-          printf '%s\\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
 
       # Ignore only the stock Flutter template test, if one is present.
       - name: Remove generated Flutter sample test
