@@ -797,7 +797,7 @@ class ChoicePref extends StatelessWidget {
             ],
           ),
         );
-        if (result == null || result == value) return;
+        if (!context.mounted || result == null || result == value) return;
         if (result == _customChoicePref) {
           final custom = await showTextInputDialog(
             context,
@@ -807,7 +807,7 @@ class ChoicePref extends StatelessWidget {
             help: customHelp,
             validator: customValidator,
           );
-          if (custom == null || custom.trim().isEmpty) return;
+          if (!context.mounted || custom == null || custom.trim().isEmpty) return;
           _save(state, custom.trim().toLowerCase());
           return;
         }
