@@ -53,6 +53,7 @@ Third-party license texts and notices are in the LICENSES directory.
 }
 $aetherVersion = "v2.5.0"
 $primaryRepository = "NotDev83/Aether-Core"
+$primaryCommitSha = "a6b0f04dc02e50efd81e36ed54e674a6fc7f3220"
 $fallbackRepository = "CluvexStudio/Aether"
 $fallbackSha256 = "5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e"
 $aetherInstalled = $false
@@ -62,6 +63,12 @@ foreach ($repository in @($primaryRepository, $fallbackRepository)) {
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/tags/$aetherVersion"
     if ($release.draft -or $release.prerelease -or $release.tag_name -ne $aetherVersion) {
       throw "$repository does not publish a stable $aetherVersion release."
+    }
+    if ($repository -eq $primaryRepository) {
+      $tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/git/ref/tags/$aetherVersion"
+      if ($tagRef.object.type -ne "commit" -or $tagRef.object.sha -ne $primaryCommitSha) {
+        throw "$repository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
+      }
     }
     $asset = @($release.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
     if ($repository -eq $primaryRepository) {
