@@ -54,6 +54,35 @@ void main() {
     expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
   });
 
+  test('AppState selects the GOOL protocol only for Aether Core GOOL connections', () {
+    final device = DeviceSettings.fromJson({
+      'aether': {
+        'goolNat64': 'NL',
+        'goolInner': '203.0.113.8:2408',
+        'masqueEndpoints': ['masque.example:443'],
+      },
+    });
+
+    final gool = aetherConnectionFor(
+      ConnectionMode.gool,
+      CoreType.aether,
+      device,
+    );
+    expect(gool?.protocol, 'gool');
+    expect(gool?.environment['AETHER_NAT64'], 'NL');
+    expect(gool?.environment['AETHER_GOOL_INNER'], '203.0.113.8:2408');
+    expect(gool?.environment['AETHER_PEER'], 'masque.example:443');
+
+    expect(
+      aetherConnectionFor(ConnectionMode.gool, CoreType.bpb, device),
+      isNull,
+    );
+    expect(
+      aetherConnectionFor(ConnectionMode.worker, CoreType.aether, device),
+      isNull,
+    );
+  });
+
   test('GOOL Windows start payload uses the Go request JSON field names', () {
     final fields = VpnChannel.aetherStartFields(
       configDir: r'C:\Users\test\AppData\Local\NotDev\aether',
