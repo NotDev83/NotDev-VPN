@@ -25,6 +25,29 @@ void main() {
       'aether': {'goolNat64': 'XX'},
     });
     expect(invalid.aetherGoolNat64, 'auto');
+
+    // The preference widgets use device.aether.* paths. Verify those exact
+    // paths are writable and are stored under the Aether section, not connection.
+    final edited = defaults
+        .updated('aether.goolNat64', 'NL')
+        .updated('aether.goolInner', '203.0.113.8:2408');
+    final sparse = edited.toSparseJson();
+    expect(sparse['aether'], {
+      'goolNat64': 'NL',
+      'goolInner': '203.0.113.8:2408',
+    });
+    expect(sparse.containsKey('connection'), isFalse);
+
+    final pathRestored = DeviceSettings.fromJson(sparse);
+    expect(pathRestored.aetherGoolNat64, 'NL');
+    expect(pathRestored.aetherGoolInner, '203.0.113.8:2408');
+  });
+
+  test('GOOL is an Aether WireGuard-over-MASQUE connection mode', () {
+    expect(ConnectionMode.gool.isWarpLike, isTrue);
+    expect(ConnectionMode.gool.verifiesConnection, isTrue);
+    expect(ConnectionMode.gool.needsWorker, isFalse);
+    expect(ConnectionMode.gool.hasVariants, isFalse);
   });
 
   test('card border styles default to Gradient and persist independently', () {
