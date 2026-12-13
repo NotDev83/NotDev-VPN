@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
-$release = $ReleaseDirectory
+$releaseDirectory = $ReleaseDirectory
 $tempRoot = $TempDirectory
 New-Item -ItemType Directory -Force $TempDirectory, $ReleaseDirectory | Out-Null
 
@@ -37,7 +37,7 @@ function Install-Aether([string]$Repository, [string]$Version, [string]$Hash, [s
   Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue
   Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
   Test-AetherPackage $extract
-  $dest = Join-Path $release "aether"
+  $dest = Join-Path $releaseDirectory "aether"
   Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $dest | Out-Null
   Copy-Item (Join-Path $extract "aether.exe") (Join-Path $dest "aether.exe")
@@ -61,8 +61,8 @@ $aetherInstalled = $false
 
 foreach ($repository in @($primaryRepository, $fallbackRepository)) {
   try {
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/tags/$aetherVersion"
-    if ($release.draft -or $release.prerelease -or $release.tag_name -ne $aetherVersion) {
+    $releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/tags/$aetherVersion"
+    if ($releaseMetadata.draft -or $releaseMetadata.prerelease -or $releaseMetadata.tag_name -ne $aetherVersion) {
       throw "$repository does not publish a stable $aetherVersion release."
     }
     if ($repository -eq $primaryRepository) {
@@ -71,7 +71,7 @@ foreach ($repository in @($primaryRepository, $fallbackRepository)) {
         throw "$repository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
       }
     }
-    $asset = @($release.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
+    $asset = @($releaseMetadata.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
     if ($repository -eq $primaryRepository) {
       if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
         throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
