@@ -320,6 +320,7 @@ class _Metrics extends StatelessWidget {
                 .clamp(0.0, availableTextWidth)
                 .toDouble();
             final centerX = constraints.maxWidth / 2;
+            // Keep the flag visible by centering IP + flag together only when their combined width would clip.
             final needsGroupCentering = flag != null &&
                 centerX + measuredWidth / 2 + flagGap + flagWidth >
                     constraints.maxWidth;
