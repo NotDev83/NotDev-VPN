@@ -554,6 +554,7 @@ class _ConnectionTypeMetric extends StatelessWidget {
       ConnectionMode.tor => ('Tor', 'Onion'),
       ConnectionMode.serverless => ('Serverless', 'Direct'),
       ConnectionMode.aether => ('Aether', 'Aether'),
+      ConnectionMode.gool => ('GOOL', state.core.label),
       ConnectionMode.firefox => ('Firefox VPN', 'Mozilla'),
     };
     final muted = theme.colorScheme.onSurfaceVariant;
