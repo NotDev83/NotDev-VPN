@@ -128,28 +128,24 @@ void main() {
     for (final title in ['MASQUE', 'WARP', 'GOOL']) {
       expect(find.text(title), findsOneWidget);
     }
-    // The settings layout has two independent ListViews: the left navigation
-    // and the right content pane. Resolve the content pane's own Scrollable
-    // through its ancestor instead of relying on a global Scrollable index.
+    // The settings layout has separate navigation and content ListViews.
+    // Drag the content ListView directly: its internal Scrollable is not exposed
+    // reliably by a global Scrollable finder in this widget tree.
     final contentList = find.byType(ListView).last;
-    final contentScrollable = find.descendant(
-      of: contentList,
-      matching: find.byType(Scrollable),
-    ).first;
 
-    // Materialize each GOOL preference in the right-hand content list.
+    // Materialize each lazy GOOL preference in the right-hand content list.
     for (final title in [
       'NAT64 exit region',
       'Inner WireGuard peer (optional)',
       'GOOL gateway management',
       'This section is controlled automatically by Aether Core.',
     ]) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        250,
-        scrollable: contentScrollable,
-      );
-      expect(find.text(title), findsOneWidget);
+      final target = find.text(title);
+      for (var attempt = 0; attempt < 30 && target.evaluate().isEmpty; attempt++) {
+        await tester.drag(contentList, const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+      expect(target, findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
 
