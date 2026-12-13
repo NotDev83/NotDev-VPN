@@ -119,7 +119,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if scanProtocol == "gool" {
 		scanProtocol = "masque"
 	}
-	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, settings), "AETHER_PROTOCOL="+scanProtocol)
+	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, settings, protocol), "AETHER_PROTOCOL="+scanProtocol)
 
 	reader, writer, err := os.Pipe()
 	if err != nil {

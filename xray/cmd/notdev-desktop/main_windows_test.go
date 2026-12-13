@@ -87,6 +87,7 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 			"AETHER_WG_PEER": "must-not-be-used",
 			"AETHER_UNRELATED": "must-not-pass",
 		},
+		"gool",
 	)
 	values := map[string]string{}
 	for _, entry := range got {
@@ -119,6 +120,23 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 	}
 	if values["PATH"] != "C:\\Windows" {
 		t.Error("ordinary inherited environment variables must be preserved")
+	}
+}
+
+func TestAetherEnvironmentKeepsWireGuardPeerForWG(t *testing.T) {
+	got := aetherEnvironment(nil, `C:\\NotDev\\aether`, map[string]string{
+		"AETHER_PEER":    "wg.example:2408",
+		"AETHER_WG_PEER": "wg.example:2408",
+	}, "wg")
+	values := map[string]string{}
+	for _, entry := range got {
+		key, value, ok := strings.Cut(entry, "=")
+		if ok {
+			values[key] = value
+		}
+	}
+	if values["AETHER_WG_PEER"] != "wg.example:2408" {
+		t.Fatalf("AETHER_WG_PEER = %q, want wg.example:2408", values["AETHER_WG_PEER"])
 	}
 }
 

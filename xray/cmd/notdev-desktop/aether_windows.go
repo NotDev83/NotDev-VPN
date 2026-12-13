@@ -131,7 +131,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	cmd.Dir = absoluteDir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, req.AetherEnvironment), "AETHER_PROTOCOL="+protocol)
+	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, req.AetherEnvironment, protocol), "AETHER_PROTOCOL="+protocol)
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
 		return fmt.Errorf("launch Aether: %w", err)
@@ -232,7 +232,7 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 	for _, identity := range identities {
 		path := filepath.Join(configDir, identity.file)
 		if info, err := os.Stat(path); err == nil && info.Size() > 0 { continue }
-		env := append(aetherEnvironment(os.Environ(), configDir, settings), "AETHER_REGISTER="+identity.name)
+		env := append(aetherEnvironment(os.Environ(), configDir, settings, identity.name), "AETHER_REGISTER="+identity.name)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		args := []string{}
 		if upstream != "" {
@@ -289,7 +289,7 @@ func renewAetherIdentity(exe, configDir, protocol, upstream string) error {
 	temp := filepath.Join(configDir, fmt.Sprintf("aether-%s-renew-%d.toml", protocol, time.Now().UnixNano()))
 	defer os.Remove(temp)
 
-	env := aetherEnvironment(os.Environ(), configDir, nil)
+	env := aetherEnvironment(os.Environ(), configDir, nil, protocol)
 	filtered := env[:0]
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
@@ -339,7 +339,7 @@ func renewAetherIdentity(exe, configDir, protocol, upstream string) error {
 	return nil
 }
 
-func aetherEnvironment(inherited []string, configDir string, settings map[string]string) []string {
+func aetherEnvironment(inherited []string, configDir string, settings map[string]string, protocol string) []string {
 	env := make([]string, 0, len(inherited)+6)
 	for _, entry := range inherited {
 		name, _, _ := strings.Cut(entry, "=")
@@ -358,12 +358,15 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 	)
 	allowed := map[string]bool{
 		"AETHER_SCAN": true, "AETHER_IP": true, "AETHER_NOIZE": true, "AETHER_DNS": true,
-		"AETHER_PEER": true, "AETHER_WG_PEER": true,
+		"AETHER_PEER": true,
 		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true,
 		"AETHER_QUIC_V2": true, "AETHER_MASQUE_H2_FRAGMENT": true,
 		"AETHER_MASQUE_H2_FRAGMENT_SIZE": true, "AETHER_MASQUE_H2_FRAGMENT_DELAY": true,
 		"AETHER_WG_KEEPALIVE": true, "AETHER_WG_NO_PROFILE_RETRY": true,
 		"AETHER_NAT64": true, "AETHER_GOOL_INNER": true,
+	}
+	if protocol == "wg" {
+		allowed["AETHER_WG_PEER"] = true
 	}
 	for key, value := range settings {
 		if allowed[key] && strings.TrimSpace(value) != "" {
