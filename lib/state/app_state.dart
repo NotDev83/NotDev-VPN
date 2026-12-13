@@ -1900,7 +1900,7 @@ class AppState extends ChangeNotifier {
     return results;
   }
 
-  /// Stores GoL scan results as outer MASQUE endpoints; other protocols keep their own list.
+  /// Stores GOOL scan results as outer MASQUE endpoints; other protocols keep their own list.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
     if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
