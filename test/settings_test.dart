@@ -1,8 +1,87 @@
 import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/state/app_state.dart';
+import 'package:notdev_vpn/services/vpn_channel.dart';
 import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('GOOL maps MASQUE outer settings and GOOL inner settings to Aether env', () {
+    final device = DeviceSettings.fromJson({
+      'aether': {
+        'scanMode': 'balanced',
+        'ipVersion': 'both',
+        'masqueDns': '1.1.1.1, 8.8.8.8',
+        'masqueTransport': 'h2',
+        'masqueNoize': 'quic',
+        'masqueSni': 'masque.example',
+        'masqueFragment': true,
+        'masqueFragmentSize': '10-20',
+        'masqueFragmentDelay': '5-10',
+        'quicV2': false,
+        'masqueEndpoints': ['masque.example:443', 'backup.example:443'],
+        'wgDns': '9.9.9.9',
+        'wgNoize': 'wg-noise',
+        'wgEndpoints': ['wg.example:2408'],
+        'goolNat64': 'NL',
+        'goolInner': '  203.0.113.8:2408  ',
+      },
+    });
+
+    final environment = buildAetherEnvironment(device, 'gool');
+    expect(environment, {
+      'AETHER_SCAN': 'balanced',
+      'AETHER_IP': 'dual',
+      'AETHER_NOIZE': 'quic',
+      'AETHER_DNS': '1.1.1.1,8.8.8.8',
+      'AETHER_MASQUE_HTTP2': '1',
+      'AETHER_MASQUE_SNI': 'masque.example',
+      'AETHER_QUIC_V2': '0',
+      'AETHER_MASQUE_H2_FRAGMENT': '1',
+      'AETHER_MASQUE_H2_FRAGMENT_SIZE': '10-20',
+      'AETHER_MASQUE_H2_FRAGMENT_DELAY': '5-10',
+      'AETHER_PEER': 'masque.example:443',
+      'AETHER_NAT64': 'NL',
+      'AETHER_GOOL_INNER': '203.0.113.8:2408',
+    });
+    expect(environment.containsKey('AETHER_WG_PEER'), isFalse);
+    expect(environment.containsKey('AETHER_WG_KEEPALIVE'), isFalse);
+
+    final scanEnvironment = buildAetherEnvironment(
+      device,
+      'gool',
+      includeSavedEndpoint: false,
+    );
+    expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
+  });
+
+  test('GOOL Windows start payload uses the Go request JSON field names', () {
+    final fields = VpnChannel.aetherStartFields(
+      configDir: r'C:\Users\test\AppData\Local\NotDev\aether',
+      protocol: 'gool',
+      environment: const {
+        'AETHER_NAT64': 'NL',
+        'AETHER_GOOL_INNER': '203.0.113.8:2408',
+        'AETHER_MASQUE_HTTP2': '1',
+        'AETHER_MASQUE_SNI': 'masque.example',
+        'AETHER_PEER': 'masque.example:443',
+      },
+    );
+    expect(fields.keys.toSet(), {
+      'aetherConfigDir',
+      'aetherProtocol',
+      'aetherEnvironment',
+    });
+    expect(fields['aetherProtocol'], 'gool');
+    expect(fields['aetherConfigDir'], contains(r'NotDev\aether'));
+    expect(fields['aetherEnvironment'], {
+      'AETHER_NAT64': 'NL',
+      'AETHER_GOOL_INNER': '203.0.113.8:2408',
+      'AETHER_MASQUE_HTTP2': '1',
+      'AETHER_MASQUE_SNI': 'masque.example',
+      'AETHER_PEER': 'masque.example:443',
+    });
+  });
+
   test('Aether GOOL settings default safely and persist', () {
     const defaults = DeviceSettings();
     expect(defaults.aetherGoolEnabled, isFalse);
