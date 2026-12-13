@@ -54,6 +54,7 @@ Third-party license texts and notices are in the LICENSES directory.
 $aetherVersion = "v2.5.0"
 $primaryRepository = "NotDev83/Aether-Core"
 $primaryCommitSha = "a6b0f04dc02e50efd81e36ed54e674a6fc7f3220"
+$primarySha256 = "2684792311bc3c83b9379ef5480a174dd6cc1f976060b801db0d31f8b6f8640e"
 $fallbackRepository = "CluvexStudio/Aether"
 $fallbackSha256 = "5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e"
 $aetherInstalled = $false
@@ -76,6 +77,9 @@ foreach ($repository in @($primaryRepository, $fallbackRepository)) {
         throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
       }
       $hash = $Matches[1]
+      if ($hash.ToLowerInvariant() -ne $primarySha256) {
+        throw "The reviewed Aether $aetherVersion archive digest changed; refusing an unreviewed primary release."
+      }
     } else {
       if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
         throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
