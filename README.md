@@ -29,8 +29,8 @@
 NotDev VPN brings multiple connection technologies together in one native Windows desktop application.
 
 - 🌐 **Multiple connection methods** — VLESS, WARP (WireGuard), MASQUE, SSH, Tor, Psiphon, and Serverless options.
-- 🧬 **GOOL (WireGuard over MASQUE)** — carry the inner WireGuard hop through an outer MASQUE tunnel, with automatic or manually selected public NAT64 exits, including custom IPv6 /96 prefixes.
-- 🎭 **Custom MASQUE SNI** — choose a preset or enter a custom domain independently for Xray and Aether Core.
+- 🧬 **GOOL (WireGuard over MASQUE)** — carry the inner WireGuard hop through an outer MASQUE tunnel; choose Auto, a preset NAT64 region, or enter a custom public IPv6 /96 prefix for the inner WireGuard hop.
+- 🎭 **Custom MASQUE SNI** — choose a preset or enter a custom TLS server-name domain independently in both Xray Core and Aether Core.
 - ⚙️ **Powerful core engines** — integrated Xray and Aether engines, with independent selection and endpoint discovery.
 - 🧭 **Flexible traffic routing** — country-based routing presets for Iran, China, and Russia, plus custom bypass, sanction, and block rules.
 - 🛡️ **Advanced network controls** — system-wide TUN and Proxy modes, configurable DNS, IPv6, MTU, and LAN proxy sharing.
