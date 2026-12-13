@@ -849,16 +849,17 @@ class _SettingsPageState extends State<SettingsPage> {
               allowEmpty: true,
               validator: validateEndpoint,
             ),
-            ListTile(
-              leading: const Icon(Symbols.manage_search_rounded),
-              title: const Text('Scan GOOL gateways'),
-              subtitle: const Text('Find fast outer MASQUE gateways for GOOL'),
-              trailing: const Icon(Symbols.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const AetherScannerPage(protocol: 'gool'))),
-              ),
-            ),
           ]),
+          const SizedBox(height: 10),
+          SettingsCard(
+            children: [
+              const ListTile(
+                leading: Icon(Symbols.hub_rounded),
+                title: Text('GOOL gateway management'),
+                subtitle: Text('This section is controlled automatically by Aether Core.'),
+              ),
+            ],
+          ),
           const CoreGroupEnd(),
 
           const SectionHeader('V2ray'),
