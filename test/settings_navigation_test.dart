@@ -128,8 +128,16 @@ void main() {
     for (final title in ['MASQUE', 'WARP', 'GOOL']) {
       expect(find.text(title), findsOneWidget);
     }
-    // The Aether settings page is a scrolling ListView; materialize each GOOL
-    // preference before asserting it exists.
+    // The settings layout has two independent ListViews: the left navigation
+    // and the right content pane. Resolve the content pane's own Scrollable
+    // through its ancestor instead of relying on a global Scrollable index.
+    final contentList = find.byType(ListView).last;
+    final contentScrollable = find.ancestor(
+      of: contentList,
+      matching: find.byType(Scrollable),
+    ).first;
+
+    // Materialize each GOOL preference in the right-hand content list.
     for (final title in [
       'NAT64 exit region',
       'Inner WireGuard peer (optional)',
@@ -139,13 +147,13 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(title),
         250,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: contentScrollable,
       );
       expect(find.text(title), findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
 
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, 1600));
+    await tester.drag(contentList, const Offset(0, 1600));
     await tester.pumpAndSettle();
     await _tapText(tester, 'MASQUE');
     expect(find.byTooltip('Back'), findsOneWidget);
