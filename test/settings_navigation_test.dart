@@ -151,7 +151,7 @@ void main() {
       'NAT64 exit region',
       'Inner WireGuard peer (optional)',
       'GOOL gateway',
-      'Automatically discovered and managed by Aether Core.',
+      'This section is controlled automatically by Aether Core.',
     ]) {
       await tester.scrollUntilVisible(
         find.text(title),
