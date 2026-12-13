@@ -55,7 +55,7 @@ func setAetherProcessPaused(pid int, paused bool) error {
 }
 
 // scanAetherWindows asks the official Aether core to verify endpoints with its own
-// MASQUE / WireGuard data-plane probes. GoL scans its outer MASQUE gateways.
+// MASQUE / WireGuard data-plane probes. GOOL scans its outer MASQUE gateways.
 func scanAetherWindows(root string, req request, parent context.Context, controls <-chan string) ([]aetherScanHit, error) {
 	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
 	outputCount := req.AetherOutputCount
