@@ -109,7 +109,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	}()
 
 	if protocol == "gool" {
-		writeState("Aether · Connecting via GoL…")
+		writeState("Aether · Connecting via GOOL…")
 	} else {
 		writeState("Aether · Connecting to WARP…")
 	}
