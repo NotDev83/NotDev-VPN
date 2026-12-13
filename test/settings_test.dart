@@ -26,8 +26,8 @@ void main() {
     });
     expect(invalid.aetherGoolNat64, 'auto');
 
-    // The preference widgets use device.aether.* paths. Verify those exact
-    // paths are writable and are stored under the Aether section, not connection.
+    // AppState.write strips the "device." prefix before calling
+    // DeviceSettings.updated. Verify the matching model paths and storage section.
     final edited = defaults
         .updated('aether.goolNat64', 'NL')
         .updated('aether.goolInner', '203.0.113.8:2408');
