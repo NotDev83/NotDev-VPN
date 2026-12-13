@@ -33,6 +33,18 @@ var (
 	aetherProc        *aetherRuntime
 )
 
+// aetherProtocolFlag maps the validated request protocol to the Aether CLI mode.
+func aetherProtocolFlag(protocol string) string {
+	switch protocol {
+	case "wg":
+		return "--wg"
+	case "gool":
+		return "--gool"
+	default:
+		return "--masque"
+	}
+}
+
 func startAetherWindows(root string, req request, cancel <-chan struct{}) error {
 	stopAetherWindows()
 
@@ -74,12 +86,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("open Aether log: %w", err)
 	}
 
-	protocolFlag := "--masque"
-	if protocol == "wg" {
-		protocolFlag = "--wg"
-	} else if protocol == "gool" {
-		protocolFlag = "--gool"
-	}
+	protocolFlag := aetherProtocolFlag(protocol)
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
 	if scanMode == "" { scanMode = "balanced" }
 	args := []string{
