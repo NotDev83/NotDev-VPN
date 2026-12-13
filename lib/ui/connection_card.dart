@@ -395,6 +395,7 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.warp => 'WireGuard',
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
+    ConnectionMode.gool => 'WG over MASQUE',
     ConnectionMode.aether => 'MASQUE',
     ConnectionMode.firefox => 'Mozilla VPN',
     ConnectionMode.serverless => 'Direct',
