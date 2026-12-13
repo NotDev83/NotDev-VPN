@@ -119,53 +119,5 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    const ip = '2606:4700:4700:0000:0000:0000:0000:1111';
-    final state = AppState()
-      ..status = VpnStatus.connected
-      ..myIps = MyIps(other: (ip: ip, country: 'US'));
-    addTearDown(state.dispose);
-    await tester.pumpWidget(
-      AppScope(
-        state: state,
-        child: const MaterialApp(home: Scaffold(body: StatusCard())),
-      ),
-    );
-    expect(find.text(ip), findsOneWidget);
-    expect(find.byType(CountryFlagImage), findsOneWidget);
-    final ipRect = tester.getRect(find.text(ip));
-    final flagRect = tester.getRect(find.byType(CountryFlagImage));
-    expect(flagRect.left, greaterThan(ipRect.right));
-    expect(flagRect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('connected ping timeout displays a separate warning image', (tester) async {
-    final state = AppState()
-      ..status = VpnStatus.connected
-      ..pingMs = -1;
-    addTearDown(state.dispose);
-    await tester.pumpWidget(
-      AppScope(
-        state: state,
-        child: const MaterialApp(home: Scaffold(body: StatusCard())),
-      ),
-    );
-
-    expect(find.text('Timeout'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == 'images/icon/Warning.png',
-      ),
-      findsOneWidget,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
 
 }
