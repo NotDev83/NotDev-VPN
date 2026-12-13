@@ -4,10 +4,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSystemProxyAddressFromConfigUsesMixedInboundPort(t *testing.T) {
@@ -131,3 +133,70 @@ func TestAetherGOOLIdentityFilesUseMASQUEOuterAndDedicatedInnerIdentity(t *testi
 	}
 }
 
+
+
+func TestWaitForAetherReadyReturnsWhenSOCKSProbeSucceeds(t *testing.T) {
+	cancel := make(chan struct{})
+	done := make(chan struct{})
+	ticks := make(chan time.Time, 1)
+	ticks <- time.Now()
+
+	probes := 0
+	err := waitForAetherReady(cancel, done, ticks, make(chan time.Time), func() bool {
+		probes++
+		return true
+	})
+	if err != nil {
+		t.Fatalf("waitForAetherReady() error = %v, want nil", err)
+	}
+	if probes != 1 {
+		t.Fatalf("SOCKS probe count = %d, want 1", probes)
+	}
+}
+
+func TestWaitForAetherReadyReturnsWhenCanceled(t *testing.T) {
+	cancel := make(chan struct{})
+	close(cancel)
+
+	err := waitForAetherReady(cancel, make(chan struct{}), make(chan time.Time), make(chan time.Time), func() bool {
+		t.Fatal("SOCKS probe must not run after cancellation")
+		return false
+	})
+	if !errors.Is(err, errAetherStartCanceled) {
+		t.Fatalf("waitForAetherReady() error = %v, want cancellation", err)
+	}
+}
+
+func TestWaitForAetherReadyReturnsWhenProcessExits(t *testing.T) {
+	done := make(chan struct{})
+	close(done)
+
+	err := waitForAetherReady(make(chan struct{}), done, make(chan time.Time), make(chan time.Time), nil)
+	if !errors.Is(err, errAetherStartExited) {
+		t.Fatalf("waitForAetherReady() error = %v, want process-exited", err)
+	}
+}
+
+func TestWaitForAetherReadyReturnsOnStartupTimeout(t *testing.T) {
+	timeout := make(chan time.Time, 1)
+	timeout <- time.Now()
+
+	err := waitForAetherReady(make(chan struct{}), make(chan struct{}), make(chan time.Time), timeout, nil)
+	if !errors.Is(err, errAetherStartTimeout) {
+		t.Fatalf("waitForAetherReady() error = %v, want timeout", err)
+	}
+}
+
+func TestWaitForAetherReadyRejectsProcessExitDuringSuccessfulProbe(t *testing.T) {
+	done := make(chan struct{})
+	ticks := make(chan time.Time, 1)
+	ticks <- time.Now()
+
+	err := waitForAetherReady(make(chan struct{}), done, ticks, make(chan time.Time), func() bool {
+		close(done)
+		return true
+	})
+	if !errors.Is(err, errAetherStartExited) {
+		t.Fatalf("waitForAetherReady() error = %v, want process-exited", err)
+	}
+}
