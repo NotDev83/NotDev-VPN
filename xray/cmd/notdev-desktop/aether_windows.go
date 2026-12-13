@@ -158,6 +158,31 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	}
 }
 
+type aetherIdentityFile struct {
+	name string
+	file string
+}
+
+// GOOL reuses the MASQUE identity and provisions its own inner WireGuard identity.
+func aetherIdentityFiles(protocol string) []aetherIdentityFile {
+	switch protocol {
+	case "masque":
+		return []aetherIdentityFile{{name: "masque", file: "aether-masque.toml"}}
+	case "wg":
+		return []aetherIdentityFile{{name: "wg", file: "aether-wg.toml"}}
+	case "gool":
+		return []aetherIdentityFile{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "gool", file: "aether-masque-gool.toml"},
+		}
+	default:
+		return []aetherIdentityFile{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "wg", file: "aether-wg.toml"},
+		}
+	}
+}
+
 func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream, protocol string) error {
 	aetherProvisionMu.Lock()
 	defer aetherProvisionMu.Unlock()
@@ -172,23 +197,7 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 	configDir = absoluteDir
-	identities := []struct{ name, file string }{}
-	switch protocol {
-	case "masque":
-		identities = append(identities, struct{ name, file string }{"masque", "aether-masque.toml"})
-	case "wg":
-		identities = append(identities, struct{ name, file string }{"wg", "aether-wg.toml"})
-	case "gool":
-		identities = append(identities,
-			struct{ name, file string }{"masque", "aether-masque.toml"},
-			struct{ name, file string }{"gool", "aether-masque-gool.toml"},
-		)
-	default:
-		identities = append(identities,
-			struct{ name, file string }{"masque", "aether-masque.toml"},
-			struct{ name, file string }{"wg", "aether-wg.toml"},
-		)
-	}
+	identities := aetherIdentityFiles(protocol)
 	for _, identity := range identities {
 		path := filepath.Join(configDir, identity.file)
 		if info, err := os.Stat(path); err == nil && info.Size() > 0 { continue }
