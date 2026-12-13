@@ -142,6 +142,9 @@ void main() {
   });
 
   testWidgets('connected ping timeout displays a separate warning image', (tester) async {
+    // Give the desktop status card enough room for its three mode segments.
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
     final state = AppState()
       ..status = VpnStatus.connected
       ..pingMs = -1;
@@ -163,6 +166,8 @@ void main() {
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 
 }
