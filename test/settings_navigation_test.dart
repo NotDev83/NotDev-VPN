@@ -136,7 +136,11 @@ void main() {
       'GOOL gateway management',
       'This section is controlled automatically by Aether Core.',
     ]) {
-      await tester.scrollUntilVisible(find.text(title), 250);
+      await tester.scrollUntilVisible(
+        find.text(title),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text(title), findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
