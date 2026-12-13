@@ -122,6 +122,30 @@ void main() {
     expect(pathRestored.aetherGoolInner, '203.0.113.8:2408');
   });
 
+  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {
+    final built = await XrayConfigBuilder(
+      const Profile(),
+      const DeviceSettings(),
+      resolver: (host, {required ipv6}) async => ['1.1.1.1'],
+    ).build(ConnectionMode.gool, core: CoreType.aether);
+
+    final inbounds = (built.config['inbounds'] as List)
+        .whereType<Map>()
+        .toList();
+    final outbounds = (built.config['outbounds'] as List)
+        .whereType<Map>()
+        .toList();
+    expect(
+      inbounds.any((item) =>
+          item['tag'] == 'aether-upstream' &&
+          item['listen'] == '127.0.0.1' &&
+          item['port'] == XrayConfigBuilder.aetherUpstreamPort),
+      isTrue,
+    );
+    expect(outbounds.any((item) => item['tag'] == 'aether-direct'), isTrue);
+    expect(outbounds.any((item) => item['tag'] == 'proxy'), isFalse);
+  });
+
   test('GOOL is an Aether WireGuard-over-MASQUE connection mode', () {
     expect(ConnectionMode.gool.isWarpLike, isTrue);
     expect(ConnectionMode.gool.verifiesConnection, isTrue);
