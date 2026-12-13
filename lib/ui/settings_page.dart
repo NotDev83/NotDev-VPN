@@ -3857,36 +3857,36 @@ class _VersionsPage extends StatelessWidget {
         return SettingsCard(
           children: [
             ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Xray core · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
+              leading: _sectionIconWidget('Xray Core', 24),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Xray Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
               subtitle: Text(shown((s) => s, v?.xray)),
             ),
             ListTile(
-              leading: const Icon(Symbols.hub_rounded, color: Color(0xFF06B6D4)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Aether Core · 2.5.0 · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
-              subtitle: const Text('GOOL · WireGuard over MASQUE'),
+              leading: _sectionIconWidget('Aether Core', 24),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Aether Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
+              subtitle: const Text('2.5.0'),
             ),
             ListTile(
-              leading: const Icon(Symbols.public_rounded, color: Color(0xFF7C3AED)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Firefox VPN Core · '),
-                const TextSpan(text: 'NotDev Mod', style: TextStyle(
-                  color: modOrange,
-                  shadows: [Shadow(color: modOrange, blurRadius: 8)],
-                )),
-              ])),
+              leading: _sectionIconWidget('Firefox VPN', 24),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Firefox VPN Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  const Text('NotDev Mod', style: TextStyle(color: modOrange)),
+                ],
+              ),
               subtitle: const Text('2.0.22'),
             ),
             ListTile(
@@ -3895,15 +3895,18 @@ class _VersionsPage extends StatelessWidget {
               subtitle: Text('v${CloudflareApi.workerVersion}'),
             ),
             ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
-              title: Text.rich(TextSpan(children: [
-                const TextSpan(text: 'Psiphon tunnel core · '),
-                TextSpan(text: 'Mod', style: TextStyle(color: Colors.red.shade400)),
-              ])),
+              leading: Image.asset('images/icon/Psiphon-Icon.png', width: 24, height: 24, fit: BoxFit.contain),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Psiphon tunnel core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  Text('Mod', style: TextStyle(color: Colors.red.shade400)),
+                ],
+              ),
               subtitle: Text(shown(_psiphon, v?.psiphon)),
             ),
             ListTile(
-              leading: const Icon(Symbols.shield_rounded, color: Color(0xFF7D4698)),
+              leading: _sectionIconWidget('Tor', 24),
               title: const Text('Tor Expert Bundle'),
               subtitle: Text(shown(_tor, v?.tor)),
             ),
