@@ -120,10 +120,6 @@ void main() {
   });
 
   testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     const ip = '2606:4700:4700:0000:0000:0000:0000:1111';
     final state = AppState()
       ..status = VpnStatus.connected
@@ -140,7 +136,8 @@ void main() {
     final ipRect = tester.getRect(find.text(ip));
     final flagRect = tester.getRect(find.byType(CountryFlagImage));
     expect(flagRect.left, greaterThan(ipRect.right));
-    expect(flagRect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
+    final cardRect = tester.getRect(find.byType(Card).first);
+    expect(flagRect.right, lessThanOrEqualTo(cardRect.right));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

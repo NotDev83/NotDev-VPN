@@ -869,7 +869,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const ListTile(
               leading: Icon(Symbols.travel_explore_rounded, color: Color(0xFFF59E0B)),
               title: Text('GOOL gateway'),
-              subtitle: Text('Automatically discovered and managed by Aether Core.'),
+              subtitle: Text('This section is controlled automatically by Aether Core.'),
             ),
           ]),
           const CoreGroupEnd(),
