@@ -271,7 +271,7 @@ class ConnectionCardState extends State<ConnectionCard> {
     ExitNode.worker => switch (mode) {
       ConnectionMode.worker || ConnectionMode.ssh => const ['TCP'],
       ConnectionMode.firefox => const ['TCP', 'UDP'],
-      ConnectionMode.warp || ConnectionMode.masque => const ['TCP', 'UDP'],
+      ConnectionMode.warp || ConnectionMode.masque || ConnectionMode.gool => const ['TCP', 'UDP'],
       _ => const [],
     },
     ExitNode.chain => chain == null ? const [] : ChainInfo.of(chain.link)?.carries ?? const [],
@@ -395,6 +395,7 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.warp => 'WireGuard',
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
+    ConnectionMode.gool => 'WG over MASQUE',
     ConnectionMode.aether => 'MASQUE',
     ConnectionMode.firefox => 'Mozilla VPN',
     ConnectionMode.serverless => 'Direct',

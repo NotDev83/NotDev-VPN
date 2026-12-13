@@ -85,10 +85,18 @@ void main() {
       ConnectionMode.v2ray,
       ConnectionMode.warp,
       ConnectionMode.masque,
+      ConnectionMode.gool,
       ConnectionMode.aether,
       ConnectionMode.firefox,
       ConnectionMode.ssh,
     ]);
+  });
+
+  test('GOOL is a WARP-like Aether transport without variants', () {
+    expect(ConnectionMode.gool.label, 'GOOL');
+    expect(ConnectionMode.gool.isWarpLike, isTrue);
+    expect(ConnectionMode.gool.verifiesConnection, isTrue);
+    expect(ConnectionMode.gool.hasVariants, isFalse);
   });
 
   test('V2Ray builds a direct VLESS outbound without Worker or Exit Node', () async {

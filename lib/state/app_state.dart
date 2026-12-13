@@ -36,6 +36,70 @@ import '../services/warp.dart';
 import '../services/webrtc_leak_protection.dart';
 import '../services/xray_config.dart';
 
+/// Builds the exact environment passed to Aether for WARP, MASQUE or GOOL.
+/// Kept pure so tests can verify the Flutter settings-to-Aether mapping directly.
+@visibleForTesting
+Map<String, String> buildAetherEnvironment(
+  DeviceSettings device,
+  String protocol, {
+  bool includeSavedEndpoint = true,
+}) {
+  final gool = protocol == 'gool';
+  final masque = protocol == 'masque' || gool;
+  return {
+    'AETHER_SCAN': device.aetherScanMode,
+    'AETHER_IP': switch (device.aetherIpVersion) {
+      'v6' => '6',
+      'both' => 'dual',
+      _ => '4',
+    },
+    'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
+    'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
+    if (masque) ...{
+      'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
+      'AETHER_MASQUE_SNI': device.aetherMasqueSni,
+      if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
+      if (device.aetherMasqueFragment) ...{
+        'AETHER_MASQUE_H2_FRAGMENT': '1',
+        'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
+        'AETHER_MASQUE_H2_FRAGMENT_DELAY': device.aetherMasqueFragmentDelay,
+      },
+      if (includeSavedEndpoint && device.aetherMasqueEndpoints.isNotEmpty)
+        'AETHER_PEER': device.aetherMasqueEndpoints.first,
+    },
+    if (gool) ...{
+      'AETHER_NAT64': device.aetherGoolNat64,
+      if (device.aetherGoolInner.trim().isNotEmpty)
+        'AETHER_GOOL_INNER': device.aetherGoolInner.trim(),
+    },
+    if (!masque) ...{
+      'AETHER_WG_KEEPALIVE': '${device.aetherWgKeepalive}',
+      if (device.aetherWgNoProfileRetry) 'AETHER_WG_NO_PROFILE_RETRY': '1',
+      if (includeSavedEndpoint && device.aetherWgEndpoints.isNotEmpty)
+        'AETHER_WG_PEER': device.aetherWgEndpoints.first,
+    },
+  };
+}
+
+/// Resolves whether this connection must launch Aether and the exact protocol/env payload.
+@visibleForTesting
+({String protocol, Map<String, String> environment})? aetherConnectionFor(
+  ConnectionMode mode,
+  CoreType core,
+  DeviceSettings device,
+) {
+  if (core != CoreType.aether || !mode.isWarpLike) return null;
+  final protocol = switch (mode) {
+    ConnectionMode.gool => 'gool',
+    ConnectionMode.masque => 'masque',
+    _ => 'wg',
+  };
+  return (
+    protocol: protocol,
+    environment: buildAetherEnvironment(device, protocol),
+  );
+}
+
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
@@ -265,12 +329,13 @@ class AppState extends ChangeNotifier {
 
   // region connection type
 
-  /// The connection types that can be used: Worker with an account that has both deployments,
-  /// WARP / MASQUE once registered; Psiphon, Tor and Serverless always.
+  /// The connection types that can be used: Worker with both deployments, WARP / MASQUE once
+  /// registered, GOOL on Windows, and Psiphon, Tor and Serverless always.
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
       ConnectionMode.masque,
+      ConnectionMode.gool,
       ConnectionMode.firefox,
       ConnectionMode.v2ray,
       ConnectionMode.ssh,
@@ -284,6 +349,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.gool => defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
@@ -291,11 +357,13 @@ class AppState extends ChangeNotifier {
   ];
 
   /// The chosen type, or the first available one when it can't be used (yet).
-  CoreType get core =>
-      defaultTargetPlatform == TargetPlatform.windows &&
-          (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
-      ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
-      : CoreType.bpb;
+  CoreType get core {
+    if (mode == ConnectionMode.gool) return CoreType.aether;
+    return defaultTargetPlatform == TargetPlatform.windows &&
+            (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
+        ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
+        : CoreType.bpb;
+  }
 
   bool get showCoreSelector =>
       defaultTargetPlatform == TargetPlatform.windows &&
@@ -339,8 +407,14 @@ class AppState extends ChangeNotifier {
   /// Full-device VPN mode (TUN). System proxy and local proxy do not need VPN permission.
   bool get tunMode => device.appMode == AppMode.vpn;
 
-  void setMode(ConnectionMode value) =>
-      write('device.connection.type', value.name);
+  void setMode(ConnectionMode value) {
+    write('device.connection.type', value.name);
+    // GOOL is a dedicated Aether type, not a selectable core/variant.
+    write('device.aether.goolEnabled', value == ConnectionMode.gool);
+    if (value == ConnectionMode.gool) {
+      write('device.connection.core', CoreType.aether.name);
+    }
+  }
 
   /// Switches the current type's (Worker / WARP) variant.
   void setVariant(ConnectionVariant value) {
@@ -1689,37 +1763,11 @@ class AppState extends ChangeNotifier {
   Map<String, String> _aetherEnvironmentFor(
     String protocol, {
     bool includeSavedEndpoint = true,
-  }) {
-    final masque = protocol == 'masque';
-    return {
-      'AETHER_SCAN': device.aetherScanMode,
-      'AETHER_IP': switch (device.aetherIpVersion) {
-        'v6' => '6',
-        'both' => 'dual',
-        _ => '4',
-      },
-      'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
-      'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
-      if (masque) ...{
-        'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
-        'AETHER_MASQUE_SNI': device.aetherMasqueSni,
-        if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
-        if (device.aetherMasqueFragment) ...{
-          'AETHER_MASQUE_H2_FRAGMENT': '1',
-          'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
-          'AETHER_MASQUE_H2_FRAGMENT_DELAY': device.aetherMasqueFragmentDelay,
-        },
-        if (includeSavedEndpoint && device.aetherMasqueEndpoints.isNotEmpty)
-          'AETHER_PEER': device.aetherMasqueEndpoints.first,
-      },
-      if (!masque) ...{
-        'AETHER_WG_KEEPALIVE': '${device.aetherWgKeepalive}',
-        if (device.aetherWgNoProfileRetry) 'AETHER_WG_NO_PROFILE_RETRY': '1',
-        if (includeSavedEndpoint && device.aetherWgEndpoints.isNotEmpty)
-          'AETHER_WG_PEER': device.aetherWgEndpoints.first,
-      },
-    };
-  }
+  }) => buildAetherEnvironment(
+    device,
+    protocol,
+    includeSavedEndpoint: includeSavedEndpoint,
+  );
 
   /// SOCKS5 endpoint for Aether registration through the currently active app connection.
   String? get _aetherRegistrationUpstream {
@@ -1870,7 +1918,7 @@ class AppState extends ChangeNotifier {
     if (isBusy || isConnected) {
       throw StateError('Disconnect before scanning Aether endpoints.');
     }
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final results = await VpnChannel.scanAetherEndpoints(
@@ -1884,13 +1932,13 @@ class AppState extends ChangeNotifier {
     return results;
   }
 
-  /// Replaces a protocol's endpoint list with up to the three fastest verified scan results.
+  /// Stores GOOL scan results as outer MASQUE endpoints; other protocols keep their own list.
   int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
-    if (protocol != 'masque' && protocol != 'wg') {
+    if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final path =
-        'device.aether.${protocol == 'masque' ? 'masqueEndpoints' : 'wgEndpoints'}';
+        'device.aether.${protocol == 'wg' ? 'wgEndpoints' : 'masqueEndpoints'}';
     final current = readList(path);
     final selected = endpoints
         .map((endpoint) => endpoint.trim())
@@ -1952,7 +2000,8 @@ class AppState extends ChangeNotifier {
         mode == ConnectionMode.serverless &&
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
-    final aetherMode = core == CoreType.aether && mode.isWarpLike;
+    final aetherConnection = aetherConnectionFor(mode, core, device);
+    final aetherMode = aetherConnection != null;
     final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
     final exit = dnsMode
         ? null
@@ -1999,10 +2048,8 @@ class AppState extends ChangeNotifier {
       appMode: device.appMode.name,
       exit: exit,
       exitDirect: exitType != null,
-      aetherProtocol: aetherMode ? (mode == ConnectionMode.masque ? 'masque' : 'wg') : null,
-      aetherEnvironment: aetherMode
-          ? _aetherEnvironmentFor(mode == ConnectionMode.masque ? 'masque' : 'wg')
-          : null,
+      aetherProtocol: aetherConnection?.protocol,
+      aetherEnvironment: aetherConnection?.environment,
       aetherConfigDir: aetherMode ? _aetherConfigDir : null,
       exitRegion: dnsMode ? '' : device.exitRegion,
       torBridge: mode == ConnectionMode.tor ? device.torBridge : null,

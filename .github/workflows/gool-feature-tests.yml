@@ -1,0 +1,97 @@
+name: GOOL feature tests (no app build)
+
+on:
+  push:
+    branches:
+      - feature/aether-2.5.0-gool
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gool-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-and-go-tests:
+    name: Flutter analysis/tests and Windows Go tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Generate Flutter icon assets
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pillow
+          python scripts/generate_app_icons.py
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      # Match the asset preparation used by the desktop workflow. Flutter tests
+      # still build the declared asset bundle, even though this job never builds
+      # the desktop application.
+      - name: Set up Node.js for Cloudflare Worker assets
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Test and minify Cloudflare Worker
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:firefox
+          npm run minify
+
+      - name: Fetch Xray routing geo assets
+        shell: bash
+        run: bash scripts/fetch_geo.sh
+
+      - name: Generate VLESS scanner CIDRs
+        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+
+      - name: Prepare Windows Tor bridge asset
+        shell: bash
+        run: |
+          mkdir -p assets/tor
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+
+      # Ignore only the stock Flutter template test, if one is present.
+      - name: Remove generated Flutter sample test
+        shell: bash
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
+
+      - name: Analyze Flutter source
+        run: flutter analyze --no-pub --no-fatal-warnings
+
+      - name: Run all Flutter tests
+        run: flutter test --no-pub --reporter expanded
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27'
+          cache: true
+          cache-dependency-path: xray/go.sum
+
+      - name: Run all Go tests on Windows
+        working-directory: xray
+        run: go test ./...
+
+      - name: Run Go static analysis
+        working-directory: xray
+        run: go vet ./...

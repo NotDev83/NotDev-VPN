@@ -73,11 +73,11 @@ socks://user:pass@192.0.2.2:1080
     expect(ChainInfo(p).tags, ['Hysteria2', 'TLS']);
   });
 
-  test('WireGuard and Hysteria2 ride WARP and MASQUE only', () {
+  test('WireGuard and Hysteria2 ride WARP, MASQUE and GOOL', () {
     final wg = ChainInfo.of(wireGuardConfToChain(wgConf).link)!;
-    expect(ConnectionMode.values.where(wg.canChainOver), [ConnectionMode.warp, ConnectionMode.masque]);
+    expect(ConnectionMode.values.where(wg.canChainOver), [ConnectionMode.warp, ConnectionMode.masque, ConnectionMode.gool]);
     final hy2 = ChainInfo.of('hysteria2://secret@192.0.2.3:443')!;
-    expect(ConnectionMode.values.where(hy2.canChainOver), [ConnectionMode.warp, ConnectionMode.masque]);
+    expect(ConnectionMode.values.where(hy2.canChainOver), [ConnectionMode.warp, ConnectionMode.masque, ConnectionMode.gool]);
     final tcp = ChainInfo.of('socks://192.0.2.2:1080')!;
     expect(tcp.canChainOver(ConnectionMode.worker), isTrue);
     expect(tcp.canChainOver(ConnectionMode.ssh), isTrue);

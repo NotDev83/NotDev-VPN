@@ -33,6 +33,49 @@ var (
 	aetherProc        *aetherRuntime
 )
 
+// aetherProtocolFlag maps the validated request protocol to the Aether CLI mode.
+func aetherProtocolFlag(protocol string) string {
+	switch protocol {
+	case "wg":
+		return "--wg"
+	case "gool":
+		return "--gool"
+	default:
+		return "--masque"
+	}
+}
+
+var (
+	errAetherStartCanceled = errors.New("connection attempt canceled")
+	errAetherStartExited   = errors.New("Aether process exited before SOCKS was ready")
+	errAetherStartTimeout  = errors.New("Aether startup timed out")
+)
+
+// waitForAetherReady isolates the startup state machine so every exit path can be
+// covered deterministically without launching the real Aether executable.
+func waitForAetherReady(cancel, done <-chan struct{}, ticks, timeout <-chan time.Time, probe func() bool) error {
+	for {
+		select {
+		case <-cancel:
+			return errAetherStartCanceled
+		case <-done:
+			return errAetherStartExited
+		case <-timeout:
+			return errAetherStartTimeout
+		case <-ticks:
+			if probe != nil && probe() {
+				// A process that exits at the same moment its port opens is not ready.
+				select {
+				case <-done:
+					return errAetherStartExited
+				default:
+					return nil
+				}
+			}
+		}
+	}
+}
+
 func startAetherWindows(root string, req request, cancel <-chan struct{}) error {
 	stopAetherWindows()
 
@@ -57,7 +100,14 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 
-	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, aetherUpstreamURL); err != nil {
+	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
+	if protocol == "" {
+		protocol = "masque"
+	}
+	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
+		return fmt.Errorf("unsupported Aether protocol %q", protocol)
+	}
+	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, aetherUpstreamURL, protocol); err != nil {
 		return err
 	}
 
@@ -67,14 +117,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		return fmt.Errorf("open Aether log: %w", err)
 	}
 
-	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
-	if protocol == "" { protocol = "masque" }
-	if protocol != "masque" && protocol != "wg" {
-		_ = logFile.Close()
-		return fmt.Errorf("unsupported Aether protocol %q", protocol)
-	}
-	protocolFlag := "--masque"
-	if protocol == "wg" { protocolFlag = "--wg" }
+	protocolFlag := aetherProtocolFlag(protocol)
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
 	if scanMode == "" { scanMode = "balanced" }
 	args := []string{
@@ -88,7 +131,7 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	cmd.Dir = absoluteDir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, req.AetherEnvironment), "AETHER_PROTOCOL="+protocol)
+	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, req.AetherEnvironment, protocol), "AETHER_PROTOCOL="+protocol)
 	if err := cmd.Start(); err != nil {
 		_ = logFile.Close()
 		return fmt.Errorf("launch Aether: %w", err)
@@ -103,46 +146,75 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 		close(runtime.done)
 	}()
 
-	writeState("Aether · Connecting to WARP…")
+	if protocol == "gool" {
+		writeState("Aether · Connecting via GOOL…")
+	} else {
+		writeState("Aether · Connecting to WARP…")
+	}
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	timeout := time.NewTimer(15 * time.Minute)
 	defer timeout.Stop()
 
-	for {
-		select {
-		case <-cancel:
-			stopAetherWindows()
-			return errors.New("connection attempt canceled")
-		case <-runtime.done:
-			clearAetherRuntime(runtime)
-			_ = runtime.log.Close()
-			if runtime.waitErr == nil {
-				runtime.waitErr = errors.New("process exited before its SOCKS5 listener was ready")
-			}
-			return fmt.Errorf("Aether exited before ready: %w; log: %s", runtime.waitErr, aetherLogTail(logPath))
-		case <-timeout.C:
-			stopAetherWindows()
-			return fmt.Errorf("Aether did not establish its tunnel within 15 minutes; log: %s", aetherLogTail(logPath))
-		case <-ticker.C:
-			conn, dialErr := net.DialTimeout("tcp", aetherSocksAddress, 350*time.Millisecond)
-			if dialErr == nil {
-				_ = conn.Close()
-				select {
-				case <-runtime.done:
-					clearAetherRuntime(runtime)
-					_ = runtime.log.Close()
-					return fmt.Errorf("Aether exited while its SOCKS listener was starting; log: %s", aetherLogTail(logPath))
-				default:
-				}
-				writeState("Aether · Connected")
-				return nil
-			}
+	probe := func() bool {
+		conn, dialErr := net.DialTimeout("tcp", aetherSocksAddress, 350*time.Millisecond)
+		if dialErr != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}
+	waitErr := waitForAetherReady(cancel, runtime.done, ticker.C, timeout.C, probe)
+	if errors.Is(waitErr, errAetherStartCanceled) {
+		stopAetherWindows()
+		return waitErr
+	}
+	if errors.Is(waitErr, errAetherStartExited) {
+		clearAetherRuntime(runtime)
+		_ = runtime.log.Close()
+		if runtime.waitErr == nil {
+			runtime.waitErr = errors.New("process exited before its SOCKS5 listener was ready")
+		}
+		return fmt.Errorf("Aether exited before ready: %w; log: %s", runtime.waitErr, aetherLogTail(logPath))
+	}
+	if errors.Is(waitErr, errAetherStartTimeout) {
+		stopAetherWindows()
+		return fmt.Errorf("Aether did not establish its tunnel within 15 minutes; log: %s", aetherLogTail(logPath))
+	}
+	if waitErr != nil {
+		stopAetherWindows()
+		return fmt.Errorf("wait for Aether startup: %w", waitErr)
+	}
+	writeState("Aether · Connected")
+	return nil
+}
+
+type aetherIdentityFile struct {
+	name string
+	file string
+}
+
+// GOOL reuses the MASQUE identity and provisions its own inner WireGuard identity.
+func aetherIdentityFiles(protocol string) []aetherIdentityFile {
+	switch protocol {
+	case "masque":
+		return []aetherIdentityFile{{name: "masque", file: "aether-masque.toml"}}
+	case "wg":
+		return []aetherIdentityFile{{name: "wg", file: "aether-wg.toml"}}
+	case "gool":
+		return []aetherIdentityFile{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "gool", file: "aether-masque-gool.toml"},
+		}
+	default:
+		return []aetherIdentityFile{
+			{name: "masque", file: "aether-masque.toml"},
+			{name: "wg", file: "aether-wg.toml"},
 		}
 	}
 }
 
-func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream string) error {
+func ensureAetherIdentities(exe, configDir string, settings map[string]string, upstream, protocol string) error {
 	aetherProvisionMu.Lock()
 	defer aetherProvisionMu.Unlock()
 	if strings.TrimSpace(configDir) == "" {
@@ -156,14 +228,11 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 		return fmt.Errorf("create Aether data directory: %w", err)
 	}
 	configDir = absoluteDir
-	identities := []struct{ name, file string }{
-		{name: "masque", file: "aether-masque.toml"},
-		{name: "wg", file: "aether-wg.toml"},
-	}
+	identities := aetherIdentityFiles(protocol)
 	for _, identity := range identities {
 		path := filepath.Join(configDir, identity.file)
 		if info, err := os.Stat(path); err == nil && info.Size() > 0 { continue }
-		env := append(aetherEnvironment(os.Environ(), configDir, settings), "AETHER_REGISTER="+identity.name)
+		env := append(aetherEnvironment(os.Environ(), configDir, settings, identity.name), "AETHER_REGISTER="+identity.name)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		args := []string{}
 		if upstream != "" {
@@ -220,7 +289,7 @@ func renewAetherIdentity(exe, configDir, protocol, upstream string) error {
 	temp := filepath.Join(configDir, fmt.Sprintf("aether-%s-renew-%d.toml", protocol, time.Now().UnixNano()))
 	defer os.Remove(temp)
 
-	env := aetherEnvironment(os.Environ(), configDir, nil)
+	env := aetherEnvironment(os.Environ(), configDir, nil, protocol)
 	filtered := env[:0]
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
@@ -270,7 +339,7 @@ func renewAetherIdentity(exe, configDir, protocol, upstream string) error {
 	return nil
 }
 
-func aetherEnvironment(inherited []string, configDir string, settings map[string]string) []string {
+func aetherEnvironment(inherited []string, configDir string, settings map[string]string, protocol string) []string {
 	env := make([]string, 0, len(inherited)+6)
 	for _, entry := range inherited {
 		name, _, _ := strings.Cut(entry, "=")
@@ -289,11 +358,15 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 	)
 	allowed := map[string]bool{
 		"AETHER_SCAN": true, "AETHER_IP": true, "AETHER_NOIZE": true, "AETHER_DNS": true,
-		"AETHER_PEER": true, "AETHER_WG_PEER": true,
+		"AETHER_PEER": true,
 		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true,
 		"AETHER_QUIC_V2": true, "AETHER_MASQUE_H2_FRAGMENT": true,
 		"AETHER_MASQUE_H2_FRAGMENT_SIZE": true, "AETHER_MASQUE_H2_FRAGMENT_DELAY": true,
 		"AETHER_WG_KEEPALIVE": true, "AETHER_WG_NO_PROFILE_RETRY": true,
+		"AETHER_NAT64": true, "AETHER_GOOL_INNER": true,
+	}
+	if protocol == "wg" {
+		allowed["AETHER_WG_PEER"] = true
 	}
 	for key, value := range settings {
 		if allowed[key] && strings.TrimSpace(value) != "" {

@@ -2,37 +2,10 @@
 name: Desktop smoke build
 
 on:
+  # Development branch: never build the app automatically here.
+  # Release/integration builds remain governed by the workflow on main.
   push:
-    branches: [main, desktop/**, 'feature/**', 'integration/**', 'perf/**', 'notdev-core22-integration']
-    paths-ignore:
-      - '.github/workflows/**'
-      - '*.md'
-      - '**/*.md'
-      - '*.mdx'
-      - '**/*.mdx'
-      - '*.rst'
-      - '**/*.rst'
-      - 'README*'
-      - 'docs/**'
-      - 'doc/**'
-      - 'images/**'
-      - 'image/**'
-  pull_request:
-    branches: [main, 'desktop/**', 'perf/**']
-    paths-ignore:
-      - '.github/workflows/**'
-      - '*.md'
-      - '**/*.md'
-      - '*.mdx'
-      - '**/*.mdx'
-      - '*.rst'
-      - '**/*.rst'
-      - 'README*'
-      - 'docs/**'
-      - 'doc/**'
-      - 'images/**'
-      - 'image/**'
-  workflow_dispatch:
+    branches: [main]
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
 concurrency:
@@ -41,7 +14,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 22
+  NOTDEV_DEV_REVISION: 24
 
 permissions:
   contents: read

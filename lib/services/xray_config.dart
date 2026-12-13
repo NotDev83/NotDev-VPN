@@ -38,6 +38,9 @@ enum ConnectionMode {
   /// [MasqueVariant].
   masque('MASQUE'),
 
+  /// WireGuard carried inside an Aether MASQUE tunnel.
+  gool('GOOL'),
+
   /// No worker: everything exits through Psiphon, which connects to its servers directly.
   psiphon('Psiphon'),
 
@@ -61,9 +64,8 @@ enum ConnectionMode {
 
   bool get isWarp => this == warp;
 
-  /// WARP over WireGuard or MASQUE: a tunnel of IP packets (UDP too) to Cloudflare, with an
-  /// IP as remote DNS.
-  bool get isWarpLike => this == warp || this == masque;
+  /// WARP over WireGuard / MASQUE, or GOOL (WireGuard inside MASQUE): an IP tunnel to Cloudflare.
+  bool get isWarpLike => this == warp || this == masque || this == gool;
 
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
@@ -451,13 +453,16 @@ class XrayConfigBuilder {
   MasqueSettings get _masque => profile.masque;
   ServerlessSettings get _serverless => profile.serverless;
 
-  /// WARP's or MASQUE's (see [ConnectionMode.isWarpLike]).
+  /// WARP, MASQUE or GOOL tunnel DNS (see [ConnectionMode.isWarpLike]).
   String get _tunnelRemoteDns =>
-      _mode == ConnectionMode.masque ? _masque.remoteDns : _warp.remoteDns;
+      (_mode == ConnectionMode.masque || _mode == ConnectionMode.gool)
+      ? _masque.remoteDns
+      : _warp.remoteDns;
   String get _remoteDns => _mode == ConnectionMode.v2ray
       ? device.v2rayRemoteDns
       : _vless.remoteDns.server;
-  int get _tunnelSpeedTestInterval => _mode == ConnectionMode.masque
+  int get _tunnelSpeedTestInterval =>
+      (_mode == ConnectionMode.masque || _mode == ConnectionMode.gool)
       ? _masque.speedTestInterval
       : _warp.speedTestInterval;
 

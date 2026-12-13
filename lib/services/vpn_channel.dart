@@ -336,6 +336,19 @@ class VpnChannel {
     }
   }
 
+  /// Exact Aether fields sent through the Windows JSON command bridge.
+  /// Shared with unit tests to keep Dart keys aligned with Go's request struct.
+  @visibleForTesting
+  static Map<String, dynamic> aetherStartFields({
+    String? configDir,
+    String? protocol,
+    Map<String, String>? environment,
+  }) => {
+    'aetherConfigDir': configDir,
+    'aetherProtocol': protocol,
+    'aetherEnvironment': environment,
+  };
+
   static Future<void> _startWindows({
     required Map<String, dynamic> config,
     required String appMode,
@@ -366,9 +379,11 @@ class VpnChannel {
         'psiphonConfig': psiphonConfig == null ? null : jsonEncode(psiphonConfig),
         'torBridge': torBridge,
         'torCustomBridges': torCustomBridges,
-        'aetherConfigDir': aetherConfigDir,
-        'aetherProtocol': aetherProtocol,
-        'aetherEnvironment': aetherEnvironment,
+        ...aetherStartFields(
+          configDir: aetherConfigDir,
+          protocol: aetherProtocol,
+          environment: aetherEnvironment,
+        ),
         'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
         'firefoxVpn': firefoxVpn,
         // Do not report CONNECTED until Xray can complete a request through its outbound.

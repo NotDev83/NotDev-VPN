@@ -108,10 +108,12 @@ void main() {
     }
 
     // Xray Core has its own Worker VLESS, MASQUE and WARP cards.
+    // GOOL belongs to Aether Core, not the Xray Core settings page.
     await _tapText(tester, 'Xray Core');
     for (final title in ['Worker VLESS', 'MASQUE', 'WARP']) {
       expect(find.text(title), findsOneWidget);
     }
+    expect(find.text('GOOL'), findsNothing);
     await _tapText(tester, 'Worker VLESS');
     expect(find.byTooltip('Back'), findsOneWidget);
 
@@ -120,11 +122,42 @@ void main() {
     expect(find.text('Xray Core'), findsOneWidget);
     expect(find.text('Aether Core'), findsOneWidget);
 
-    // Aether Core is a separate group with independent MASQUE and WARP cards.
+    // Aether Core owns the MASQUE, WARP and GOOL settings sections.
+    // GOOL is a section on this page (not a separate scanner or navigation route).
     await _tapText(tester, 'Aether Core');
-    for (final title in ['MASQUE', 'WARP']) {
+    for (final title in ['MASQUE', 'WARP', 'GOOL']) {
       expect(find.text(title), findsOneWidget);
     }
+    // Open the GOOL settings page before checking its lazy preferences.
+    await _tapText(tester, 'GOOL');
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    // Anchor the scrollable to the visible GOOL page title, not the sidebar's
+    // independent scrollable.
+    final contentScrollable = find.ancestor(
+      of: find.text('GOOL'),
+      matching: find.byType(Scrollable),
+    ).first;
+
+    for (final title in [
+      'NAT64 exit region',
+      'Inner WireGuard peer (optional)',
+      'GOOL gateway management',
+      'This section is controlled automatically by Aether Core.',
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        250,
+        scrollable: contentScrollable,
+      );
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('Scan GOOL gateways'), findsNothing);
+
+    await tester.drag(contentScrollable, const Offset(0, 1600));
+    await tester.pumpAndSettle();
+    await _tapBack(tester);
+    expect(find.text('Aether Core'), findsOneWidget);
     await _tapText(tester, 'MASQUE');
     expect(find.byTooltip('Back'), findsOneWidget);
     await _tapBack(tester);

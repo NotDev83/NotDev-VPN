@@ -12,6 +12,8 @@ import 'theme.dart';
 typedef Validator = String? Function(String value);
 typedef ListValidator = String? Function(List<String> values);
 
+const _customChoicePref = '__notdev_custom_choice__';
+
 // Setting widgets take a path into the settings: "vless.enableTcpFastOpen" (profile)
 // or "device.mtu" (this device), read and written through AppState.read/write.
 
@@ -116,6 +118,17 @@ String? validateHost(String v) =>
 
 /// Domain name used in routing rules.
 String? validateDomain(String v) => isDomain(v) ? null : 'Enter a domain';
+
+String? validateNat64Prefix(String value) {
+  final parts = value.trim().split('/');
+  if (parts.length > 2) return 'Enter one IPv6 NAT64 prefix with /96.';
+  final address = InternetAddress.tryParse(parts.first.trim());
+  final length = parts.length == 1 ? '96' : parts[1].trim();
+  if (address?.type != InternetAddressType.IPv6 || length != '96') {
+    return 'Enter an IPv6 NAT64 /96 prefix, e.g. 2a00:1098:2b::/96';
+  }
+  return null;
+}
 
 /// A standard DoH URL (BPB's validateDoH): https, with a path ending in /dns-query.
 bool _isDoh(Uri? uri) =>
@@ -287,19 +300,29 @@ String? validateHttpsUrl(String v) {
 
 class SectionHeader extends StatelessWidget {
   final String title;
-  const SectionHeader(this.title, {super.key});
+  final Widget? leading;
+  const SectionHeader(this.title, {this.leading, super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 20, 20, 8),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-          fontWeight: FontWeight.normal,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[
+            SizedBox(width: 24, height: 24, child: leading),
+            const SizedBox(width: 8),
+          ],
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -380,7 +403,8 @@ class SettingsCard extends StatelessWidget {
   }
 }
 
-Widget? _leading(IconData? icon) => icon == null ? null : Icon(icon);
+Widget? _leading(IconData? icon, [Color? color]) =>
+    icon == null ? null : Icon(icon, color: color);
 
 class SwitchPref extends StatelessWidget {
   final String path;
@@ -427,6 +451,7 @@ class TextPref extends StatelessWidget {
   final bool allowEmpty;
   final bool multiline;
   final IconData? icon;
+  final Color? iconColor;
 
   /// Shows dots instead of the value (passwords).
   final bool secret;
@@ -440,6 +465,7 @@ class TextPref extends StatelessWidget {
     this.allowEmpty = false,
     this.multiline = false,
     this.icon,
+    this.iconColor,
     this.secret = false,
     super.key,
   });
@@ -450,7 +476,7 @@ class TextPref extends StatelessWidget {
     final value = state.readString(path);
     final shown = secret ? '•' * value.length.clamp(0, 12) : value;
     return ListTile(
-      leading: _leading(icon),
+      leading: _leading(icon, iconColor),
       title: Text(title),
       subtitle: Text(
         value.isEmpty ? 'Not set' : shown,
@@ -683,20 +709,28 @@ class ChoicePref extends StatelessWidget {
   final Map<String, String> options;
   final void Function(AppState state, String value)? onSelected;
   final IconData? icon;
-
-  /// Optional tags at the right of an option's label (e.g. TCP / UDP), as on the chips.
+  final Color? iconColor;
+  final bool allowCustom;
+  final String? customHint;
+  final String? customHelp;
+  final Validator? customValidator;
   final List<String> Function(String value)? badges;
+
   const ChoicePref(
     this.path,
     this.title,
     this.options, {
     this.onSelected,
     this.icon,
+    this.iconColor,
+    this.allowCustom = false,
+    this.customHint,
+    this.customHelp,
+    this.customValidator,
     this.badges,
     super.key,
   });
 
-  /// [label] followed by [value]'s tags.
   Widget _labelled(BuildContext context, String value, Widget label) {
     final tags = badges?.call(value) ?? const <String>[];
     if (tags.isEmpty) return label;
@@ -711,12 +745,20 @@ class ChoicePref extends StatelessWidget {
     );
   }
 
+  void _save(AppState state, String value) {
+    if (onSelected != null) {
+      onSelected!(state, value);
+    } else {
+      state.write(path, value);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final value = state.readString(path);
     return ListTile(
-      leading: _leading(icon),
+      leading: _leading(icon, iconColor),
       title: Text(title),
       subtitle: _labelled(context, value, Text(options[value] ?? value)),
       onTap: () async {
@@ -742,15 +784,34 @@ class ChoicePref extends StatelessWidget {
                       const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
                   ]),
                 ),
+              if (allowCustom)
+                HoverableDialogOption(
+                  selected: !options.containsKey(value),
+                  onTap: () => Navigator.of(dialogContext).pop(_customChoicePref),
+                  child: const Row(children: [
+                    Icon(Icons.edit_rounded, size: 18),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Enter custom value…')),
+                  ]),
+                ),
             ],
           ),
         );
-        if (result == null || result == value) return;
-        if (onSelected != null) {
-          onSelected!(state, result);
-        } else {
-          state.write(path, result);
+        if (!context.mounted || result == null || result == value) return;
+        if (result == _customChoicePref) {
+          final custom = await showTextInputDialog(
+            context,
+            title: 'Custom $title',
+            initial: options.containsKey(value) ? '' : value,
+            hint: customHint,
+            help: customHelp,
+            validator: customValidator,
+          );
+          if (!context.mounted || custom == null || custom.trim().isEmpty) return;
+          _save(state, custom.trim().toLowerCase());
+          return;
         }
+        _save(state, result);
       },
     );
   }

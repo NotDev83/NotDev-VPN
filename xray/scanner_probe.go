@@ -455,9 +455,15 @@ func (s *scannerSession) Ping(ctx context.Context) (time.Duration, error) {
 			lastErr = reqErr
 			continue
 		}
+		statusErr := error(nil)
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			statusErr = fmt.Errorf("scanner probe returned HTTP %s", resp.Status)
+		}
 		_, readErr := io.Copy(io.Discard, resp.Body)
 		closeErr := resp.Body.Close()
 		switch {
+		case statusErr != nil:
+			lastErr = statusErr
 		case readErr != nil:
 			lastErr = readErr
 		case closeErr != nil:
