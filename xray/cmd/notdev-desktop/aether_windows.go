@@ -45,6 +45,37 @@ func aetherProtocolFlag(protocol string) string {
 	}
 }
 
+var (
+	errAetherStartCanceled = errors.New("connection attempt canceled")
+	errAetherStartExited   = errors.New("Aether process exited before SOCKS was ready")
+	errAetherStartTimeout  = errors.New("Aether startup timed out")
+)
+
+// waitForAetherReady isolates the startup state machine so every exit path can be
+// covered deterministically without launching the real Aether executable.
+func waitForAetherReady(cancel, done <-chan struct{}, ticks, timeout <-chan time.Time, probe func() bool) error {
+	for {
+		select {
+		case <-cancel:
+			return errAetherStartCanceled
+		case <-done:
+			return errAetherStartExited
+		case <-timeout:
+			return errAetherStartTimeout
+		case <-ticks:
+			if probe != nil && probe() {
+				// A process that exits at the same moment its port opens is not ready.
+				select {
+				case <-done:
+					return errAetherStartExited
+				default:
+					return nil
+				}
+			}
+		}
+	}
+}
+
 func startAetherWindows(root string, req request, cancel <-chan struct{}) error {
 	stopAetherWindows()
 
@@ -125,37 +156,37 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 	timeout := time.NewTimer(15 * time.Minute)
 	defer timeout.Stop()
 
-	for {
-		select {
-		case <-cancel:
-			stopAetherWindows()
-			return errors.New("connection attempt canceled")
-		case <-runtime.done:
-			clearAetherRuntime(runtime)
-			_ = runtime.log.Close()
-			if runtime.waitErr == nil {
-				runtime.waitErr = errors.New("process exited before its SOCKS5 listener was ready")
-			}
-			return fmt.Errorf("Aether exited before ready: %w; log: %s", runtime.waitErr, aetherLogTail(logPath))
-		case <-timeout.C:
-			stopAetherWindows()
-			return fmt.Errorf("Aether did not establish its tunnel within 15 minutes; log: %s", aetherLogTail(logPath))
-		case <-ticker.C:
-			conn, dialErr := net.DialTimeout("tcp", aetherSocksAddress, 350*time.Millisecond)
-			if dialErr == nil {
-				_ = conn.Close()
-				select {
-				case <-runtime.done:
-					clearAetherRuntime(runtime)
-					_ = runtime.log.Close()
-					return fmt.Errorf("Aether exited while its SOCKS listener was starting; log: %s", aetherLogTail(logPath))
-				default:
-				}
-				writeState("Aether · Connected")
-				return nil
-			}
+	probe := func() bool {
+		conn, dialErr := net.DialTimeout("tcp", aetherSocksAddress, 350*time.Millisecond)
+		if dialErr != nil {
+			return false
 		}
+		_ = conn.Close()
+		return true
 	}
+	waitErr := waitForAetherReady(cancel, runtime.done, ticker.C, timeout.C, probe)
+	if errors.Is(waitErr, errAetherStartCanceled) {
+		stopAetherWindows()
+		return waitErr
+	}
+	if errors.Is(waitErr, errAetherStartExited) {
+		clearAetherRuntime(runtime)
+		_ = runtime.log.Close()
+		if runtime.waitErr == nil {
+			runtime.waitErr = errors.New("process exited before its SOCKS5 listener was ready")
+		}
+		return fmt.Errorf("Aether exited before ready: %w; log: %s", runtime.waitErr, aetherLogTail(logPath))
+	}
+	if errors.Is(waitErr, errAetherStartTimeout) {
+		stopAetherWindows()
+		return fmt.Errorf("Aether did not establish its tunnel within 15 minutes; log: %s", aetherLogTail(logPath))
+	}
+	if waitErr != nil {
+		stopAetherWindows()
+		return fmt.Errorf("wait for Aether startup: %w", waitErr)
+	}
+	writeState("Aether · Connected")
+	return nil
 }
 
 type aetherIdentityFile struct {
