@@ -453,7 +453,7 @@ class XrayConfigBuilder {
   MasqueSettings get _masque => profile.masque;
   ServerlessSettings get _serverless => profile.serverless;
 
-  /// WARP's or MASQUE's (see [ConnectionMode.isWarpLike]).
+  /// WARP, MASQUE or GOOL tunnel DNS (see [ConnectionMode.isWarpLike]).
   String get _tunnelRemoteDns =>
       (_mode == ConnectionMode.masque || _mode == ConnectionMode.gool)
       ? _masque.remoteDns
