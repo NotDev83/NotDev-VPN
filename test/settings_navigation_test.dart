@@ -131,7 +131,10 @@ void main() {
     // The settings layout has separate navigation and content ListViews.
     // Drag the content ListView directly: its internal Scrollable is not exposed
     // reliably by a global Scrollable finder in this widget tree.
-    final contentList = find.byType(ListView).last;
+    final contentList = find.ancestor(
+      of: find.text('GOOL'),
+      matching: find.byType(ListView),
+    ).first;
 
     // Materialize each lazy GOOL preference in the right-hand content list.
     for (final title in [
