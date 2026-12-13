@@ -327,7 +327,7 @@ class _Metrics extends StatelessWidget {
                 Positioned.fill(
                   child: Center(
                     child: SizedBox(
-                      width: measuredWidth,
+                      width: availableTextWidth,
                       child: Text(
                         ipText,
                         maxLines: 1,
@@ -757,7 +757,7 @@ class _PingButton extends StatelessWidget {
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
-        mainAxisSize: MainAxisSize.max,
+        mainAxisSize: MainAxisSize.min,
         textDirection: TextDirection.ltr,
         children: [
           if (state.pinging) ...[
@@ -770,14 +770,10 @@ class _PingButton extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            const Flexible(
-              child: Text(
-                'Testing',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(color: color),
-              ),
+            const Text(
+              'Testing',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: color),
             ),
           ] else ...[
             if (noPing) ...[
@@ -789,16 +785,12 @@ class _PingButton extends StatelessWidget {
               ),
               const SizedBox(width: 5),
             ],
-            Flexible(
-              child: Text(
-                noPing ? 'Timeout' : '$ping ms',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  color: pingColor,
-                  fontSize: 14,
-                ),
+            Text(
+              noPing ? 'Timeout' : '$ping ms',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: pingColor,
+                fontSize: 14,
               ),
             ),
           ],
