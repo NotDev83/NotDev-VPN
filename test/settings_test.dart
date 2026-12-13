@@ -12,7 +12,7 @@ void main() {
         'ipVersion': 'both',
         'masqueDns': '1.1.1.1, 8.8.8.8',
         'masqueTransport': 'h2',
-        'masqueNoize': 'quic',
+        'masqueNoize': 'firewall',
         'masqueSni': 'masque.example',
         'masqueFragment': true,
         'masqueFragmentSize': '10-20',
@@ -31,7 +31,7 @@ void main() {
     expect(environment, {
       'AETHER_SCAN': 'balanced',
       'AETHER_IP': 'dual',
-      'AETHER_NOIZE': 'quic',
+      'AETHER_NOIZE': 'firewall',
       'AETHER_DNS': '1.1.1.1,8.8.8.8',
       'AETHER_MASQUE_HTTP2': '1',
       'AETHER_MASQUE_SNI': 'masque.example',
@@ -172,7 +172,12 @@ void main() {
       isTrue,
     );
     expect(outbounds.any((item) => item['tag'] == 'aether-direct'), isTrue);
-    expect(outbounds.any((item) => item['tag'] == 'proxy'), isFalse);
+    final aetherProxy = outbounds.where((item) => item['tag'] == 'proxy').single;
+    expect(aetherProxy['protocol'], 'socks');
+    expect(
+      (aetherProxy['settings'] as Map)['port'],
+      XrayConfigBuilder.aetherListenPort,
+    );
   });
 
   test('GOOL is an Aether WireGuard-over-MASQUE connection mode', () {
