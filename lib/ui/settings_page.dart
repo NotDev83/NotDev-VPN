@@ -3867,7 +3867,7 @@ class _VersionsPage extends StatelessWidget {
         return SettingsCard(
           children: [
             ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF8B5CF6)),
+              leading: _sectionIconWidget('Xray Core', 24),
               title: Row(
                 children: [
                   const Expanded(child: Text('Xray Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -3878,7 +3878,7 @@ class _VersionsPage extends StatelessWidget {
               subtitle: Text(shown((s) => s, v?.xray)),
             ),
             ListTile(
-              leading: const Icon(Symbols.hub_rounded, color: Color(0xFF06B6D4)),
+              leading: _sectionIconWidget('Aether Core', 24),
               title: Row(
                 children: [
                   const Expanded(child: Text('Aether Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -3889,7 +3889,7 @@ class _VersionsPage extends StatelessWidget {
               subtitle: const Text('2.5.0'),
             ),
             ListTile(
-              leading: const Icon(Symbols.public_rounded, color: Color(0xFF7C3AED)),
+              leading: _sectionIconWidget('Firefox VPN', 24),
               title: Row(
                 children: [
                   const Expanded(child: Text('Firefox VPN Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -3905,7 +3905,7 @@ class _VersionsPage extends StatelessWidget {
               subtitle: Text('v${CloudflareApi.workerVersion}'),
             ),
             ListTile(
-              leading: const Icon(Symbols.widgets_rounded, color: Color(0xFF3B82F6)),
+              leading: Image.asset('images/icon/Psiphon-Icon.png', width: 24, height: 24, fit: BoxFit.contain),
               title: Row(
                 children: [
                   const Expanded(child: Text('Psiphon tunnel core', maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -3916,7 +3916,7 @@ class _VersionsPage extends StatelessWidget {
               subtitle: Text(shown(_psiphon, v?.psiphon)),
             ),
             ListTile(
-              leading: const Icon(Symbols.shield_rounded, color: Color(0xFF7D4698)),
+              leading: _sectionIconWidget('Tor', 24),
               title: const Text('Tor Expert Bundle'),
               subtitle: Text(shown(_tor, v?.tor)),
             ),
