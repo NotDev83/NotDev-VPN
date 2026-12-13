@@ -271,6 +271,7 @@ class AppState extends ChangeNotifier {
     for (final m in const [
       ConnectionMode.worker,
       ConnectionMode.masque,
+      ConnectionMode.gool,
       ConnectionMode.firefox,
       ConnectionMode.v2ray,
       ConnectionMode.ssh,
@@ -284,6 +285,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.gool => defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
@@ -291,11 +293,13 @@ class AppState extends ChangeNotifier {
   ];
 
   /// The chosen type, or the first available one when it can't be used (yet).
-  CoreType get core =>
-      defaultTargetPlatform == TargetPlatform.windows &&
-          (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
-      ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
-      : CoreType.bpb;
+  CoreType get core {
+    if (mode == ConnectionMode.gool) return CoreType.aether;
+    return defaultTargetPlatform == TargetPlatform.windows &&
+            (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
+        ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
+        : CoreType.bpb;
+  }
 
   bool get showCoreSelector =>
       defaultTargetPlatform == TargetPlatform.windows &&
@@ -339,8 +343,14 @@ class AppState extends ChangeNotifier {
   /// Full-device VPN mode (TUN). System proxy and local proxy do not need VPN permission.
   bool get tunMode => device.appMode == AppMode.vpn;
 
-  void setMode(ConnectionMode value) =>
-      write('device.connection.type', value.name);
+  void setMode(ConnectionMode value) {
+    write('device.connection.type', value.name);
+    // GOOL is a dedicated Aether type, not a selectable core/variant.
+    write('device.aether.goolEnabled', value == ConnectionMode.gool);
+    if (value == ConnectionMode.gool) {
+      write('device.connection.core', CoreType.aether.name);
+    }
+  }
 
   /// Switches the current type's (Worker / WARP) variant.
   void setVariant(ConnectionVariant value) {
@@ -1959,7 +1969,7 @@ class AppState extends ChangeNotifier {
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
     final aetherMode = core == CoreType.aether && mode.isWarpLike;
-    final aetherProtocol = device.aetherGoolEnabled
+    final aetherProtocol = mode == ConnectionMode.gool
         ? 'gool'
         : (mode == ConnectionMode.masque ? 'masque' : 'wg');
     final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
@@ -1994,7 +2004,7 @@ class AppState extends ChangeNotifier {
       config: build.config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
-        aetherMode && device.aetherGoolEnabled ? 'GoL' : mode.label,
+        mode.label,
         if (exitInRemark)
           XrayConfigBuilder.exitLabel(ExitNode.values.byName(exit)),
         if (device.appMode == AppMode.proxy) 'Proxy',
