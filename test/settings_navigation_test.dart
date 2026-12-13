@@ -132,7 +132,7 @@ void main() {
     // and the right content pane. Resolve the content pane's own Scrollable
     // through its ancestor instead of relying on a global Scrollable index.
     final contentList = find.byType(ListView).last;
-    final contentScrollable = find.ancestor(
+    final contentScrollable = find.descendant(
       of: contentList,
       matching: find.byType(Scrollable),
     ).first;
