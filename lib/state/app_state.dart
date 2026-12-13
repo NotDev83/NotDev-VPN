@@ -265,8 +265,8 @@ class AppState extends ChangeNotifier {
 
   // region connection type
 
-  /// The connection types that can be used: Worker with an account that has both deployments,
-  /// WARP / MASQUE once registered; Psiphon, Tor and Serverless always.
+  /// The connection types that can be used: Worker with both deployments, WARP / MASQUE once
+  /// registered, GOOL on Windows, and Psiphon, Tor and Serverless always.
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
