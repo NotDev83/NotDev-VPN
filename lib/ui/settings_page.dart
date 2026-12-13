@@ -3838,7 +3838,7 @@ class _VersionsPage extends StatelessWidget {
 
   static String _psiphon(String s) => s.replaceFirst(RegExp('^v'), '');
   static String _tor(String s) =>
-      RegExp(r'Tor version (\S+?)\.?(s|$)').firstMatch(s)?.group(1) ??
+      RegExp(r'Tor version (\S+?)\.?(\s|$)').firstMatch(s)?.group(1) ??
       s.split('\n').first;
 
   @override

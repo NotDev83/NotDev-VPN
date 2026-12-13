@@ -152,7 +152,7 @@ void main() {
     expect(pathRestored.aetherGoolInner, '203.0.113.8:2408');
   });
 
-  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {  test('custom SNI and NAT64 prefixes persist and reach their cores', () {
+  test('custom SNI and NAT64 prefixes persist and reach their cores', () {
     const customSni = 'edge.example.net';
     const customNat64 = '2a00:1098:2b::1:0:0/96';
     final profile = Profile.fromJson({'masque': {'sni': customSni}});
@@ -180,7 +180,7 @@ void main() {
     expect(validateNat64Prefix('not-an-ipv6-prefix'), isNotNull);
   });
 
-
+  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {
     final built = await XrayConfigBuilder(
       const Profile(),
       const DeviceSettings(),

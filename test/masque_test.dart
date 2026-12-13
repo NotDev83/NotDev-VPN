@@ -117,7 +117,7 @@ void main() {
     );
   });
 
-  test('Normal H2: a balancer over every endpoint, MASQUE over HTTP/2 with the account', () async {  test('custom SNI is applied to Xray MASQUE outbound TLS settings', () async {
+  test('custom SNI is applied to Xray MASQUE outbound TLS settings', () async {
     const customSni = 'edge.example.net';
     final built = await build('normal', masque({'sni': customSni}));
     final outbounds = proxies(built.config);
@@ -128,7 +128,7 @@ void main() {
     }
   });
 
-
+  test('Normal H2: a balancer over every endpoint, MASQUE over HTTP/2 with the account', () async {
     final b = await build('normal', {
       ...masque({'tlsFingerprint': 'firefox'}),
       'general': {'enableIpv6': true},

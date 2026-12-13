@@ -119,7 +119,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('connected ping timeout displays a separate warning image', (tester) async {  testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
+  testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -144,7 +144,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-
+  testWidgets('connected ping timeout displays a separate warning image', (tester) async {
     final state = AppState()
       ..status = VpnStatus.connected
       ..pingMs = -1;

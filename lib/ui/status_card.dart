@@ -320,13 +320,17 @@ class _Metrics extends StatelessWidget {
                 .clamp(0.0, availableTextWidth)
                 .toDouble();
             final centerX = constraints.maxWidth / 2;
-            final needsGroupCentering =
-                flag != null && painter.maxIntrinsicWidth > availableTextWidth;
+            final needsGroupCentering = flag != null &&
+                centerX + measuredWidth / 2 + flagGap + flagWidth >
+                    constraints.maxWidth;
             final groupWidth = measuredWidth + flagGap + flagWidth;
             final groupLeft = ((constraints.maxWidth - groupWidth) / 2)
                 .clamp(0.0, constraints.maxWidth)
                 .toDouble();
-            final textLeft = needsGroupCentering ? groupLeft : centerX - availableTextWidth / 2;
+            final textWidth = needsGroupCentering ? measuredWidth : availableTextWidth;
+            final textLeft = needsGroupCentering
+                ? groupLeft
+                : centerX - availableTextWidth / 2;
             final flagLeft = needsGroupCentering
                 ? groupLeft + measuredWidth + flagGap
                 : centerX + measuredWidth / 2 + flagGap;
@@ -337,7 +341,7 @@ class _Metrics extends StatelessWidget {
                   left: textLeft,
                   top: 0,
                   bottom: 0,
-                  width: availableTextWidth,
+                  width: textWidth,
                   child: Center(
                     child: Text(
                       ipText,
