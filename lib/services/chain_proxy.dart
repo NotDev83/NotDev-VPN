@@ -74,7 +74,7 @@ class ChainInfo {
   /// Whether a [mode] connection can carry it: WireGuard and Hysteria2 are UDP, which only WARP
   /// and MASQUE carry. TCP-based chain proxies can also be carried over SSH.
   bool canChainOver(ConnectionMode mode) =>
-      !isUdp || mode == ConnectionMode.warp || mode == ConnectionMode.masque;
+      !isUdp || mode == ConnectionMode.warp || mode == ConnectionMode.masque || mode == ConnectionMode.gool;
 }
 
 /// A new chain proxy's id.
