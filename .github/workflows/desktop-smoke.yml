@@ -5,7 +5,7 @@ on:
   # Development branch: never build the app automatically here.
   # Release/integration builds remain governed by the workflow on main.
   push:
-    branches: [main, feature/aether-2.5.0-gool]
+    branches: [main]
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
 concurrency:
