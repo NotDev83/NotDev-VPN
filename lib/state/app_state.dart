@@ -81,6 +81,25 @@ Map<String, String> buildAetherEnvironment(
   };
 }
 
+/// Resolves whether this connection must launch Aether and the exact protocol/env payload.
+@visibleForTesting
+({String protocol, Map<String, String> environment})? aetherConnectionFor(
+  ConnectionMode mode,
+  CoreType core,
+  DeviceSettings device,
+) {
+  if (core != CoreType.aether || !mode.isWarpLike) return null;
+  final protocol = switch (mode) {
+    ConnectionMode.gool => 'gool',
+    ConnectionMode.masque => 'masque',
+    _ => 'wg',
+  };
+  return (
+    protocol: protocol,
+    environment: buildAetherEnvironment(device, protocol),
+  );
+}
+
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
@@ -1981,10 +2000,8 @@ class AppState extends ChangeNotifier {
         mode == ConnectionMode.serverless &&
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
-    final aetherMode = core == CoreType.aether && mode.isWarpLike;
-    final aetherProtocol = mode == ConnectionMode.gool
-        ? 'gool'
-        : (mode == ConnectionMode.masque ? 'masque' : 'wg');
+    final aetherConnection = aetherConnectionFor(mode, core, device);
+    final aetherMode = aetherConnection != null;
     final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
     final exit = dnsMode
         ? null
@@ -2031,8 +2048,8 @@ class AppState extends ChangeNotifier {
       appMode: device.appMode.name,
       exit: exit,
       exitDirect: exitType != null,
-      aetherProtocol: aetherMode ? aetherProtocol : null,
-      aetherEnvironment: aetherMode ? _aetherEnvironmentFor(aetherProtocol) : null,
+      aetherProtocol: aetherConnection?.protocol,
+      aetherEnvironment: aetherConnection?.environment,
       aetherConfigDir: aetherMode ? _aetherConfigDir : null,
       exitRegion: dnsMode ? '' : device.exitRegion,
       torBridge: mode == ConnectionMode.tor ? device.torBridge : null,
