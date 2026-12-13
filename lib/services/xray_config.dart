@@ -64,8 +64,7 @@ enum ConnectionMode {
 
   bool get isWarp => this == warp;
 
-  /// WARP over WireGuard or MASQUE: a tunnel of IP packets (UDP too) to Cloudflare, with an
-  /// IP as remote DNS.
+  /// WARP over WireGuard / MASQUE, or GOOL (WireGuard inside MASQUE): an IP tunnel to Cloudflare.
   bool get isWarpLike => this == warp || this == masque || this == gool;
 
   /// Modes whose running connection is checked before it is reported as connected.
