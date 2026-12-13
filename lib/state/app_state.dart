@@ -36,6 +36,51 @@ import '../services/warp.dart';
 import '../services/webrtc_leak_protection.dart';
 import '../services/xray_config.dart';
 
+/// Builds the exact environment passed to Aether for WARP, MASQUE or GOOL.
+/// Kept pure so tests can verify the Flutter settings-to-Aether mapping directly.
+@visibleForTesting
+Map<String, String> buildAetherEnvironment(
+  DeviceSettings device,
+  String protocol, {
+  bool includeSavedEndpoint = true,
+}) {
+  final gool = protocol == 'gool';
+  final masque = protocol == 'masque' || gool;
+  return {
+    'AETHER_SCAN': device.aetherScanMode,
+    'AETHER_IP': switch (device.aetherIpVersion) {
+      'v6' => '6',
+      'both' => 'dual',
+      _ => '4',
+    },
+    'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
+    'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
+    if (masque) ...{
+      'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
+      'AETHER_MASQUE_SNI': device.aetherMasqueSni,
+      if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
+      if (device.aetherMasqueFragment) ...{
+        'AETHER_MASQUE_H2_FRAGMENT': '1',
+        'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
+        'AETHER_MASQUE_H2_FRAGMENT_DELAY': device.aetherMasqueFragmentDelay,
+      },
+      if (includeSavedEndpoint && device.aetherMasqueEndpoints.isNotEmpty)
+        'AETHER_PEER': device.aetherMasqueEndpoints.first,
+    },
+    if (gool) ...{
+      'AETHER_NAT64': device.aetherGoolNat64,
+      if (device.aetherGoolInner.trim().isNotEmpty)
+        'AETHER_GOOL_INNER': device.aetherGoolInner.trim(),
+    },
+    if (!masque) ...{
+      'AETHER_WG_KEEPALIVE': '${device.aetherWgKeepalive}',
+      if (device.aetherWgNoProfileRetry) 'AETHER_WG_NO_PROFILE_RETRY': '1',
+      if (includeSavedEndpoint && device.aetherWgEndpoints.isNotEmpty)
+        'AETHER_WG_PEER': device.aetherWgEndpoints.first,
+    },
+  };
+}
+
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
@@ -1699,43 +1744,11 @@ class AppState extends ChangeNotifier {
   Map<String, String> _aetherEnvironmentFor(
     String protocol, {
     bool includeSavedEndpoint = true,
-  }) {
-    final gool = protocol == 'gool';
-    final masque = protocol == 'masque' || gool;
-    return {
-      'AETHER_SCAN': device.aetherScanMode,
-      'AETHER_IP': switch (device.aetherIpVersion) {
-        'v6' => '6',
-        'both' => 'dual',
-        _ => '4',
-      },
-      'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
-      'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
-      if (masque) ...{
-        'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
-        'AETHER_MASQUE_SNI': device.aetherMasqueSni,
-        if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
-        if (device.aetherMasqueFragment) ...{
-          'AETHER_MASQUE_H2_FRAGMENT': '1',
-          'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
-          'AETHER_MASQUE_H2_FRAGMENT_DELAY': device.aetherMasqueFragmentDelay,
-        },
-        if (includeSavedEndpoint && device.aetherMasqueEndpoints.isNotEmpty)
-          'AETHER_PEER': device.aetherMasqueEndpoints.first,
-      },
-      if (gool) ...{
-        'AETHER_NAT64': device.aetherGoolNat64,
-        if (device.aetherGoolInner.trim().isNotEmpty)
-          'AETHER_GOOL_INNER': device.aetherGoolInner.trim(),
-      },
-      if (!masque) ...{
-        'AETHER_WG_KEEPALIVE': '${device.aetherWgKeepalive}',
-        if (device.aetherWgNoProfileRetry) 'AETHER_WG_NO_PROFILE_RETRY': '1',
-        if (includeSavedEndpoint && device.aetherWgEndpoints.isNotEmpty)
-          'AETHER_WG_PEER': device.aetherWgEndpoints.first,
-      },
-    };
-  }
+  }) => buildAetherEnvironment(
+    device,
+    protocol,
+    includeSavedEndpoint: includeSavedEndpoint,
+  );
 
   /// SOCKS5 endpoint for Aether registration through the currently active app connection.
   String? get _aetherRegistrationUpstream {
