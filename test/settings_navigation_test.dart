@@ -128,32 +128,36 @@ void main() {
     for (final title in ['MASQUE', 'WARP', 'GOOL']) {
       expect(find.text(title), findsOneWidget);
     }
-    // The settings layout has separate navigation and content ListViews.
-    // Drag the content ListView directly: its internal Scrollable is not exposed
-    // reliably by a global Scrollable finder in this widget tree.
-    final contentList = find.ancestor(
+    // Open the GOOL settings page before checking its lazy preferences.
+    await _tapText(tester, 'GOOL');
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    // Anchor the scrollable to the visible GOOL page title, not the sidebar's
+    // independent scrollable.
+    final contentScrollable = find.ancestor(
       of: find.text('GOOL'),
-      matching: find.byType(ListView),
+      matching: find.byType(Scrollable),
     ).first;
 
-    // Materialize each lazy GOOL preference in the right-hand content list.
     for (final title in [
       'NAT64 exit region',
       'Inner WireGuard peer (optional)',
       'GOOL gateway management',
       'This section is controlled automatically by Aether Core.',
     ]) {
-      final target = find.text(title);
-      for (var attempt = 0; attempt < 30 && target.evaluate().isEmpty; attempt++) {
-        await tester.drag(contentList, const Offset(0, -250));
-        await tester.pumpAndSettle();
-      }
-      expect(target, findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text(title),
+        250,
+        scrollable: contentScrollable,
+      );
+      expect(find.text(title), findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
 
-    await tester.drag(contentList, const Offset(0, 1600));
+    await tester.drag(contentScrollable, const Offset(0, 1600));
     await tester.pumpAndSettle();
+    await _tapBack(tester);
+    expect(find.text('Aether Core'), findsOneWidget);
     await _tapText(tester, 'MASQUE');
     expect(find.byTooltip('Back'), findsOneWidget);
     await _tapBack(tester);
