@@ -29,6 +29,12 @@ jobs:
           cache: true
           pub-cache: true
 
+      - name: Generate Flutter icon assets
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pillow
+          python scripts/generate_app_icons.py
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
