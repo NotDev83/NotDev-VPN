@@ -32,6 +32,43 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      # Match the asset preparation used by the desktop workflow. Flutter tests
+      # still build the declared asset bundle, even though this job never builds
+      # the desktop application.
+      - name: Set up Node.js for Cloudflare Worker assets
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Test and minify Cloudflare Worker
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:firefox
+          npm run minify
+
+      - name: Fetch Xray routing geo assets
+        shell: bash
+        run: bash scripts/fetch_geo.sh
+
+      - name: Generate VLESS scanner CIDRs
+        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+
+      - name: Prepare Windows Tor bridge asset
+        shell: bash
+        run: |
+          mkdir -p assets/tor
+          printf '%s\\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+
+      # Ignore only the stock Flutter template test, if one is present.
+      - name: Remove generated Flutter sample test
+        shell: bash
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
+
       - name: Analyze Flutter source
         run: flutter analyze --no-pub --no-fatal-warnings
 
