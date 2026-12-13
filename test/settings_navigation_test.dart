@@ -128,15 +128,21 @@ void main() {
     for (final title in ['MASQUE', 'WARP', 'GOOL']) {
       expect(find.text(title), findsOneWidget);
     }
-    expect(find.text('NAT64 exit region'), findsOneWidget);
-    expect(find.text('Inner WireGuard peer (optional)'), findsOneWidget);
-    expect(find.text('GOOL gateway management'), findsOneWidget);
-    expect(
-      find.text('This section is controlled automatically by Aether Core.'),
-      findsOneWidget,
-    );
+    // The Aether settings page is a scrolling ListView; materialize each GOOL
+    // preference before asserting it exists.
+    for (final title in [
+      'NAT64 exit region',
+      'Inner WireGuard peer (optional)',
+      'GOOL gateway management',
+      'This section is controlled automatically by Aether Core.',
+    ]) {
+      await tester.scrollUntilVisible(find.text(title), 250);
+      expect(find.text(title), findsOneWidget);
+    }
     expect(find.text('Scan GOOL gateways'), findsNothing);
 
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 1600));
+    await tester.pumpAndSettle();
     await _tapText(tester, 'MASQUE');
     expect(find.byTooltip('Back'), findsOneWidget);
     await _tapBack(tester);
