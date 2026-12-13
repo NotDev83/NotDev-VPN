@@ -830,14 +830,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 10),
           SettingsCard(children: [const _AetherWgAccountTile()]),
 
-          const SectionHeader('GoL'),
+          const SectionHeader('GOOL'),
           SettingsCard(children: [
-            const SwitchPref(
-              'device.aether.goolEnabled',
-              'Enable GoL',
-              icon: Symbols.layers_rounded,
-              subtitle: 'WireGuard inside MASQUE · Aether 2.5.0',
-            ),
             const ChoicePref('device.aether.goolNat64', 'NAT64 exit region', {
               'auto': 'Auto',
               'off': 'Off · Direct',
@@ -851,14 +845,14 @@ class _SettingsPageState extends State<SettingsPage> {
               'Inner WireGuard peer (optional)',
               icon: Symbols.hub_rounded,
               hint: 'host:port',
-              help: 'Leave empty to use the WireGuard endpoint assigned to the GoL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
+              help: 'Leave empty to use the WireGuard endpoint assigned to the GOOL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
               allowEmpty: true,
               validator: validateEndpoint,
             ),
             ListTile(
               leading: const Icon(Symbols.manage_search_rounded),
-              title: const Text('Scan GoL gateways'),
-              subtitle: const Text('Find fast outer MASQUE gateways for GoL'),
+              title: const Text('Scan GOOL gateways'),
+              subtitle: const Text('Find fast outer MASQUE gateways for GOOL'),
               trailing: const Icon(Symbols.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => _CompactSettingsTheme(child: const AetherScannerPage(protocol: 'gool'))),
@@ -1233,7 +1227,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
     final state = AppScope.of(context);
     final protocolName = switch (widget.protocol) {
       'masque' => 'MASQUE',
-      'gool' => 'GoL',
+      'gool' => 'GOOL',
       _ => 'WireGuard',
     };
     final theme = Theme.of(context);
