@@ -3,7 +3,7 @@ import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Aether GoL settings default safely and persist', () {
+  test('Aether GOOL settings default safely and persist', () {
     const defaults = DeviceSettings();
     expect(defaults.aetherGoolEnabled, isFalse);
     expect(defaults.aetherGoolNat64, 'auto');
