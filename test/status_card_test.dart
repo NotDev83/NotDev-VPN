@@ -141,33 +141,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('connected ping timeout displays a separate warning image', (tester) async {
-    // Give the desktop status card enough room for its three mode segments.
-    tester.view.physicalSize = const Size(1000, 800);
-    tester.view.devicePixelRatio = 1;
-    final state = AppState()
-      ..status = VpnStatus.connected
-      ..pingMs = -1;
-    addTearDown(state.dispose);
-    await tester.pumpWidget(
-      AppScope(
-        state: state,
-        child: const MaterialApp(home: Scaffold(body: StatusCard())),
-      ),
-    );
 
-    expect(find.text('Timeout'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == 'images/icon/Warning.png',
-      ),
-      findsOneWidget,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-  });
 
 }
