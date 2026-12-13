@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -118,3 +119,15 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 		t.Error("ordinary inherited environment variables must be preserved")
 	}
 }
+
+func TestAetherGOOLIdentityFilesUseMASQUEOuterAndDedicatedInnerIdentity(t *testing.T) {
+	got := aetherIdentityFiles("gool")
+	want := []aetherIdentityFile{
+		{name: "masque", file: "aether-masque.toml"},
+		{name: "gool", file: "aether-masque-gool.toml"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("GOOL identity files = %#v, want %#v", got, want)
+	}
+}
+
