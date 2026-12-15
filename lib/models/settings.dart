@@ -1357,6 +1357,7 @@ class DeviceSettings {
   final String aetherMasqueDns;
   final String aetherWgDns;
   final String aetherMasqueTransport;
+  final String aetherOpener;
   final String aetherMasqueNoize;
   final String aetherMasqueSni;
   final bool aetherMasqueFragment;
@@ -1438,6 +1439,7 @@ class DeviceSettings {
     this.aetherMasqueDns = '1.1.1.1,8.8.8.8',
     this.aetherWgDns = '1.1.1.1',
     this.aetherMasqueTransport = 'h2',
+    this.aetherOpener = 'auto',
     this.aetherMasqueNoize = 'firewall',
     this.aetherMasqueSni = 'openai.com',
     this.aetherMasqueFragment = false,
@@ -1528,6 +1530,7 @@ class DeviceSettings {
       aetherMasqueDns: _str(aether['masqueDns'], d.aetherMasqueDns),
       aetherWgDns: _str(aether['wgDns'], d.aetherWgDns),
       aetherMasqueTransport: _choice(aether['masqueTransport'], const {'h2','h3'}, d.aetherMasqueTransport),
+      aetherOpener: _choice(aether['opener'], const {'auto', 'stun', 'quic-v2', 'off'}, d.aetherOpener),
       aetherMasqueNoize: _choice(
         aether['masqueNoize'],
         const {'off', 'firewall', 'gfw'},
@@ -1630,6 +1633,7 @@ class DeviceSettings {
       'masqueDns': aetherMasqueDns,
       'wgDns': aetherWgDns,
       'masqueTransport': aetherMasqueTransport,
+      'opener': aetherOpener,
       'masqueNoize': aetherMasqueNoize,
       'masqueSni': aetherMasqueSni,
       'masqueFragment': aetherMasqueFragment,
