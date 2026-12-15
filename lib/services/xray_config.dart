@@ -1252,6 +1252,8 @@ class XrayConfigBuilder {
               'sockopt': {
                 // Resolve Aether's own control-plane hosts through the dedicated uplink DNS.
                 'domainStrategy': 'UseIP',
+                if (device.aetherExitDialMode != 'default')
+                  'dialMode': device.aetherExitDialMode,
                 'happyEyeballs': {
                   'tryDelayMs': 250,
                   'prioritizeIPv6': false,
@@ -1267,8 +1269,6 @@ class XrayConfigBuilder {
           'streamSettings': {
             'sockopt': {
               'domainStrategy': 'UseIP',
-              if (device.aetherExitDialMode != 'default')
-                'dialMode': device.aetherExitDialMode,
               'happyEyeballs': {
                 'tryDelayMs': 250,
                 'prioritizeIPv6': false,
