@@ -540,6 +540,22 @@ void main() {
     expect(canonical['masqueVariant'], 'obfuscated');
   });
 
+  test('global ping and connection-info URLs default and persist', () {
+    const defaults = DeviceSettings();
+    expect(defaults.testPingUrl, DeviceSettings.defaultTestPingUrl);
+    expect(defaults.connectionInfoUrl, DeviceSettings.defaultConnectionInfoUrl);
+    const ping = 'https://connectivity.example.test/ping';
+    const info = 'https://geo.example.test/lookup/{ip}';
+    final edited = defaults
+        .updated('testPingUrl', ping)
+        .updated('connectionInfoUrl', info);
+    final restored = DeviceSettings.fromJson(edited.toSparseJson());
+    expect(restored.testPingUrl, ping);
+    expect(restored.connectionInfoUrl, info);
+    expect(edited.toSparseJson()['testPingUrl'], ping);
+    expect(edited.toSparseJson()['connectionInfoUrl'], info);
+  });
+
   test('stored sparse: only values that differ from the defaults', () {
     expect(const Profile().toSparseJson(), {'schemaVersion': 1});
     expect(const DeviceSettings().toSparseJson(), {'schemaVersion': 1});
