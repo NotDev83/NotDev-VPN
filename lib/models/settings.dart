@@ -1476,7 +1476,7 @@ class DeviceSettings {
     this.homeCardBorderStyle = 'glow',
     this.settingsCardBorderStyle = 'gradient',
     this.sidePanelBorderStyle = 'gradient',
-    this.homeCardGlowColor = '#FF5500',
+    this.homeCardGlowColor = '#ff5500',
     this.settingsCardGlowColor = '#8EDCFF',
     this.sidePanelGlowColor = '#8EDCFF',
     this.homeCardsGlass = true,
