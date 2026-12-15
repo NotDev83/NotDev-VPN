@@ -32,7 +32,9 @@ Uri buildConnectionInfoUri(String template, {String? ip}) {
   if (ip == null) {
     final parameters = Map<String, String>.from(uri.queryParameters)
       ..removeWhere((key, value) => value.isEmpty);
-    uri = uri.replace(queryParameters: parameters.isEmpty ? null : parameters);
+    uri = parameters.isEmpty
+        ? uri.replace(query: '')
+        : uri.replace(queryParameters: parameters);
   }
   return uri;
 }
