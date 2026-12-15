@@ -1270,7 +1270,7 @@ class AppState extends ChangeNotifier {
         event.status == VpnStatus.connected &&
         event.connectedAt != connectedAt) {
       // Windows Xray can start before its outbound is usable. Keep the UI in CONNECTING
-      // until an exit IP and a successful latency probe have both been obtained.
+      // while optional exit-info and latency checks run; provider failures are non-fatal.
       final token = ++_windowsVerificationToken;
       _ipCountryRetryToken++;
       status = VpnStatus.connecting;
@@ -1542,7 +1542,7 @@ class AppState extends ChangeNotifier {
 
   Future<int> _measureHealthPing() async {
     try {
-      return await VpnChannel.measureDelay().timeout(
+      return await VpnChannel.measureDelay(url: device.testPingUrl).timeout(
         const Duration(seconds: 22),
         onTimeout: () => -1,
       );
@@ -2512,7 +2512,10 @@ class AppState extends ChangeNotifier {
     loadingIps = true;
     notifyListeners();
     try {
-      myIps = await fetchMyIps(proxyPort: LocalProxy.port);
+      myIps = await fetchMyIps(
+        proxyPort: LocalProxy.port,
+        infoUrl: device.connectionInfoUrl,
+      );
     } finally {
       loadingIps = false;
       if (!isConnected) myIps = null;
