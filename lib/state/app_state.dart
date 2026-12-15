@@ -2498,7 +2498,7 @@ class AppState extends ChangeNotifier {
     pinging = true;
     notifyListeners();
     try {
-      pingMs = await VpnChannel.measureDelay();
+      pingMs = await VpnChannel.measureDelay(url: device.testPingUrl);
     } catch (_) {
       pingMs = -1;
     }
