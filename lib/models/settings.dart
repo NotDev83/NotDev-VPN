@@ -1358,6 +1358,7 @@ class DeviceSettings {
   final String aetherWgDns;
   final String aetherMasqueTransport;
   final String aetherOpener;
+  final String aetherExitDialMode;
   final bool aetherEchEnabled;
   final String aetherEchDns;
   final String aetherEchDomain;
@@ -1443,6 +1444,7 @@ class DeviceSettings {
     this.aetherWgDns = '1.1.1.1',
     this.aetherMasqueTransport = 'h2',
     this.aetherOpener = 'auto',
+    this.aetherExitDialMode = 'default',
     this.aetherEchEnabled = false,
     this.aetherEchDns = 'udp://1.1.1.1',
     this.aetherEchDomain = 'cloudflare-ech.com',
@@ -1537,6 +1539,7 @@ class DeviceSettings {
       aetherWgDns: _str(aether['wgDns'], d.aetherWgDns),
       aetherMasqueTransport: _choice(aether['masqueTransport'], const {'h2','h3'}, d.aetherMasqueTransport),
       aetherOpener: _choice(aether['opener'], const {'auto', 'stun', 'quic-v2', 'off'}, d.aetherOpener),
+      aetherExitDialMode: _choice(aether['exitDialMode'], const {'default', 'oob.0', 'oob.0,0', 'ttl.10'}, d.aetherExitDialMode),
       aetherEchEnabled: _bool(aether['echEnabled'], d.aetherEchEnabled),
       aetherEchDns: _str(aether['echDns'], d.aetherEchDns),
       aetherEchDomain: _str(aether['echDomain'], d.aetherEchDomain),
@@ -1643,6 +1646,7 @@ class DeviceSettings {
       'wgDns': aetherWgDns,
       'masqueTransport': aetherMasqueTransport,
       'opener': aetherOpener,
+      'exitDialMode': aetherExitDialMode,
       'echEnabled': aetherEchEnabled,
       'echDns': aetherEchDns,
       'echDomain': aetherEchDomain,
