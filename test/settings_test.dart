@@ -307,7 +307,7 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['glow', 'gradient', 'gradient', '#FF5500', '#8EDCFF', '#8EDCFF', true, true],
+      ['glow', 'gradient', 'gradient', '#ff5500', '#8EDCFF', '#8EDCFF', true, true],
     );
 
     final configured = DeviceSettings.fromJson({
