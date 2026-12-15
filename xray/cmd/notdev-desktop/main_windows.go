@@ -22,6 +22,7 @@ type request struct {
 	Outbounds []xray.OutboundProbe `json:"outbounds,omitempty"`
 
 	Command string `json:"command"`
+	URL string `json:"url,omitempty"`
 	Config  string `json:"config,omitempty"`
 	Mode    string `json:"mode,omitempty"`
 	DNS     string `json:"dns,omitempty"`
@@ -350,14 +351,14 @@ func main() {
 		case "traffic":
 			res.Traffic = controller.OutboundTraffic()
 		case "delay":
-			ms, err := controller.MeasureDelay("https://www.gstatic.com/generate_204")
+			ms, err := controller.MeasureDelay(req.URL)
 			if err != nil {
 				res = response{Error: err.Error(), Delay: -1}
 			} else {
 				res.Delay = ms
 			}
 		case "probeV2ray":
-			pings, err := controller.ProbeOutbounds(req.Outbounds)
+			pings, err := controller.ProbeOutbounds(req.Outbounds, req.URL)
 			if err != nil { res = response{Error: err.Error()} } else { res.Pings = pings }
         case "testTorBridge":
             if err := testTorBridgeWindows(filepath.Dir(executable), req.TorBridgeLine); err != nil {
