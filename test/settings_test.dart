@@ -341,6 +341,29 @@ void main() {
       'theme': {'homeCardBorderStyle': 'invalid'},
     });
     expect(invalid.homeCardBorderStyle, 'glow');
+
+    final migrated = DeviceSettings.fromJson({
+      'schemaVersion': 1,
+      'theme': {
+        'homeCardBorderStyle': 'gradient',
+        'homeCardGlowColor': '#FF9800',
+        'settingsCardBorderStyle': 'classic',
+      },
+    });
+    expect(migrated.homeCardBorderStyle, 'glow');
+    expect(migrated.homeCardGlowColor, '#ff5500');
+    expect(migrated.settingsCardBorderStyle, 'classic');
+    expect(migrated.toSparseJson()['schemaVersion'], 2);
+
+    final currentCustom = DeviceSettings.fromJson({
+      'schemaVersion': 2,
+      'theme': {
+        'homeCardBorderStyle': 'gradient',
+        'homeCardGlowColor': '#FF9800',
+      },
+    });
+    expect(currentCustom.homeCardBorderStyle, 'gradient');
+    expect(currentCustom.homeCardGlowColor, '#FF9800');
   });
 
   test('V2Ray selections, private subscriptions and fragment presets persist safely', () {
