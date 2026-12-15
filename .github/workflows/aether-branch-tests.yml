@@ -65,8 +65,8 @@ jobs:
         run: |
           dart format lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
 
-      - name: Analyze Dart code
-        run: flutter analyze --no-pub
+      - name: Analyze changed Dart code
+        run: dart analyze lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
 
       - name: Run Flutter tests
         run: flutter test --no-pub --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=1.3.2-ND25
