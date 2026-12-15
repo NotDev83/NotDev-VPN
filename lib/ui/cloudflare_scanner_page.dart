@@ -271,7 +271,7 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
       'attemptInterval': attemptInterval,
       'probeInterval': probeInterval,
       'outbound': outbound,
-      'probeUrl': XrayConfigBuilder.probeUrl,
+      'probeUrl': state.device.testPingUrl,
       ...modeData,
     };
 
