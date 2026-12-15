@@ -398,6 +398,26 @@ void main() {
     expect(rules.last['outboundTag'], 'exit');
   });
 
+  test('Aether exit dialMode is applied only to the aether-direct Xray outbound', () async {
+    for (final preset in ['default', 'oob.0', 'oob.0,0', 'ttl.10']) {
+      final config = (await builder({}, {
+        'aether': {'exitDialMode': preset},
+      }).build(ConnectionMode.aether)).config;
+      final outbounds = (config['outbounds'] as List).cast<Map>();
+      final direct = outbounds.singleWhere((item) => item['tag'] == 'aether-direct');
+      final sockopt = (direct['streamSettings'] as Map)['sockopt'] as Map;
+      if (preset == 'default') {
+        expect(sockopt.containsKey('dialMode'), isFalse);
+      } else {
+        expect(sockopt['dialMode'], preset);
+      }
+      expect(
+        outbounds.where((item) => item['tag'] == 'direct').single['streamSettings'],
+        isNull,
+      );
+    }
+  });
+
   test('Aether uses its SOCKS5 exit and routes its upstream through Xray direct', () async {
     final config = (await builder({}).build(ConnectionMode.aether)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();
