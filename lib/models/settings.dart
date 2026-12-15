@@ -1326,7 +1326,7 @@ enum WorkerType {
 
 /// This phone only: never exported.
 class DeviceSettings {
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   final AppMode appMode;
   final String logLevel;
