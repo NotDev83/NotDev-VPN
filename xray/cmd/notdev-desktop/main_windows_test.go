@@ -51,6 +51,10 @@ func TestAetherStartRequestDecodesFlutterJSONFields(t *testing.T) {
 		"AETHER_GOOL_INNER": "203.0.113.8:2408",
 		"AETHER_MASQUE_HTTP2": "1",
 		"AETHER_MASQUE_SNI": "example.com",
+		"AETHER_OPENER": "stun",
+		"AETHER_ECH": "auto",
+		"AETHER_ECH_DNS": "udp://1.1.1.1",
+		"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
 		"AETHER_PEER": "masque.example:443",
 	} {
 		if got := req.AetherEnvironment[key]; got != want {
@@ -83,6 +87,10 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 			"AETHER_GOOL_INNER": "203.0.113.8:2408",
 			"AETHER_MASQUE_HTTP2": "1",
 			"AETHER_MASQUE_SNI": "example.com",
+			"AETHER_OPENER": "stun",
+			"AETHER_ECH": "auto",
+			"AETHER_ECH_DNS": "udp://1.1.1.1",
+			"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
 			"AETHER_PEER": "masque.example:443",
 			"AETHER_WG_PEER": "must-not-be-used",
 			"AETHER_UNRELATED": "must-not-pass",
