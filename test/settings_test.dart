@@ -110,6 +110,15 @@ void main() {
     expect(DeviceSettings.fromJson(dialMode.toSparseJson()).aetherExitDialMode, 'oob.0,0');
   });
 
+  test('V2Ray ping batches remain available and replace the previous batch', () {
+    final state = AppState();
+    state.replaceV2rayPings({'config-a': '42 ms'});
+    expect(state.v2rayPings, {'config-a': '42 ms'});
+    state.replaceV2rayPings({'config-a': '18 ms', 'config-b': 'Timeout'});
+    expect(state.v2rayPings, {'config-a': '18 ms', 'config-b': 'Timeout'});
+    state.dispose();
+  });
+
   test('AppState selects the GOOL protocol only for Aether Core GOOL connections', () {
     final device = DeviceSettings.fromJson({
       'aether': {
