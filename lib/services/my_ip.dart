@@ -32,9 +32,21 @@ Uri buildConnectionInfoUri(String template, {String? ip}) {
   if (ip == null) {
     final parameters = Map<String, String>.from(uri.queryParameters)
       ..removeWhere((key, value) => value.isEmpty);
-    uri = parameters.isEmpty
-        ? uri.replace(query: '')
-        : uri.replace(queryParameters: parameters);
+    if (parameters.isEmpty) {
+      // Dart's Uri.replace(query: '') retains an explicit empty '?' marker.
+      // Remove the raw query component while preserving a possible fragment.
+      final value = uri.toString();
+      final queryStart = value.indexOf('?');
+      if (queryStart >= 0) {
+        final fragmentStart = value.indexOf('#', queryStart);
+        uri = Uri.parse(
+          value.substring(0, queryStart) +
+              (fragmentStart < 0 ? '' : value.substring(fragmentStart)),
+        );
+      }
+    } else {
+      uri = uri.replace(queryParameters: parameters);
+    }
   }
   return uri;
 }
