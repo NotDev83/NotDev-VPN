@@ -1367,7 +1367,6 @@ class DeviceSettings {
   final bool aetherMasqueFragment;
   final String aetherMasqueFragmentSize;
   final String aetherMasqueFragmentDelay;
-  final bool aetherQuicV2;
   final String aetherWgNoize;
   final int aetherWgKeepalive;
   final bool aetherWgNoProfileRetry;
@@ -1453,7 +1452,6 @@ class DeviceSettings {
     this.aetherMasqueFragment = false,
     this.aetherMasqueFragmentSize = '8-16',
     this.aetherMasqueFragmentDelay = '2-10',
-    this.aetherQuicV2 = true,
     this.aetherWgNoize = 'balanced',
     this.aetherWgKeepalive = 5,
     this.aetherWgNoProfileRetry = false,
@@ -1552,7 +1550,6 @@ class DeviceSettings {
       aetherMasqueFragment: _bool(aether['masqueFragment'], d.aetherMasqueFragment),
       aetherMasqueFragmentSize: _str(aether['masqueFragmentSize'], d.aetherMasqueFragmentSize),
       aetherMasqueFragmentDelay: _str(aether['masqueFragmentDelay'], d.aetherMasqueFragmentDelay),
-      aetherQuicV2: _bool(aether['quicV2'], d.aetherQuicV2),
       aetherWgNoize: _choice(
         aether['wgNoize'],
         const {'off', 'light', 'balanced', 'aggressive'},
@@ -1655,7 +1652,6 @@ class DeviceSettings {
       'masqueFragment': aetherMasqueFragment,
       'masqueFragmentSize': aetherMasqueFragmentSize,
       'masqueFragmentDelay': aetherMasqueFragmentDelay,
-      'quicV2': aetherQuicV2,
       'wgNoize': aetherWgNoize,
       'wgKeepalive': aetherWgKeepalive,
       'wgNoProfileRetry': aetherWgNoProfileRetry,
