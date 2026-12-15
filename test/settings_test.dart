@@ -294,7 +294,7 @@ void main() {
     expect(ConnectionMode.gool.hasVariants, isFalse);
   });
 
-  test('Home glow and settings gradients default and persist independently', () {
+  test('Home glow and Settings/side panel gradients default and persist independently', () {
     const defaults = DeviceSettings();
     expect(
       [
@@ -642,11 +642,11 @@ void main() {
   });
 
   test('stored sparse: only values that differ from the defaults', () {
-    expect(const Profile().toSparseJson(), {'schemaVersion': 1});
-    expect(const DeviceSettings().toSparseJson(), {'schemaVersion': 1});
+    expect(const Profile().toSparseJson(), {'schemaVersion': 2});
+    expect(const DeviceSettings().toSparseJson(), {'schemaVersion': 2});
     final device = const DeviceSettings().updated('appendHttpProxy', true);
     expect(device.toSparseJson(), {
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'appendHttpProxy': true,
     });
     expect(
@@ -659,7 +659,7 @@ void main() {
       ['162.159.192.1:500'],
     );
     expect(p.toSparseJson(), {
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'vless': {
         'ech': {'enabled': true},
       },
