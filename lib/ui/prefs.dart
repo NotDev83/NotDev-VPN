@@ -726,6 +726,7 @@ class ChoicePref extends StatelessWidget {
   final String? customHelp;
   final Validator? customValidator;
   final bool preserveCustomCase;
+  final bool showOptionValue;
   final List<String> Function(String value)? badges;
 
   const ChoicePref(
@@ -740,6 +741,7 @@ class ChoicePref extends StatelessWidget {
     this.customHelp,
     this.customValidator,
     this.preserveCustomCase = false,
+    this.showOptionValue = false,
     this.badges,
     super.key,
   });
@@ -773,7 +775,20 @@ class ChoicePref extends StatelessWidget {
     return ListTile(
       leading: _leading(icon, iconColor),
       title: Text(title),
-      subtitle: _labelled(context, value, Text(options[value] ?? value)),
+      subtitle: showOptionValue && options.containsKey(value)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _labelled(context, value, Text(options[value]!)),
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            )
+          : _labelled(context, value, Text(options[value] ?? value)),
       onTap: () async {
         final result = await showDialog<String>(
           context: context,
@@ -787,11 +802,23 @@ class ChoicePref extends StatelessWidget {
                   onTap: () => Navigator.of(dialogContext).pop(e.key),
                   child: Row(children: [
                     Expanded(
-                      child: _labelled(
-                        context,
-                        e.key,
-                        Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
-                      ),
+                      child: showOptionValue
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _labelled(
+                                  context,
+                                  e.key,
+                                  Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
+                                ),
+                                Text(e.key, style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            )
+                          : _labelled(
+                              context,
+                              e.key,
+                              Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
+                            ),
                     ),
                     if (value == e.key)
                       const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
