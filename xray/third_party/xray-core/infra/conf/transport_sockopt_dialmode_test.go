@@ -35,7 +35,14 @@ func TestSocketConfigBuildCarriesDialModeOnWindows(t *testing.T) {
 		if err := proto.Unmarshal(encoded, &restored); err != nil {
 			t.Fatalf("%q: unmarshal: %v", mode, err)
 		}
-		if notDevDialModeFromSocketConfig(&restored) != mode {
+		foundAfterSerialization := false
+		for _, option := range restored.CustomSockopt {
+			if option.System == "notdev-internal" && option.Network == "dialmode" && option.Value == mode {
+				foundAfterSerialization = true
+				break
+			}
+		}
+		if !foundAfterSerialization {
 			t.Errorf("%q did not survive SocketConfig serialization", mode)
 		}
 	}
