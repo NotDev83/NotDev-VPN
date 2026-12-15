@@ -1327,6 +1327,9 @@ enum WorkerType {
 /// This phone only: never exported.
 class DeviceSettings {
   static const schemaVersion = 1;
+  static const defaultTestPingUrl = 'https://www.gstatic.com/generate_204';
+  static const defaultConnectionInfoUrl =
+      'http://ip-api.com/json/{ip}?fields=query,countryCode';
 
   final AppMode appMode;
   final String logLevel;
@@ -1337,6 +1340,8 @@ class DeviceSettings {
   final bool lanSharing;
   final String? lanUsername;
   final String? lanPassword;
+  final String testPingUrl;
+  final String connectionInfoUrl;
 
   /// Connection type name (see ConnectionMode) and its mode choices.
   final String connectionType;
@@ -1424,6 +1429,8 @@ class DeviceSettings {
     this.lanSharing = false,
     this.lanUsername,
     this.lanPassword,
+    this.testPingUrl = defaultTestPingUrl,
+    this.connectionInfoUrl = defaultConnectionInfoUrl,
     this.connectionType = 'worker',
     this.v2raySubscriptionId = '',
     this.v2rayConfigId = '',
@@ -1496,6 +1503,8 @@ class DeviceSettings {
       logLevel: _str(j['logLevel'], d.logLevel),
       mtu: _int(j['mtu'], d.mtu),
       appendHttpProxy: _bool(j['appendHttpProxy'], d.appendHttpProxy),
+      testPingUrl: _str(j['testPingUrl'], d.testPingUrl),
+      connectionInfoUrl: _str(j['connectionInfoUrl'], d.connectionInfoUrl),
       perAppMode: PerAppMode.values.asNameMap()[perApp['mode']] ?? d.perAppMode,
       perAppApps: _strList(perApp['apps'], d.perAppApps),
       lanSharing: _bool(lan['enabled'], d.lanSharing),
@@ -1602,6 +1611,8 @@ class DeviceSettings {
     'logLevel': logLevel,
     'mtu': mtu,
     'appendHttpProxy': appendHttpProxy,
+    'testPingUrl': testPingUrl,
+    'connectionInfoUrl': connectionInfoUrl,
     'perAppProxy': {'mode': perAppMode.name, 'apps': perAppApps},
     'lanSharing': {
       'enabled': lanSharing,
