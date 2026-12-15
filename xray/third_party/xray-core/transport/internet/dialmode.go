@@ -1,6 +1,7 @@
 package internet
 
 import (
+	"runtime"
 	"strings"
 
 	"github.com/xtls/xray-core/common/errors"
@@ -43,8 +44,14 @@ func parseNotDevDialMode(value string) (*dialModeOptions, error) {
 
 // ValidateNotDevDialMode rejects unsupported values while the Xray config is being built.
 func ValidateNotDevDialMode(value string) error {
-	_, err := parseNotDevDialMode(value)
-	return err
+	options, err := parseNotDevDialMode(value)
+	if err != nil {
+		return err
+	}
+	if options != nil && runtime.GOOS != "windows" {
+		return errors.New("NotDev dialMode presets are currently implemented only for Windows")
+	}
+	return nil
 }
 
 func notDevDialModeFromSocketConfig(config *SocketConfig) string {
