@@ -106,6 +106,11 @@ Map<String, String> buildAetherEnvironment(
   );
 }
 
+/// Keeps every distinct, non-empty endpoint the user selected in the Aether scanner.
+/// No arbitrary count limit is applied here; the scanner itself bounds its result set.
+List<String> normalizeAetherScannedEndpoints(Iterable<String> endpoints) =>
+    endpoints.map((endpoint) => endpoint.trim()).where((endpoint) => endpoint.isNotEmpty).toSet().toList();
+
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
@@ -1955,11 +1960,7 @@ class AppState extends ChangeNotifier {
     final path =
         'device.aether.${protocol == 'wg' ? 'wgEndpoints' : 'masqueEndpoints'}';
     final current = readList(path);
-    final selected = endpoints
-        .map((endpoint) => endpoint.trim())
-        .where((endpoint) => endpoint.isNotEmpty)
-        .toSet()
-        .toList();
+    final selected = normalizeAetherScannedEndpoints(endpoints);
     if (selected.isEmpty) return 0;
     if (current.length == selected.length &&
         current.asMap().entries.every((entry) => entry.value == selected[entry.key])) {
