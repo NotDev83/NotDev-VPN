@@ -1035,8 +1035,8 @@ class AppState extends ChangeNotifier {
     if (path.startsWith('device.')) {
       _setDevice(
         device.updated(path.substring(7), value),
-        // Appearance-only preferences are persisted immediately and never request
-        // a VPN reconnect or create the main-window Apply banner.
+        // Theme and IP-provider preferences do not change the running tunnel.
+        // The ping URL is part of the Xray observatory config and requests Apply.
         reconnect: !path.startsWith('device.theme.') &&
             path != 'device.fontScale' &&
             path != 'device.connectionInfoUrl',
