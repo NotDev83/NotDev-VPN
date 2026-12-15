@@ -826,7 +826,7 @@ void main() {
     final burst = c['burstObservatory'] as Map;
     expect(burst['subjectSelector'], ['proxy']);
     expect(burst['pingConfig'], {
-      'destination': XrayConfigBuilder.probeUrl,
+      'destination': everythingDevice.testPingUrl,
       'connectivity': XrayConfigBuilder.connectivityUrl,
       'interval': '60s',
       'sampling': 3,
