@@ -19,90 +19,90 @@ class MyIps {
 
 /// Looks up both IPs through [proxyPort] (the tunnel's local proxy); the app's own
 /// traffic is excluded from the VPN, so a direct request would show the real IP.
-Future<MyIps> fetchMyIps({required int proxyPort}) async {
-  final client = proxiedClient(proxyPort);
-  final nocache = DateTime.now().millisecondsSinceEpoch;
+/// Builds the selected provider URL. Presets and custom templates use {ip} when
+/// looking up a known address; when omitted, the provider is asked for this exit IP.
+Uri buildConnectionInfoUri(String template, {String? ip}) {
+  var raw = template;
+  if (ip != null) {
+    raw = raw.replaceAll('{ip}', Uri.encodeComponent(ip));
+  } else if (template.contains('api.internetdata.io/{ip}')) {
+    raw = template.replaceAll('{ip}', 'myip');
+  } else {
+    raw = raw.replaceAll('/{ip}', '').replaceAll('{ip}', '');
+  }
+  var uri = Uri.parse(raw);
+  if (ip == null) {
+    final parameters = Map<String, String>.from(uri.queryParameters)
+      ..removeWhere((key, value) => value.isEmpty);
+    uri = uri.replace(queryParameters: parameters.isEmpty ? null : parameters);
+  }
+  return uri;
+}
 
-  Future<String?> get(String url) async {
-    try {
-      final res = await client
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 20));
-      return res.statusCode == 200 ? res.body : null;
-    } catch (_) {
+IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) return null;
+    final data = Map<String, dynamic>.from(decoded);
+    final location = data['location'] is Map
+        ? Map<String, dynamic>.from(data['location'] as Map)
+        : const <String, dynamic>{};
+    String? countryCode(Object? value) {
+      if (value is! String) return null;
+      final code = value.trim().toUpperCase();
+      return RegExp(r'^[A-Z]{2}$').hasMatch(code) ? code : null;
+    }
+    final country = countryCode(data['countryCode']) ??
+        countryCode(data['country_code']) ??
+        countryCode(location['country']) ??
+        countryCode(location['country_code']) ??
+        countryCode(data['country']);
+    final rawIp = expectedIp ??
+        data['query']?.toString() ??
+        data['ip']?.toString() ??
+        data['address']?.toString();
+    if (rawIp == null || InternetAddress.tryParse(rawIp.trim()) == null) {
       return null;
     }
-  }
-
-  Future<String?> ipApiCoCountry(String address) async {
-    try {
-      final response = await client
-          .get(Uri.https('ipapi.co', '/$address/country/'))
-          .timeout(const Duration(seconds: 12));
-      return response.statusCode == 200
-          ? parseIpApiCoCountry(response.body)
-          : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<IpInfo?> ipApi({String? ip}) async {
-    final path = ip == null ? '/json/' : '/json/$ip';
-    final body = await get(
-      Uri.http('ip-api.com', path, {
-        'fields': 'query,countryCode',
-        'nocache': '$nocache',
-      }).toString(),
-    );
-    if (body != null) {
-      try {
-        final data = jsonDecode(body) as Map<String, dynamic>;
-        final query = data['query'] as String?;
-        if (query != null && InternetAddress.tryParse(query) != null) {
-          final country = (data['countryCode'] as String?)?.trim().toUpperCase();
-          if (country != null && RegExp(r'^[A-Z]{2}$').hasMatch(country)) {
-            return (ip: query, country: country);
-          }
-          return (ip: query, country: await ipApiCoCountry(query));
-        }
-      } catch (_) {
-        // ip-api may be blocked while the proxy itself is healthy.
-      }
-    }
-    if (ip != null) {
-      return (ip: ip, country: await ipApiCoCountry(ip));
-    }
-    final fallbacks = await Future.wait([
-      get('https://api.ipify.org'),
-      get('https://ifconfig.me/ip'),
-      get('https://ipv4.icanhazip.com'),
-    ]);
-    for (final body in fallbacks) {
-      final address = body?.trim();
-      if (address != null && InternetAddress.tryParse(address) != null) {
-        return (ip: address, country: await ipApiCoCountry(address));
-      }
-    }
+    return (ip: rawIp.trim(), country: country);
+  } catch (_) {
     return null;
   }
+}
 
-  Future<IpInfo?> cloudflareTargets() async {
-    // icanhazip is reached through the Cloudflare worker's proxy IP.
-    final body = await get('https://ipv4.icanhazip.com');
+/// Looks up both exit IPs through the selected provider over the active tunnel.
+Future<MyIps> fetchMyIps({
+  required int proxyPort,
+  required String infoUrl,
+}) async {
+  final client = proxiedClient(proxyPort);
+  Future<String?> get(Uri uri) async {
+    try {
+      final response = await client.get(uri).timeout(const Duration(seconds: 20));
+      return response.statusCode == 200 ? response.body : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  Future<IpInfo?> lookup({String? ip}) async {
+    final body = await get(buildConnectionInfoUri(infoUrl, ip: ip));
+    return body == null ? null : parseConnectionInfo(body, expectedIp: ip);
+  }
+  Future<IpInfo?> cloudflareTarget() async {
+    // This endpoint discovers only the Cloudflare worker's exit IP. The selected
+    // Connection Info provider performs the actual location lookup.
+    final body = await get(Uri.parse('https://ipv4.icanhazip.com'));
     final ip = body?.trim();
     if (ip == null || InternetAddress.tryParse(ip) == null) return null;
-    return ipApi(ip: ip);
+    return lookup(ip: ip);
   }
-
   try {
-    final results = await Future.wait([cloudflareTargets(), ipApi()]);
+    final results = await Future.wait([cloudflareTarget(), lookup()]);
     return MyIps(cloudflare: results[0], other: results[1]);
   } finally {
     client.close();
   }
 }
-
 /// "DE" → 🇩🇪 (regional indicator symbols).
 String countryFlag(String code) => String.fromCharCodes(
   code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 0x41),
@@ -138,33 +138,21 @@ String? parseIpApiCoCountry(String body) {
 Future<Map<String, String>> fetchIpCountries(
   Iterable<String> ips, {
   required int proxyPort,
+  required String infoUrl,
 }) async {
   final uniqueIps = ips.toSet();
   if (uniqueIps.isEmpty) return const {};
   final client = proxiedClient(proxyPort);
-  final nocache = DateTime.now().millisecondsSinceEpoch;
   try {
     final results = await Future.wait(uniqueIps.map((ip) async {
       try {
-        final uri = Uri.http('ip-api.com', '/json/$ip', {
-          'fields': 'countryCode',
-          'nocache': '$nocache',
-        });
-        final response = await client.get(uri).timeout(const Duration(seconds: 20));
-        final country = response.statusCode == 200
-            ? parseIpApiCountry(response.body)
-            : null;
-        if (country != null) return MapEntry(ip, country);
-
-        // ip-api.com is HTTP-only on its free endpoint and may be closed by some exits.
-        // Retry over HTTPS so Tor / restrictive exit nodes can still resolve the flag.
-        final fallback = await client
-            .get(Uri.https('ipapi.co', '/$ip/country/'))
-            .timeout(const Duration(seconds: 12));
-        final fallbackCountry = fallback.statusCode == 200
-            ? parseIpApiCoCountry(fallback.body)
-            : null;
-        return fallbackCountry == null ? null : MapEntry(ip, fallbackCountry);
+        final response = await client
+            .get(buildConnectionInfoUri(infoUrl, ip: ip))
+            .timeout(const Duration(seconds: 20));
+        if (response.statusCode != 200) return null;
+        final info = parseConnectionInfo(response.body, expectedIp: ip);
+        final country = info?.country;
+        return country == null ? null : MapEntry(ip, country);
       } catch (_) {
         return null;
       }
@@ -177,7 +165,6 @@ Future<Map<String, String>> fetchIpCountries(
     client.close();
   }
 }
-
 /// This phone's IPv4 address on a local network (Wi-Fi, hotspot, USB tethering), for
 /// devices using its proxy over LAN. Null when it's on none (e.g. mobile data only).
 Future<String?> lanIPv4() async {
