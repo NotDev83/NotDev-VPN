@@ -817,6 +817,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 'h2': 'H2 · TCP',
                 'h3': 'H3 · QUIC',
               }, icon: Symbols.swap_horiz_rounded),
+              const ChoicePref('device.aether.exitDialMode', 'Exit-node dialMode', {
+                'default': 'default',
+                'oob.0': 'oob.0',
+                'oob.0,0': 'oob.0,0',
+                'ttl.10': 'ttl.10',
+              }, icon: Symbols.tune_rounded),
               if (d.aetherMasqueTransport == 'h3')
                 const ChoicePref('device.aether.opener', 'Opener', {
                   'auto': 'Auto',
