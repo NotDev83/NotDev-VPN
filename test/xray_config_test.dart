@@ -405,15 +405,15 @@ void main() {
           'aether': {'exitDialMode': preset},
         }).build(mode)).config;
         final outbounds = (config['outbounds'] as List).cast<Map>();
-      final direct = outbounds.singleWhere((item) => item['tag'] == 'aether-direct');
-      final sockopt = (direct['streamSettings'] as Map)['sockopt'] as Map;
-      if (preset == 'default') {
-        expect(sockopt.containsKey('dialMode'), isFalse);
-      } else {
-        expect(sockopt['dialMode'], preset);
-      }
-      final normalDirect = outbounds.singleWhere((item) => item['tag'] == 'direct');
-      final normalSockopt = (normalDirect['streamSettings'] as Map)['sockopt'] as Map;
+        final aetherDirect = outbounds.singleWhere((item) => item['tag'] == 'aether-direct');
+        final aetherSockopt = (aetherDirect['streamSettings'] as Map)['sockopt'] as Map;
+        if (preset == 'default') {
+          expect(aetherSockopt.containsKey('dialMode'), isFalse);
+        } else {
+          expect(aetherSockopt['dialMode'], preset);
+        }
+        final normalDirect = outbounds.singleWhere((item) => item['tag'] == 'direct');
+        final normalSockopt = (normalDirect['streamSettings'] as Map)['sockopt'] as Map;
         expect(normalSockopt.containsKey('dialMode'), isFalse);
       }
     }
