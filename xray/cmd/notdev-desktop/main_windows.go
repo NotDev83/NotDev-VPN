@@ -22,7 +22,7 @@ type request struct {
 	Outbounds []xray.OutboundProbe `json:"outbounds,omitempty"`
 
 	Command string `json:"command"`
-	URL string `json:"url,omitempty"`
+	URL     string `json:"url,omitempty"`
 	Config  string `json:"config,omitempty"`
 	Mode    string `json:"mode,omitempty"`
 	DNS     string `json:"dns,omitempty"`
