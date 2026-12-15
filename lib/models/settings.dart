@@ -1066,7 +1066,7 @@ class RoutingSettings {
 
 /// How configs are built; exported. [vless] is the selected deployment's (see AppState.profile).
 class Profile {
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   final GeneralSettings general;
   final VlessSettings vless;
@@ -1487,12 +1487,15 @@ class DeviceSettings {
 
   static DeviceSettings fromJson(Map<String, dynamic> j) {
     const d = DeviceSettings();
+    final schema = _int(j['schemaVersion'], 1);
     final perApp = _map(j['perAppProxy']);
     final lan = _map(j['lanSharing']);
     final connection = _map(j['connection']);
     final aether = _map(j['aether']);
     final exit = _map(j['exit']);
     final theme = _map(j['theme']);
+    final savedHomeBorder = _choice(theme['homeCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.homeCardBorderStyle);
+    final savedHomeGlow = _hexColor(theme['homeCardGlowColor'], d.homeCardGlowColor);
     final region = _str(exit['region'], d.exitRegion);
     final bridge = _str(connection['torBridge'], d.torBridge);
     // Older connection types that had a separate Fragment or WARP Pro mode.
@@ -1595,10 +1598,10 @@ class DeviceSettings {
       themeMode: _str(theme['mode'], d.themeMode),
       fontFamily: _str(theme['fontFamily'], d.fontFamily),
       fontScale: ((j['fontScale'] is num ? (j['fontScale'] as num).toDouble() : d.fontScale).clamp(0.8, 1.3)).toDouble(),
-      homeCardBorderStyle: _choice(theme['homeCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.homeCardBorderStyle),
+      homeCardBorderStyle: schema < 2 && savedHomeBorder == 'gradient' ? d.homeCardBorderStyle : savedHomeBorder,
       settingsCardBorderStyle: _choice(theme['settingsCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.settingsCardBorderStyle),
       sidePanelBorderStyle: _choice(theme['sidePanelBorderStyle'], const {'classic', 'glow', 'gradient'}, d.sidePanelBorderStyle),
-      homeCardGlowColor: _hexColor(theme['homeCardGlowColor'], d.homeCardGlowColor),
+      homeCardGlowColor: schema < 2 && savedHomeGlow.toUpperCase() == '#FF9800' ? d.homeCardGlowColor : savedHomeGlow,
       settingsCardGlowColor: _hexColor(theme['settingsCardGlowColor'], d.settingsCardGlowColor),
       sidePanelGlowColor: _hexColor(theme['sidePanelGlowColor'], d.sidePanelGlowColor),
       homeCardsGlass: _bool(theme['homeCardsGlass'], d.homeCardsGlass),
