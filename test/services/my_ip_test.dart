@@ -22,7 +22,12 @@ void main() {
           'https://api.ip.sb/geoip');
       expect(buildConnectionInfoUri('https://api.ip.sb/geoip/{ip}', ip: '203.0.113.12').toString(),
           'https://api.ip.sb/geoip/203.0.113.12');
-      expect(buildConnectionInfoUri('https://api.ipapi.is/?q={ip}').queryParameters, isEmpty);
+      expect(buildConnectionInfoUri('https://ipapi.co/{ip}/json/').toString(),
+          'https://ipapi.co/json/');
+      expect(buildConnectionInfoUri('https://ipapi.co/{ip}/json/', ip: '203.0.113.13').toString(),
+          'https://ipapi.co/203.0.113.13/json/');
+      expect(buildConnectionInfoUri('https://api.ip2location.io/?ip={ip}').queryParameters,
+          isEmpty);
       expect(buildConnectionInfoUri('https://api.internetdata.io/{ip}').path, '/myip');
     });
   });
