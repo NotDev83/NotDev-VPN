@@ -88,6 +88,7 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 			"AETHER_MASQUE_HTTP2": "1",
 			"AETHER_MASQUE_SNI": "example.com",
 			"AETHER_OPENER": "stun",
+			"AETHER_QUIC_V2": "0", // legacy toggle must no longer pass through
 			"AETHER_ECH": "auto",
 			"AETHER_ECH_DNS": "udp://1.1.1.1",
 			"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
@@ -126,6 +127,9 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 	}
 	if _, ok := values["AETHER_UNRELATED"]; ok {
 		t.Error("unapproved AETHER environment variable was passed through")
+	}
+	if _, ok := values["AETHER_QUIC_V2"]; ok {
+		t.Error("legacy QUIC v2 toggle must not conflict with the new Opener setting")
 	}
 	if _, ok := values["RUST_LOG"]; ok {
 		t.Error("inherited RUST_LOG must be removed")
