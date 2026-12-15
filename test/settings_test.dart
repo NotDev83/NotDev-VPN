@@ -87,6 +87,10 @@ void main() {
     expect(defaults.aetherEchEnabled, isFalse);
     expect(defaults.aetherEchDns, 'udp://1.1.1.1');
     expect(defaults.aetherEchDomain, 'cloudflare-ech.com');
+    final disabledEnvironment = buildAetherEnvironment(defaults, 'masque');
+    expect(disabledEnvironment.containsKey('AETHER_ECH'), isFalse);
+    expect(disabledEnvironment.containsKey('AETHER_ECH_DNS'), isFalse);
+    expect(disabledEnvironment.containsKey('AETHER_ECH_DOMAIN'), isFalse);
 
     final configured = DeviceSettings.fromJson({
       'aether': {
@@ -262,7 +266,7 @@ void main() {
     expect(ConnectionMode.gool.hasVariants, isFalse);
   });
 
-  test('card border styles default to Gradient and persist independently', () {
+  test('Home glow and settings gradients default and persist independently', () {
     const defaults = DeviceSettings();
     expect(
       [
