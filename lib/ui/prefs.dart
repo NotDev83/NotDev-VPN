@@ -296,6 +296,17 @@ String? validateHttpsUrl(String v) {
       : 'Enter an https URL';
 }
 
+String? validateHttpUrlTemplate(String v) {
+  final candidate = v.trim().replaceAll('{ip}', '192.0.2.1');
+  final uri = Uri.tryParse(candidate);
+  return uri != null &&
+          const {'http', 'https'}.contains(uri.scheme.toLowerCase()) &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty
+      ? null
+      : 'Enter a valid HTTP(S) URL; use {ip} for a specific address.';
+}
+
 // endregion
 
 class SectionHeader extends StatelessWidget {
@@ -714,6 +725,7 @@ class ChoicePref extends StatelessWidget {
   final String? customHint;
   final String? customHelp;
   final Validator? customValidator;
+  final bool preserveCustomCase;
   final List<String> Function(String value)? badges;
 
   const ChoicePref(
@@ -727,6 +739,7 @@ class ChoicePref extends StatelessWidget {
     this.customHint,
     this.customHelp,
     this.customValidator,
+    this.preserveCustomCase = false,
     this.badges,
     super.key,
   });
@@ -808,7 +821,7 @@ class ChoicePref extends StatelessWidget {
             validator: customValidator,
           );
           if (!context.mounted || custom == null || custom.trim().isEmpty) return;
-          _save(state, custom.trim().toLowerCase());
+          _save(state, preserveCustomCase ? custom.trim() : custom.trim().toLowerCase());
           return;
         }
         _save(state, result);
