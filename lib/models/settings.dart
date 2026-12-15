@@ -1324,7 +1324,7 @@ enum WorkerType {
   const WorkerType(this.label);
 }
 
-/// This phone only: never exported.
+/// This installation only: never exported.
 class DeviceSettings {
   static const schemaVersion = 1;
   static const defaultTestPingUrl = 'https://www.gstatic.com/generate_204';
