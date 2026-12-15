@@ -837,6 +837,16 @@ void main() {
     dump('worker_best_everything', c);
   });
 
+  test('burst observatory uses the selected global ping URL', () async {
+    const selectedUrl = 'https://ping.example.test/generate_204';
+    final c = (await builder(
+      everything,
+      {...everythingDevice, 'testPingUrl': selectedUrl},
+    ).build(ConnectionMode.worker)).config;
+    final burst = c['burstObservatory'] as Map;
+    expect((burst['pingConfig'] as Map)['destination'], selectedUrl);
+  });
+
   test('fragment config carries finalmask and skips ECH', () async {
     final c = (await builder(
       everything,
