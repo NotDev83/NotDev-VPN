@@ -403,7 +403,10 @@ void main() {
       for (final mode in [ConnectionMode.aether, ConnectionMode.gool]) {
         final config = (await builder({}, {
           'aether': {'exitDialMode': preset},
-        }).build(mode)).config;
+        }).build(
+          mode,
+          core: mode == ConnectionMode.gool ? CoreType.aether : CoreType.bpb,
+        )).config;
         final outbounds = (config['outbounds'] as List).cast<Map>();
         final aetherDirect = outbounds.singleWhere((item) => item['tag'] == 'aether-direct');
         final aetherSockopt = (aetherDirect['streamSettings'] as Map)['sockopt'] as Map;
