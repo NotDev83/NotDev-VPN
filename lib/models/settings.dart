@@ -1358,6 +1358,9 @@ class DeviceSettings {
   final String aetherWgDns;
   final String aetherMasqueTransport;
   final String aetherOpener;
+  final bool aetherEchEnabled;
+  final String aetherEchDns;
+  final String aetherEchDomain;
   final String aetherMasqueNoize;
   final String aetherMasqueSni;
   final bool aetherMasqueFragment;
@@ -1440,6 +1443,9 @@ class DeviceSettings {
     this.aetherWgDns = '1.1.1.1',
     this.aetherMasqueTransport = 'h2',
     this.aetherOpener = 'auto',
+    this.aetherEchEnabled = false,
+    this.aetherEchDns = 'udp://1.1.1.1',
+    this.aetherEchDomain = 'cloudflare-ech.com',
     this.aetherMasqueNoize = 'firewall',
     this.aetherMasqueSni = 'openai.com',
     this.aetherMasqueFragment = false,
@@ -1467,10 +1473,10 @@ class DeviceSettings {
     this.themeMode = 'system',
     this.fontFamily = 'Tahoma',
     this.fontScale = 1.0,
-    this.homeCardBorderStyle = 'gradient',
+    this.homeCardBorderStyle = 'glow',
     this.settingsCardBorderStyle = 'gradient',
     this.sidePanelBorderStyle = 'gradient',
-    this.homeCardGlowColor = '#FF9800',
+    this.homeCardGlowColor = '#FF5500',
     this.settingsCardGlowColor = '#8EDCFF',
     this.sidePanelGlowColor = '#8EDCFF',
     this.homeCardsGlass = true,
@@ -1531,6 +1537,9 @@ class DeviceSettings {
       aetherWgDns: _str(aether['wgDns'], d.aetherWgDns),
       aetherMasqueTransport: _choice(aether['masqueTransport'], const {'h2','h3'}, d.aetherMasqueTransport),
       aetherOpener: _choice(aether['opener'], const {'auto', 'stun', 'quic-v2', 'off'}, d.aetherOpener),
+      aetherEchEnabled: _bool(aether['echEnabled'], d.aetherEchEnabled),
+      aetherEchDns: _str(aether['echDns'], d.aetherEchDns),
+      aetherEchDomain: _str(aether['echDomain'], d.aetherEchDomain),
       aetherMasqueNoize: _choice(
         aether['masqueNoize'],
         const {'off', 'firewall', 'gfw'},
@@ -1634,6 +1643,9 @@ class DeviceSettings {
       'wgDns': aetherWgDns,
       'masqueTransport': aetherMasqueTransport,
       'opener': aetherOpener,
+      'echEnabled': aetherEchEnabled,
+      'echDns': aetherEchDns,
+      'echDomain': aetherEchDomain,
       'masqueNoize': aetherMasqueNoize,
       'masqueSni': aetherMasqueSni,
       'masqueFragment': aetherMasqueFragment,
