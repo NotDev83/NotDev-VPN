@@ -1,0 +1,101 @@
+name: Aether branch validation
+
+on:
+  push:
+    branches:
+      - feature/aether-masque-enhancements
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Generate the Flutter Windows runner
+        run: flutter create --platforms=windows --project-name=notdev_vpn .
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Install Node.js for Worker assets
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build and test the bundled Worker
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:firefox
+          npm run minify
+
+      - name: Fetch Xray routing geo assets
+        shell: bash
+        run: bash scripts/fetch_geo.sh
+
+      - name: Generate VLESS scanner CIDRs
+        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+
+      - name: Prepare Tor bridge test asset
+        shell: bash
+        run: |
+          mkdir -p assets/tor
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+
+      - name: Remove generated Flutter sample test
+        shell: bash
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
+
+      - name: Check Dart formatting
+        shell: bash
+        run: |
+          dart format --output=none --set-exit-if-changed lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=1.3.2-ND25
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: xray/go.mod
+          cache-dependency-path: xray/go.sum
+
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          cd xray
+          formatted=$(gofmt -l cmd/notdev-desktop/aether_windows.go cmd/notdev-desktop/main_windows_test.go third_party/xray-core/infra/conf/transport_sockopt.go third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go third_party/xray-core/transport/internet/system_dialer.go third_party/xray-core/transport/internet/dialmode.go third_party/xray-core/transport/internet/dialmode_other.go third_party/xray-core/transport/internet/dialmode_conn_windows.go third_party/xray-core/transport/internet/dialmode_oob_windows.go third_party/xray-core/transport/internet/dialmode_ack_windows.go third_party/xray-core/transport/internet/dialmode_ttl_windows.go third_party/xray-core/transport/internet/dialmode_test.go)
+          if [ -n "$formatted" ]; then
+            echo "Go files need gofmt:"
+            echo "$formatted"
+            exit 1
+          fi
+
+      - name: Test changed Go packages
+        shell: bash
+        run: |
+          cd xray
+          go test ./cmd/notdev-desktop ./third_party/xray-core/infra/conf ./third_party/xray-core/transport/internet
+
+      - name: Build NotDev native core
+        shell: bash
+        run: |
+          cd xray
+          go build -trimpath -ldflags="-s -w" -o ../NotDev-Core-validation.exe ./cmd/notdev-desktop
