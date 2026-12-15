@@ -140,12 +140,11 @@ void main() {
       reason: 'The GOOL page header must use the dedicated GOOL icon asset.',
     );
 
-    // Anchor the scrollable to the visible GOOL page title, not the sidebar's
-    // independent scrollable.
-    final contentScrollable = find.ancestor(
-      of: find.text('GOOL').last,
-      matching: find.byType(Scrollable),
-    ).first;
+    // Settings renders the sidebar ListView before the selected page ListView.
+    // Use the last Scrollable so this always targets the page content, not the
+    // independent navigation sidebar (the GOOL header itself is not a stable
+    // scrollable anchor across the nested settings routes).
+    final contentScrollable = find.byType(Scrollable).last;
 
     for (final title in [
       'NAT64 exit region',
