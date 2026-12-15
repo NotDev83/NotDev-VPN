@@ -66,7 +66,10 @@ class _AetherEchTile extends StatelessWidget {
 
   void _setEnabled(BuildContext context, AppState state, bool enabled) {
     state.write('device.aether.echEnabled', enabled);
-    if (!enabled) return;
+    if (enabled) _openSettings(context);
+  }
+
+  void _openSettings(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -139,7 +142,9 @@ class _AetherEchTile extends StatelessWidget {
           onChanged: (value) => _setEnabled(context, state, value),
         ),
       ),
-      onTap: () => _setEnabled(context, state, !enabled),
+      onTap: () => enabled
+          ? _openSettings(context)
+          : _setEnabled(context, state, true),
     );
   }
 }
