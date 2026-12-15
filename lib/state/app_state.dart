@@ -1333,6 +1333,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _verifyWindowsConnection(VpnStateEvent event, int token) async {
+    String? failure;
     try {
       if (mode == ConnectionMode.serverless && serverlessMode == ServerlessMode.dns) {
         if (token != _windowsVerificationToken) return;
@@ -1347,22 +1348,22 @@ class AppState extends ChangeNotifier {
       if (mode == ConnectionMode.ssh) {
         VpnChannel.appendLog('[SSH] Tunnel started; checking the exit IP through the local proxy.');
       }
-      // IP/location and latency services are informational only; their failure
-      // must never turn a successfully started tunnel into a failed connection.
-      final checks = await Future.wait<Object>([
-        fetchMyIps(
-          proxyPort: LocalProxy.port,
-          infoUrl: device.connectionInfoUrl,
-        ).timeout(const Duration(seconds: 24)).catchError((error) {
-          if (mode == ConnectionMode.ssh) VpnChannel.appendLog('[SSH] Exit IP lookup unavailable: $error');
-          return const MyIps();
-        }),
-        VpnChannel.measureDelay(url: device.testPingUrl)
-            .timeout(const Duration(seconds: 22), onTimeout: () => -1)
-            .catchError((_) => -1),
-      ]);
-      final ips = checks[0] as MyIps;
-      final delay = checks[1] as int;
+      final ips = await fetchMyIps(
+        proxyPort: LocalProxy.port,
+        infoUrl: device.connectionInfoUrl,
+      ).timeout(const Duration(seconds: 24));
+      if (mode == ConnectionMode.ssh) {
+        VpnChannel.appendLog('[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.');
+      }
+      if (token != _windowsVerificationToken) return;
+      if (ips.cloudflare == null && ips.other == null) {
+        throw StateError('Could not retrieve an exit IP through the connection.');
+      }
+      final delay = await VpnChannel.measureDelay(url: device.testPingUrl)
+          .timeout(const Duration(seconds: 22));
+      if (delay < 0) {
+        throw StateError('The connection did not pass the latency test.');
+      }
       if (mode == ConnectionMode.ssh) {
         VpnChannel.appendLog('[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.');
       }
@@ -1381,8 +1382,10 @@ class AppState extends ChangeNotifier {
       _redeployDue();
     } catch (e) {
       if (token != _windowsVerificationToken) return;
-      if (mode == ConnectionMode.ssh) VpnChannel.appendLog('[SSH] Connection startup failed: $e');
-      final failure = 'Connection startup failed: $e';
+      if (mode == ConnectionMode.ssh) {
+        VpnChannel.appendLog('[SSH] Connection verification failed: $e');
+      }
+      failure = 'Connection verification failed: $e';
       status = VpnStatus.disconnected;
       error = failure;
       connectedAt = null;
@@ -1573,14 +1576,38 @@ class AppState extends ChangeNotifier {
 
       pinging = true;
       notifyListeners();
-      final delay = await _measureHealthPing();
+      var delay = await _measureHealthPing();
       if (!isConnected || connectedAt != session) return;
-      // Ping endpoint failures affect only displayed latency, never VPN state.
-      pingMs = delay;
+
+      if (delay < 0) {
+        pingMs = -1;
+        pinging = false;
+        notifyListeners();
+        await Future<void>.delayed(const Duration(seconds: 10));
+        if (!isConnected || connectedAt != session) return;
+        pinging = true;
+        notifyListeners();
+        delay = await _measureHealthPing();
+        if (!isConnected || connectedAt != session) return;
+      }
+
+      if (delay >= 0) {
+        pingMs = delay;
+      } else {
+        pingMs = -1;
+        await _disconnectAfterHealthFailure(
+          session,
+          'The VPN connection lost internet connectivity.',
+        );
+      }
       notifyListeners();
     } catch (_) {
       if (isConnected && connectedAt == session) {
         pingMs = -1;
+        await _disconnectAfterHealthFailure(
+          session,
+          'The VPN connection health check failed.',
+        );
       }
     } finally {
       pinging = false;
