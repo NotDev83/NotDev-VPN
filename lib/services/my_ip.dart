@@ -17,8 +17,6 @@ class MyIps {
   const MyIps({this.cloudflare, this.other});
 }
 
-/// Looks up both IPs through [proxyPort] (the tunnel's local proxy); the app's own
-/// traffic is excluded from the VPN, so a direct request would show the real IP.
 /// Builds the selected provider URL. Presets and custom templates use {ip} when
 /// looking up a known address; when omitted, the provider is asked for this exit IP.
 Uri buildConnectionInfoUri(String template, {String? ip}) {
@@ -57,10 +55,12 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
         countryCode(location['country']) ??
         countryCode(location['country_code']) ??
         countryCode(data['country']);
-    final rawIp = expectedIp ??
-        data['query']?.toString() ??
+    final reportedIp = data['query']?.toString() ??
         data['ip']?.toString() ??
         data['address']?.toString();
+    if (expectedIp != null && reportedIp != null &&
+        reportedIp.trim() != expectedIp) return null;
+    final rawIp = expectedIp ?? reportedIp;
     if (rawIp == null || InternetAddress.tryParse(rawIp.trim()) == null) {
       return null;
     }
@@ -85,13 +85,23 @@ Future<MyIps> fetchMyIps({
     }
   }
   Future<IpInfo?> lookup({String? ip}) async {
-    final body = await get(buildConnectionInfoUri(infoUrl, ip: ip));
-    return body == null ? null : parseConnectionInfo(body, expectedIp: ip);
+    if (ip != null && !infoUrl.contains('{ip}')) return null;
+    try {
+      final body = await get(buildConnectionInfoUri(infoUrl, ip: ip));
+      return body == null ? null : parseConnectionInfo(body, expectedIp: ip);
+    } catch (_) {
+      return null;
+    }
   }
   Future<IpInfo?> cloudflareTarget() async {
-    // This endpoint discovers only the Cloudflare worker's exit IP. The selected
-    // Connection Info provider performs the actual location lookup.
-    final body = await get(Uri.parse('https://ipv4.icanhazip.com'));
+    // Discover the worker IP separately, then use the selected provider for its location.
+    final host = Uri.tryParse(infoUrl)?.host.toLowerCase();
+    final discoveryUrl = switch (host) {
+      'api-ipv6.ip.sb' => 'https://api-ipv6.ip.sb/ip',
+      'api-ipv4.ip.sb' => 'https://api-ipv4.ip.sb/ip',
+      _ => 'https://ipv4.icanhazip.com',
+    };
+    final body = await get(Uri.parse(discoveryUrl));
     final ip = body?.trim();
     if (ip == null || InternetAddress.tryParse(ip) == null) return null;
     return lookup(ip: ip);
@@ -141,7 +151,7 @@ Future<Map<String, String>> fetchIpCountries(
   required String infoUrl,
 }) async {
   final uniqueIps = ips.toSet();
-  if (uniqueIps.isEmpty) return const {};
+  if (uniqueIps.isEmpty || !infoUrl.contains('{ip}')) return const {};
   final client = proxiedClient(proxyPort);
   try {
     final results = await Future.wait(uniqueIps.map((ip) async {
