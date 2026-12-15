@@ -1050,8 +1050,6 @@ class AppState extends ChangeNotifier {
       }
       return;
     } else if (path.startsWith('vless.')) {
-      );
-    } else if (path.startsWith('vless.')) {
       _setVless(
         VlessSettings.parse(
           writePath(vless.toJson(), path.substring(6), value),
