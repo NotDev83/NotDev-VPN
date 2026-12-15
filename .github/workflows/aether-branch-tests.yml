@@ -24,6 +24,11 @@ jobs:
       - name: Generate the Flutter Windows runner
         run: flutter create --platforms=windows --project-name=notdev_vpn .
 
+      - name: Generate the Flutter and Windows icon assets
+        run: |
+          python -m pip install Pillow
+          python scripts/generate_app_icons.py
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
