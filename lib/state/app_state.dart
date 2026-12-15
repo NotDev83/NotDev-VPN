@@ -57,9 +57,14 @@ Map<String, String> buildAetherEnvironment(
     'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
     if (masque) ...{
       'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
-      'AETHER_OPENER': device.aetherOpener,
+      if (device.aetherMasqueTransport == 'h3' && device.aetherOpener != 'auto')
+        'AETHER_OPENER': device.aetherOpener,
+      if (device.aetherEchEnabled) ...{
+        'AETHER_ECH': 'auto',
+        'AETHER_ECH_DNS': device.aetherEchDns,
+        'AETHER_ECH_DOMAIN': device.aetherEchDomain,
+      },
       'AETHER_MASQUE_SNI': device.aetherMasqueSni,
-      if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
       if (device.aetherMasqueFragment) ...{
         'AETHER_MASQUE_H2_FRAGMENT': '1',
         'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
@@ -1945,7 +1950,6 @@ class AppState extends ChangeNotifier {
         .map((endpoint) => endpoint.trim())
         .where((endpoint) => endpoint.isNotEmpty)
         .toSet()
-        .take(3)
         .toList();
     if (selected.isEmpty) return 0;
     if (current.length == selected.length &&
