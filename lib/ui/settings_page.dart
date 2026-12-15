@@ -40,6 +40,108 @@ import 'ssh_settings_page.dart';
 import 'statistics_page.dart';
 import 'chip_menu.dart';
 
+String? _validateAetherEchDns(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      !const {'udp', 'tcp', 'https'}.contains(uri.scheme.toLowerCase()) ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment) {
+    return 'Use udp://IP, tcp://IP, or a DNS-over-HTTPS URL';
+  }
+  if (uri.scheme != 'https' && !isIp(uri.host)) {
+    return 'UDP and TCP ECH DNS must use an IP address';
+  }
+  if (uri.scheme == 'https' && !isIp(uri.host) && !isDomain(uri.host)) {
+    return 'Enter a valid DNS-over-HTTPS host';
+  }
+  return null;
+}
+
+class _AetherEchTile extends StatelessWidget {
+  const _AetherEchTile();
+
+  void _setEnabled(BuildContext context, AppState state, bool enabled) {
+    state.write('device.aether.echEnabled', enabled);
+    if (!enabled) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Encrypted Client Hello'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ChoicePref(
+              'device.aether.echDns',
+              'ECH DNS',
+              {
+                'udp://1.1.1.1': 'udp://1.1.1.1',
+                'udp://8.8.8.8': 'udp://8.8.8.8',
+                'https://1.1.1.1/dns-query@sni=www.microsoft.com':
+                    'https://1.1.1.1/dns-query@sni=www.microsoft.com',
+                'https://doq.dns4all.eu/dns-query@address=194.0.5.3':
+                    'https://doq.dns4all.eu/dns-query@address=194.0.5.3',
+                'tcp://1.1.1.1': 'tcp://1.1.1.1',
+                'tcp://8.8.8.8': 'tcp://8.8.8.8',
+              },
+              allowCustom: true,
+              customHint: 'udp://1.1.1.1',
+              customHelp: 'Aether accepts udp://IP, tcp://IP, or an https:// DoH URL.',
+              customValidator: _validateAetherEchDns,
+            ),
+            ChoicePref(
+              'device.aether.echDomain',
+              'ECH Domain',
+              {
+                'cloudflare-ech.com': 'cloudflare-ech.com',
+                'crypto.cloudflare.com': 'crypto.cloudflare.com',
+                'ip.gs': 'ip.gs',
+                'api.cloudflareclient.com': 'api.cloudflareclient.com',
+                'consumer-masque.cloudflareclient.com':
+                    'consumer-masque.cloudflareclient.com',
+                'consumer-masque-proxy.cloudflareclient.com':
+                    'consumer-masque-proxy.cloudflareclient.com',
+              },
+              allowCustom: true,
+              customHint: 'cloudflare-ech.com',
+              customHelp: 'Enter the domain that publishes the HTTPS ECH record.',
+              customValidator: validateDomain,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final enabled = state.readBool('device.aether.echEnabled');
+    return ListTile(
+      leading: const Icon(Symbols.encrypted_rounded),
+      title: const Text('Encrypted Client Hello'),
+      trailing: Transform.scale(
+        scale: 0.42,
+        alignment: Alignment.centerRight,
+        child: Switch(
+          value: enabled,
+          activeTrackColor: const Color(0xFF16A34A),
+          activeThumbColor: Colors.white,
+          onChanged: (value) => _setEnabled(context, state, value),
+        ),
+      ),
+      onTap: () => _setEnabled(context, state, !enabled),
+    );
+  }
+}
+
 class _BrowserPrivacyTile extends StatelessWidget {
   const _BrowserPrivacyTile();
 
@@ -746,13 +848,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'firewall': 'Firewall',
                 'gfw': 'GFW',
               }, icon: Symbols.shield_rounded),
-              if (d.aetherMasqueTransport == 'h3')
-                const SwitchPref(
-                  'device.aether.quicV2',
-                  'QUIC v2 opener',
-                  icon: Symbols.network_check_rounded,
-                  subtitle: 'Keep enabled unless the network blocks it',
-                ),
+              const _AetherEchTile(),
             ],
           ),
           const SizedBox(height: 10),
