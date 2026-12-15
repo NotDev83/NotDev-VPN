@@ -648,6 +648,7 @@ void main() {
     expect(device.toSparseJson(), {
       'schemaVersion': 2,
       'appendHttpProxy': true,
+      'theme': {'homeCardGlowColor': '#FF5500'},
     });
     expect(
       DeviceSettings.fromJson(device.toSparseJson()).appendHttpProxy,
