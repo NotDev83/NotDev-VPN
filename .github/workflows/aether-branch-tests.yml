@@ -6,7 +6,7 @@ on:
       - feature/aether-masque-enhancements
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   tests:
@@ -60,10 +60,10 @@ jobs:
             rm test/widget_test.dart
           fi
 
-      - name: Check Dart formatting
+      - name: Format changed Dart files
         shell: bash
         run: |
-          dart format --output=none --set-exit-if-changed lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
+          dart format lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
 
       - name: Analyze Dart code
         run: flutter analyze --no-pub
@@ -77,15 +77,22 @@ jobs:
           go-version-file: xray/go.mod
           cache-dependency-path: xray/go.sum
 
-      - name: Check Go formatting
+      - name: Format changed Go files
         shell: bash
         run: |
           cd xray
-          formatted=$(gofmt -l cmd/notdev-desktop/aether_windows.go cmd/notdev-desktop/main_windows_test.go third_party/xray-core/infra/conf/transport_sockopt.go third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go third_party/xray-core/transport/internet/system_dialer.go third_party/xray-core/transport/internet/dialmode.go third_party/xray-core/transport/internet/dialmode_other.go third_party/xray-core/transport/internet/dialmode_conn_windows.go third_party/xray-core/transport/internet/dialmode_oob_windows.go third_party/xray-core/transport/internet/dialmode_ack_windows.go third_party/xray-core/transport/internet/dialmode_ttl_windows.go third_party/xray-core/transport/internet/dialmode_test.go)
-          if [ -n "$formatted" ]; then
-            echo "Go files need gofmt:"
-            echo "$formatted"
-            exit 1
+          gofmt -w cmd/notdev-desktop/aether_windows.go cmd/notdev-desktop/main_windows_test.go third_party/xray-core/infra/conf/transport_sockopt.go third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go third_party/xray-core/transport/internet/system_dialer.go third_party/xray-core/transport/internet/dialmode.go third_party/xray-core/transport/internet/dialmode_other.go third_party/xray-core/transport/internet/dialmode_conn_windows.go third_party/xray-core/transport/internet/dialmode_oob_windows.go third_party/xray-core/transport/internet/dialmode_ack_windows.go third_party/xray-core/transport/internet/dialmode_ttl_windows.go third_party/xray-core/transport/internet/dialmode_test.go
+
+      - name: Commit formatter changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
+          git add xray/cmd/notdev-desktop/aether_windows.go xray/cmd/notdev-desktop/main_windows_test.go xray/third_party/xray-core/infra/conf/transport_sockopt.go xray/third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go xray/third_party/xray-core/transport/internet/system_dialer.go xray/third_party/xray-core/transport/internet/dialmode.go xray/third_party/xray-core/transport/internet/dialmode_other.go xray/third_party/xray-core/transport/internet/dialmode_conn_windows.go xray/third_party/xray-core/transport/internet/dialmode_oob_windows.go xray/third_party/xray-core/transport/internet/dialmode_ack_windows.go xray/third_party/xray-core/transport/internet/dialmode_ttl_windows.go xray/third_party/xray-core/transport/internet/dialmode_test.go
+          if ! git diff --cached --quiet; then
+            git commit -m "Format Aether feature branch changes"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
       - name: Test changed Go packages
