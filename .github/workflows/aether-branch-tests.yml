@@ -5,6 +5,10 @@ on:
     branches:
       - feature/aether-masque-enhancements
 
+concurrency:
+  group: aether-branch-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
