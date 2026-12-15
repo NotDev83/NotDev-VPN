@@ -13,6 +13,10 @@ void main() {
         'ipVersion': 'both',
         'masqueDns': '1.1.1.1, 8.8.8.8',
         'masqueTransport': 'h2',
+        'opener': 'quic-v2',
+        'echEnabled': true,
+        'echDns': 'udp://8.8.8.8',
+        'echDomain': 'crypto.cloudflare.com',
         'masqueNoize': 'firewall',
         'masqueSni': 'masque.example',
         'masqueFragment': true,
@@ -36,7 +40,9 @@ void main() {
       'AETHER_DNS': '1.1.1.1,8.8.8.8',
       'AETHER_MASQUE_HTTP2': '1',
       'AETHER_MASQUE_SNI': 'masque.example',
-      'AETHER_QUIC_V2': '0',
+      'AETHER_ECH': 'auto',
+      'AETHER_ECH_DNS': 'udp://8.8.8.8',
+      'AETHER_ECH_DOMAIN': 'crypto.cloudflare.com',
       'AETHER_MASQUE_H2_FRAGMENT': '1',
       'AETHER_MASQUE_H2_FRAGMENT_SIZE': '10-20',
       'AETHER_MASQUE_H2_FRAGMENT_DELAY': '5-10',
@@ -44,6 +50,8 @@ void main() {
       'AETHER_NAT64': 'NL',
       'AETHER_GOOL_INNER': '203.0.113.8:2408',
     });
+    expect(environment.containsKey('AETHER_OPENER'), isFalse);
+    expect(environment.containsKey('AETHER_QUIC_V2'), isFalse);
     expect(environment.containsKey('AETHER_WG_PEER'), isFalse);
     expect(environment.containsKey('AETHER_WG_KEEPALIVE'), isFalse);
 
@@ -53,6 +61,44 @@ void main() {
       includeSavedEndpoint: false,
     );
     expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
+  });
+
+  test('Aether Opener is sent only for H3 and Auto follows the core default', () {
+    for (final opener in ['auto', 'stun', 'quic-v2', 'off']) {
+      final device = DeviceSettings.fromJson({
+        'aether': {'masqueTransport': 'h3', 'opener': opener},
+      });
+      final environment = buildAetherEnvironment(device, 'masque');
+      if (opener == 'auto') {
+        expect(environment.containsKey('AETHER_OPENER'), isFalse);
+      } else {
+        expect(environment['AETHER_OPENER'], opener);
+      }
+    }
+
+    final h2 = DeviceSettings.fromJson({
+      'aether': {'masqueTransport': 'h2', 'opener': 'stun'},
+    });
+    expect(buildAetherEnvironment(h2, 'masque').containsKey('AETHER_OPENER'), isFalse);
+  });
+
+  test('Aether ECH defaults off and settings persist through sparse JSON', () {
+    const defaults = DeviceSettings();
+    expect(defaults.aetherEchEnabled, isFalse);
+    expect(defaults.aetherEchDns, 'udp://1.1.1.1');
+    expect(defaults.aetherEchDomain, 'cloudflare-ech.com');
+
+    final configured = DeviceSettings.fromJson({
+      'aether': {
+        'echEnabled': true,
+        'echDns': 'tcp://8.8.8.8',
+        'echDomain': 'crypto.cloudflare.com',
+      },
+    });
+    final restored = DeviceSettings.fromJson(configured.toSparseJson());
+    expect(restored.aetherEchEnabled, isTrue);
+    expect(restored.aetherEchDns, 'tcp://8.8.8.8');
+    expect(restored.aetherEchDomain, 'crypto.cloudflare.com');
   });
 
   test('AppState selects the GOOL protocol only for Aether Core GOOL connections', () {
@@ -229,7 +275,7 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['gradient', 'gradient', 'gradient', '#FF9800', '#8EDCFF', '#8EDCFF', true, true],
+      ['glow', 'gradient', 'gradient', '#FF5500', '#8EDCFF', '#8EDCFF', true, true],
     );
 
     final configured = DeviceSettings.fromJson({
