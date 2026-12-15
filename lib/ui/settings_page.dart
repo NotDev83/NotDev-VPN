@@ -385,7 +385,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'https://api.ip.sb/geoip/{ip}': 'IP.SB',
                 'https://api-ipv4.ip.sb/geoip/{ip}': 'IP.SB IPv4',
                 'https://api-ipv6.ip.sb/geoip/{ip}': 'IP.SB IPv6',
-                'https://api.ipapi.is/?q={ip}': 'ipapi.is',
+                'https://ipapi.co/{ip}/json/': 'ipapi.co',
                 'https://api.internetdata.io/{ip}': 'InternetData',
                 'https://api.ip2location.io/?ip={ip}': 'IP2Location',
               },
