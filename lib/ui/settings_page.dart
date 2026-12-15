@@ -47,11 +47,12 @@ String? _validateAetherEchDns(String value) {
       uri.host.isEmpty ||
       !const {'udp', 'tcp', 'https'}.contains(uri.scheme.toLowerCase()) ||
       uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
       uri.hasFragment) {
     return 'Use udp://IP, tcp://IP, or a DNS-over-HTTPS URL';
   }
   final scheme = uri.scheme.toLowerCase();
-  if (scheme != 'https' && !isIp(uri.host)) {
+  if (scheme != 'https' && (!isIp(uri.host) || uri.path.isNotEmpty)) {
     return 'UDP and TCP ECH DNS must use an IP address';
   }
   if (scheme == 'https' && !isIp(uri.host) && !isDomain(uri.host)) {
