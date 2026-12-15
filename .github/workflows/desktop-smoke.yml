@@ -6,6 +6,8 @@ on:
   # Release/integration builds remain governed by the workflow on main.
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/**'
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
 concurrency:
@@ -14,7 +16,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 25
+  NOTDEV_DEV_REVISION: 26
 
 permissions:
   contents: read
