@@ -150,6 +150,15 @@ class AppState extends ChangeNotifier {
 
   DeviceSettings device = const DeviceSettings();
 
+  Map<String, String> _v2rayPings = {};
+  Map<String, String> get v2rayPings => Map.unmodifiable(_v2rayPings);
+
+  /// Replaces the last completed V2Ray ping batch; values survive page navigation.
+  void replaceV2rayPings(Map<String, String> values) {
+    _v2rayPings = Map<String, String>.from(values);
+    notifyListeners();
+  }
+
   /// Last successful Windows geo-assets update, stored per app preferences.
   DateTime? get geoAssetsUpdatedAt {
     final raw = _prefs.getString(_kGeoAssetsUpdatedAt);
