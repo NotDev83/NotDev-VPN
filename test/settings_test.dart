@@ -110,6 +110,20 @@ void main() {
     expect(DeviceSettings.fromJson(dialMode.toSparseJson()).aetherExitDialMode, 'oob.0,0');
   });
 
+  test('Aether scanner keeps every selected endpoint without a three-item cap', () {
+    final endpoints = List.generate(10, (index) => '162.159.198.${index + 1}:443');
+    expect(normalizeAetherScannedEndpoints(endpoints), endpoints);
+    expect(
+      normalizeAetherScannedEndpoints([' 162.159.198.1:443 ', '', '162.159.198.1:443']),
+      ['162.159.198.1:443'],
+    );
+    final device = DeviceSettings.fromJson({
+      'aether': {'masqueEndpoints': endpoints},
+    });
+    expect(device.aetherMasqueEndpoints, endpoints);
+    expect(DeviceSettings.fromJson(device.toSparseJson()).aetherMasqueEndpoints, endpoints);
+  });
+
   test('V2Ray ping batches remain available and replace the previous batch', () {
     final state = AppState();
     state.replaceV2rayPings({'config-a': '42 ms'});
