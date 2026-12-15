@@ -1178,7 +1178,7 @@ if (\$match) { 'true' } else { 'false' }
       final result = await _sendWindowsCommand({'command': 'delay', 'url': url});
       return (result['delay'] as num?)?.toInt() ?? -1;
     }
-    final ms = await _methods.invokeMethod<int>('measureDelay');
+    final ms = await _methods.invokeMethod<int>('measureDelay', {'url': url});
     return ms ?? -1;
   }
 
