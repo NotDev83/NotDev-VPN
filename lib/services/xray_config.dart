@@ -148,8 +148,6 @@ typedef HostResolver = Future<List<String>> Function(
 class XrayConfigBuilder {
   /// Cloudflare TLS ports. Plain-HTTP ports aren't offered: Xray refuses VLESS without TLS.
   static const httpsPorts = [443, 8443, 2053, 2083, 2087, 2096];
-  static const probeUrl = 'https://www.gstatic.com/generate_204';
-
   /// Direct internet check for the burst observatory (Cloudflare's captive-portal check).
   static const connectivityUrl = 'http://cp.cloudflare.com/generate_204';
 
@@ -1304,7 +1302,7 @@ class XrayConfigBuilder {
         'burstObservatory': {
           'subjectSelector': ['proxy'],
           'pingConfig': {
-            'destination': probeUrl,
+            'destination': device.testPingUrl,
             // Checked directly when a ping fails, so a dropped phone network doesn't
             // mark every outbound dead.
             'connectivity': connectivityUrl,
