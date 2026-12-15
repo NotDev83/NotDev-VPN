@@ -87,6 +87,7 @@ void main() {
     expect(defaults.aetherEchEnabled, isFalse);
     expect(defaults.aetherEchDns, 'udp://1.1.1.1');
     expect(defaults.aetherEchDomain, 'cloudflare-ech.com');
+    expect(defaults.aetherExitDialMode, 'default');
     final disabledEnvironment = buildAetherEnvironment(defaults, 'masque');
     expect(disabledEnvironment.containsKey('AETHER_ECH'), isFalse);
     expect(disabledEnvironment.containsKey('AETHER_ECH_DNS'), isFalse);
@@ -103,6 +104,10 @@ void main() {
     expect(restored.aetherEchEnabled, isTrue);
     expect(restored.aetherEchDns, 'tcp://8.8.8.8');
     expect(restored.aetherEchDomain, 'crypto.cloudflare.com');
+    final dialMode = DeviceSettings.fromJson({
+      'aether': {'exitDialMode': 'oob.0,0'},
+    });
+    expect(DeviceSettings.fromJson(dialMode.toSparseJson()).aetherExitDialMode, 'oob.0,0');
   });
 
   test('AppState selects the GOOL protocol only for Aether Core GOOL connections', () {
