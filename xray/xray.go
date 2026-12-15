@@ -353,16 +353,16 @@ func (c *Controller) Stop() error {
 }
 
 // ProbeOutbounds measures saved V2Ray configs without stopping an active VPN tunnel.
-func (c *Controller) ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
+func (c *Controller) ProbeOutbounds(probes []OutboundProbe, probeURLs ...string) ([]OutboundProbeResult, error) {
 	c.probeMu.Lock()
 	defer c.probeMu.Unlock()
 	c.mu.Lock()
 	instance := c.instance
 	c.mu.Unlock()
 	if instance == nil {
-		return ProbeOutbounds(probes)
+		return ProbeOutbounds(probes, probeURLs...)
 	}
-	return probeOutboundsOnInstance(instance, probes)
+	return probeOutboundsOnInstance(instance, probes, probeURLs...)
 }
 
 // OutboundTraffic reads and resets the outbound traffic counters (the config's policy turns
@@ -392,34 +392,12 @@ func (c *Controller) OutboundTraffic() string {
 // MeasureDelay is the time in ms for a GET of url (a 204 / 200 page) through the running
 // instance, the faster of two tries on one connection, so the second skips the handshakes.
 func (c *Controller) MeasureDelay(url string) (int64, error) {
-	// Do not make one blocked probe host a single point of failure. Some networks
-	// can reach Cloudflare but not Google (or the reverse), especially through chains.
-	candidates := []string{
-		url,
-		"https://cp.cloudflare.com/generate_204",
-		"https://connectivitycheck.gstatic.com/generate_204",
-		"https://www.google.com/generate_204",
-		"https://www.cloudflare.com/cdn-cgi/trace",
+	url = strings.TrimSpace(url)
+	if url == "" {
+		url = "https://www.gstatic.com/generate_204"
 	}
-	seen := make(map[string]bool, len(candidates))
-	var lastErr error
-	for _, candidate := range candidates {
-		if candidate == "" || seen[candidate] {
-			continue
-		}
-		seen[candidate] = true
-		ms, err := c.measureDelayURL(candidate, 4*time.Second)
-		if err == nil {
-			return ms, nil
-		}
-		lastErr = err
-	}
-	if lastErr == nil {
-		lastErr = errors.New("no connectivity probe URL configured")
-	}
-	return -1, lastErr
+	return c.measureDelayURL(url, 4*time.Second)
 }
-
 func (c *Controller) measureDelayURL(url string, timeout time.Duration) (int64, error) {
 	c.mu.Lock()
 	instance := c.instance
@@ -490,7 +468,7 @@ type OutboundProbeResult struct {
 
 // ProbeOutbounds starts one isolated Xray instance and measures each config through its
 // actual protocol, transport and TLS handshake. It never substitutes raw TCP connect time.
-func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
+func ProbeOutbounds(probes []OutboundProbe, probeURLs ...string) ([]OutboundProbeResult, error) {
 	if len(probes) == 0 {
 		return nil, errors.New("no V2Ray configs to probe")
 	}
@@ -499,10 +477,10 @@ func ProbeOutbounds(probes []OutboundProbe) ([]OutboundProbeResult, error) {
 		return nil, err
 	}
 	defer probe.Close()
-	return probeOutboundsWithProbe(probe, probes)
+	return probeOutboundsWithProbe(probe, probes, probeURLs...)
 }
 
-func probeOutboundsOnInstance(instance *core.Instance, probes []OutboundProbe) ([]OutboundProbeResult, error) {
+func probeOutboundsOnInstance(instance *core.Instance, probes []OutboundProbe, probeURLs ...string) ([]OutboundProbeResult, error) {
 	if len(probes) == 0 {
 		return nil, errors.New("no V2Ray configs to probe")
 	}
@@ -510,11 +488,17 @@ func probeOutboundsOnInstance(instance *core.Instance, probes []OutboundProbe) (
 	if err != nil {
 		return nil, err
 	}
-	return probeOutboundsWithProbe(probe, probes)
+	return probeOutboundsWithProbe(probe, probes, probeURLs...)
 }
 
-func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe) ([]OutboundProbeResult, error) {
-	probe.url = "https://www.gstatic.com/generate_204"
+func selectedOutboundProbeURL(urls []string) string {
+	if len(urls) > 0 && strings.TrimSpace(urls[0]) != "" {
+		return strings.TrimSpace(urls[0])
+	}
+	return "https://www.gstatic.com/generate_204"
+}
+func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe, probeURLs ...string) ([]OutboundProbeResult, error) {
+	probe.url = selectedOutboundProbeURL(probeURLs)
 	results := make([]OutboundProbeResult, len(probes))
 	var wg sync.WaitGroup
 
