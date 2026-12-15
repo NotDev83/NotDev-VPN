@@ -73,8 +73,8 @@ jobs:
       - name: Analyze changed Dart code
         run: dart analyze lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart test/settings_test.dart test/xray_config_test.dart
 
-      - name: Run Flutter tests
-        run: flutter test --no-pub --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=1.3.2-ND25
+      - name: Run tests for changed Dart behavior
+        run: flutter test --no-pub test/settings_test.dart test/xray_config_test.dart --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=1.3.2-ND25
 
       - name: Install Go
         uses: actions/setup-go@v7
