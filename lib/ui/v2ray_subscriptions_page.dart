@@ -243,7 +243,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         }
       }
       if (probes.isNotEmpty) {
-        final response = await VpnChannel.probeV2rayOutbounds(probes);
+        final response = await VpnChannel.probeV2rayOutbounds(
+          probes,
+          probeUrl: state.device.testPingUrl,
+        );
         final measured = response['pings'];
         if (measured is List) {
           for (final item in measured.whereType<Map>()) {
