@@ -125,7 +125,7 @@ class _AetherEchTile extends StatelessWidget {
     final state = AppScope.of(context);
     final enabled = state.readBool('device.aether.echEnabled');
     return ListTile(
-      leading: const Icon(Symbols.encrypted_rounded),
+      leading: const Icon(Symbols.lock_rounded),
       title: const Text('Encrypted Client Hello'),
       trailing: Transform.scale(
         scale: 0.42,
