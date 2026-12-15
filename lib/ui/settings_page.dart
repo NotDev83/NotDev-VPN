@@ -715,6 +715,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 'h2': 'H2 · TCP',
                 'h3': 'H3 · QUIC',
               }, icon: Symbols.swap_horiz_rounded),
+              if (d.aetherMasqueTransport == 'h3')
+                const ChoicePref('device.aether.opener', 'Opener', {
+                  'auto': 'Auto',
+                  'stun': 'STUN',
+                  'quic-v2': 'QUIC v2',
+                  'off': 'Off',
+                }, icon: Symbols.network_check_rounded),
               const ListTile(
                 leading: Icon(Symbols.fingerprint_rounded),
                 title: Text('TLS Fingerprint'),
