@@ -66,12 +66,3 @@ func allAcked(raw syscall.RawConn, sent uint64) (bool, error) {
 	}
 	return info.BytesInFlight == 0 && info.BytesOut >= sent+uint64(info.BytesRetrans), nil
 }
-
-func waitSent(raw syscall.RawConn, sent uint64) bool {
-	timeSleepOneMillisecond()
-	info, err := getTCPInfo(raw)
-	if err != nil || info == nil {
-		return true
-	}
-	return info.BytesOut >= sent+uint64(info.BytesRetrans)
-}
