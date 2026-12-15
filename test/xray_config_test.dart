@@ -411,10 +411,9 @@ void main() {
       } else {
         expect(sockopt['dialMode'], preset);
       }
-      expect(
-        outbounds.where((item) => item['tag'] == 'direct').single['streamSettings'],
-        isNull,
-      );
+      final normalDirect = outbounds.singleWhere((item) => item['tag'] == 'direct');
+      final normalSockopt = (normalDirect['streamSettings'] as Map)['sockopt'] as Map;
+      expect(normalSockopt.containsKey('dialMode'), isFalse);
     }
   });
 
