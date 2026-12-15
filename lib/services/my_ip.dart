@@ -59,7 +59,9 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
         data['ip']?.toString() ??
         data['address']?.toString();
     if (expectedIp != null && reportedIp != null &&
-        reportedIp.trim() != expectedIp) return null;
+        reportedIp.trim() != expectedIp) {
+      return null;
+    }
     final rawIp = expectedIp ?? reportedIp;
     if (rawIp == null || InternetAddress.tryParse(rawIp.trim()) == null) {
       return null;
