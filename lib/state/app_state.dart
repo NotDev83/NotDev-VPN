@@ -1364,9 +1364,6 @@ class AppState extends ChangeNotifier {
       if (delay < 0) {
         throw StateError('The connection did not pass the latency test.');
       }
-      if (mode == ConnectionMode.ssh) {
-        VpnChannel.appendLog('[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.');
-      }
       if (token != _windowsVerificationToken) return;
       myIps = ips;
       pingMs = delay;
