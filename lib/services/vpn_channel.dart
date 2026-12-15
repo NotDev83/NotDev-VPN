@@ -1173,9 +1173,9 @@ if (\$match) { 'true' } else { 'false' }
   }
 
   /// Delay in ms through the running tunnel.
-  static Future<int> measureDelay() async {
+  static Future<int> measureDelay({String? url}) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      final result = await _sendWindowsCommand({'command': 'delay'});
+      final result = await _sendWindowsCommand({'command': 'delay', 'url': url});
       return (result['delay'] as num?)?.toInt() ?? -1;
     }
     final ms = await _methods.invokeMethod<int>('measureDelay');
@@ -1185,11 +1185,12 @@ if (\$match) { 'true' } else { 'false' }
   /// Measures HTTP delay through each supplied Xray outbound.
   /// The isolated scanner core requires the VPN to be disconnected.
   static Future<Map<String, dynamic>> probeV2rayOutbounds(
-    List<Map<String, dynamic>> outbounds,
-  ) async {
+    List<Map<String, dynamic>> outbounds, {
+    String? probeUrl,
+  }) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return _sendWindowsCommand(
-        {'command': 'probeV2ray', 'outbounds': outbounds},
+        {'command': 'probeV2ray', 'outbounds': outbounds, 'url': probeUrl},
         timeout: const Duration(seconds: 10),
       );
     }
