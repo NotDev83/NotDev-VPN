@@ -1039,12 +1039,17 @@ class AppState extends ChangeNotifier {
         // a VPN reconnect or create the main-window Apply banner.
         reconnect: !path.startsWith('device.theme.') &&
             path != 'device.fontScale' &&
-            path != 'device.testPingUrl' &&
             path != 'device.connectionInfoUrl',
         connectionSelection: path == 'device.appMode' ||
             path.startsWith('device.connection.') ||
             path.startsWith('device.exit.') ||
             path == 'device.aether.masqueFragment',
+      );
+      if (path == 'device.connectionInfoUrl' && isConnected) {
+        unawaited(refreshMyIps());
+      }
+      return;
+    } else if (path.startsWith('vless.')) {
       );
     } else if (path.startsWith('vless.')) {
       _setVless(
@@ -1346,25 +1351,22 @@ class AppState extends ChangeNotifier {
       }
       // IP/location and latency services are informational only; their failure
       // must never turn a successfully started tunnel into a failed connection.
-      var ips = const MyIps();
-      try {
-        ips = await fetchMyIps(
+      final checks = await Future.wait<Object>([
+        fetchMyIps(
           proxyPort: LocalProxy.port,
           infoUrl: device.connectionInfoUrl,
-        ).timeout(const Duration(seconds: 24));
-      } catch (e) {
-        if (mode == ConnectionMode.ssh) VpnChannel.appendLog('[SSH] Exit IP lookup unavailable: $e');
-      }
+        ).timeout(const Duration(seconds: 24)).catchError((error) {
+          if (mode == ConnectionMode.ssh) VpnChannel.appendLog('[SSH] Exit IP lookup unavailable: $error');
+          return const MyIps();
+        }),
+        VpnChannel.measureDelay(url: device.testPingUrl)
+            .timeout(const Duration(seconds: 22), onTimeout: () => -1)
+            .catchError((_) => -1),
+      ]);
+      final ips = checks[0] as MyIps;
+      final delay = checks[1] as int;
       if (mode == ConnectionMode.ssh) {
         VpnChannel.appendLog('[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.');
-      }
-      if (token != _windowsVerificationToken) return;
-      var delay = -1;
-      try {
-        delay = await VpnChannel.measureDelay(url: device.testPingUrl)
-            .timeout(const Duration(seconds: 22));
-      } catch (_) {
-        // A failed selected ping endpoint does not invalidate the tunnel.
       }
       if (token != _windowsVerificationToken) return;
       myIps = ips;
