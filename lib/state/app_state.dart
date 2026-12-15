@@ -57,6 +57,7 @@ Map<String, String> buildAetherEnvironment(
     'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
     if (masque) ...{
       'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
+      'AETHER_OPENER': device.aetherOpener,
       'AETHER_MASQUE_SNI': device.aetherMasqueSni,
       if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
       if (device.aetherMasqueFragment) ...{
