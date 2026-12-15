@@ -1267,6 +1267,8 @@ class XrayConfigBuilder {
           'streamSettings': {
             'sockopt': {
               'domainStrategy': 'UseIP',
+              if (device.aetherExitDialMode != 'default')
+                'dialMode': device.aetherExitDialMode,
               'happyEyeballs': {
                 'tryDelayMs': 250,
                 'prioritizeIPv6': false,
