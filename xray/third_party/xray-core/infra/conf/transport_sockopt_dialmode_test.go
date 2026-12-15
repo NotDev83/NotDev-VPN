@@ -3,6 +3,9 @@ package conf
 import (
 	"runtime"
 	"testing"
+
+	"github.com/xtls/xray-core/transport/internet"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestSocketConfigBuildCarriesDialModeOnWindows(t *testing.T) {
@@ -23,6 +26,17 @@ func TestSocketConfigBuildCarriesDialModeOnWindows(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%q was not carried into the runtime SocketConfig", mode)
+		}
+		encoded, err := proto.Marshal(built)
+		if err != nil {
+			t.Fatalf("%q: marshal: %v", mode, err)
+		}
+		var restored internet.SocketConfig
+		if err := proto.Unmarshal(encoded, &restored); err != nil {
+			t.Fatalf("%q: unmarshal: %v", mode, err)
+		}
+		if notDevDialModeFromSocketConfig(&restored) != mode {
+			t.Errorf("%q did not survive SocketConfig serialization", mode)
 		}
 	}
 }
