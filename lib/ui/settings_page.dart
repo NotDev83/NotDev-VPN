@@ -50,10 +50,11 @@ String? _validateAetherEchDns(String value) {
       uri.hasFragment) {
     return 'Use udp://IP, tcp://IP, or a DNS-over-HTTPS URL';
   }
-  if (uri.scheme != 'https' && !isIp(uri.host)) {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'https' && !isIp(uri.host)) {
     return 'UDP and TCP ECH DNS must use an IP address';
   }
-  if (uri.scheme == 'https' && !isIp(uri.host) && !isDomain(uri.host)) {
+  if (scheme == 'https' && !isIp(uri.host) && !isDomain(uri.host)) {
     return 'Enter a valid DNS-over-HTTPS host';
   }
   return null;
@@ -817,12 +818,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 'h2': 'H2 · TCP',
                 'h3': 'H3 · QUIC',
               }, icon: Symbols.swap_horiz_rounded),
-              const ChoicePref('device.aether.exitDialMode', 'Exit-node dialMode', {
-                'default': 'default',
-                'oob.0': 'oob.0',
-                'oob.0,0': 'oob.0,0',
-                'ttl.10': 'ttl.10',
-              }, icon: Symbols.tune_rounded),
+              Tooltip(
+                message: 'oob and ttl presets affect TCP only; H3 uses QUIC over UDP.',
+                child: const ChoicePref('device.aether.exitDialMode', 'Exit-node dialMode', {
+                  'default': 'default',
+                  'oob.0': 'oob.0',
+                  'oob.0,0': 'oob.0,0',
+                  'ttl.10': 'ttl.10',
+                }, icon: Symbols.tune_rounded),
+              ),
               if (d.aetherMasqueTransport == 'h3')
                 const ChoicePref('device.aether.opener', 'Opener', {
                   'auto': 'Auto',
