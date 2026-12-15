@@ -143,7 +143,7 @@ void main() {
     // Anchor the scrollable to the visible GOOL page title, not the sidebar's
     // independent scrollable.
     final contentScrollable = find.ancestor(
-      of: find.text('GOOL'),
+      of: find.text('GOOL').last,
       matching: find.byType(Scrollable),
     ).first;
 
