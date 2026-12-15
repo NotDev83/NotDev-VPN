@@ -31,7 +31,6 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   bool _refreshing = false;
   bool _pinging = false;
   String? _hoveredConfigId;
-  final Map<String, String> _pings = {};
   final ScrollController _subscriptionTabsController = ScrollController();
 
   @override
@@ -258,7 +257,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         }
       }
       if (mounted) {
-        setState(() { _pings..clear()..addAll(results); });
+        state.replaceV2rayPings(results);
         AppToast.showSnackBar(context, const SnackBar(
           content: Text('Real Xray delay test finished through each config.'),
         ));
@@ -680,7 +679,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                     ),
                                   ),
                                   onDelete: () => _deleteConfig(context, selected, config),
-                                  ping: _pings[config.id],
+                                  ping: state.v2rayPings[config.id],
                                   pinging: _pinging,
                                 ),
                               ],
