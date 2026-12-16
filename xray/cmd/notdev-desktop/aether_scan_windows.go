@@ -255,6 +255,16 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutSeconds)*time.Second)
 	defer cancel()
 
+	scanLog, err := os.OpenFile(
+		filepath.Join(absoluteDir, "aether.log"),
+		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
+		0600,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("open Aether scan log: %w", err)
+	}
+	defer scanLog.Close()
+
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = absoluteDir
 	settings := make(map[string]string, len(req.AetherEnvironment)+1)
@@ -287,7 +297,9 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		scanner := bufio.NewScanner(reader)
 		scanner.Buffer(make([]byte, 4096), 1024*1024)
 		for scanner.Scan() {
-			lines <- scanner.Text()
+			line := scanner.Text()
+			_, _ = scanLog.WriteString(line + "\n")
+			lines <- line
 		}
 		_ = reader.Close()
 	}()
@@ -406,6 +418,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if selected != nil {
 		return []aetherScanHit{*selected}, nil
 	}
+	_ = scanLog.Sync()
 	if waitErr != nil {
 		return nil, fmt.Errorf("Aether did not select a verified %s endpoint: %w; log: %s", protocol, waitErr, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
 	}
