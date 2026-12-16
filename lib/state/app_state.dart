@@ -2141,11 +2141,9 @@ class AppState extends ChangeNotifier {
       ConnectionMode.tor => ExitNode.tor,
       _ => null,
     };
-    final selectedExit = XrayConfigBuilder.exitFor(
-      exitMode,
-      device,
-      profile.chains,
-    );
+    final selectedExit = mode == ConnectionMode.aether && worker == null
+        ? ExitNode.worker
+        : XrayConfigBuilder.exitFor(exitMode, device, profile.chains);
     final exit = directExit?.name ??
         (selectedExit == ExitNode.firefox
             ? 'firefox'
