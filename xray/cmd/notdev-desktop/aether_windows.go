@@ -363,12 +363,15 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 	allowed := map[string]bool{
 		"AETHER_SCAN": true, "AETHER_IP": true, "AETHER_NOIZE": true, "AETHER_DNS": true,
 		"AETHER_PEER":         true,
-		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true, "AETHER_OPENER": true,
+		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true,
 		"AETHER_ECH": true, "AETHER_ECH_DNS": true, "AETHER_ECH_DOMAIN": true,
 		"AETHER_MASQUE_H2_FRAGMENT":      true,
 		"AETHER_MASQUE_H2_FRAGMENT_SIZE": true, "AETHER_MASQUE_H2_FRAGMENT_DELAY": true,
 		"AETHER_WG_KEEPALIVE": true, "AETHER_WG_NO_PROFILE_RETRY": true,
 		"AETHER_NAT64": true, "AETHER_GOOL_INNER": true,
+	}
+	if (protocol == "masque" || protocol == "gool") && settings["AETHER_MASQUE_HTTP2"] == "0" {
+		allowed["AETHER_OPENER"] = true
 	}
 	if protocol == "wg" {
 		allowed["AETHER_WG_PEER"] = true
