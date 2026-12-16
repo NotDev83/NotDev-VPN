@@ -36,6 +36,8 @@ type request struct {
 	TorCustomBridges         []string          `json:"torCustomBridges,omitempty"`
 	TorBridgeLine            string            `json:"torBridgeLine,omitempty"`
 	AetherConfigDir          string            `json:"aetherConfigDir,omitempty"`
+	AetherExitConfig         string            `json:"aetherExitConfig,omitempty"`
+	AetherUpstreamPort       int               `json:"aetherUpstreamPort,omitempty"`
 	AetherUpstream           string            `json:"aetherUpstream,omitempty"`
 	AetherProtocol           string            `json:"aetherProtocol,omitempty"`
 	AetherOutputCount        int               `json:"aetherOutputCount,omitempty"`
@@ -465,7 +467,9 @@ func main() {
 				activeAetherScanCancel, activeAetherScanDone, activeAetherScanControl = cancel, done, control
 				aetherScanMu.Unlock()
 				go func() {
-					results, err := scanAetherWindows(filepath.Dir(executable), req, ctx, control)
+					results, err := scanAetherWindows(filepath.Dir(executable), req, ctx, control, func(hit aetherScanHit) {
+						writeResponse(response{Event: "aetherScanResult", AetherResults: []aetherScanHit{hit}})
+					})
 					cancel()
 					if err != nil {
 						writeResponse(response{Error: err.Error()})
