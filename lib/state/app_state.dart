@@ -2056,8 +2056,8 @@ class AppState extends ChangeNotifier {
     bool firefoxVpn,
   })> _buildAetherScanExit() async {
     final upstreamPort = XrayConfigBuilder.aetherUpstreamPort;
-    // In Aether mode the selected upstream Exit Node is the Worker profile.
-    // Build that as a standalone Xray tunnel rather than using Aether's own runtime.
+    // For Aether-core WARP-like modes, the upstream Exit Node is the Worker profile.
+    // Build it as a standalone Xray tunnel rather than using Aether's own runtime.
     final usesAetherCore =
         mode == ConnectionMode.aether || aetherConnectionFor(mode, core, device) != null;
     final exitMode = usesAetherCore ? ConnectionMode.worker : mode;
