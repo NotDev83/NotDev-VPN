@@ -118,6 +118,36 @@ func TestAetherScanArgumentsMirrorPattNProfileSettings(t *testing.T) {
 	}
 }
 
+
+func TestAetherTlsFingerprintArgumentsMirrorPattNProfiles(t *testing.T) {
+	cases := []struct {
+		profile string
+		want    []string
+	}{
+		{"", []string{"--tls-groups", "X25519MLKEM768:X25519:P-256:P-384", "--tls-alps", "new", "--tls-server-padding", "6000", "--enable-grease-sigalgs", "--enable-ech-grease"}},
+		{"chrome", []string{"--tls-groups", "X25519MLKEM768:X25519:P-256:P-384", "--tls-alps", "new", "--tls-server-padding", "6000", "--enable-grease-sigalgs", "--enable-ech-grease"}},
+		{"chrome-120", []string{"--tls-groups", "X25519:P-256:P-384", "--tls-alps", "old", "--enable-ech-grease"}},
+		{"firefox", []string{"--tls13-ciphers", "TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384", "--tls-key-shares", "X25519MLKEM768:X25519:P-256", "--tls-cert-compression", "zlib:brotli:zstd", "--disable-grease", "--disable-session-ticket", "--disable-extension-permutation", "--enable-ech-grease"}},
+		{"semi-python", []string{"--tls13-ciphers", "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256", "--disable-grease", "--disable-ocsp-stapling", "--disable-sct", "--disable-extension-permutation"}},
+		{"go", []string{"--tls-groups", "X25519MLKEM768:X25519:P-256:P-384:P-521", "--disable-grease", "--disable-session-ticket", "--disable-extension-permutation"}},
+	}
+	for _, tc := range cases {
+		args := aetherTlsFingerprintArguments(map[string]string{"AETHER_TLS_FINGERPRINT": tc.profile})
+		for _, want := range tc.want {
+			found := false
+			for _, arg := range args {
+				if arg == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("profile %q arguments do not contain %q: %#v", tc.profile, want, args)
+			}
+		}
+	}
+}
+
 func TestAetherProtocolFlag(t *testing.T) {
 	for protocol, want := range map[string]string{
 		"gool":   "--gool",

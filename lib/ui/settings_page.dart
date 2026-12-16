@@ -942,12 +942,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   'quic-v2': 'QUIC v2',
                   'off': 'Off',
                 }, icon: Symbols.network_check_rounded),
-              const ListTile(
-                leading: Icon(Symbols.fingerprint_rounded),
-                title: Text('TLS Fingerprint'),
-                subtitle: Text(
-                  'Chrome · Aether uses its built-in BoringSSL fingerprint',
-                ),
+              const ChoicePref(
+                'device.aether.tlsFingerprint',
+                'TLS Fingerprint',
+                {
+                  'chrome': 'Chrome',
+                  'chrome-120': 'Chrome 120',
+                  'firefox': 'Firefox',
+                  'semi-python': 'Semi-Python',
+                  'go': 'Go',
+                },
+                icon: Symbols.fingerprint_rounded,
               ),
               if (d.aetherMasqueFragment) ...const [
                 TextPref(

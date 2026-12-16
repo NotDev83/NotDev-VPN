@@ -2,7 +2,7 @@ name: notdev_vpn
 description: "Cross-platform VPN client."
 publish_to: "none"
 
-version: 2.3.2
+version: 2.3.3
 
 environment:
   sdk: ^3.13.5

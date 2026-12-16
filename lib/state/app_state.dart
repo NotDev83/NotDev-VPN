@@ -51,6 +51,7 @@ Map<String, String> buildAetherEnvironment(
     'AETHER_SCAN': device.aetherScanMode == 'stealth'
         ? 'verified'
         : device.aetherScanMode,
+    'AETHER_TLS_FINGERPRINT': device.aetherTlsFingerprint,
     'AETHER_IP': switch (device.aetherIpVersion) {
       'v6' => '6',
       'both' => 'dual',

@@ -234,6 +234,7 @@ func aetherScanArguments(protocol, bind, upstream string, settings map[string]st
 			args = append(args, "--no-profile-retry")
 		}
 	}
+	args = append(args, aetherTlsFingerprintArguments(settings)...)
 	if upstream != "" {
 		args = append(args, "--upstream", upstream)
 	}

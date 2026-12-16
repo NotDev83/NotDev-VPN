@@ -1383,6 +1383,7 @@ class DeviceSettings {
 
   // Aether settings are device-local; identities remain in Aether's own config files.
   final String aetherScanMode;
+  final String aetherTlsFingerprint;
   final String aetherIpVersion;
   final String aetherMasqueDns;
   final String aetherWgDns;
@@ -1470,6 +1471,7 @@ class DeviceSettings {
     this.v2rayProxyPort = 10880,
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
+    this.aetherTlsFingerprint = 'chrome',
     this.aetherIpVersion = 'v4',
     this.aetherMasqueDns = '8.8.8.8',
     this.aetherWgDns = '8.8.8.8',
@@ -1591,6 +1593,13 @@ class DeviceSettings {
         const {'turbo', 'balanced', 'thorough', 'stealth', 'ironclad'},
         d.aetherScanMode,
       ),
+      aetherTlsFingerprint: _choice(aether['tlsFingerprint'], const {
+        'chrome',
+        'chrome-120',
+        'firefox',
+        'semi-python',
+        'go',
+      }, d.aetherTlsFingerprint),
       aetherIpVersion: _choice(aether['ipVersion'], const {
         'v4',
         'v6',
@@ -1770,6 +1779,7 @@ class DeviceSettings {
     },
     'aether': {
       'scanMode': aetherScanMode,
+      'tlsFingerprint': aetherTlsFingerprint,
       'ipVersion': aetherIpVersion,
       'masqueDns': aetherMasqueDns,
       'wgDns': aetherWgDns,
