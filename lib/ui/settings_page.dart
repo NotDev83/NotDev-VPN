@@ -2351,8 +2351,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                 'Tor',
                 'Aether Core',
                 'Xray Core',
-                'Statistics',
                 'GOOL',
+                'Statistics',
               }.contains(title)
               ? _sectionIconWidget(title, 19)
               : Icon(headerIcon, size: 19, color: _sectionColor(title)),
@@ -2828,9 +2828,9 @@ Widget _sectionIconWidget(String title, double size) {
     'Tor' => 'images/icon/Tor-Icon.png',
     'Aether Core' => 'images/icon/Aether-Icon.png',
     'Xray Core' => 'images/icon/xray-Icon.png',
+    'GOOL' => 'images/icon/GOOL-Icon.png',
     'V2ray' => 'images/icon/V2ray-Icon.png',
     'Statistics' => 'images/icon/Statistics-Icon.png',
-    'GOOL' => 'images/icon/GOOL-Icon.png',
     _ => null,
   };
   final Widget icon = asset == null
