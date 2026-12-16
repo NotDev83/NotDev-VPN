@@ -30,8 +30,10 @@ var (
 )
 
 type aetherScanHit struct {
-	Endpoint string  `json:"endpoint"`
-	PingMs   float64 `json:"pingMs"`
+	Endpoint      string  `json:"endpoint"`
+	PingMs        float64 `json:"pingMs"`
+	InnerEndpoint string  `json:"innerEndpoint,omitempty"`
+	MasqueSni     string  `json:"masqueSni,omitempty"`
 }
 
 const processSuspendResumeAccess = 0x0800
@@ -87,13 +89,25 @@ func parseAetherSelectedEndpoint(protocol, line string) (aetherScanHit, bool) {
 	if endpoint == "" {
 		return aetherScanHit{}, false
 	}
-	var ping float64
-	if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
+	hit := aetherScanHit{Endpoint: endpoint}
+	if protocol == "gool" {
+		if len(match) > 2 {
+			hit.InnerEndpoint = normalizeAetherEndpoint(match[2])
+		}
+	} else if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
 		if parsed, ok := parseAetherRttMs(match[2]); ok {
-			ping = parsed
+			hit.PingMs = parsed
 		}
 	}
-	return aetherScanHit{Endpoint: endpoint, PingMs: ping}, true
+	return hit, true
+}
+
+func parseAetherMasqueSniMove(line string) string {
+	match := aetherMasqueSniMoveLine.FindStringSubmatch(line)
+	if len(match) != 2 {
+		return ""
+	}
+	return strings.TrimSpace(match[1])
 }
 
 func aetherScanNeedsExitAcceptance(settings map[string]string) bool {
@@ -286,7 +300,15 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	finished := false
 	paused := false
 	needsExitAcceptance := aetherScanNeedsExitAcceptance(settings)
+	masqueSni := ""
 	acceptLine := func(line string) {
+		if movedSni := parseAetherMasqueSniMove(line); movedSni != "" {
+			masqueSni = movedSni
+			if pendingExitHit != nil {
+				pendingExitHit.MasqueSni = movedSni
+			}
+			return
+		}
 		if selected != nil {
 			return
 		}
@@ -309,6 +331,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		if !ok {
 			return
 		}
+		hit.MasqueSni = masqueSni
 		if needsExitAcceptance {
 			pendingExitHit = &hit
 			return
@@ -399,8 +422,10 @@ func parseAetherRttMs(value string) (float64, bool) {
 		value = strings.TrimSuffix(value, "ms")
 	case strings.HasSuffix(value, "µs"):
 		value = strings.TrimSuffix(value, "µs")
+		multiplier = 0.001
 	case strings.HasSuffix(value, "μs"):
 		value = strings.TrimSuffix(value, "μs")
+		multiplier = 0.001
 	case strings.HasSuffix(value, "us"):
 		value = strings.TrimSuffix(value, "us")
 		multiplier = 0.001
@@ -410,7 +435,7 @@ func parseAetherRttMs(value string) (float64, bool) {
 	default:
 		return 0, false
 	}
-	n, err := strconv.ParseFloat(value, 64)
+	n, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 	return n * multiplier, err == nil
 }
 
