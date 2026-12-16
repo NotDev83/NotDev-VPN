@@ -21,6 +21,7 @@ import (
 )
 
 var (
+	aetherCandidateLine       = regexp.MustCompile(`(?:(?:wg|wireguard|masque)\\s+)?candidate ok\\s+(\\S+)\\s+rtt=(\\S+)`)
 	aetherSelectedMasqueLine = regexp.MustCompile(`selected MASQUE gateway (\S+)(?: \(rtt ([^ )]+)\))?`)
 	aetherSelectedWgLine     = regexp.MustCompile(`selected WireGuard endpoint (\S+)(?:.*?rtt ([^ )]+))?`)
 	aetherGoolReadyLine      = regexp.MustCompile(`gool ready: masque (\S+) carries wireguard (\S+)`)
@@ -101,6 +102,16 @@ func parseAetherSelectedEndpoint(protocol, line string) (aetherScanHit, bool) {
 		}
 	}
 	return hit, true
+}
+
+func parseAetherCandidateRtt(line string) (string, float64, bool) {
+	match := aetherCandidateLine.FindStringSubmatch(line)
+	if len(match) != 3 {
+		return "", 0, false
+	}
+	endpoint := normalizeAetherEndpoint(match[1])
+	ping, ok := parseAetherRttMs(match[2])
+	return endpoint, ping, ok && endpoint != ""
 }
 
 func parseAetherMasqueSniMove(line string) string {
@@ -314,7 +325,15 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	paused := false
 	needsExitAcceptance := aetherScanNeedsExitAcceptance(settings)
 	masqueSni := ""
+	candidateRtts := make(map[string]float64)
 	acceptLine := func(line string) {
+		if endpoint, ping, ok := parseAetherCandidateRtt(line); ok {
+			candidateRtts[endpoint] = ping
+			if pendingExitHit != nil && pendingExitHit.Endpoint == endpoint {
+				pendingExitHit.PingMs = ping
+			}
+			return
+		}
 		if movedSni := parseAetherMasqueSniMove(line); movedSni != "" {
 			masqueSni = movedSni
 			if pendingExitHit != nil {
@@ -343,6 +362,9 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		hit, ok := parseAetherSelectedEndpoint(protocol, line)
 		if !ok {
 			return
+		}
+		if hit.PingMs <= 0 {
+			hit.PingMs = candidateRtts[hit.Endpoint]
 		}
 		hit.MasqueSni = masqueSni
 		if needsExitAcceptance {
