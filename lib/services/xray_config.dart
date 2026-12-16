@@ -69,7 +69,12 @@ enum ConnectionMode {
 
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
-      this == worker || this == v2ray || isWarpLike || this == aether || this == firefox || this == ssh;
+      this == worker ||
+      this == v2ray ||
+      isWarpLike ||
+      this == aether ||
+      this == firefox ||
+      this == ssh;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;
@@ -187,6 +192,7 @@ class XrayConfigBuilder {
 
   /// Recent pings averaged per outbound by the burst observatory.
   static const _probeSamples = 3;
+
   /// Default local mixed-proxy port; V2Ray can override it per device.
   static const localProxyPort = 10880;
 
@@ -194,6 +200,7 @@ class XrayConfigBuilder {
   /// tor-in inbound, and serves SOCKS5 for the exit outbound (Psiphon: TCP and UDP; Tor: TCP).
   static const exitUpstreamPort = 10828;
   static const exitPort = 10829;
+
   /// Local SOCKS endpoint exposed by the SSH session.
   static const sshPort = 1080;
   static const firefoxPort = 10810;
@@ -293,9 +300,8 @@ class XrayConfigBuilder {
   ConnectionMode _mode = ConnectionMode.worker;
 
   /// V2Ray can expose its local mixed proxy on a user-selected port.
-  int get _localProxyPort => _mode == ConnectionMode.v2ray
-      ? device.v2rayProxyPort
-      : localProxyPort;
+  int get _localProxyPort =>
+      _mode == ConnectionMode.v2ray ? device.v2rayProxyPort : localProxyPort;
 
   /// Domain Fronting's config, parsed while building it.
   Map<String, dynamic>? _v23;
@@ -339,7 +345,8 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray) return ExitNode.worker;
+    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray)
+      return ExitNode.worker;
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
@@ -522,7 +529,8 @@ class XrayConfigBuilder {
     _aetherCore = core == CoreType.aether && mode.isWarpLike;
     _exit = exitFor(mode, device, profile.chains);
     _mode = mode;
-    _exitType = mode == ConnectionMode.psiphon ||
+    _exitType =
+        mode == ConnectionMode.psiphon ||
         mode == ConnectionMode.tor ||
         mode == ConnectionMode.aether;
     return _build(mode, variant);
@@ -615,19 +623,23 @@ class XrayConfigBuilder {
   /// Builds a standalone V2Ray/Xray outbound; it does not depend on a Worker or Exit Node.
   Future<XrayBuild> _buildV2ray() async {
     final subscriptions = profile.v2raySubscriptions;
-    final subscription = subscriptions
+    final subscription =
+        subscriptions
             .where((item) => item.id == device.v2raySubscriptionId)
             .firstOrNull ??
         subscriptions.firstOrNull;
     if (subscription == null) {
       throw StateError('Add a V2Ray subscription in Settings → V2ray first.');
     }
-    final config = subscription.configs
+    final config =
+        subscription.configs
             .where((item) => item.id == device.v2rayConfigId)
             .firstOrNull ??
         subscription.configs.firstOrNull;
     if (config == null) {
-      throw StateError('Refresh the selected V2Ray subscription; it has no usable configs.');
+      throw StateError(
+        'Refresh the selected V2Ray subscription; it has no usable configs.',
+      );
     }
 
     final ProxyUri parsed;
@@ -636,8 +648,14 @@ class XrayConfigBuilder {
     } on FormatException catch (error) {
       throw StateError('Invalid V2Ray config ${config.name}: ${error.message}');
     }
-    if (!const {'vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http'}
-        .contains(parsed.protocol)) {
+    if (!const {
+      'vless',
+      'vmess',
+      'trojan',
+      'shadowsocks',
+      'socks',
+      'http',
+    }.contains(parsed.protocol)) {
       throw StateError('Unsupported V2Ray protocol: ${parsed.protocol}.');
     }
 
@@ -681,8 +699,12 @@ class XrayConfigBuilder {
           'spiderX': p['spx'],
           'show': false,
         },
-      if (device.v2rayMode == 'fragment' && (security == 'tls' || security == 'reality'))
-        'finalmask': _finalMask(fragment: true, fragments: profile.v2rayFragments),
+      if (device.v2rayMode == 'fragment' &&
+          (security == 'tls' || security == 'reality'))
+        'finalmask': _finalMask(
+          fragment: true,
+          fragments: profile.v2rayFragments,
+        ),
       'sockopt': _sockopt(domainStrategy: 'UseIP'),
     };
 
@@ -719,11 +741,12 @@ class XrayConfigBuilder {
       },
       _ => throw StateError('Unsupported V2Ray protocol: ${p.protocol}'),
     };
-    final muxEnabled = !(security == 'reality' ||
-        type == 'grpc' ||
-        type == 'xhttp' ||
-        type == 'kcp' ||
-        type == 'mkcp');
+    final muxEnabled =
+        !(security == 'reality' ||
+            type == 'grpc' ||
+            type == 'xhttp' ||
+            type == 'kcp' ||
+            type == 'mkcp');
     return {
       'protocol': p.protocol,
       if (muxEnabled)
@@ -1050,7 +1073,10 @@ class XrayConfigBuilder {
 
         case 'bypass-domain':
           if (!_chainedExit) {
-            rule['domain'] = [if (geoFilesReady) 'geosite:private', ...totalBypass];
+            rule['domain'] = [
+              if (geoFilesReady) 'geosite:private',
+              ...totalBypass,
+            ];
           } else {
             routingRules.remove(rule);
           }
@@ -1129,7 +1155,9 @@ class XrayConfigBuilder {
           'protocol': 'socks',
           'settings': {
             'address': '127.0.0.1',
-            'port': _mode == ConnectionMode.aether ? aetherListenPort : exitPort,
+            'port': _mode == ConnectionMode.aether
+                ? aetherListenPort
+                : exitPort,
           },
         },
       ],
@@ -1250,6 +1278,8 @@ class XrayConfigBuilder {
               'sockopt': {
                 // Resolve Aether's own control-plane hosts through the dedicated uplink DNS.
                 'domainStrategy': 'UseIP',
+                if (device.aetherExitDialMode != 'default')
+                  'dialMode': device.aetherExitDialMode,
                 'happyEyeballs': {
                   'tryDelayMs': 250,
                   'prioritizeIPv6': false,
@@ -1482,10 +1512,7 @@ class XrayConfigBuilder {
     }
     if (!isServerlessPacket && !isServerlessDns) {
       servers.add(
-        _dnsServer(
-          isWarp ? _tunnelRemoteDns : _remoteDns,
-          tag: 'remote-dns',
-        ),
+        _dnsServer(isWarp ? _tunnelRemoteDns : _remoteDns, tag: 'remote-dns'),
       );
       if (_isExitProcess) {
         servers.add(
@@ -1711,7 +1738,9 @@ class XrayConfigBuilder {
     if (!_frontedExit) {
       add(
         inboundTag: ['dns'],
-        outbound: (_mode == ConnectionMode.aether || _aetherCore) ? outTag : 'direct',
+        outbound: (_mode == ConnectionMode.aether || _aetherCore)
+            ? outTag
+            : 'direct',
         balancer: (_mode == ConnectionMode.aether || _aetherCore) && isBalancer,
       );
     }
@@ -1764,7 +1793,8 @@ class XrayConfigBuilder {
     if (_hasExit) rules.insertAll(0, exitWorkerlessRules);
     // Tor only carries TCP, including when selected as the Firefox VPN exit. Refuse UDP in
     // that case; Firefox's default SOCKS exit and Psiphon / UDP-capable chains can carry UDP.
-    final tcpOnly = _exit == ExitNode.tor ||
+    final tcpOnly =
+        _exit == ExitNode.tor ||
         (_mode != ConnectionMode.aether &&
             _mode != ConnectionMode.firefox &&
             !isServerlessPacket &&
@@ -1783,7 +1813,8 @@ class XrayConfigBuilder {
     final network = tcpOnly ? 'tcp' : 'tcp,udp';
     // Aether stays the base transport for Psiphon/Tor themselves, but app traffic
     // must still leave through their SOCKS exit. A Chain Proxy already occupies `proxy`.
-    final outbound = (_chainedExit ||
+    final outbound =
+        (_chainedExit ||
             (_hasExit && !_aetherCore) ||
             _exit == ExitNode.firefox)
         ? 'exit'
@@ -1856,8 +1887,7 @@ class XrayConfigBuilder {
     return [
       for (final e in _blockAssets.entries)
         if (r.block.isOn(e.key)) e.value,
-      if (_bypassAssets.containsKey(r.geoCountry))
-        _bypassAssets[r.geoCountry]!,
+      if (_bypassAssets.containsKey(r.geoCountry)) _bypassAssets[r.geoCountry]!,
       for (final e in _sanctionAssets.entries)
         if (r.sanctionBypass.isOn(e.key)) e.value,
     ];
@@ -2161,8 +2191,14 @@ class XrayConfigBuilder {
         'settings': {'address': '127.0.0.1', 'port': aetherListenPort},
       };
       final chain = _chainOutbound();
-      if (chain == null) return [{...base, 'tag': 'proxy'}];
-      return [base, {...chain, 'tag': 'proxy'}];
+      if (chain == null)
+        return [
+          {...base, 'tag': 'proxy'},
+        ];
+      return [
+        base,
+        {...chain, 'tag': 'proxy'},
+      ];
     }
     final chain = _chainOutbound();
     if (chain == null) return const [];
@@ -2214,7 +2250,10 @@ class XrayConfigBuilder {
           'spiderX': p['spx'],
           'show': false,
         },
-      'sockopt': _sockopt(domainStrategy: 'UseIP', dialerProxy: _aetherCore ? 'aether-base' : 'exit-dialer'),
+      'sockopt': _sockopt(
+        domainStrategy: 'UseIP',
+        dialerProxy: _aetherCore ? 'aether-base' : 'exit-dialer',
+      ),
     };
     final enableMux =
         !(security == 'reality' || type == 'grpc' || type == 'xhttp');

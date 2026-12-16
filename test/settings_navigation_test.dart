@@ -140,30 +140,23 @@ void main() {
       reason: 'The GOOL page header must use the dedicated GOOL icon asset.',
     );
 
-    // Anchor the scrollable to the visible GOOL page title, not the sidebar's
-    // independent scrollable.
-    final contentScrollable = find.ancestor(
-      of: find.text('GOOL'),
-      matching: find.byType(Scrollable),
-    ).first;
-
+    // The GOOL settings are children of the page's main ListView. Use
+    // ensureVisible so Flutter resolves the actual ancestor scrollable for
+    // each preference; do not guess which Scrollable is last in this nested
+    // layout (the sidebar and nested preference widgets add their own ones).
     for (final title in [
       'NAT64 exit region',
       'Inner WireGuard peer (optional)',
       'GOOL gateway',
       'This section is controlled automatically by Aether Core.',
     ]) {
-      await tester.scrollUntilVisible(
-        find.text(title),
-        250,
-        scrollable: contentScrollable,
-      );
-      expect(find.text(title), findsOneWidget);
+      final target = find.text(title);
+      expect(target, findsOneWidget);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      expect(target, findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
-
-    await tester.drag(contentScrollable, const Offset(0, 1600));
-    await tester.pumpAndSettle();
     await _tapBack(tester);
     expect(find.text('Aether Core'), findsOneWidget);
     await _tapText(tester, 'MASQUE');
