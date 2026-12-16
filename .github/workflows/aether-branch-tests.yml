@@ -77,6 +77,9 @@ jobs:
       - name: Analyze changed Dart code
         run: dart analyze lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
 
+      - name: Analyze the full Flutter project
+        run: flutter analyze --no-pub
+
       - name: Run tests for changed Dart behavior
         run: flutter test --no-pub test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=2.3.2-ND27
 

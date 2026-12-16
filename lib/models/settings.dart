@@ -38,8 +38,9 @@ String _nat64Setting(Object? value, String fallback) {
   };
   if (region != null) return region;
   final parts = raw.split('/');
-  if (parts.length > 2 || (parts.length == 2 && parts[1].trim() != '96'))
+  if (parts.length > 2 || (parts.length == 2 && parts[1].trim() != '96')) {
     return fallback;
+  }
   final address = InternetAddress.tryParse(parts.first.trim());
   return address?.type == InternetAddressType.IPv6 ? raw : fallback;
 }

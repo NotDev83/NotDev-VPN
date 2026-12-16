@@ -758,8 +758,9 @@ class AppState extends ChangeNotifier {
     final current = profile.v2raySubscriptions
         .where((item) => item.id == id)
         .firstOrNull;
-    if (current == null)
+    if (current == null) {
       throw StateError('The selected subscription no longer exists.');
+    }
     if (current.url.trim().isEmpty) {
       throw StateError(
         'This tab has no subscription URL. Import configs directly or add a URL first.',
@@ -1515,8 +1516,9 @@ class AppState extends ChangeNotifier {
     for (var attempt = 0; attempt < 6; attempt++) {
       if (token != _ipCountryRetryToken ||
           !isConnected ||
-          connectedAt != session)
+          connectedAt != session) {
         return;
+      }
       if (!_hasMissingIpCountry(myIps)) return;
       await Future<void>.delayed(const Duration(seconds: 10));
       if (token != _ipCountryRetryToken ||
@@ -1543,8 +1545,9 @@ class AppState extends ChangeNotifier {
         ).timeout(const Duration(seconds: 22));
         if (token != _ipCountryRetryToken ||
             !isConnected ||
-            connectedAt != session)
+            connectedAt != session) {
           return;
+        }
         final latest = myIps;
         if (latest == null) return;
         IpInfo? addCountry(IpInfo? info) {
@@ -1754,14 +1757,16 @@ class AppState extends ChangeNotifier {
         recoveryDeadline.difference(DateTime.now());
     try {
       final prepareTimeout = remainingRecoveryTime();
-      if (prepareTimeout <= Duration.zero)
+      if (prepareTimeout <= Duration.zero) {
         throw TimeoutException('Reconnect timed out');
+      }
       if (!await VpnChannel.prepare(vpn: tunMode).timeout(prepareTimeout)) {
         throw StateError('VPN permission denied');
       }
       final startTimeout = remainingRecoveryTime();
-      if (startTimeout <= Duration.zero)
+      if (startTimeout <= Duration.zero) {
         throw TimeoutException('Reconnect timed out');
+      }
       await _start().timeout(startTimeout);
       final remaining = remainingRecoveryTime();
       if (remaining > Duration.zero && !isConnected) {
@@ -2061,8 +2066,9 @@ class AppState extends ChangeNotifier {
       outputCount: outputCount.clamp(1, 10).toInt(),
       timeoutSeconds: timeoutSeconds.clamp(10, 150).toInt(),
     );
-    if (results.isEmpty)
+    if (results.isEmpty) {
       throw StateError('Aether did not find any healthy endpoints.');
+    }
     return results;
   }
 

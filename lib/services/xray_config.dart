@@ -346,8 +346,9 @@ class XrayConfigBuilder {
   ) {
     if (mode == ConnectionMode.psiphon) return ExitNode.psiphon;
     if (mode == ConnectionMode.tor) return ExitNode.tor;
-    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray)
+    if (mode == ConnectionMode.aether || mode == ConnectionMode.v2ray) {
       return ExitNode.worker;
+    }
     if (mode == ConnectionMode.serverless &&
         serverlessModeOf(device) == ServerlessMode.dns) {
       return ExitNode.worker;
@@ -2192,10 +2193,11 @@ class XrayConfigBuilder {
         'settings': {'address': '127.0.0.1', 'port': aetherListenPort},
       };
       final chain = _chainOutbound();
-      if (chain == null)
+      if (chain == null) {
         return [
           {...base, 'tag': 'proxy'},
         ];
+      }
       return [
         base,
         {...chain, 'tag': 'proxy'},

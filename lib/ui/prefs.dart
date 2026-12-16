@@ -892,8 +892,9 @@ class ChoicePref extends StatelessWidget {
             help: customHelp,
             validator: customValidator,
           );
-          if (!context.mounted || custom == null || custom.trim().isEmpty)
+          if (!context.mounted || custom == null || custom.trim().isEmpty) {
             return;
+          }
           _save(
             state,
             preserveCustomCase ? custom.trim() : custom.trim().toLowerCase(),
