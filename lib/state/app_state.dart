@@ -2172,6 +2172,14 @@ class AppState extends ChangeNotifier {
       throw ArgumentError.value(protocol, 'protocol');
     }
     final exit = await _buildAetherScanExit();
+    if ((protocol == 'masque' || protocol == 'gool') &&
+        device.aetherMasqueTransport == 'h3' &&
+        (exit.exit == 'tor' || exit.exit == 'psiphon')) {
+      throw StateError(
+        'MASQUE over H3 requires UDP, but the selected Tor/Psiphon Exit Node is TCP-only. '
+        'Switch MASQUE transport to H2 or choose a UDP-capable Exit Node.',
+      );
+    }
     final results = await VpnChannel.scanAetherEndpoints(
       protocol: protocol,
       configDir: _aetherConfigDir,
