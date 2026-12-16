@@ -299,8 +299,9 @@ class VpnChannel {
   static Future<void> _sendAetherScanControl(String command) async {
     if (!Platform.isWindows) return;
     final process = _windowsProcess;
-    if (process == null)
+    if (process == null) {
       throw StateError('NotDev core process is not running.');
+    }
     process.stdin.writeln(jsonEncode({'command': command}));
     await process.stdin.flush();
   }
@@ -541,8 +542,9 @@ class VpnChannel {
   }
 
   static Stream<VpnStateEvent> get states {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return _windowsStates.stream;
+    }
     return _events.receiveBroadcastStream().map((e) {
       final map = Map<String, dynamic>.from(e as Map);
       final at = (map['connectedAt'] as num?)?.toInt() ?? 0;
@@ -684,8 +686,9 @@ class VpnChannel {
         'DNS server testing is not available on this platform.',
       );
     }
-    if (raw == null || raw.isEmpty)
+    if (raw == null || raw.isEmpty) {
       throw StateError('DNS test returned no result.');
+    }
     final response = Map<String, dynamic>.from(jsonDecode(raw) as Map);
     final ok = response['ok'] == true;
     final latency = response['latency'];
@@ -981,8 +984,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   }
 
   static Future<void> stopSetupTor() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return Future.value();
+    }
     return _methods.invokeMethod('stopSetupTor');
   }
 
@@ -1160,8 +1164,9 @@ if (\$match) { 'true' } else { 'false' }
     }
     final caPath = await _ensureWindowsMitmCaPath();
     final path = '$caPath.crt';
-    if (!await File(path).exists())
+    if (!await File(path).exists()) {
       throw StateError('Create the certificate first.');
+    }
     await Process.start('rundll32.exe', [
       'url.dll,FileProtocolHandler',
       path,
@@ -1379,8 +1384,9 @@ if (\$match) { 'true' } else { 'false' }
         final tag = fields[0];
         if (ignored.contains(tag) ||
             tag.startsWith('chain-') ||
-            tag.startsWith('redirect-out-'))
+            tag.startsWith('redirect-out-')) {
           continue;
+        }
         final bytes = int.tryParse(fields[2]) ?? 0;
         if (bytes <= 0) continue;
         final direct = tag == 'direct';

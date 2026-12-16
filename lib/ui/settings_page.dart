@@ -3071,8 +3071,9 @@ class _UserFontTileState extends State<_UserFontTile>
                     onEnter: (_) =>
                         setState(() => _hoveredBuiltInFont = entry.key),
                     onExit: (_) => setState(() {
-                      if (_hoveredBuiltInFont == entry.key)
+                      if (_hoveredBuiltInFont == entry.key) {
                         _hoveredBuiltInFont = null;
+                      }
                     }),
                     child: ChoiceChip(
                       label: Text(entry.value),
