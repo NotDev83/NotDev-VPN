@@ -1482,14 +1482,29 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
       _paused = false;
     });
     try {
-      final results = await AppScope.of(context)
-          .scanAetherEndpoints(widget.protocol, outputCount: _outputCount);
+      final results = await AppScope.of(context).scanAetherEndpoints(
+        widget.protocol,
+        outputCount: _outputCount,
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            if (!_results.any((item) => item.endpoint == result.endpoint)) {
+              _results = [..._results, result]..sort(_compareAetherResults);
+            }
+            _selectedEndpoints.add(result.endpoint);
+          });
+        },
+      );
       if (!mounted) return;
       setState(() {
-        _results = results;
+        final merged = <String, AetherScanResult>{
+          for (final result in _results) result.endpoint: result,
+          for (final result in results) result.endpoint: result,
+        }.values.toList()..sort(_compareAetherResults);
+        _results = merged;
         _selectedEndpoints
           ..clear()
-          ..addAll(results.map((result) => result.endpoint));
+          ..addAll(merged.map((result) => result.endpoint));
         _loading = false;
         _stopping = false;
         _paused = false;
@@ -1503,6 +1518,15 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
         _paused = false;
       });
     }
+  }
+
+  static int _compareAetherResults(
+    AetherScanResult a,
+    AetherScanResult b,
+  ) {
+    final aPing = a.pingMs > 0 ? a.pingMs : double.infinity;
+    final bPing = b.pingMs > 0 ? b.pingMs : double.infinity;
+    return aPing.compareTo(bPing);
   }
 
   Future<void> _togglePause() async {
@@ -1712,8 +1736,11 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                   style: const TextStyle(fontFamily: 'monospace'),
                 ),
                 subtitle: Text(
-                  'Ping: ${result.pingMs.toStringAsFixed(2)} ms'
-                  '${index == 0 ? ' · Fastest' : ''}',
+                  result.pingMs > 0
+                      ? 'Ping: ${result.pingMs.toStringAsFixed(2)} ms'
+                            '${index == 0 ? ' · Fastest' : ''}'
+                      : 'Verified by Aether'
+                            '${index == 0 ? ' · Best result' : ''}',
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
               ),
