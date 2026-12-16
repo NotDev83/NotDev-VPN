@@ -1523,8 +1523,9 @@ class AppState extends ChangeNotifier {
       await Future<void>.delayed(const Duration(seconds: 10));
       if (token != _ipCountryRetryToken ||
           !isConnected ||
-          connectedAt != session)
+          connectedAt != session) {
         return;
+      }
 
       final current = myIps;
       if (current == null) return;
