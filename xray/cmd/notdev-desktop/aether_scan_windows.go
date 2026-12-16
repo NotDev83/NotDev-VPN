@@ -171,6 +171,75 @@ func startAetherScanUpstream(req request, cancel <-chan struct{}) (string, func(
 	return fmt.Sprintf("socks5://127.0.0.1:%d", port), cleanup, nil
 }
 
+func normalizeAetherScanMode(mode string) string {
+	mode = strings.TrimSpace(mode)
+	if mode == "" {
+		return "balanced"
+	}
+	if strings.EqualFold(mode, "stealth") {
+		return "verified"
+	}
+	return mode
+}
+
+// aetherScanArguments mirrors PattNG's AetherArguments.Build(profile, port, scan: true).
+// It passes the effective profile settings explicitly; the upstream remains direct and
+// independent of the app's Exit Node / Proxy Chain.
+func aetherScanArguments(protocol, bind, upstream string, settings map[string]string) []string {
+	mode := normalizeAetherScanMode(settings["AETHER_SCAN"])
+	args := []string{
+		"--protocol", protocol,
+		"--scan", mode,
+		"--bind", bind,
+		"--log-level", "info",
+		"--no-quick-reconnect",
+	}
+	add := func(flag, key string) {
+		value := strings.TrimSpace(settings[key])
+		if value == "" || value == "auto" {
+			return
+		}
+		args = append(args, flag, value)
+	}
+	add("--ip", "AETHER_IP")
+	add("--dns", "AETHER_DNS")
+	if protocol != "masque" && protocol != "gool" || settings["AETHER_MASQUE_HTTP2"] != "1" {
+		add("--noize", "AETHER_NOIZE")
+	}
+	add("--exit-loc", "AETHER_EXIT_LOC")
+	add("--handshake-via", "AETHER_HANDSHAKE_VIA")
+	if protocol == "masque" || protocol == "gool" {
+		add("--masque-sni", "AETHER_MASQUE_SNI")
+		if settings["AETHER_MASQUE_HTTP2"] == "1" {
+			args = append(args, "--h2")
+			if settings["AETHER_MASQUE_H2_FRAGMENT"] == "1" {
+				args = append(args, "--fragment")
+				add("--fragment-size", "AETHER_MASQUE_H2_FRAGMENT_SIZE")
+				add("--fragment-delay", "AETHER_MASQUE_H2_FRAGMENT_DELAY")
+			}
+		} else {
+			add("--opener", "AETHER_OPENER")
+		}
+		add("--ech", "AETHER_ECH")
+		add("--ech-dns", "AETHER_ECH_DNS")
+		add("--ech-domain", "AETHER_ECH_DOMAIN")
+	}
+	if protocol == "gool" {
+		add("--nat64", "AETHER_NAT64")
+		add("--gool-peer", "AETHER_GOOL_INNER")
+	}
+	if protocol == "wg" {
+		add("--keepalive", "AETHER_WG_KEEPALIVE")
+		if settings["AETHER_WG_NO_PROFILE_RETRY"] == "1" {
+			args = append(args, "--no-profile-retry")
+		}
+	}
+	if upstream != "" {
+		args = append(args, "--upstream", upstream)
+	}
+	return args
+}
+
 // scanAetherWindows runs Aether's own scanner with the effective profile settings and a
 // direct Freedom upstream. Only Aether's final selected/verified endpoint is returned.
 func scanAetherWindows(root string, req request, parent context.Context, controls <-chan string, onResult func(aetherScanHit)) ([]aetherScanHit, error) {
@@ -196,31 +265,47 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		return nil, fmt.Errorf("Aether executable missing: %w", err)
 	}
 
+	settings := make(map[string]string, len(req.AetherEnvironment)+1)
+	for key, value := range req.AetherEnvironment {
+		settings[key] = value
+	}
+	scanMode := normalizeAetherScanMode(settings["AETHER_SCAN"])
+	settings["AETHER_SCAN"] = scanMode
+
+	scanLogPath := filepath.Join(absoluteDir, "aether-scan.log")
+	scanLog, err := os.OpenFile(scanLogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return nil, fmt.Errorf("open Aether endpoint scan log: %w", err)
+	}
+	defer scanLog.Close()
+	writeScanLog := func(format string, values ...any) {
+		_, _ = fmt.Fprintf(scanLog, format+"\n", values...)
+		_ = scanLog.Sync()
+	}
+	transport := "not-applicable"
+	if protocol == "masque" || protocol == "gool" {
+		transport = "h3"
+		if settings["AETHER_MASQUE_HTTP2"] == "1" {
+			transport = "h2"
+		}
+	}
+	writeScanLog("=== Aether endpoint scan started: protocol=%s mode=%s ip=%s dns=%s transport=%s sni=%s ===",
+		protocol, scanMode, settings["AETHER_IP"], settings["AETHER_DNS"], transport, settings["AETHER_MASQUE_SNI"])
+
 	upstream, closeUpstream, err := startAetherScanUpstream(req, parent.Done())
 	if err != nil {
+		writeScanLog("ERROR: direct upstream failed: %v", err)
 		return nil, err
 	}
 	defer closeUpstream()
 
-	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, upstream, protocol); err != nil {
+	if err := ensureAetherIdentities(exe, absoluteDir, settings, upstream, protocol); err != nil {
+		writeScanLog("ERROR: Aether identity preparation failed: %v", err)
 		return nil, err
 	}
 
-	protocolFlag := aetherProtocolFlag(protocol)
-	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
-	if scanMode == "" {
-		scanMode = "balanced"
-	}
-	args := []string{
-		protocolFlag,
-		"--scan", scanMode,
-		"--bind", "127.0.0.1:0",
-		"--log-level", "info",
-		"--no-quick-reconnect",
-	}
-	if upstream != "" {
-		args = append(args, "--upstream", upstream)
-	}
+	args := aetherScanArguments(protocol, "127.0.0.1:0", upstream, settings)
+	writeScanLog("Aether command: %s %s", exe, strings.Join(args, " "))
 
 	timeoutSeconds := req.AetherScanTimeoutSeconds
 	if timeoutSeconds < 10 || timeoutSeconds > 480 {
@@ -229,23 +314,8 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutSeconds)*time.Second)
 	defer cancel()
 
-	scanLog, err := os.OpenFile(
-		filepath.Join(absoluteDir, "aether.log"),
-		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
-		0600,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("open Aether scan log: %w", err)
-	}
-	defer scanLog.Close()
-
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = absoluteDir
-	settings := make(map[string]string, len(req.AetherEnvironment)+1)
-	for key, value := range req.AetherEnvironment {
-		settings[key] = value
-	}
-	settings["AETHER_SCAN"] = scanMode
 	scanProtocol := protocol
 	if scanProtocol == "gool" {
 		scanProtocol = "masque"
@@ -261,6 +331,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if err := cmd.Start(); err != nil {
 		_ = reader.Close()
 		_ = writer.Close()
+		writeScanLog("ERROR: could not start Aether endpoint scanner: %v", err)
 		return nil, fmt.Errorf("start Aether endpoint scanner: %w", err)
 	}
 	_ = writer.Close()
@@ -396,16 +467,21 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	_ = reader.Close()
 
 	if selected != nil {
+		writeScanLog("RESULT: selected verified endpoint=%s pingMs=%.2f inner=%s sni=%s",
+			selected.Endpoint, selected.PingMs, selected.InnerEndpoint, selected.MasqueSni)
 		return []aetherScanHit{*selected}, nil
 	}
 	_ = scanLog.Sync()
 	if waitErr != nil {
-		return nil, fmt.Errorf("Aether did not select a verified %s endpoint: %w; log: %s", protocol, waitErr, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
+		writeScanLog("ERROR: Aether scanner exited: %v", waitErr)
+		return nil, fmt.Errorf("Aether did not select a verified %s endpoint: %w; log: %s", protocol, waitErr, aetherLogTail(scanLogPath))
 	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("Aether %s scan stopped before a verified endpoint was selected; log: %s", protocol, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
+		writeScanLog("ERROR: scan stopped before a verified endpoint was selected: %v", ctx.Err())
+		return nil, fmt.Errorf("Aether %s scan stopped before a verified endpoint was selected; log: %s", protocol, aetherLogTail(scanLogPath))
 	}
-	return nil, fmt.Errorf("Aether did not select a verified %s endpoint; log: %s", protocol, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
+	writeScanLog("ERROR: Aether did not select a verified %s endpoint", protocol)
+	return nil, fmt.Errorf("Aether did not select a verified %s endpoint; log: %s", protocol, aetherLogTail(scanLogPath))
 }
 
 func parseAetherRttMs(value string) (float64, bool) {

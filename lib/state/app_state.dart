@@ -48,14 +48,19 @@ Map<String, String> buildAetherEnvironment(
   final gool = protocol == 'gool';
   final masque = protocol == 'masque' || gool;
   return {
-    'AETHER_SCAN': device.aetherScanMode,
+    'AETHER_SCAN': device.aetherScanMode == 'stealth'
+        ? 'verified'
+        : device.aetherScanMode,
     'AETHER_IP': switch (device.aetherIpVersion) {
       'v6' => '6',
       'both' => 'dual',
       _ => '4',
     },
-    if (!masque) 'AETHER_NOIZE': device.aetherWgNoize,
-    if (masque && device.aetherMasqueTransport == 'h3')
+    if (!masque && device.aetherWgNoize != 'auto')
+      'AETHER_NOIZE': device.aetherWgNoize,
+    if (masque &&
+        device.aetherMasqueTransport == 'h3' &&
+        device.aetherMasqueNoize != 'auto')
       'AETHER_NOIZE': device.aetherMasqueNoize,
     'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns)
         .replaceAll(' ', ''),
@@ -1954,16 +1959,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Keeps Aether on the same registered endpoint candidates as Xray; no second scan is needed.
+  /// Seeds Aether from Xray only when no explicit or scanner-selected endpoint exists.
+  /// A later identity sync must never overwrite a verified endpoint imported by the user.
   void _syncAetherEndpointsFromXray() {
     final masque = profile.masque.endpoints.take(3).toList();
     final warp = profile.warp.endpoints.take(3).toList();
-    if (masque.isNotEmpty &&
-        device.aetherMasqueEndpoints.join('|') != masque.join('|')) {
+    if (masque.isNotEmpty && device.aetherMasqueEndpoints.isEmpty) {
       write('device.aether.masqueEndpoints', masque);
     }
-    if (warp.isNotEmpty &&
-        device.aetherWgEndpoints.join('|') != warp.join('|')) {
+    if (warp.isNotEmpty && device.aetherWgEndpoints.isEmpty) {
       write('device.aether.wgEndpoints', warp);
     }
   }
@@ -2064,6 +2068,12 @@ class AppState extends ChangeNotifier {
               'domainStrategy': 'UseIP',
               if (device.aetherExitDialMode != 'default')
                 'dialMode': device.aetherExitDialMode,
+              'happyEyeballs': {
+                'tryDelayMs': 250,
+                'prioritizeIPv6': false,
+                'interleave': 2,
+                'maxConcurrentTry': 4,
+              },
             },
           },
         },

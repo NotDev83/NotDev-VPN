@@ -1471,23 +1471,23 @@ class DeviceSettings {
     this.connectionCore = 'bpb',
     this.aetherScanMode = 'balanced',
     this.aetherIpVersion = 'v4',
-    this.aetherMasqueDns = '1.1.1.1,8.8.8.8',
-    this.aetherWgDns = '1.1.1.1',
-    this.aetherMasqueTransport = 'h2',
+    this.aetherMasqueDns = '8.8.8.8',
+    this.aetherWgDns = '8.8.8.8',
+    this.aetherMasqueTransport = 'h3',
     this.aetherOpener = 'auto',
     this.aetherExitDialMode = 'default',
     this.aetherEchEnabled = false,
     this.aetherEchDns = 'udp://1.1.1.1',
     this.aetherEchDomain = 'cloudflare-ech.com',
-    this.aetherMasqueNoize = 'firewall',
-    this.aetherMasqueSni = 'openai.com',
+    this.aetherMasqueNoize = 'auto',
+    this.aetherMasqueSni = 'chatgpt.com',
     this.aetherMasqueFragment = false,
     this.aetherMasqueFragmentSize = '8-16',
     this.aetherMasqueFragmentDelay = '2-10',
-    this.aetherWgNoize = 'balanced',
+    this.aetherWgNoize = 'auto',
     this.aetherWgKeepalive = 5,
     this.aetherWgNoProfileRetry = false,
-    this.aetherMasqueEndpoints = const [],
+    this.aetherMasqueEndpoints = const ['162.159.199.1:8443'],
     this.aetherWgEndpoints = const [],
     this.aetherGoolEnabled = false,
     this.aetherGoolNat64 = 'auto',
@@ -1596,8 +1596,12 @@ class DeviceSettings {
         'v6',
         'both',
       }, d.aetherIpVersion),
-      aetherMasqueDns: _str(aether['masqueDns'], d.aetherMasqueDns),
-      aetherWgDns: _str(aether['wgDns'], d.aetherWgDns),
+      aetherMasqueDns: aether['masqueDns'] == '1.1.1.1,8.8.8.8'
+          ? d.aetherMasqueDns
+          : _str(aether['masqueDns'], d.aetherMasqueDns),
+      aetherWgDns: aether['wgDns'] == '1.1.1.1'
+          ? d.aetherWgDns
+          : _str(aether['wgDns'], d.aetherWgDns),
       aetherMasqueTransport: _choice(aether['masqueTransport'], const {
         'h2',
         'h3',
@@ -1618,6 +1622,7 @@ class DeviceSettings {
       aetherEchDns: _str(aether['echDns'], d.aetherEchDns),
       aetherEchDomain: _str(aether['echDomain'], d.aetherEchDomain),
       aetherMasqueNoize: _choice(aether['masqueNoize'], const {
+        'auto',
         'off',
         'firewall',
         'gfw',
@@ -1639,6 +1644,7 @@ class DeviceSettings {
         d.aetherMasqueFragmentDelay,
       ),
       aetherWgNoize: _choice(aether['wgNoize'], const {
+        'auto',
         'off',
         'light',
         'balanced',
@@ -1652,10 +1658,10 @@ class DeviceSettings {
         aether['wgNoProfileRetry'],
         d.aetherWgNoProfileRetry,
       ),
-      aetherMasqueEndpoints: _strList(
-        aether['masqueEndpoints'],
-        d.aetherMasqueEndpoints,
-      ),
+      aetherMasqueEndpoints: aether['masqueEndpoints'] is List &&
+              (aether['masqueEndpoints'] as List).isEmpty
+          ? d.aetherMasqueEndpoints
+          : _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
       aetherGoolNat64: _nat64Setting(aether['goolNat64'], d.aetherGoolNat64),

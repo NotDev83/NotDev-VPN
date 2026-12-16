@@ -74,11 +74,14 @@ class VpnChannel {
   static final StreamController<AetherScanResult> _windowsAetherScanResults =
       StreamController<AetherScanResult>.broadcast(sync: true);
   static String? _windowsAetherLogPath;
+  static String? _windowsAetherScanLogPath;
   static const int _windowsMaxLogLines = 2000;
 
   static void configureAetherLogPath(String directory) {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       _windowsAetherLogPath = '$directory${Platform.pathSeparator}aether.log';
+      _windowsAetherScanLogPath =
+          '$directory${Platform.pathSeparator}aether-scan.log';
     }
   }
 
@@ -740,8 +743,10 @@ class VpnChannel {
             .where((line) => line.contains('[SSH]'))
             .join('\n');
       }
-      if (log == 'aether') {
-        final path = _windowsAetherLogPath;
+      if (log == 'aether' || log == 'aetherScan') {
+        final path = log == 'aether'
+            ? _windowsAetherLogPath
+            : _windowsAetherScanLogPath;
         if (path == null) return '';
         try {
           return await File(path).readAsString(encoding: utf8);
@@ -788,6 +793,9 @@ class VpnChannel {
         'aether': _windowsAetherLogPath == null
             ? 0
             : await _fileSize(_windowsAetherLogPath!),
+        'aetherScan': _windowsAetherScanLogPath == null
+            ? 0
+            : await _fileSize(_windowsAetherScanLogPath!),
       };
     }
     return (await _methods.invokeMapMethod<String, int>('logSizes')) ??
@@ -813,10 +821,10 @@ class VpnChannel {
           // A log that has not been created yet is already empty.
         }
       }
-      final aetherLog = _windowsAetherLogPath;
-      if (aetherLog != null) {
+      for (final path in [_windowsAetherLogPath, _windowsAetherScanLogPath]) {
+        if (path == null) continue;
         try {
-          await File(aetherLog).writeAsString('');
+          await File(path).writeAsString('');
         } on FileSystemException {
           // A log that has not been created yet is already empty.
         }

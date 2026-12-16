@@ -30,6 +30,7 @@ class _LogPageState extends State<LogPage> {
     'tor': 'Tor',
     'psiphon': 'Psiphon',
     'aether': 'Aether',
+    'aetherScan': 'Scan Aether Endpoint',
   };
 
   /// Most recent lines kept on screen.
@@ -225,7 +226,9 @@ class _LogPageState extends State<LogPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        _log != 'xray'
+                        _log == 'aetherScan'
+                            ? 'No scan log yet. Run an Aether endpoint scan to see its live output.'
+                            : _log != 'xray'
                             ? 'Nothing logged yet.'
                             : level == 'none'
                             ? 'Logging is off. Choose a log level, then connect.'
