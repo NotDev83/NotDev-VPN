@@ -65,6 +65,19 @@ void main() {
     },
   );
 
+  test('Aether scan result preserves GOOL inner hop and MASQUE SNI', () {
+    final result = AetherScanResult.fromJson({
+      'endpoint': '162.159.198.1:4500',
+      'pingMs': 42.5,
+      'innerEndpoint': '162.159.192.1:2408',
+      'masqueSni': 'cloudflare-ech.com',
+    });
+    expect(result.endpoint, '162.159.198.1:4500');
+    expect(result.pingMs, 42.5);
+    expect(result.innerEndpoint, '162.159.192.1:2408');
+    expect(result.masqueSni, 'cloudflare-ech.com');
+  });
+
   test('Aether MASQUE noise is omitted for H2 and applied for H3', () {
     final h2 = DeviceSettings.fromJson({
       'aether': {'masqueTransport': 'h2', 'masqueNoize': 'firewall'},
