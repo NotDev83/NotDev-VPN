@@ -2178,7 +2178,7 @@ class AppState extends ChangeNotifier {
   Future<List<AetherScanResult>> scanAetherEndpoints(
     String protocol, {
     int outputCount = 10,
-    int timeoutSeconds = 150,
+    int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.windows) {
@@ -2216,7 +2216,7 @@ class AppState extends ChangeNotifier {
       torCustomBridges: exit.torCustomBridges,
       sshConfig: exit.sshConfig,
       firefoxVpn: exit.firefoxVpn,
-      timeoutSeconds: timeoutSeconds.clamp(10, 150).toInt(),
+      timeoutSeconds: timeoutSeconds.clamp(10, 480).toInt(),
       onResult: onResult,
     );
     if (results.isEmpty) {
