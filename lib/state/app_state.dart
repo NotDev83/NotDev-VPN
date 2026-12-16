@@ -2214,7 +2214,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// Stores GOOL scan results as outer MASQUE endpoints; other protocols keep their own list.
-  int installAetherScannedEndpoints(String protocol, List<String> endpoints) {
+  int installAetherScannedEndpoints(
+    String protocol,
+    List<String> endpoints, {
+    String? innerEndpoint,
+    String? masqueSni,
+  }) {
     if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
@@ -2223,14 +2228,31 @@ class AppState extends ChangeNotifier {
     final current = readList(path);
     final selected = normalizeAetherScannedEndpoints(endpoints);
     if (selected.isEmpty) return 0;
-    if (current.length == selected.length &&
-        current.asMap().entries.every(
-          (entry) => entry.value == selected[entry.key],
-        )) {
-      return 0;
+
+    var metadataChanged = false;
+    final normalizedInner = innerEndpoint?.trim();
+    if (protocol == 'gool' &&
+        normalizedInner != null &&
+        normalizedInner.isNotEmpty &&
+        device.aetherGoolInner != normalizedInner) {
+      write('device.aether.goolInner', normalizedInner);
+      metadataChanged = true;
     }
-    write(path, selected);
-    return selected.length;
+    final normalizedSni = masqueSni?.trim();
+    if (protocol != 'wg' &&
+        normalizedSni != null &&
+        normalizedSni.isNotEmpty &&
+        device.aetherMasqueSni != normalizedSni) {
+      write('device.aether.masqueSni', normalizedSni);
+      metadataChanged = true;
+    }
+
+    final endpointsChanged = current.length != selected.length ||
+        !current.asMap().entries.every(
+          (entry) => entry.value == selected[entry.key],
+        );
+    if (endpointsChanged) write(path, selected);
+    return endpointsChanged || metadataChanged ? selected.length : 0;
   }
 
   Future<void> _start({
