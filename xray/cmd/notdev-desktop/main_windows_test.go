@@ -312,3 +312,13 @@ func TestParseAetherRttMicroseconds(t *testing.T) {
 		t.Fatalf("RTT = %v, ok=%v; want 0.25 ms", ping, ok)
 	}
 }
+
+func TestParseAetherCandidateRttIsMetadataOnly(t *testing.T) {
+	endpoint, ping, ok := parseAetherCandidateRtt("masque candidate ok 162.159.197.3:443 rtt=84ms")
+	if !ok || endpoint != "162.159.197.3:443" || ping != 84 {
+		t.Fatalf("candidate RTT = %q, %v, ok=%v", endpoint, ping, ok)
+	}
+	if _, selected := parseAetherSelectedEndpoint("masque", "masque candidate ok 162.159.197.3:443 rtt=84ms"); selected {
+		t.Fatal("candidate RTT must not be accepted as a selected/verified endpoint")
+	}
+}
