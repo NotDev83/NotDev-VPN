@@ -16,7 +16,7 @@ concurrency:
 
 # Increase this once for each NotDev-only development revision.
 env:
-  NOTDEV_DEV_REVISION: 27
+  NOTDEV_DEV_REVISION: 28
 
 permissions:
   contents: read
