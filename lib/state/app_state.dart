@@ -2161,7 +2161,7 @@ class AppState extends ChangeNotifier {
       psiphonConfig: exit == 'psiphon'
           ? XrayConfigBuilder.psiphonConfigFor(exitMode, device) == null
                 ? null
-                : jsonEncode(XrayConfigBuilder.psiphonConfigFor(mode, device))
+                : jsonEncode(XrayConfigBuilder.psiphonConfigFor(exitMode, device))
           : null,
       torBridge: exit == 'tor' ? device.torBridge : null,
       torCustomBridges: profile.tor.bridges,
