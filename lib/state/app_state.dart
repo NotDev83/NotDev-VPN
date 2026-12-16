@@ -2041,153 +2041,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Builds the short-lived Xray tunnel PattN uses as the Aether scan's Exit Node.
-  /// It keeps the selected base outbound and its chain/exit routing, but replaces the
-  /// application/TUN inbounds with one private SOCKS listener for Aether's --upstream.
-  Future<
-    ({
-      String config,
-      String? exit,
-      bool exitDirect,
-      String exitRegion,
-      String? psiphonConfig,
-      String? torBridge,
-      List<String> torCustomBridges,
-      String? sshConfig,
-      bool firefoxVpn,
-    })
-  >
-  _buildAetherScanExit() async {
-    final upstreamPort = XrayConfigBuilder.aetherUpstreamPort;
-    // For Aether-core WARP-like modes, the upstream Exit Node is the Worker profile.
-    // Build it as a standalone Xray tunnel rather than using Aether's own runtime.
-    final usesAetherCore =
-        mode == ConnectionMode.aether ||
-        aetherConnectionFor(mode, core, device) != null;
-    final exitMode = usesAetherCore ? ConnectionMode.worker : mode;
-    Map<String, dynamic> config;
-    if (usesAetherCore && worker == null) {
-      // No Worker Exit Node is configured: mirror PattN's direct freedom fallback.
-      config = {
-        'log': {'loglevel': 'warning'},
-        'inbounds': <Map<String, dynamic>>[],
-        'outbounds': [
-          {
-            'tag': 'proxy',
-            'protocol': 'freedom',
-            'streamSettings': {
-              'sockopt': {
-                'domainStrategy': 'UseIP',
-                if (device.aetherExitDialMode != 'default')
-                  'dialMode': device.aetherExitDialMode,
-              },
+  /// Builds the direct Xray Freedom upstream used by Aether while scanning.
+  /// This is not the app's Exit Node and never uses Worker, Psiphon, Tor, Firefox, or SSH.
+  Future<({String config})> _buildAetherScanUpstream() async {
+    final config = <String, dynamic>{
+      'log': {'loglevel': 'warning'},
+      'inbounds': <Map<String, dynamic>>[],
+      'outbounds': [
+        {
+          'tag': 'proxy',
+          'protocol': 'freedom',
+          'streamSettings': {
+            'sockopt': {
+              'domainStrategy': 'UseIP',
+              if (device.aetherExitDialMode != 'default')
+                'dialMode': device.aetherExitDialMode,
             },
           },
-        ],
-        'routing': {'rules': <Map<String, dynamic>>[]},
-      };
-    } else {
-      final built = await builder.build(
-        exitMode,
-        variant: variant,
-        core: CoreType.bpb,
-      );
-      config = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(built.config)) as Map,
-      );
-    }
-
-    final originalInbounds = (config['inbounds'] as List?) ?? const [];
-    final helperInbounds = originalInbounds
-        .where(
-          (item) =>
-              item is Map &&
-              const {
-                'psiphon-in',
-                'tor-in',
-                'firefox-in',
-              }.contains(item['tag']),
-        )
-        .map((item) => Map<String, dynamic>.from(item as Map))
-        .toList();
-    config['inbounds'] = [
-      ...helperInbounds,
-      {
-        'tag': 'mixed-in',
-        'listen': '127.0.0.1',
-        'port': upstreamPort,
-        'protocol': 'socks',
-        'settings': {'auth': 'noauth', 'udp': true, 'ip': '127.0.0.1'},
-      },
-    ];
-
-    // PattN applies Aether's configured dialMode to the Xray freedom exit.
-    // Keep this scoped to the temporary scanner config, not the app's live config.
-    if (device.aetherExitDialMode != 'default') {
-      final outbounds = (config['outbounds'] as List?) ?? const [];
-      for (final raw in outbounds) {
-        if (raw is! Map || raw['protocol'] != 'freedom') continue;
-        final outbound = Map<String, dynamic>.from(raw);
-        final stream = Map<String, dynamic>.from(
-          (outbound['streamSettings'] as Map?) ?? const {},
-        );
-        final sockopt = Map<String, dynamic>.from(
-          (stream['sockopt'] as Map?) ?? const {},
-        );
-        sockopt['dialMode'] = device.aetherExitDialMode;
-        stream['sockopt'] = sockopt;
-        outbound['streamSettings'] = stream;
-        final index = outbounds.indexOf(raw);
-        outbounds[index] = outbound;
-      }
-      config['outbounds'] = outbounds;
-    }
-
-    bool hasInbound(String tag) =>
-        helperInbounds.any((item) => item['tag'] == tag);
-    final directExit = switch (mode) {
-      ConnectionMode.psiphon => ExitNode.psiphon,
-      ConnectionMode.tor => ExitNode.tor,
-      _ => null,
+        },
+      ],
+      'routing': {'rules': <Map<String, dynamic>>[]},
     };
-    final selectedExit = usesAetherCore && worker == null
-        ? ExitNode.worker
-        : XrayConfigBuilder.exitFor(exitMode, device, profile.chains);
-    final exit =
-        directExit?.name ??
-        (selectedExit == ExitNode.firefox
-            ? 'firefox'
-            : const [
-                'psiphon',
-                'tor',
-              ].where((name) => hasInbound('$name-in')).firstOrNull);
-
-    return (
-      config: jsonEncode(config),
-      exit: exit,
-      exitDirect: directExit != null,
-      exitRegion: device.exitRegion,
-      psiphonConfig: exit == 'psiphon'
-          ? XrayConfigBuilder.psiphonConfigFor(exitMode, device) == null
-                ? null
-                : jsonEncode(
-                    XrayConfigBuilder.psiphonConfigFor(exitMode, device),
-                  )
-          : null,
-      torBridge: exit == 'tor' ? device.torBridge : null,
-      torCustomBridges: profile.tor.bridges,
-      sshConfig: exitMode == ConnectionMode.ssh
-          ? jsonEncode(profile.ssh.toJson())
-          : null,
-      firefoxVpn: mode == ConnectionMode.firefox || exit == 'firefox',
-    );
+    return (config: jsonEncode(config));
   }
 
   /// Requests cancellation of the active Aether endpoint scan.
   Future<void> cancelAetherEndpointScan() =>
       VpnChannel.cancelAetherEndpointScan();
 
-  /// Runs PattN-style Aether verification through the selected Exit Node.
+  /// Runs Aether's endpoint scan directly, using the active Aether settings.
   Future<List<AetherScanResult>> scanAetherEndpoints(
     String protocol, {
     int outputCount = 10,
@@ -2205,30 +2087,14 @@ class AppState extends ChangeNotifier {
     if (protocol != 'masque' && protocol != 'wg' && protocol != 'gool') {
       throw ArgumentError.value(protocol, 'protocol');
     }
-    final exit = await _buildAetherScanExit();
-    if ((protocol == 'masque' || protocol == 'gool') &&
-        device.aetherMasqueTransport == 'h3' &&
-        (exit.exit == 'tor' || exit.exit == 'psiphon')) {
-      throw StateError(
-        'MASQUE over H3 requires UDP, but the selected Tor/Psiphon Exit Node is TCP-only. '
-        'Switch MASQUE transport to H2 or choose a UDP-capable Exit Node.',
-      );
-    }
+    final upstream = await _buildAetherScanUpstream();
     final results = await VpnChannel.scanAetherEndpoints(
       protocol: protocol,
       configDir: _aetherConfigDir,
       environment: _aetherEnvironmentFor(protocol, includeSavedEndpoint: false),
       outputCount: outputCount.clamp(1, 10).toInt(),
-      exitConfig: exit.config,
+      upstreamConfig: upstream.config,
       upstreamPort: XrayConfigBuilder.aetherUpstreamPort,
-      exit: exit.exit,
-      exitDirect: exit.exitDirect,
-      exitRegion: exit.exitRegion,
-      psiphonConfig: exit.psiphonConfig,
-      torBridge: exit.torBridge,
-      torCustomBridges: exit.torCustomBridges,
-      sshConfig: exit.sshConfig,
-      firefoxVpn: exit.firefoxVpn,
       timeoutSeconds: timeoutSeconds.clamp(10, 480).toInt(),
       onResult: onResult,
     );
