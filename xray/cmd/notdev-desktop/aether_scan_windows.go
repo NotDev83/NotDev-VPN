@@ -196,7 +196,7 @@ func aetherScanArguments(protocol, bind, upstream string, settings map[string]st
 	}
 	add := func(flag, key string) {
 		value := strings.TrimSpace(settings[key])
-		if value == "" || value == "auto" {
+		if value == "" || (value == "auto" && (flag == "--noize" || flag == "--opener" || flag == "--nat64")) {
 			return
 		}
 		args = append(args, flag, value)
