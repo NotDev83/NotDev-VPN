@@ -1658,10 +1658,8 @@ class AppState extends ChangeNotifier {
 
   Future<int> _measureHealthPing() async {
     try {
-      return await VpnChannel.measureDelay(url: device.testPingUrl).timeout(
-        const Duration(seconds: 22),
-        onTimeout: () => -1,
-      );
+      return await VpnChannel.measureDelay(url: device.testPingUrl)
+          .timeout(const Duration(seconds: 22), onTimeout: () => -1);
     } catch (_) {
       return -1;
     }
