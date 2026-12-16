@@ -28,13 +28,22 @@ class VpnStateEvent {
 class AetherScanResult {
   final String endpoint;
   final double pingMs;
+  final String? innerEndpoint;
+  final String? masqueSni;
 
-  const AetherScanResult({required this.endpoint, required this.pingMs});
+  const AetherScanResult({
+    required this.endpoint,
+    required this.pingMs,
+    this.innerEndpoint,
+    this.masqueSni,
+  });
 
   factory AetherScanResult.fromJson(Map<String, dynamic> json) =>
       AetherScanResult(
         endpoint: json['endpoint'] as String,
         pingMs: (json['pingMs'] as num).toDouble(),
+        innerEndpoint: json['innerEndpoint'] as String?,
+        masqueSni: json['masqueSni'] as String?,
       );
 }
 
