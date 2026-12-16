@@ -36,7 +36,7 @@ type request struct {
 	TorCustomBridges         []string          `json:"torCustomBridges,omitempty"`
 	TorBridgeLine            string            `json:"torBridgeLine,omitempty"`
 	AetherConfigDir          string            `json:"aetherConfigDir,omitempty"`
-	AetherExitConfig         string            `json:"aetherExitConfig,omitempty"`
+	AetherUpstreamConfig     string            `json:"aetherUpstreamConfig,omitempty"`
 	AetherUpstreamPort       int               `json:"aetherUpstreamPort,omitempty"`
 	AetherUpstream           string            `json:"aetherUpstream,omitempty"`
 	AetherProtocol           string            `json:"aetherProtocol,omitempty"`
