@@ -1544,17 +1544,20 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
   }
 
   void _importSelected(AppState state) {
-    final selected = _results
+    final selectedResults = _results
         .where((result) => _selectedEndpoints.contains(result.endpoint))
-        .map((result) => result.endpoint)
         .toList();
+    final selected = selectedResults.map((result) => result.endpoint).toList();
     if (selected.isEmpty) {
       setState(() => _error = 'Select at least one endpoint to import.');
       return;
     }
+    final best = selectedResults.first;
     final added = state.installAetherScannedEndpoints(
       widget.protocol,
       selected,
+      innerEndpoint: best.innerEndpoint,
+      masqueSni: best.masqueSni,
     );
     AppToast.showSnackBar(
       context,
