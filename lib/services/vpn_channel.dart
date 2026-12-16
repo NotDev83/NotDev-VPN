@@ -63,7 +63,7 @@ class VpnChannel {
   static VpnStatus _windowsStatus = VpnStatus.disconnected;
   static final List<String> _windowsLogLines = [];
   static final StreamController<AetherScanResult> _windowsAetherScanResults =
-      StreamController<AetherScanResult>.broadcast();
+      StreamController<AetherScanResult>.broadcast(sync: true);
   static String? _windowsAetherLogPath;
   static const int _windowsMaxLogLines = 2000;
 
