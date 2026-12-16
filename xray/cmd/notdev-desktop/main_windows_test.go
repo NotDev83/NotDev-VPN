@@ -149,6 +149,7 @@ func TestAetherEnvironmentPassesOpenerOnlyForMasqueH3(t *testing.T) {
 		want     string
 	}{
 		{name: "MASQUE HTTP/3", protocol: "masque", http2: "0", want: "quic-v2"},
+		{name: "GOOL over MASQUE HTTP/3", protocol: "gool", http2: "0", want: "quic-v2"},
 		{name: "MASQUE HTTP/2", protocol: "masque", http2: "1"},
 		{name: "WireGuard", protocol: "wg", http2: "0"},
 	}
