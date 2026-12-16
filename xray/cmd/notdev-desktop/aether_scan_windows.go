@@ -122,6 +122,11 @@ func parseAetherMasqueSniMove(line string) string {
 	return strings.TrimSpace(match[1])
 }
 
+func aetherScanNeedsExitAcceptance(settings map[string]string) bool {
+	return strings.TrimSpace(settings["AETHER_EXIT_LOC"]) != "" ||
+		strings.TrimSpace(settings["AETHER_HANDSHAKE_VIA"]) != ""
+}
+
 func waitForAetherScanUpstream(port int, timeout time.Duration, cancel <-chan struct{}) error {
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	deadline := time.NewTimer(timeout)
@@ -277,9 +282,11 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	go func() { wait <- cmd.Wait() }()
 
 	var selected *aetherScanHit
+	var pendingExitHit *aetherScanHit
 	var waitErr error
 	finished := false
 	paused := false
+	needsExitAcceptance := aetherScanNeedsExitAcceptance(settings)
 	
 	masqueSni := ""
 	candidateRtts := make(map[string]float64)
@@ -295,6 +302,21 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		if selected != nil {
 			return
 		}
+		if pendingExitHit != nil {
+			if aetherExitAcceptedLine.MatchString(line) {
+				hit := *pendingExitHit
+				selected = &hit
+				pendingExitHit = nil
+				if onResult != nil {
+					onResult(hit)
+				}
+				return
+			}
+			if aetherExitRejectedLine.MatchString(line) {
+				pendingExitHit = nil
+			}
+			return
+		}
 		hit, ok := parseAetherSelectedEndpoint(protocol, line)
 		if !ok {
 			return
@@ -303,6 +325,10 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 			hit.PingMs = candidateRtts[hit.Endpoint]
 		}
 		hit.MasqueSni = masqueSni
+		if needsExitAcceptance {
+			pendingExitHit = &hit
+			return
+		}
 		selected = &hit
 		if onResult != nil {
 			onResult(hit)
