@@ -2056,36 +2056,19 @@ class AppState extends ChangeNotifier {
     bool firefoxVpn,
   })> _buildAetherScanExit() async {
     final upstreamPort = XrayConfigBuilder.aetherUpstreamPort;
-    Map<String, dynamic> config;
-    if (mode == ConnectionMode.aether) {
-      config = {
-        'log': {'loglevel': 'warning'},
-        'inbounds': <Map<String, dynamic>>[],
-        'outbounds': [
-          {
-            'tag': 'proxy',
-            'protocol': 'freedom',
-            'streamSettings': {
-              'sockopt': {
-                'domainStrategy': 'UseIP',
-                if (device.aetherExitDialMode != 'default')
-                  'dialMode': device.aetherExitDialMode,
-              },
-            },
-          },
-        ],
-        'routing': {'rules': <Map<String, dynamic>>[]},
-      };
-    } else {
-      final built = await builder.build(
-        mode,
-        variant: variant,
-        core: CoreType.bpb,
-      );
-      config = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(built.config)) as Map,
-      );
-    }
+    // In Aether mode the selected upstream Exit Node is the Worker profile.
+    // Build that as a standalone Xray tunnel rather than using Aether's own runtime.
+    final exitMode = mode == ConnectionMode.aether
+        ? ConnectionMode.worker
+        : mode;
+    final built = await builder.build(
+      exitMode,
+      variant: variant,
+      core: CoreType.bpb,
+    );
+    final config = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(built.config)) as Map,
+    );
 
     final originalInbounds = (config['inbounds'] as List?) ?? const [];
     final helperInbounds = originalInbounds
@@ -2136,7 +2119,7 @@ class AppState extends ChangeNotifier {
       _ => null,
     };
     final selectedExit = XrayConfigBuilder.exitFor(
-      mode,
+      exitMode,
       device,
       profile.chains,
     );
@@ -2153,13 +2136,13 @@ class AppState extends ChangeNotifier {
       exitDirect: directExit != null,
       exitRegion: device.exitRegion,
       psiphonConfig: exit == 'psiphon'
-          ? XrayConfigBuilder.psiphonConfigFor(mode, device) == null
+          ? XrayConfigBuilder.psiphonConfigFor(exitMode, device) == null
                 ? null
                 : jsonEncode(XrayConfigBuilder.psiphonConfigFor(mode, device))
           : null,
       torBridge: exit == 'tor' ? device.torBridge : null,
       torCustomBridges: profile.tor.bridges,
-      sshConfig: mode == ConnectionMode.ssh
+      sshConfig: exitMode == ConnectionMode.ssh
           ? jsonEncode(profile.ssh.toJson())
           : null,
       firefoxVpn: mode == ConnectionMode.firefox || exit == 'firefox',
