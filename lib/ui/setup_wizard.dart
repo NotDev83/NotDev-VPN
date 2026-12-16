@@ -481,7 +481,7 @@ class _AccountStep extends StatelessWidget {
       children: [
         const SizedBox(height: 6),
         Center(
-          child: Image.asset('images/icon/NotDev-Icon.png', width: 150, height: 118, fit: BoxFit.contain),
+          child: Image.asset('images/icon/NotDev-Icon-all.png', width: 150, height: 118, fit: BoxFit.contain),
         ),
         const SizedBox(height: 12),
         const Text(
