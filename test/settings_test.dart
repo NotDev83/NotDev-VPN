@@ -38,7 +38,6 @@ void main() {
       expect(environment, {
         'AETHER_SCAN': 'balanced',
         'AETHER_IP': 'dual',
-        'AETHER_NOIZE': 'firewall',
         'AETHER_DNS': '1.1.1.1,8.8.8.8',
         'AETHER_MASQUE_HTTP2': '1',
         'AETHER_MASQUE_SNI': 'masque.example',
@@ -65,6 +64,18 @@ void main() {
       expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
     },
   );
+
+  test('Aether MASQUE noise is omitted for H2 and applied for H3', () {
+    final h2 = DeviceSettings.fromJson({
+      'aether': {'masqueTransport': 'h2', 'masqueNoize': 'firewall'},
+    });
+    expect(buildAetherEnvironment(h2, 'masque').containsKey('AETHER_NOIZE'), isFalse);
+
+    final h3 = DeviceSettings.fromJson({
+      'aether': {'masqueTransport': 'h3', 'masqueNoize': 'gfw'},
+    });
+    expect(buildAetherEnvironment(h3, 'masque')['AETHER_NOIZE'], 'gfw');
+  });
 
   test(
     'Aether Opener is sent only for H3 and Auto follows the core default',
