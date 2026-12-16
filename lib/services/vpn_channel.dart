@@ -28,13 +28,22 @@ class VpnStateEvent {
 class AetherScanResult {
   final String endpoint;
   final double pingMs;
+  final String? innerEndpoint;
+  final String? masqueSni;
 
-  const AetherScanResult({required this.endpoint, required this.pingMs});
+  const AetherScanResult({
+    required this.endpoint,
+    required this.pingMs,
+    this.innerEndpoint,
+    this.masqueSni,
+  });
 
   factory AetherScanResult.fromJson(Map<String, dynamic> json) =>
       AetherScanResult(
         endpoint: json['endpoint'] as String,
         pingMs: (json['pingMs'] as num).toDouble(),
+        innerEndpoint: json['innerEndpoint'] as String?,
+        masqueSni: json['masqueSni'] as String?,
       );
 }
 
@@ -62,6 +71,8 @@ class VpnChannel {
   static DateTime? _windowsConnectedAt;
   static VpnStatus _windowsStatus = VpnStatus.disconnected;
   static final List<String> _windowsLogLines = [];
+  static final StreamController<AetherScanResult> _windowsAetherScanResults =
+      StreamController<AetherScanResult>.broadcast(sync: true);
   static String? _windowsAetherLogPath;
   static const int _windowsMaxLogLines = 2000;
 
@@ -130,6 +141,15 @@ class VpnChannel {
           }
           try {
             final value = jsonDecode(line.substring('NOTDEV:'.length));
+            if (value is Map && value['event'] == 'aetherScanResult') {
+              final results = value['aetherResults'] as List? ?? const [];
+              for (final item in results.whereType<Map>()) {
+                _windowsAetherScanResults.add(
+                  AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
+                );
+              }
+              return;
+            }
             if (value is Map && value['event'] == 'state') {
               _emitWindowsState(
                 _windowsStatus,
@@ -341,37 +361,69 @@ class VpnChannel {
     }
   }
 
+  static Stream<AetherScanResult> get aetherScanResults =>
+      _windowsAetherScanResults.stream;
+
   static Future<List<AetherScanResult>> scanAetherEndpoints({
     required String protocol,
     required String configDir,
     required Map<String, String> environment,
     required int outputCount,
-    int timeoutSeconds = 150,
+    required String exitConfig,
+    required int upstreamPort,
+    String? exit,
+    bool exitDirect = false,
+    String exitRegion = '',
+    String? psiphonConfig,
+    String? torBridge,
+    List<String> torCustomBridges = const [],
+    String? sshConfig,
+    bool firefoxVpn = false,
+    int timeoutSeconds = 480,
+    void Function(AetherScanResult result)? onResult,
   }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError(
         'Aether endpoint scanning is available on Windows only.',
       );
     }
-    final result = await _sendWindowsCommand({
-      'command': 'scanAether',
-      'aetherProtocol': protocol,
-      'aetherConfigDir': configDir,
-      'aetherEnvironment': environment,
-      'aetherOutputCount': outputCount,
-      'aetherScanTimeoutSeconds': timeoutSeconds,
-    }, timeout: const Duration(minutes: 6));
-    if (result['ok'] != true) {
-      throw StateError(
-        result['error'] as String? ?? 'Aether endpoint scan failed.',
-      );
+    final subscription = onResult == null
+        ? null
+        : _windowsAetherScanResults.stream.listen(onResult);
+    try {
+      final result = await _sendWindowsCommand({
+        'command': 'scanAether',
+        'aetherProtocol': protocol,
+        'aetherConfigDir': configDir,
+        'aetherEnvironment': environment,
+        'aetherOutputCount': outputCount,
+        'aetherScanTimeoutSeconds': timeoutSeconds,
+        'aetherExitConfig': exitConfig,
+        'aetherUpstreamPort': upstreamPort,
+        'exit': exit,
+        'exitDirect': exitDirect,
+        'exitRegion': exitRegion,
+        'psiphonConfig': psiphonConfig,
+        'torBridge': torBridge,
+        'torCustomBridges': torCustomBridges,
+        'sshConfig': sshConfig,
+        'firefoxVpn': firefoxVpn,
+      }, timeout: const Duration(minutes: 10));
+      if (result['ok'] != true) {
+        throw StateError(
+          result['error'] as String? ?? 'Aether endpoint scan failed.',
+        );
+      }
+      return (result['aetherResults'] as List? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) =>
+                AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
+    } finally {
+      await subscription?.cancel();
     }
-    return (result['aetherResults'] as List? ?? const [])
-        .whereType<Map>()
-        .map(
-          (item) => AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
-        )
-        .toList();
   }
 
   static Future<bool> isWindowsElevated() async {

@@ -362,6 +362,7 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 	)
 	allowed := map[string]bool{
 		"AETHER_SCAN": true, "AETHER_IP": true, "AETHER_NOIZE": true, "AETHER_DNS": true,
+		"AETHER_EXIT_LOC": true, "AETHER_HANDSHAKE_VIA": true,
 		"AETHER_PEER":         true,
 		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true,
 		"AETHER_ECH": true, "AETHER_ECH_DNS": true, "AETHER_ECH_DOMAIN": true,
