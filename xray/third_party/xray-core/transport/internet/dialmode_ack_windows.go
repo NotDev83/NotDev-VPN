@@ -12,29 +12,29 @@ import (
 const sioTCPInfo = 0xD8000027
 const (
 	tcpStateEstablished = 4
-	tcpStateCloseWait = 7
+	tcpStateCloseWait   = 7
 )
 
 type tcpInfoV0 struct {
-	State uint32
-	Mss uint32
-	ConnectionTimeMs uint64
+	State             uint32
+	Mss               uint32
+	ConnectionTimeMs  uint64
 	TimestampsEnabled bool
-	RttUs uint32
-	MinRttUs uint32
-	BytesInFlight uint32
-	Cwnd uint32
-	SndWnd uint32
-	RcvWnd uint32
-	RcvBuf uint32
-	BytesOut uint64
-	BytesIn uint64
-	BytesReordered uint32
-	BytesRetrans uint32
-	FastRetrans uint32
-	DupAcksIn uint32
-	TimeoutEpisodes uint32
-	SynRetrans uint8
+	RttUs             uint32
+	MinRttUs          uint32
+	BytesInFlight     uint32
+	Cwnd              uint32
+	SndWnd            uint32
+	RcvWnd            uint32
+	RcvBuf            uint32
+	BytesOut          uint64
+	BytesIn           uint64
+	BytesReordered    uint32
+	BytesRetrans      uint32
+	FastRetrans       uint32
+	DupAcksIn         uint32
+	TimeoutEpisodes   uint32
+	SynRetrans        uint8
 }
 
 func getTCPInfo(raw syscall.RawConn) (*tcpInfoV0, error) {

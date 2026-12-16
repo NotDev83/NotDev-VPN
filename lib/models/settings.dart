@@ -38,15 +38,16 @@ String _nat64Setting(Object? value, String fallback) {
   };
   if (region != null) return region;
   final parts = raw.split('/');
-  if (parts.length > 2 || (parts.length == 2 && parts[1].trim() != '96')) return fallback;
+  if (parts.length > 2 || (parts.length == 2 && parts[1].trim() != '96'))
+    return fallback;
   final address = InternetAddress.tryParse(parts.first.trim());
   return address?.type == InternetAddressType.IPv6 ? raw : fallback;
 }
 
 String _hexColor(Object? value, String fallback) =>
     value is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)
-        ? value.toUpperCase()
-        : fallback;
+    ? value.toUpperCase()
+    : fallback;
 
 String? _strOrNull(Object? v) =>
     v is String && v.trim().isNotEmpty ? v.trim() : null;
@@ -554,7 +555,9 @@ class V2raySubscription {
       download: _int(j['download'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
       total: _int(j['total'], 0).clamp(0, 0x7fffffffffffffff).toInt(),
       expireAt: expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire) : null,
-      updatedAt: updated > 0 ? DateTime.fromMillisecondsSinceEpoch(updated) : null,
+      updatedAt: updated > 0
+          ? DateTime.fromMillisecondsSinceEpoch(updated)
+          : null,
       autoUpdate: _bool(j['autoUpdate'], false),
     );
   }
@@ -800,6 +803,7 @@ class SshSettings {
   final String password;
   final String privateKey;
   final String passphrase;
+
   /// SHA256 fingerprint of the SSH server's host public key.
   final String hostKey;
   final int tcpKeepAliveInterval;
@@ -828,7 +832,10 @@ class SshSettings {
       privateKey: _str(j['privateKey'], d.privateKey),
       passphrase: _str(j['passphrase'], d.passphrase),
       hostKey: _str(j['hostKey'], d.hostKey).trim(),
-      tcpKeepAliveInterval: _int(j['tcpKeepAliveInterval'], d.tcpKeepAliveInterval),
+      tcpKeepAliveInterval: _int(
+        j['tcpKeepAliveInterval'],
+        d.tcpKeepAliveInterval,
+      ),
       keepAliveInterval: _int(j['keepAliveInterval'], d.keepAliveInterval),
     );
   }
@@ -904,7 +911,9 @@ class MasqueSettings {
     return MasqueSettings(
       transport: j['transport'] == 'h3' ? 'h3' : d.transport,
       remoteDns: _str(j['remoteDns'], d.remoteDns),
-      sni: _str(j['sni'], d.sni) == 'chatgpt.com' ? d.sni : _str(j['sni'], d.sni),
+      sni: _str(j['sni'], d.sni) == 'chatgpt.com'
+          ? d.sni
+          : _str(j['sni'], d.sni),
       tlsFingerprint: _str(j['tlsFingerprint'], d.tlsFingerprint),
       endpoints: _strList(j['endpoints'], d.endpoints),
       speedTestInterval: _int(j['speedTestInterval'], d.speedTestInterval),
@@ -975,9 +984,7 @@ class TorSettings {
 /// Built-in routing presets, each with its default and how it behaves.
 class RoutingPresets {
   /// Direct, resolved with the local DNS, matched by domain and IP; BitTorrent by protocol.
-  static const bypass = {
-    'bittorrent': false,
-  };
+  static const bypass = {'bittorrent': false};
 
   /// Direct, resolved with the anti-sanction DNS, matched by domain only.
   static const sanctionBypass = {
@@ -1020,8 +1027,10 @@ enum RoutingDomainStrategy {
 
 class RoutingSettings {
   final RoutingDomainStrategy domainStrategy;
+
   /// The single country whose GeoIP/GeoSite rules are active.
   final String geoCountry;
+
   /// Country represented by the currently installed geoip.dat / geosite.dat pair.
   final String geoFilesCountry;
   final RuleGroup bypass;
@@ -1045,7 +1054,13 @@ class RoutingSettings {
       geoCountry: const {'iran', 'china', 'russia'}.contains(j['country'])
           ? j['country'] as String
           : d.geoCountry,
-      geoFilesCountry: const {'iran', 'china', 'russia', 'unknown'}.contains(j['geoFilesCountry'])
+      geoFilesCountry:
+          const {
+            'iran',
+            'china',
+            'russia',
+            'unknown',
+          }.contains(j['geoFilesCountry'])
           ? j['geoFilesCountry'] as String
           : d.geoFilesCountry,
       bypass: RuleGroup.parse(j['bypass'], d.bypass),
@@ -1147,9 +1162,15 @@ class Profile {
         .whereType<V2raySubscription>()
         .toList(),
     v2rayFragments: _map(j['v2ray'])['fragments'] is List
-        ? (_map(j['v2ray'])['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        ? (_map(j['v2ray'])['fragments'] as List)
+              .whereType<Map>()
+              .map(Fragment.parse)
+              .toList()
         : j['v2rayFragments'] is List
-        ? (j['v2rayFragments'] as List).whereType<Map>().map(Fragment.parse).toList()
+        ? (j['v2rayFragments'] as List)
+              .whereType<Map>()
+              .map(Fragment.parse)
+              .toList()
         : const [Fragment()],
     fragments: j['fragments'] is List
         ? (j['fragments'] as List).whereType<Map>().map(Fragment.parse).toList()
@@ -1214,7 +1235,10 @@ class Profile {
       .updated('masque.account', masque.account?.toJson())
       .updated('tor.bridges', tor.bridges)
       .updated('ssh', ssh.toJson())
-      .updated('v2raySubscriptions', v2raySubscriptions.map((s) => s.toJson()).toList());
+      .updated(
+        'v2raySubscriptions',
+        v2raySubscriptions.map((s) => s.toJson()).toList(),
+      );
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>
@@ -1494,8 +1518,15 @@ class DeviceSettings {
     final aether = _map(j['aether']);
     final exit = _map(j['exit']);
     final theme = _map(j['theme']);
-    final savedHomeBorder = _choice(theme['homeCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.homeCardBorderStyle);
-    final savedHomeGlow = _hexColor(theme['homeCardGlowColor'], d.homeCardGlowColor);
+    final savedHomeBorder = _choice(theme['homeCardBorderStyle'], const {
+      'classic',
+      'glow',
+      'gradient',
+    }, d.homeCardBorderStyle);
+    final savedHomeGlow = _hexColor(
+      theme['homeCardGlowColor'],
+      d.homeCardGlowColor,
+    );
     final region = _str(exit['region'], d.exitRegion);
     final bridge = _str(connection['torBridge'], d.torBridge);
     // Older connection types that had a separate Fragment or WARP Pro mode.
@@ -1512,13 +1543,28 @@ class DeviceSettings {
       lanSharing: _bool(lan['enabled'], d.lanSharing),
       lanUsername: _strOrNull(lan['username']),
       lanPassword: _strOrNull(lan['password']),
-      v2raySubscriptionId: _str(connection['v2raySubscriptionId'], d.v2raySubscriptionId),
+      v2raySubscriptionId: _str(
+        connection['v2raySubscriptionId'],
+        d.v2raySubscriptionId,
+      ),
       v2rayConfigId: _str(connection['v2rayConfigId'], d.v2rayConfigId),
-      v2rayMode: _choice(connection['v2rayMode'], const {'normal', 'fragment'}, d.v2rayMode),
+      v2rayMode: _choice(connection['v2rayMode'], const {
+        'normal',
+        'fragment',
+      }, d.v2rayMode),
       v2rayRemoteDns: _str(connection['v2rayRemoteDns'], d.v2rayRemoteDns),
-      v2rayDomesticDns: _str(connection['v2rayDomesticDns'], d.v2rayDomesticDns),
-      v2rayBootstrapDns: _str(connection['v2rayBootstrapDns'], d.v2rayBootstrapDns),
-      v2rayProxyPort: _int(connection['v2rayProxyPort'], d.v2rayProxyPort).clamp(1024, 65535).toInt(),
+      v2rayDomesticDns: _str(
+        connection['v2rayDomesticDns'],
+        d.v2rayDomesticDns,
+      ),
+      v2rayBootstrapDns: _str(
+        connection['v2rayBootstrapDns'],
+        d.v2rayBootstrapDns,
+      ),
+      v2rayProxyPort: _int(
+        connection['v2rayProxyPort'],
+        d.v2rayProxyPort,
+      ).clamp(1024, 65535).toInt(),
       connectionType: switch (type) {
         'normal' || 'fragment' => 'worker',
         'warpPro' => 'warp',
@@ -1535,32 +1581,71 @@ class DeviceSettings {
         const {'turbo', 'balanced', 'thorough', 'stealth', 'ironclad'},
         d.aetherScanMode,
       ),
-      aetherIpVersion: _choice(aether['ipVersion'], const {'v4','v6','both'}, d.aetherIpVersion),
+      aetherIpVersion: _choice(aether['ipVersion'], const {
+        'v4',
+        'v6',
+        'both',
+      }, d.aetherIpVersion),
       aetherMasqueDns: _str(aether['masqueDns'], d.aetherMasqueDns),
       aetherWgDns: _str(aether['wgDns'], d.aetherWgDns),
-      aetherMasqueTransport: _choice(aether['masqueTransport'], const {'h2','h3'}, d.aetherMasqueTransport),
-      aetherOpener: _choice(aether['opener'], const {'auto', 'stun', 'quic-v2', 'off'}, d.aetherOpener),
-      aetherExitDialMode: _choice(aether['exitDialMode'], const {'default', 'oob.0', 'oob.0,0', 'ttl.10'}, d.aetherExitDialMode),
+      aetherMasqueTransport: _choice(aether['masqueTransport'], const {
+        'h2',
+        'h3',
+      }, d.aetherMasqueTransport),
+      aetherOpener: _choice(aether['opener'], const {
+        'auto',
+        'stun',
+        'quic-v2',
+        'off',
+      }, d.aetherOpener),
+      aetherExitDialMode: _choice(aether['exitDialMode'], const {
+        'default',
+        'oob.0',
+        'oob.0,0',
+        'ttl.10',
+      }, d.aetherExitDialMode),
       aetherEchEnabled: _bool(aether['echEnabled'], d.aetherEchEnabled),
       aetherEchDns: _str(aether['echDns'], d.aetherEchDns),
       aetherEchDomain: _str(aether['echDomain'], d.aetherEchDomain),
-      aetherMasqueNoize: _choice(
-        aether['masqueNoize'],
-        const {'off', 'firewall', 'gfw'},
-        d.aetherMasqueNoize,
+      aetherMasqueNoize: _choice(aether['masqueNoize'], const {
+        'off',
+        'firewall',
+        'gfw',
+      }, d.aetherMasqueNoize),
+      aetherMasqueSni:
+          _str(aether['masqueSni'], d.aetherMasqueSni) == 'chatgpt.com'
+          ? d.aetherMasqueSni
+          : _str(aether['masqueSni'], d.aetherMasqueSni),
+      aetherMasqueFragment: _bool(
+        aether['masqueFragment'],
+        d.aetherMasqueFragment,
       ),
-      aetherMasqueSni: _str(aether['masqueSni'], d.aetherMasqueSni) == 'chatgpt.com' ? d.aetherMasqueSni : _str(aether['masqueSni'], d.aetherMasqueSni),
-      aetherMasqueFragment: _bool(aether['masqueFragment'], d.aetherMasqueFragment),
-      aetherMasqueFragmentSize: _str(aether['masqueFragmentSize'], d.aetherMasqueFragmentSize),
-      aetherMasqueFragmentDelay: _str(aether['masqueFragmentDelay'], d.aetherMasqueFragmentDelay),
-      aetherWgNoize: _choice(
-        aether['wgNoize'],
-        const {'off', 'light', 'balanced', 'aggressive'},
-        d.aetherWgNoize,
+      aetherMasqueFragmentSize: _str(
+        aether['masqueFragmentSize'],
+        d.aetherMasqueFragmentSize,
       ),
-      aetherWgKeepalive: _int(aether['wgKeepalive'], d.aetherWgKeepalive).clamp(1, 120).toInt(),
-      aetherWgNoProfileRetry: _bool(aether['wgNoProfileRetry'], d.aetherWgNoProfileRetry),
-      aetherMasqueEndpoints: _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
+      aetherMasqueFragmentDelay: _str(
+        aether['masqueFragmentDelay'],
+        d.aetherMasqueFragmentDelay,
+      ),
+      aetherWgNoize: _choice(aether['wgNoize'], const {
+        'off',
+        'light',
+        'balanced',
+        'aggressive',
+      }, d.aetherWgNoize),
+      aetherWgKeepalive: _int(
+        aether['wgKeepalive'],
+        d.aetherWgKeepalive,
+      ).clamp(1, 120).toInt(),
+      aetherWgNoProfileRetry: _bool(
+        aether['wgNoProfileRetry'],
+        d.aetherWgNoProfileRetry,
+      ),
+      aetherMasqueEndpoints: _strList(
+        aether['masqueEndpoints'],
+        d.aetherMasqueEndpoints,
+      ),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
       aetherGoolNat64: _nat64Setting(aether['goolNat64'], d.aetherGoolNat64),
@@ -1597,15 +1682,41 @@ class DeviceSettings {
       themeColor: _str(theme['color'], d.themeColor),
       themeMode: _str(theme['mode'], d.themeMode),
       fontFamily: _str(theme['fontFamily'], d.fontFamily),
-      fontScale: ((j['fontScale'] is num ? (j['fontScale'] as num).toDouble() : d.fontScale).clamp(0.8, 1.3)).toDouble(),
-      homeCardBorderStyle: schema < 2 && savedHomeBorder == 'gradient' ? d.homeCardBorderStyle : savedHomeBorder,
-      settingsCardBorderStyle: _choice(theme['settingsCardBorderStyle'], const {'classic', 'glow', 'gradient'}, d.settingsCardBorderStyle),
-      sidePanelBorderStyle: _choice(theme['sidePanelBorderStyle'], const {'classic', 'glow', 'gradient'}, d.sidePanelBorderStyle),
-      homeCardGlowColor: schema < 2 && savedHomeGlow.toUpperCase() == '#FF9800' ? d.homeCardGlowColor : savedHomeGlow,
-      settingsCardGlowColor: _hexColor(theme['settingsCardGlowColor'], d.settingsCardGlowColor),
-      sidePanelGlowColor: _hexColor(theme['sidePanelGlowColor'], d.sidePanelGlowColor),
+      fontScale:
+          ((j['fontScale'] is num
+                      ? (j['fontScale'] as num).toDouble()
+                      : d.fontScale)
+                  .clamp(0.8, 1.3))
+              .toDouble(),
+      homeCardBorderStyle: schema < 2 && savedHomeBorder == 'gradient'
+          ? d.homeCardBorderStyle
+          : savedHomeBorder,
+      settingsCardBorderStyle: _choice(theme['settingsCardBorderStyle'], const {
+        'classic',
+        'glow',
+        'gradient',
+      }, d.settingsCardBorderStyle),
+      sidePanelBorderStyle: _choice(theme['sidePanelBorderStyle'], const {
+        'classic',
+        'glow',
+        'gradient',
+      }, d.sidePanelBorderStyle),
+      homeCardGlowColor: schema < 2 && savedHomeGlow.toUpperCase() == '#FF9800'
+          ? d.homeCardGlowColor
+          : savedHomeGlow,
+      settingsCardGlowColor: _hexColor(
+        theme['settingsCardGlowColor'],
+        d.settingsCardGlowColor,
+      ),
+      sidePanelGlowColor: _hexColor(
+        theme['sidePanelGlowColor'],
+        d.sidePanelGlowColor,
+      ),
       homeCardsGlass: _bool(theme['homeCardsGlass'], d.homeCardsGlass),
-      settingsCardsGlass: _bool(theme['settingsCardsGlass'], d.settingsCardsGlass),
+      settingsCardsGlass: _bool(
+        theme['settingsCardsGlass'],
+        d.settingsCardsGlass,
+      ),
       deployment: _str(j['deployment'], d.deployment),
       setupDone: _bool(j['setupDone'], d.setupDone),
     );

@@ -76,11 +76,16 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         ? (await scanDesktopQr())?.trim()
         : (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (value == null || value.isEmpty) {
-      AppToast.showSnackBar(context, SnackBar(
-        content: Text(source == 'qr'
-            ? 'No subscription URL or config was found in the QR code.'
-            : 'The clipboard is empty.'),
-      ));
+      AppToast.showSnackBar(
+        context,
+        SnackBar(
+          content: Text(
+            source == 'qr'
+                ? 'No subscription URL or config was found in the QR code.'
+                : 'The clipboard is empty.',
+          ),
+        ),
+      );
       return;
     }
     final uri = Uri.tryParse(value);
@@ -97,25 +102,39 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     }
     try {
       final payload = V2raySubscriptionPayload.parse(value);
-      var target = state.profile.v2raySubscriptions
-          .where((item) => item.id == _selectedId)
-          .firstOrNull ??
+      var target =
+          state.profile.v2raySubscriptions
+              .where((item) => item.id == _selectedId)
+              .firstOrNull ??
           state.profile.v2raySubscriptions.firstOrNull;
       if (target == null) {
         final id = state.addV2raySubscription(name: 'Default', url: '');
-        target = state.profile.v2raySubscriptions.firstWhere((item) => item.id == id);
+        target = state.profile.v2raySubscriptions.firstWhere(
+          (item) => item.id == id,
+        );
       }
       final targetId = target.id;
       final targetName = target.name;
       final added = state.addV2rayConfigs(targetId, payload.configs);
       setState(() => _selectedId = targetId);
-      AppToast.showSnackBar(context, SnackBar(content: Text(added == 0
-          ? 'These configs are already in $targetName.'
-          : 'Added $added config(s) to $targetName.')));
+      AppToast.showSnackBar(
+        context,
+        SnackBar(
+          content: Text(
+            added == 0
+                ? 'These configs are already in $targetName.'
+                : 'Added $added config(s) to $targetName.',
+          ),
+        ),
+      );
     } catch (error) {
-      AppToast.showSnackBar(context, SnackBar(content: Text('Could not import configs: $error')));
+      AppToast.showSnackBar(
+        context,
+        SnackBar(content: Text('Could not import configs: $error')),
+      );
     }
   }
+
   Future<void> _showSubscriptionDialog(
     BuildContext context, {
     V2raySubscription? editing,
@@ -125,7 +144,11 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     final result = await showDialog<({String name, String url})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(editing == null ? 'Add Subscription Links Manually' : 'Edit Subscription Link'),
+        title: Text(
+          editing == null
+              ? 'Add Subscription Links Manually'
+              : 'Edit Subscription Link',
+        ),
         content: SizedBox(
           width: 430,
           child: Column(
@@ -178,9 +201,14 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           (uri.scheme != 'https' && uri.scheme != 'http') ||
                           uri.host.isEmpty ||
                           uri.userInfo.isNotEmpty))) {
-                AppToast.showSnackBar(dialogContext, const SnackBar(
-                  content: Text('Enter a name and a valid HTTP or HTTPS URL, or leave the URL empty.'),
-                ));
+                AppToast.showSnackBar(
+                  dialogContext,
+                  const SnackBar(
+                    content: Text(
+                      'Enter a name and a valid HTTP or HTTPS URL, or leave the URL empty.',
+                    ),
+                  ),
+                );
                 return;
               }
               Navigator.of(dialogContext).pop((name: nameValue, url: urlValue));
@@ -214,11 +242,17 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     try {
       await AppScope.read(context).refreshV2raySubscription(id);
       if (context.mounted) {
-        AppToast.showSnackBar(context, const SnackBar(content: Text('Subscription updated.')));
+        AppToast.showSnackBar(
+          context,
+          const SnackBar(content: Text('Subscription updated.')),
+        );
       }
     } catch (error) {
       if (context.mounted) {
-        AppToast.showSnackBar(context, SnackBar(content: Text('Subscription update failed: $error')));
+        AppToast.showSnackBar(
+          context,
+          SnackBar(content: Text('Subscription update failed: $error')),
+        );
       }
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -236,7 +270,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
       final probes = <Map<String, dynamic>>[];
       for (final config in subscription.configs) {
         try {
-          probes.add({'id': config.id, 'config': builder.v2rayOutboundForLink(config.link)});
+          probes.add({
+            'id': config.id,
+            'config': builder.v2rayOutboundForLink(config.link),
+          });
         } catch (_) {
           results[config.id] = 'Invalid';
         }
@@ -258,15 +295,19 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
       }
       if (mounted) {
         state.replaceV2rayPings(results);
-        AppToast.showSnackBar(context, const SnackBar(
-          content: Text('Real Xray delay test finished through each config.'),
-        ));
+        AppToast.showSnackBar(
+          context,
+          const SnackBar(
+            content: Text('Real Xray delay test finished through each config.'),
+          ),
+        );
       }
     } catch (error) {
       if (mounted) {
-        AppToast.showSnackBar(context, SnackBar(
-          content: Text('Real Xray delay test failed: $error'),
-        ));
+        AppToast.showSnackBar(
+          context,
+          SnackBar(content: Text('Real Xray delay test failed: $error')),
+        );
       }
     } finally {
       if (mounted) setState(() => _pinging = false);
@@ -281,14 +322,18 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete subscription?'),
-        content: Text('“${subscription.name}” and its saved configs will be removed.'),
+        content: Text(
+          '“${subscription.name}” and its saved configs will be removed.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05252)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE05252),
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Delete'),
           ),
@@ -309,14 +354,18 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete config?'),
-        content: Text('“${config.name}” will be removed from this subscription.'),
+        content: Text(
+          '“${config.name}” will be removed from this subscription.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05252)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE05252),
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Delete'),
           ),
@@ -347,7 +396,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: config.link));
               if (dialogContext.mounted) {
-                AppToast.showSnackBar(dialogContext, const SnackBar(content: Text('Link copied.')));
+                AppToast.showSnackBar(
+                  dialogContext,
+                  const SnackBar(content: Text('Link copied.')),
+                );
               }
             },
             child: const Text('Copy'),
@@ -361,7 +413,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     );
   }
 
-  void _showSubscriptionQr(BuildContext context, V2raySubscription subscription) {
+  void _showSubscriptionQr(
+    BuildContext context,
+    V2raySubscription subscription,
+  ) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -380,7 +435,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: subscription.url));
               if (dialogContext.mounted) {
-                AppToast.showSnackBar(dialogContext, const SnackBar(content: Text('Subscription URL copied.')));
+                AppToast.showSnackBar(
+                  dialogContext,
+                  const SnackBar(content: Text('Subscription URL copied.')),
+                );
               }
             },
             child: const Text('Copy'),
@@ -399,9 +457,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final subscriptions = state.profile.v2raySubscriptions;
-    final selected = subscriptions
-            .where((item) => item.id == _selectedId)
-            .firstOrNull ??
+    final selected =
+        subscriptions.where((item) => item.id == _selectedId).firstOrNull ??
         subscriptions.firstOrNull;
     final configs = selected?.configs ?? const <ChainProxy>[];
 
@@ -415,7 +472,9 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
               Expanded(
                 child: Text(
                   'Configs Management',
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
                 ),
               ),
               FilledButton.icon(
@@ -439,8 +498,9 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
               onHorizontalDragUpdate: (details) {
                 if (!_subscriptionTabsController.hasClients) return;
                 final position = _subscriptionTabsController.position;
-                final next = (_subscriptionTabsController.offset - details.delta.dx)
-                    .clamp(0.0, position.maxScrollExtent);
+                final next =
+                    (_subscriptionTabsController.offset - details.delta.dx)
+                        .clamp(0.0, position.maxScrollExtent);
                 _subscriptionTabsController.jumpTo(next);
               },
               child: ScrollConfiguration(
@@ -458,7 +518,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             showCheckmark: false,
                             label: Text(item.name),
                             selected: item.id == selected?.id,
-                            onSelected: (_) => setState(() => _selectedId = item.id),
+                            onSelected: (_) =>
+                                setState(() => _selectedId = item.id),
                           ),
                         ),
                     ],
@@ -484,9 +545,17 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             tooltip: 'Delete subscription',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: () => _deleteSubscription(context, selected),
-                            icon: const Icon(Symbols.delete_rounded, color: Color(0xFFE05252), size: 19),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 40,
+                              height: 40,
+                            ),
+                            onPressed: () =>
+                                _deleteSubscription(context, selected),
+                            icon: const Icon(
+                              Symbols.delete_rounded,
+                              color: Color(0xFFE05252),
+                              size: 19,
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -496,8 +565,14 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             tooltip: 'Edit subscription',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: () => _showSubscriptionDialog(context, editing: selected),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 40,
+                              height: 40,
+                            ),
+                            onPressed: () => _showSubscriptionDialog(
+                              context,
+                              editing: selected,
+                            ),
                             icon: const Icon(Symbols.edit_rounded, size: 19),
                           ),
                         ),
@@ -508,8 +583,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             tooltip: 'Subscription QR code',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: selected.url.trim().isEmpty ? null : () => _showSubscriptionQr(context, selected),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 40,
+                              height: 40,
+                            ),
+                            onPressed: selected.url.trim().isEmpty
+                                ? null
+                                : () => _showSubscriptionQr(context, selected),
                             icon: const Icon(Symbols.qr_code_rounded, size: 19),
                           ),
                         ),
@@ -520,12 +600,20 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             tooltip: 'Refresh subscription',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                            onPressed: _refreshing || selected.url.trim().isEmpty ? null : () => _refresh(context, selected.id),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 40,
+                              height: 40,
+                            ),
+                            onPressed:
+                                _refreshing || selected.url.trim().isEmpty
+                                ? null
+                                : () => _refresh(context, selected.id),
                             icon: _refreshing
                                 ? const SizedBox.square(
                                     dimension: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Icon(Symbols.refresh_rounded, size: 19),
                           ),
@@ -535,17 +623,29 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           height: 40,
                           child: Center(
                             child: IconButton(
-                              tooltip: 'Measure real Xray delay for all configs',
+                              tooltip:
+                                  'Measure real Xray delay for all configs',
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                              onPressed: _pinging ? null : () => _pingAll(selected),
+                              constraints: const BoxConstraints.tightFor(
+                                width: 40,
+                                height: 40,
+                              ),
+                              onPressed: _pinging
+                                  ? null
+                                  : () => _pingAll(selected),
                               icon: _pinging
                                   ? const SizedBox.square(
                                       dimension: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
-                                  : const Icon(Symbols.bolt_rounded, color: Color(0xFFFFC107), size: 20),
+                                  : const Icon(
+                                      Symbols.bolt_rounded,
+                                      color: Color(0xFFFFC107),
+                                      size: 20,
+                                    ),
                             ),
                           ),
                         ),
@@ -553,7 +653,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                           width: 40,
                           height: 40,
                           child: Tooltip(
-                            message: 'Auto-update this subscription every 24 hours',
+                            message:
+                                'Auto-update this subscription every 24 hours',
                             child: Transform.scale(
                               scale: 0.42,
                               alignment: Alignment.center,
@@ -561,8 +662,13 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                 value: selected.autoUpdate,
                                 activeTrackColor: const Color(0xFF16A34A),
                                 activeThumbColor: Colors.white,
-                                onChanged: selected.url.trim().isEmpty ? null : (value) =>
-                                    state.setV2raySubscriptionAutoUpdate(selected.id, value),
+                                onChanged: selected.url.trim().isEmpty
+                                    ? null
+                                    : (value) =>
+                                          state.setV2raySubscriptionAutoUpdate(
+                                            selected.id,
+                                            value,
+                                          ),
                               ),
                             ),
                           ),
@@ -597,9 +703,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                 child: LinearProgressIndicator(
                                   minHeight: 5,
                                   value: selected.total > 0
-                                      ? ((selected.upload + selected.download) / selected.total)
-                                          .clamp(0.0, 1.0)
-                                          .toDouble()
+                                      ? ((selected.upload + selected.download) /
+                                                selected.total)
+                                            .clamp(0.0, 1.0)
+                                            .toDouble()
                                       : null,
                                 ),
                               ),
@@ -618,10 +725,16 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     ListTile(
                       leading: const Icon(Symbols.info_rounded),
                       title: const Text('No configs loaded'),
-                      subtitle: Text(selected.url.trim().isEmpty ? 'Paste a config or scan a QR code to add configs to this tab.' : 'Refresh this subscription to download its configs.'),
+                      subtitle: Text(
+                        selected.url.trim().isEmpty
+                            ? 'Paste a config or scan a QR code to add configs to this tab.'
+                            : 'Refresh this subscription to download its configs.',
+                      ),
                       trailing: IconButton(
                         tooltip: 'Refresh',
-                        onPressed: _refreshing || selected.url.trim().isEmpty ? null : () => _refresh(context, selected.id),
+                        onPressed: _refreshing || selected.url.trim().isEmpty
+                            ? null
+                            : () => _refresh(context, selected.id),
                         icon: const Icon(Symbols.refresh_rounded),
                       ),
                     ),
@@ -633,13 +746,15 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Builder(
                       builder: (cardContext) {
-                        final isSelected = state.mode == ConnectionMode.v2ray &&
+                        final isSelected =
+                            state.mode == ConnectionMode.v2ray &&
                             state.v2raySubscription?.id == selected.id &&
                             state.v2rayConfig?.id == config.id;
                         final isHovered = _hoveredConfigId == config.id;
                         return MouseRegion(
                           cursor: SystemMouseCursors.click,
-                          onEnter: (_) => setState(() => _hoveredConfigId = config.id),
+                          onEnter: (_) =>
+                              setState(() => _hoveredConfigId = config.id),
                           onExit: (_) {
                             if (_hoveredConfigId == config.id) {
                               setState(() => _hoveredConfigId = null);
@@ -652,22 +767,36 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                               state.setV2rayConfig(config);
                               AppToast.showSnackBar(
                                 context,
-                                SnackBar(content: Text('${config.name} selected in the V2Ray connection menu.')),
+                                SnackBar(
+                                  content: Text(
+                                    '${config.name} selected in the V2Ray connection menu.',
+                                  ),
+                                ),
                               );
                             },
                             child: SettingsCard(
                               backgroundColor: isSelected
-                                  ? const Color(0xFF16A36A).withValues(alpha: 0.14)
+                                  ? const Color(0xFF16A36A)
+                                        .withValues(alpha: 0.14)
                                   : isHovered
-                                      ? theme.colorScheme.primary.withValues(alpha: 0.10)
-                                      : null,
+                                  ? theme.colorScheme.primary.withValues(
+                                      alpha: 0.10,
+                                    )
+                                  : null,
                               children: [
                                 _V2rayConfigTile(
                                   config: config,
                                   selected: isSelected,
                                   onCopy: () {
-                                    Clipboard.setData(ClipboardData(text: config.link));
-                                    AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied.')));
+                                    Clipboard.setData(
+                                      ClipboardData(text: config.link),
+                                    );
+                                    AppToast.showSnackBar(
+                                      context,
+                                      const SnackBar(
+                                        content: Text('Link copied.'),
+                                      ),
+                                    );
                                   },
                                   onQr: () => _showQr(context, config),
                                   onEdit: () => Navigator.of(context).push(
@@ -678,7 +807,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                       ),
                                     ),
                                   ),
-                                  onDelete: () => _deleteConfig(context, selected, config),
+                                  onDelete: () =>
+                                      _deleteConfig(context, selected, config),
                                   ping: state.v2rayPings[config.id],
                                   pinging: _pinging,
                                 ),
@@ -697,7 +827,9 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                 const ListTile(
                   leading: Icon(Symbols.subscriptions_rounded),
                   title: Text('No subscriptions added'),
-                  subtitle: Text('Add a personal subscription link to load your V2Ray configs.'),
+                  subtitle: Text(
+                    'Add a personal subscription link to load your V2Ray configs.',
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
@@ -761,29 +893,28 @@ class _V2rayConfigTile extends StatelessWidget {
     final pingColor = failed
         ? const Color(0xFFFF1744)
         : delay == null
-            ? theme.colorScheme.onSurfaceVariant
-            : delay < 500
-                ? const Color(0xFF00E676)
-                : const Color(0xFFE59A32);
+        ? theme.colorScheme.onSurfaceVariant
+        : delay < 500
+        ? const Color(0xFF00E676)
+        : const Color(0xFFE59A32);
 
     Widget actionButton({
       required String tooltip,
       required VoidCallback onPressed,
       required IconData icon,
       Color? color,
-    }) =>
-        SizedBox(
-          width: 40,
-          height: 40,
-          child: IconButton(
-            tooltip: tooltip,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-            onPressed: onPressed,
-            icon: Icon(icon, color: color, size: 19),
-          ),
-        );
+    }) => SizedBox(
+      width: 40,
+      height: 40,
+      child: IconButton(
+        tooltip: tooltip,
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        onPressed: onPressed,
+        icon: Icon(icon, color: color, size: 19),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -839,7 +970,10 @@ class _V2rayConfigTile extends StatelessWidget {
                         color: pingColor,
                         fontWeight: FontWeight.normal,
                         shadows: [
-                          Shadow(color: pingColor.withValues(alpha: 0.72), blurRadius: 8),
+                          Shadow(
+                            color: pingColor.withValues(alpha: 0.72),
+                            blurRadius: 8,
+                          ),
                         ],
                       ),
                     ),
@@ -880,7 +1014,10 @@ class _V2rayConfigTile extends StatelessWidget {
                       for (final tag in info.tags)
                         if (tag == info.transport)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFE05252),
                               borderRadius: BorderRadius.circular(5),

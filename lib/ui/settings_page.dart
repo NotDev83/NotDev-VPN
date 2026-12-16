@@ -92,7 +92,8 @@ class _AetherEchTile extends StatelessWidget {
               },
               allowCustom: true,
               customHint: 'udp://1.1.1.1',
-              customHelp: 'Aether accepts udp://IP, tcp://IP, or an https:// DoH URL.',
+              customHelp:
+                  'Aether accepts udp://IP, tcp://IP, or an https:// DoH URL.',
               customValidator: _validateAetherEchDns,
             ),
             ChoicePref(
@@ -110,7 +111,8 @@ class _AetherEchTile extends StatelessWidget {
               },
               allowCustom: true,
               customHint: 'cloudflare-ech.com',
-              customHelp: 'Enter the domain that publishes the HTTPS ECH record.',
+              customHelp:
+                  'Enter the domain that publishes the HTTPS ECH record.',
               customValidator: validateDomain,
             ),
           ],
@@ -142,9 +144,8 @@ class _AetherEchTile extends StatelessWidget {
           onChanged: (value) => _setEnabled(context, state, value),
         ),
       ),
-      onTap: () => enabled
-          ? _openSettings(context)
-          : _setEnabled(context, state, true),
+      onTap: () =>
+          enabled ? _openSettings(context) : _setEnabled(context, state, true),
     );
   }
 }
@@ -168,7 +169,9 @@ class _BrowserPrivacyTile extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: const Color(0xFFE05252)),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFE05252),
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Hell, No'),
           ),
@@ -193,7 +196,9 @@ class _BrowserPrivacyTile extends StatelessWidget {
     return ListTile(
       leading: const Icon(Symbols.language_rounded),
       title: const Text('Browser Privacy'),
-      subtitle: const Text('Align browser language and time zone with your VPN IP. You can also improve browser privacy by adding geo spoof add-on to your browser.'),
+      subtitle: const Text(
+        'Align browser language and time zone with your VPN IP. You can also improve browser privacy by adding geo spoof add-on to your browser.',
+      ),
       trailing: const Icon(Symbols.open_in_new_rounded, size: 20),
       onTap: () => _showPrompt(context),
     );
@@ -217,12 +222,9 @@ class _BrowserSecurityTestTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           InkWell(
-
             mouseCursor: WidgetStateMouseCursor.clickable,
             onTap: () => VpnChannel.openUrl('https://browserleaks.com/ip'),
-            child: const Text(
-              'https://browserleaks.com/ip',
-            ),
+            child: const Text('https://browserleaks.com/ip'),
           ),
         ],
       ),
@@ -242,7 +244,9 @@ class _WebRtcProtectionPref extends StatelessWidget {
     return ListTile(
       leading: const Icon(Symbols.security_rounded),
       title: const Text('WebRTC Leak Protection'),
-      subtitle: const Text('Chrome and Edge · Restart the browser to apply policy changes'),
+      subtitle: const Text(
+        'Chrome and Edge · Restart the browser to apply policy changes',
+      ),
       trailing: Transform.scale(
         scale: 0.5,
         alignment: Alignment.centerRight,
@@ -253,14 +257,19 @@ class _WebRtcProtectionPref extends StatelessWidget {
           onChanged: (value) async {
             final verified = await state.setWebRtcLeakProtection(value);
             if (!context.mounted) return;
-            AppToast.showSnackBar(context, SnackBar(
-              content: Text(!verified
-                  ? 'WebRTC Leak Protection could not be verified. Check Windows browser policies.'
-                  : value
+            AppToast.showSnackBar(
+              context,
+              SnackBar(
+                content: Text(
+                  !verified
+                      ? 'WebRTC Leak Protection could not be verified. Check Windows browser policies.'
+                      : value
                       ? 'WebRTC Leak Protection Enabled. You are Secure.'
-                      : 'WebRTC Leak Protection Disabled. You are not Secure.'),
-              duration: const Duration(seconds: 4),
-            ));
+                      : 'WebRTC Leak Protection Disabled. You are not Secure.',
+                ),
+                duration: const Duration(seconds: 4),
+              ),
+            );
           },
         ),
       ),
@@ -348,7 +357,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 }),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const ChainProxiesPage())),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const ChainProxiesPage()),
+                  ),
                 ),
               ),
             ],
@@ -459,9 +471,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     PerAppMode.off => 'Proxy all apps',
                   }),
                   trailing: const Icon(Symbols.chevron_right_rounded),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const PerAppPage()))),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          _CompactSettingsTheme(child: const PerAppPage()),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -469,7 +484,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const ConnectionGroupHeader(),
           const CoreGroupHeader('Xray Core'),
           const SectionHeader('Worker VLESS'),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const _DeploymentTile(),
               const TextPref(
                 'vless.remoteDns.server',
@@ -544,7 +560,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: Text(_fragmentSummary(p.fragments)),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const FragmentsPage())),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const FragmentsPage()),
+                  ),
                 ),
               ),
               TextPref(
@@ -595,7 +614,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const ListPref(
                 'vless.cleanIps',
                 'Clean IPs or domains',
@@ -614,9 +634,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const CloudflareScannerPage(
-                      protocol: ScanProtocol.vless,
-                    )),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const CloudflareScannerPage(
+                        protocol: ScanProtocol.vless,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -626,7 +648,8 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _CloudflareAccountsTile()]),
 
           const SectionHeader('MASQUE'),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const TextPref(
                 'masque.remoteDns',
                 'Remote DNS',
@@ -643,7 +666,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 iconColor: const Color(0xFF8B5CF6),
                 allowCustom: true,
                 customHint: 'example.com',
-                customHelp: 'Choose a preset or enter your own TLS server-name domain.',
+                customHelp:
+                    'Choose a preset or enter your own TLS server-name domain.',
                 customValidator: validateDomain,
               ),
               const ChoicePref('masque.transport', 'Transport', {
@@ -664,7 +688,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const FragmentsPage(section: 'masque.')),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const FragmentsPage(section: 'masque.'),
+                    ),
                   ),
                 ),
               ),
@@ -677,7 +703,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const NoisesPage(section: 'masque.')),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const NoisesPage(section: 'masque.'),
+                    ),
                   ),
                 ),
               ),
@@ -693,7 +721,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const ListPref(
                 'masque.endpoints',
                 'Endpoints',
@@ -710,11 +739,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  CloudflareScannerPage(
-                      protocol: p.masque.transport == 'h3'
-                          ? ScanProtocol.masqueH3
-                          : ScanProtocol.masqueH2,
-                    )),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: CloudflareScannerPage(
+                        protocol: p.masque.transport == 'h3'
+                            ? ScanProtocol.masqueH3
+                            : ScanProtocol.masqueH2,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -724,7 +755,8 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _MasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const TextPref(
                 'warp.remoteDns',
                 'Remote DNS',
@@ -746,9 +778,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   '${p.udpNoises.length} noise${p.udpNoises.length == 1 ? '' : 's'}',
                 ),
                 trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const NoisesPage()))),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const NoisesPage()),
+                  ),
+                ),
               ),
               const IntPref(
                 'warp.keepAlive',
@@ -771,7 +806,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const ListPref(
                 'warp.endpoints',
                 'Endpoints',
@@ -788,9 +824,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const CloudflareScannerPage(
-                      protocol: ScanProtocol.warp,
-                    )),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const CloudflareScannerPage(
+                        protocol: ScanProtocol.warp,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -801,7 +839,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const CoreGroupHeader('Aether Core'),
           const SectionHeader('MASQUE'),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const TextPref(
                 'device.aether.masqueDns',
                 'Remote DNS',
@@ -817,7 +856,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 iconColor: const Color(0xFF06B6D4),
                 allowCustom: true,
                 customHint: 'example.com',
-                customHelp: 'Choose a preset or enter your own TLS server-name domain.',
+                customHelp:
+                    'Choose a preset or enter your own TLS server-name domain.',
                 customValidator: validateDomain,
               ),
               const ChoicePref('device.aether.masqueTransport', 'Transport', {
@@ -826,12 +866,17 @@ class _SettingsPageState extends State<SettingsPage> {
               }, icon: Symbols.swap_horiz_rounded),
               Tooltip(
                 message: 'oob and ttl presets affect TCP only; H3 uses QUIC over UDP.',
-                child: const ChoicePref('device.aether.exitDialMode', 'Exit-node dialMode', {
-                  'default': 'default',
-                  'oob.0': 'oob.0',
-                  'oob.0,0': 'oob.0,0',
-                  'ttl.10': 'ttl.10',
-                }, icon: Symbols.tune_rounded),
+                child: const ChoicePref(
+                  'device.aether.exitDialMode',
+                  'Exit-node dialMode',
+                  {
+                    'default': 'default',
+                    'oob.0': 'oob.0',
+                    'oob.0,0': 'oob.0,0',
+                    'ttl.10': 'ttl.10',
+                  },
+                  icon: Symbols.tune_rounded,
+                ),
               ),
               if (d.aetherMasqueTransport == 'h3')
                 const ChoicePref('device.aether.opener', 'Opener', {
@@ -843,7 +888,9 @@ class _SettingsPageState extends State<SettingsPage> {
               const ListTile(
                 leading: Icon(Symbols.fingerprint_rounded),
                 title: Text('TLS Fingerprint'),
-                subtitle: Text('Chrome · Aether uses its built-in BoringSSL fingerprint'),
+                subtitle: Text(
+                  'Chrome · Aether uses its built-in BoringSSL fingerprint',
+                ),
               ),
               if (d.aetherMasqueFragment) ...const [
                 TextPref(
@@ -859,16 +906,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   hint: '2-10',
                 ),
               ],
-              const ChoicePref('device.aether.masqueNoize', 'Obfuscation profile', {
-                'off': 'Off',
-                'firewall': 'Firewall',
-                'gfw': 'GFW',
-              }, icon: Symbols.shield_rounded),
+              const ChoicePref(
+                'device.aether.masqueNoize',
+                'Obfuscation profile',
+                {'off': 'Off', 'firewall': 'Firewall', 'gfw': 'GFW'},
+                icon: Symbols.shield_rounded,
+              ),
               const _AetherEchTile(),
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const ListPref(
                 'device.aether.masqueEndpoints',
                 'Endpoints',
@@ -880,14 +929,21 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
                 title: const Text('Scanner settings'),
-                subtitle: const Text('Choose scan mode and scan MASQUE endpoints'),
+                subtitle: const Text(
+                  'Choose scan mode and scan MASQUE endpoints',
+                ),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const AetherScannerPage(protocol: 'masque'))),
+                  MaterialPageRoute(
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const AetherScannerPage(protocol: 'masque'),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -896,7 +952,8 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(children: [const _AetherMasqueAccountTile()]),
 
           const SectionHeader('WARP'),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const TextPref(
                 'device.aether.wgDns',
                 'Remote DNS',
@@ -921,7 +978,9 @@ class _SettingsPageState extends State<SettingsPage> {
               const ListTile(
                 leading: Icon(Symbols.numbers_rounded),
                 title: Text('Reserved bytes'),
-                subtitle: Text('Not exposed by Aether’s WireGuard implementation'),
+                subtitle: Text(
+                  'Not exposed by Aether’s WireGuard implementation',
+                ),
               ),
               const SwitchPref(
                 'device.aether.wgNoProfileRetry',
@@ -932,7 +991,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               const ListPref(
                 'device.aether.wgEndpoints',
                 'Endpoints',
@@ -944,14 +1004,21 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SettingsCard(children: [
+          SettingsCard(
+            children: [
               ListTile(
                 leading: const Icon(Symbols.manage_search_rounded),
                 title: const Text('Scanner settings'),
-                subtitle: const Text('Choose scan mode and scan WireGuard endpoints'),
+                subtitle: const Text(
+                  'Choose scan mode and scan WireGuard endpoints',
+                ),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const AetherScannerPage(protocol: 'wg'))),
+                  MaterialPageRoute(
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const AetherScannerPage(protocol: 'wg'),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -961,36 +1028,55 @@ class _SettingsPageState extends State<SettingsPage> {
 
           SectionHeader(
             'GOOL',
-            leading: Image.asset('images/icon/GOOL-Icon.png', width: 24, height: 24, fit: BoxFit.contain),
+            leading: Image.asset(
+              'images/icon/GOOL-Icon.png',
+              width: 24,
+              height: 24,
+              fit: BoxFit.contain,
+            ),
           ),
-          SettingsCard(children: [
-            ChoicePref(
-              'device.aether.goolNat64',
-              'NAT64 exit region',
-              const {'auto': 'Auto', 'off': 'Off · Direct', 'NL': 'Netherlands', 'GB': 'United Kingdom', 'FI': 'Finland', 'US': 'United States'},
-              icon: Symbols.public_rounded,
-              iconColor: const Color(0xFF14B8A6),
-              allowCustom: true,
-              customHint: '2a00:1098:2b::/96',
-              customHelp: 'Enter a public IPv6 NAT64 /96 prefix. Aether uses it for the inner WireGuard hop through the outer MASQUE tunnel.',
-              customValidator: validateNat64Prefix,
-            ),
-            const TextPref(
-              'device.aether.goolInner',
-              'Inner WireGuard peer (optional)',
-              icon: Symbols.hub_rounded,
-              iconColor: Color(0xFF38BDF8),
-              hint: 'host:port',
-              help: 'Leave empty to use the WireGuard endpoint assigned to the GOOL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
-              allowEmpty: true,
-              validator: validateEndpoint,
-            ),
-            const ListTile(
-              leading: Icon(Symbols.travel_explore_rounded, color: Color(0xFFF59E0B)),
-              title: Text('GOOL gateway'),
-              subtitle: Text('This section is controlled automatically by Aether Core.'),
-            ),
-          ]),
+          SettingsCard(
+            children: [
+              ChoicePref(
+                'device.aether.goolNat64',
+                'NAT64 exit region',
+                const {
+                  'auto': 'Auto',
+                  'off': 'Off · Direct',
+                  'NL': 'Netherlands',
+                  'GB': 'United Kingdom',
+                  'FI': 'Finland',
+                  'US': 'United States',
+                },
+                icon: Symbols.public_rounded,
+                iconColor: const Color(0xFF14B8A6),
+                allowCustom: true,
+                customHint: '2a00:1098:2b::/96',
+                customHelp: 'Enter a public IPv6 NAT64 /96 prefix. Aether uses it for the inner WireGuard hop through the outer MASQUE tunnel.',
+                customValidator: validateNat64Prefix,
+              ),
+              const TextPref(
+                'device.aether.goolInner',
+                'Inner WireGuard peer (optional)',
+                icon: Symbols.hub_rounded,
+                iconColor: Color(0xFF38BDF8),
+                hint: 'host:port',
+                help: 'Leave empty to use the WireGuard endpoint assigned to the GOOL identity. This is the inner hop; the outer gateway is selected from the MASQUE endpoints above.',
+                allowEmpty: true,
+                validator: validateEndpoint,
+              ),
+              const ListTile(
+                leading: Icon(
+                  Symbols.travel_explore_rounded,
+                  color: Color(0xFFF59E0B),
+                ),
+                title: Text('GOOL gateway'),
+                subtitle: Text(
+                  'This section is controlled automatically by Aether Core.',
+                ),
+              ),
+            ],
+          ),
           const CoreGroupEnd(),
 
           const SectionHeader('V2ray'),
@@ -1006,13 +1092,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: const Text('Configs Management'),
                 subtitle: Text(switch (p.v2raySubscriptions.length) {
                   0 => 'No subscriptions added',
-                  1 => '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
+                  1 =>
+                    '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
                   final n => '$n subscriptions',
                 }),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => _CompactSettingsTheme(child: const V2raySubscriptionsPage()),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const V2raySubscriptionsPage(),
+                    ),
                   ),
                 ),
               ),
@@ -1023,23 +1112,34 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               Builder(
                 builder: (tileContext) => ListTile(
-                  leading: const Icon(Symbols.settings_rounded, color: Color(0xFF3B82F6)),
+                  leading: const Icon(
+                    Symbols.settings_rounded,
+                    color: Color(0xFF3B82F6),
+                  ),
                   title: const Text('V2ray Settings'),
-                  subtitle: const Text('DNS, local proxy port, and TCP fragmentation options'),
+                  subtitle: const Text(
+                    'DNS, local proxy port, and TCP fragmentation options',
+                  ),
                   trailing: const Icon(Symbols.chevron_right_rounded),
-                  onTap: () => _V2raySettingsNavigation.maybeOf(tileContext)?.call(),
+                  onTap: () =>
+                      _V2raySettingsNavigation.maybeOf(tileContext)?.call(),
                 ),
               ),
             ],
           ),
 
-          if (isFirefoxProduct && !kIsWeb && defaultTargetPlatform == TargetPlatform.windows) ...const [
+          if (isFirefoxProduct &&
+              !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.windows) ...const [
             SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
 
           const SectionHeader('SSH'),
-          SshSettingsPage(embedded: true, onSaveStateChanged: _onSshSaveStateChanged),
+          SshSettingsPage(
+            embedded: true,
+            onSaveStateChanged: _onSshSaveStateChanged,
+          ),
 
           const SectionHeader('Tor'),
           SettingsCard(
@@ -1050,15 +1150,20 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: const Text('Fresh bridges from Tor'),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const TorBridgesPage())),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const TorBridgesPage()),
+                  ),
                 ),
               ),
               ListTile(
                 leading: const Icon(Symbols.list_alt_rounded),
                 title: const Text('Custom bridges'),
-                subtitle: Text(p.tor.bridges.isEmpty
-                    ? 'No bridges added'
-                    : '${p.tor.bridges.length} saved bridge(s)'),
+                subtitle: Text(
+                  p.tor.bridges.isEmpty
+                      ? 'No bridges added'
+                      : '${p.tor.bridges.length} saved bridge(s)',
+                ),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -1079,8 +1184,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 title: const Text('DNS servers'),
                 subtitle: Text('DNS mode'),
                 trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const DnsPage()))),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const DnsPage()),
+                  ),
+                ),
               ),
               const SwitchPref(
                 'serverless.dnsSettings.fakeSniServers',
@@ -1100,7 +1209,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const FragmentsPage(section: 'serverless.')),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const FragmentsPage(section: 'serverless.'),
+                    ),
                   ),
                 ),
               ),
@@ -1111,7 +1222,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>_CompactSettingsTheme(child:  const NoisesPage(section: 'serverless.')),
+                    builder: (_) => _CompactSettingsTheme(
+                      child: const NoisesPage(section: 'serverless.'),
+                    ),
                   ),
                 ),
               ),
@@ -1129,23 +1242,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const ConnectionGroupEnd(),
           const SectionHeader('Browser Security'),
-          const SettingsCard(
-            children: [
-              _WebRtcProtectionPref(),
-            ],
-          ),
+          const SettingsCard(children: [_WebRtcProtectionPref()]),
           const SizedBox(height: 16),
-          const SettingsCard(
-            children: [
-              _BrowserPrivacyTile(),
-            ],
-          ),
+          const SettingsCard(children: [_BrowserPrivacyTile()]),
           const SizedBox(height: 16),
-          const SettingsCard(
-            children: [
-              _BrowserSecurityTestTile(),
-            ],
-          ),
+          const SettingsCard(children: [_BrowserSecurityTestTile()]),
 
           const SectionHeader('Routing'),
           SettingsCard(
@@ -1197,21 +1298,25 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('Appearance'),
 
           const SectionHeader('About'),
-          SettingsCard(
-            children: [
-              const _VersionTile(),
-              const _UpdateTile(),
-            ],
-          ),
+          SettingsCard(children: [const _VersionTile(), const _UpdateTile()]),
           const SizedBox(height: 12),
           SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.new_releases_rounded, color: Color(0xFF8B5CF6)),
+                leading: const Icon(
+                  Icons.new_releases_rounded,
+                  color: Color(0xFF8B5CF6),
+                ),
                 title: const Text('NotDev VPN Source Code'),
                 subtitle: const Text('github.com/NotDev83/NotDev-VPN'),
-                trailing: const Icon(Symbols.open_in_new_rounded, size: 20, color: Color(0xFF8B5CF6)),
-                onTap: () => VpnChannel.openUrl('https://github.com/NotDev83/NotDev-VPN'),
+                trailing: const Icon(
+                  Symbols.open_in_new_rounded,
+                  size: 20,
+                  color: Color(0xFF8B5CF6),
+                ),
+                onTap: () => VpnChannel.openUrl(
+                  'https://github.com/NotDev83/NotDev-VPN',
+                ),
               ),
             ],
           ),
@@ -1219,41 +1324,66 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Symbols.copyright_rounded, color: Color(0xFF8B5CF6)),
+                leading: const Icon(
+                  Symbols.copyright_rounded,
+                  color: Color(0xFF8B5CF6),
+                ),
                 title: const Text('Open Source License'),
                 subtitle: const Text('GNU GPL v3.0'),
-                trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFF8B5CF6)),
+                trailing: const Icon(
+                  Symbols.chevron_right_rounded,
+                  color: Color(0xFF8B5CF6),
+                ),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const LicensePageView())),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        _CompactSettingsTheme(child: const LicensePageView()),
+                  ),
                 ),
               ),
               ListTile(
-                leading: const Icon(Symbols.favorite_rounded, color: Color(0xFF16A36A)),
+                leading: const Icon(
+                  Symbols.favorite_rounded,
+                  color: Color(0xFF16A36A),
+                ),
                 title: const Text('Donation (NotDev)'),
                 subtitle: const Text('Support NotDev'),
-                trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFF16A36A)),
+                trailing: const Icon(
+                  Symbols.chevron_right_rounded,
+                  color: Color(0xFF16A36A),
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => _CompactSettingsTheme(
                       child: const DonationPage(
                         title: 'Donation (NotDev)',
                         trc20Address: 'TNMUWffS9VPhBsNTaTcHNHV6eErbRjVL51',
-                        bep20Address: '0x1Ef196A6949A53e6Cc73e2A3c406fF3e312084A0',
-                        tonAddress: 'UQAu1EXaAjVFFi60K4O8lIudr01xAruRPydqx0DsuxvXu2Oe',
+                        bep20Address:
+                            '0x1Ef196A6949A53e6Cc73e2A3c406fF3e312084A0',
+                        tonAddress:
+                            'UQAu1EXaAjVFFi60K4O8lIudr01xAruRPydqx0DsuxvXu2Oe',
                       ),
                     ),
                   ),
                 ),
               ),
               ListTile(
-                leading: const Icon(Symbols.favorite_rounded, color: Color(0xFFE0528A)),
+                leading: const Icon(
+                  Symbols.favorite_rounded,
+                  color: Color(0xFFE0528A),
+                ),
                 title: const Text('Original BPB Project Donation'),
                 subtitle: const Text('Keep this project alive'),
-                trailing: const Icon(Symbols.chevron_right_rounded, color: Color(0xFFE0528A)),
+                trailing: const Icon(
+                  Symbols.chevron_right_rounded,
+                  color: Color(0xFFE0528A),
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => _CompactSettingsTheme(
-                      child: const DonationPage(title: 'Original BPB Project Donation'),
+                      child: const DonationPage(
+                        title: 'Original BPB Project Donation',
+                      ),
                     ),
                   ),
                 ),
@@ -1295,10 +1425,8 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
       _paused = false;
     });
     try {
-      final results = await AppScope.of(context).scanAetherEndpoints(
-        widget.protocol,
-        outputCount: _outputCount,
-      );
+      final results = await AppScope.of(context)
+          .scanAetherEndpoints(widget.protocol, outputCount: _outputCount);
       if (!mounted) return;
       setState(() {
         _results = results;
@@ -1343,14 +1471,19 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
       setState(() => _error = 'Select at least one endpoint to import.');
       return;
     }
-    final added = state.installAetherScannedEndpoints(widget.protocol, selected);
+    final added = state.installAetherScannedEndpoints(
+      widget.protocol,
+      selected,
+    );
     AppToast.showSnackBar(
       context,
-      SnackBar(content: Text(
-        added == 0
-            ? 'These endpoints are already installed'
-            : 'Imported $added endpoint(s)',
-      )),
+      SnackBar(
+        content: Text(
+          added == 0
+              ? 'These endpoints are already installed'
+              : 'Imported $added endpoint(s)',
+        ),
+      ),
     );
   }
 
@@ -1376,27 +1509,42 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
           SettingsCard(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
-                    Expanded(child: const ChoicePref('device.aether.scanMode', 'Scan mode', {
-                      'turbo': 'Turbo',
-                      'balanced': 'Balanced',
-                      'thorough': 'Thorough',
-                      'stealth': 'Stealth',
-                      'ironclad': 'Ironclad',
-                    }, icon: Symbols.speed_rounded)),
+                    Expanded(
+                      child: const ChoicePref(
+                        'device.aether.scanMode',
+                        'Scan mode',
+                        {
+                          'turbo': 'Turbo',
+                          'balanced': 'Balanced',
+                          'thorough': 'Thorough',
+                          'stealth': 'Stealth',
+                          'ironclad': 'Ironclad',
+                        },
+                        icon: Symbols.speed_rounded,
+                      ),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: const ChoicePref('device.aether.ipVersion', 'IP version', {
-                      'v4': 'IPv4',
-                      'v6': 'IPv6',
-                      'both': 'IPv4 + IPv6',
-                    }, icon: Symbols.language_rounded)),
+                    Expanded(
+                      child: const ChoicePref(
+                        'device.aether.ipVersion',
+                        'IP version',
+                        {'v4': 'IPv4', 'v6': 'IPv6', 'both': 'IPv4 + IPv6'},
+                        icon: Symbols.language_rounded,
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: CompactDialogDropdown<int>(
                         value: _outputCount,
-                        values: [for (var count = 1; count <= 10; count++) count],
+                        values: [
+                          for (var count = 1; count <= 10; count++) count,
+                        ],
                         labelBuilder: (count) => '$count',
                         decoration: const InputDecoration(
                           labelText: 'Output count',
@@ -1404,7 +1552,8 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                           isDense: true,
                         ),
                         enabled: !_loading,
-                        onChanged: (value) => setState(() => _outputCount = value),
+                        onChanged: (value) =>
+                            setState(() => _outputCount = value),
                       ),
                     ),
                   ],
@@ -1420,13 +1569,19 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
             children: [
               FilledButton.icon(
                 onPressed: _loading ? null : _scan,
-                icon: Icon(_hasScanned ? Symbols.refresh_rounded : Symbols.manage_search_rounded),
+                icon: Icon(
+                  _hasScanned
+                      ? Symbols.refresh_rounded
+                      : Symbols.manage_search_rounded,
+                ),
                 label: Text(_hasScanned ? 'Scan again' : 'Scan'),
               ),
               if (_loading)
                 OutlinedButton.icon(
                   onPressed: _stopping ? null : _togglePause,
-                  icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  icon: Icon(
+                    _paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  ),
                   label: Text(_paused ? 'Resume' : 'Pause'),
                 ),
               if (_loading)
@@ -1436,7 +1591,8 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                       : () async {
                           setState(() => _stopping = true);
                           try {
-                            await AppScope.of(context).cancelAetherEndpointScan();
+                            await AppScope.of(context)
+                                .cancelAetherEndpointScan();
                           } catch (error) {
                             if (mounted) {
                               setState(() {
@@ -1455,17 +1611,29 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
             const SizedBox(height: 18),
             const LinearProgressIndicator(),
             const SizedBox(height: 12),
-            Center(child: Text(_stopping ? 'Stopping Aether scan…' : 'Aether is scanning and verifying endpoints…')),
+            Center(
+              child: Text(
+                _stopping
+                    ? 'Stopping Aether scan…'
+                    : 'Aether is scanning and verifying endpoints…',
+              ),
+            ),
           ] else if (_error != null) ...[
             const SizedBox(height: 16),
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           ] else if (_hasScanned) ...[
             const SizedBox(height: 18),
-            Text('${_results.length} healthy endpoint(s) found', style: theme.textTheme.titleMedium),
+            Text(
+              '${_results.length} healthy endpoint(s) found',
+              style: theme.textTheme.titleMedium,
+            ),
           ],
           if (_results.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('${_selectedEndpoints.length} selected', style: theme.textTheme.bodySmall),
+            Text(
+              '${_selectedEndpoints.length} selected',
+              style: theme.textTheme.bodySmall,
+            ),
             for (final (index, result) in _results.indexed)
               CheckboxListTile(
                 value: _selectedEndpoints.contains(result.endpoint),
@@ -1479,9 +1647,8 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                 secondary: IconButton(
                   tooltip: 'Copy endpoint',
                   icon: const Icon(Icons.copy_rounded),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: result.endpoint),
-                  ),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: result.endpoint)),
                 ),
                 title: Text(
                   result.endpoint,
@@ -1506,7 +1673,6 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
     );
   }
 }
-
 
 class _CompactSettingsTheme extends StatelessWidget {
   final Widget child;
@@ -1582,11 +1748,13 @@ class _V2raySettingsNavigation extends InheritedWidget {
   final VoidCallback onOpen;
   const _V2raySettingsNavigation({required this.onOpen, required super.child});
 
-  static VoidCallback? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_V2raySettingsNavigation>()?.onOpen;
+  static VoidCallback? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_V2raySettingsNavigation>()
+      ?.onOpen;
 
   @override
-  bool updateShouldNotify(_V2raySettingsNavigation oldWidget) => oldWidget.onOpen != onOpen;
+  bool updateShouldNotify(_V2raySettingsNavigation oldWidget) =>
+      oldWidget.onOpen != onOpen;
 }
 
 class _VersionNavigation extends InheritedWidget {
@@ -1597,7 +1765,8 @@ class _VersionNavigation extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<_VersionNavigation>()?.onOpen;
 
   @override
-  bool updateShouldNotify(_VersionNavigation oldWidget) => oldWidget.onOpen != onOpen;
+  bool updateShouldNotify(_VersionNavigation oldWidget) =>
+      oldWidget.onOpen != onOpen;
 }
 
 class _SettingsSections extends StatefulWidget {
@@ -1647,15 +1816,19 @@ class _ConnectionNode {
   final _SettingsSectionEntry? directSection;
   const _ConnectionNode.group(this.title, this.sections) : directSection = null;
   _ConnectionNode.direct(this.directSection)
-      : title = directSection!.title,
-        sections = const [];
+    : title = directSection!.title,
+      sections = const [];
 }
 
 class _SettingsNavIcon extends StatefulWidget {
   final Widget child;
   final bool active;
 
-  const _SettingsNavIcon({super.key, required this.child, required this.active});
+  const _SettingsNavIcon({
+    super.key,
+    required this.child,
+    required this.active,
+  });
 
   @override
   State<_SettingsNavIcon> createState() => _SettingsNavIconState();
@@ -1670,22 +1843,34 @@ class _SettingsNavIconState extends State<_SettingsNavIcon>
 
   late final Animation<double> _scale = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween<double>(begin: 1, end: 1.2).chain(CurveTween(curve: Curves.easeOutBack)),
+      tween: Tween<double>(
+        begin: 1,
+        end: 1.2,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
       weight: 45,
     ),
     TweenSequenceItem(
-      tween: Tween<double>(begin: 1.2, end: 1).chain(CurveTween(curve: Curves.easeInOut)),
+      tween: Tween<double>(
+        begin: 1.2,
+        end: 1,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
       weight: 55,
     ),
   ]).animate(_controller);
 
   late final Animation<double> _rotation = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween<double>(begin: 0, end: 0.09).chain(CurveTween(curve: Curves.easeOutBack)),
+      tween: Tween<double>(
+        begin: 0,
+        end: 0.09,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
       weight: 45,
     ),
     TweenSequenceItem(
-      tween: Tween<double>(begin: 0.09, end: 0).chain(CurveTween(curve: Curves.easeInOut)),
+      tween: Tween<double>(
+        begin: 0.09,
+        end: 0,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
       weight: 55,
     ),
   ]).animate(_controller);
@@ -1694,7 +1879,9 @@ class _SettingsNavIconState extends State<_SettingsNavIcon>
   void initState() {
     super.initState();
     if (widget.active) {
-      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _play(); });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _play();
+      });
     }
   }
 
@@ -1722,6 +1909,7 @@ class _SettingsNavIconState extends State<_SettingsNavIcon>
     ),
   );
 }
+
 class _SettingsNavigation {
   final List<_SettingsSectionEntry> rootSections;
   final List<_ConnectionNode> connectionItems;
@@ -1754,8 +1942,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       final entry = _SettingsSectionEntry(
         inConnection
             ? (coreTitle == null
-                ? 'connection::direct::${sectionTitle!}'
-                : 'connection::section::${coreTitle!}::${sectionTitle!}')
+                  ? 'connection::direct::${sectionTitle!}'
+                  : 'connection::section::${coreTitle!}::${sectionTitle!}')
             : 'root::${sectionTitle!}',
         sectionTitle!,
         sectionChildren,
@@ -1773,7 +1961,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
     void finishCoreGroup() {
       if (coreTitle == null) return;
-      connectionItems.add(_ConnectionNode.group(coreTitle!, List.of(coreSections)));
+      connectionItems.add(
+        _ConnectionNode.group(coreTitle!, List.of(coreSections)),
+      );
       coreSections.clear();
       coreTitle = null;
     }
@@ -1911,11 +2101,20 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   Color _iconColor(String title) => _sectionColor(title);
 
-  Widget _navTile(BuildContext context, String title, String id, bool active,
-      ThemeData theme, VoidCallback onTap) {
+  Widget _navTile(
+    BuildContext context,
+    String title,
+    String id,
+    bool active,
+    ThemeData theme,
+    VoidCallback onTap,
+  ) {
     final iconKey = GlobalKey<_SettingsNavIconState>();
     final device = AppScope.of(context).device;
-    final dividerColor = cardGlowColor(device.sidePanelGlowColor, theme.colorScheme.primary);
+    final dividerColor = cardGlowColor(
+      device.sidePanelGlowColor,
+      theme.colorScheme.primary,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1924,23 +2123,42 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           child: MouseRegion(
             onEnter: (_) => iconKey.currentState?._play(),
             child: Material(
-              color: active ? theme.colorScheme.secondaryContainer : Colors.transparent,
+              color: active
+                  ? theme.colorScheme.secondaryContainer
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
               child: InkWell(
                 mouseCursor: WidgetStateMouseCursor.clickable,
                 borderRadius: BorderRadius.circular(10),
                 onTap: onTap,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-                  child: Row(children: [
-                    _SettingsNavIcon(key: iconKey, active: active, child: _sectionIconWidget(title, 18)),
-                    const SizedBox(width: 9),
-                    Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.normal,
-                      ))),
-                  ]),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      _SettingsNavIcon(
+                        key: iconKey,
+                        active: active,
+                        child: _sectionIconWidget(title, 18),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: active
+                                ? theme.colorScheme.onSecondaryContainer
+                                : theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1957,6 +2175,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       ],
     );
   }
+
   String _description(String title) => switch (title) {
     'Xray Core' => 'VLESS, MASQUE and WARP connection settings',
     'Aether Core' => 'Alternative core and tunnel configurations',
@@ -1970,8 +2189,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     _ => 'Open $title configuration',
   };
 
-  Widget _choiceCard(BuildContext context, String title, String subtitle,
-      VoidCallback onTap, ThemeData theme) {
+  Widget _choiceCard(
+    BuildContext context,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+    ThemeData theme,
+  ) {
     final color = _iconColor(title);
     return Padding(
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: 10),
@@ -1984,66 +2208,106 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         radius: 13,
         strokeWidth: 0.8,
         child: Material(
-        color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
-        borderRadius: BorderRadius.circular(13),
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
+          color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
           borderRadius: BorderRadius.circular(13),
-          onTap: onTap,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.8)),
-            ),
-            child: Row(children: [
-              Container(
-                width: 40, height: 40,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
-                child: Center(child: _sectionIconWidget(title, 22)),
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(13),
+            onTap: onTap,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.8,
+                  ),
+                ),
               ),
-              const SizedBox(width: 13),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-                const SizedBox(height: 3),
-                Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              ])),
-              Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurfaceVariant),
-            ]),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Center(child: _sectionIconWidget(title, 22)),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
         ),
       ),
     );
   }
 
-  Widget _pageHeader(String title, VoidCallback onBack, ThemeData theme, {IconData? icon}) {
+  Widget _pageHeader(
+    String title,
+    VoidCallback onBack,
+    ThemeData theme, {
+    IconData? icon,
+  }) {
     final headerIcon = icon ?? _sectionIcon(title);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      child: Row(children: [
-        IconButton(
-          tooltip: 'Back',
-          visualDensity: VisualDensity.compact,
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        const SizedBox(width: 4),
-        const {
-          'Serverless',
-          'Firefox VPN',
-          'Tor',
-          'Aether Core',
-          'Xray Core',
-          'Statistics',
-          'GOOL',
-        }.contains(title)
-            ? _sectionIconWidget(title, 19)
-            : Icon(headerIcon, size: 19, color: _sectionColor(title)),
-        const SizedBox(width: 9),
-        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
-      ]),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            visualDensity: VisualDensity.compact,
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          const SizedBox(width: 4),
+          const {
+                'Serverless',
+                'Firefox VPN',
+                'Tor',
+                'Aether Core',
+                'Xray Core',
+                'Statistics',
+                'GOOL',
+              }.contains(title)
+              ? _sectionIconWidget(title, 19)
+              : Icon(headerIcon, size: 19, color: _sectionColor(title)),
+          const SizedBox(width: 9),
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2053,14 +2317,21 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final connectionSelected = _selectedId.startsWith('connection::');
-    final rootSelected = navigation.rootSections.where((s) => s.id == _selectedId).firstOrNull;
+    final rootSelected = navigation.rootSections
+        .where((s) => s.id == _selectedId)
+        .firstOrNull;
     final selectedGroup = _connectionGroup == null
         ? null
-        : navigation.connectionItems.where((n) => n.title == _connectionGroup && n.directSection == null).firstOrNull;
+        : navigation.connectionItems
+              .where(
+                (n) => n.title == _connectionGroup && n.directSection == null,
+              )
+              .firstOrNull;
     _SettingsSectionEntry? selectedConnectionSection;
     if (_connectionSection != null) {
       for (final node in navigation.connectionItems) {
-        if (node.directSection?.title == _connectionSection && node.directSection?.id == _selectedId) {
+        if (node.directSection?.title == _connectionSection &&
+            node.directSection?.id == _selectedId) {
           selectedConnectionSection = node.directSection;
         }
         for (final section in node.sections) {
@@ -2083,44 +2354,92 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     } else if (isConnectionHome) {
       children.add(const SizedBox(height: 12));
       for (final node in navigation.connectionItems) {
-        children.add(_choiceCard(context, node.title, _description(node.title), () {
-          if (node.directSection != null) {
-            _openConnectionSection(node.directSection!);
-          } else {
-            _openGroup(node.title);
-          }
-        }, theme));
+        children.add(
+          _choiceCard(context, node.title, _description(node.title), () {
+            if (node.directSection != null) {
+              _openConnectionSection(node.directSection!);
+            } else {
+              _openGroup(node.title);
+            }
+          }, theme),
+        );
       }
     } else if (isGroupHome && selectedGroup != null) {
       children.add(_pageHeader(selectedGroup.title, _back, theme));
       for (final section in selectedGroup.sections) {
-        children.add(_choiceCard(context, section.title, _description(section.title),
-          () => _openConnectionSection(section, group: selectedGroup.title), theme));
+        children.add(
+          _choiceCard(
+            context,
+            section.title,
+            _description(section.title),
+            () => _openConnectionSection(section, group: selectedGroup.title),
+            theme,
+          ),
+        );
       }
     } else if (rootSelected?.title == 'Appearance') {
       if (_appearanceSubsection == null) {
         children.add(const SizedBox(height: 12));
-        children.add(_choiceCard(context, 'Theme Options', 'Choose the appearance mode and accent color', () {
-          setState(() => _appearanceSubsection = 'theme');
-        }, theme));
-        children.add(_choiceCard(context, 'Font & Typography', 'Select a built-in or custom typeface and adjust text size', () {
-          setState(() => _appearanceSubsection = 'font');
-        }, theme));
-        children.add(_choiceCard(context, 'Card Border Style', 'Choose the border appearance of home, settings and side-panel cards', () {
-          setState(() => _appearanceSubsection = 'cardBorders');
-        }, theme));
+        children.add(
+          _choiceCard(
+            context,
+            'Theme Options',
+            'Choose the appearance mode and accent color',
+            () {
+              setState(() => _appearanceSubsection = 'theme');
+            },
+            theme,
+          ),
+        );
+        children.add(
+          _choiceCard(
+            context,
+            'Font & Typography',
+            'Select a built-in or custom typeface and adjust text size',
+            () {
+              setState(() => _appearanceSubsection = 'font');
+            },
+            theme,
+          ),
+        );
+        children.add(
+          _choiceCard(context, 'Card Border Style', 'Choose the border appearance of home, settings and side-panel cards', () {
+            setState(() => _appearanceSubsection = 'cardBorders');
+          }, theme),
+        );
       } else if (_appearanceSubsection == 'theme') {
-        children.add(_pageHeader('Theme Options', _back, theme, icon: Symbols.palette_rounded));
+        children.add(
+          _pageHeader(
+            'Theme Options',
+            _back,
+            theme,
+            icon: Symbols.palette_rounded,
+          ),
+        );
         children.add(const SettingsCard(children: [_ThemeModeTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const SettingsCard(children: [_ThemeColorTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const _GlassCardSettings());
       } else if (_appearanceSubsection == 'cardBorders') {
-        children.add(_pageHeader('Card Border Style', _back, theme, icon: Icons.border_all_rounded));
+        children.add(
+          _pageHeader(
+            'Card Border Style',
+            _back,
+            theme,
+            icon: Icons.border_all_rounded,
+          ),
+        );
         children.add(const _CardBorderStyleSettings());
       } else {
-        children.add(_pageHeader('Font Selection', _back, theme, icon: Symbols.font_download_rounded));
+        children.add(
+          _pageHeader(
+            'Font Selection',
+            _back,
+            theme,
+            icon: Symbols.font_download_rounded,
+          ),
+        );
         children.add(const SettingsCard(children: [_UserFontTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const SettingsCard(children: [_FontScaleTile()]));
@@ -2131,18 +2450,24 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       final headerTitle = showV2raySettings
           ? 'V2ray Settings'
           : _firefoxSubpageTitle ?? selectedConnectionSection.title;
-      children.add(_pageHeader(
-        headerTitle,
-        _back,
-        theme,
-        icon: showV2raySettings ? Symbols.settings_rounded : _firefoxSubpageIcon,
-      ));
+      children.add(
+        _pageHeader(
+          headerTitle,
+          _back,
+          theme,
+          icon: showV2raySettings
+              ? Symbols.settings_rounded
+              : _firefoxSubpageIcon,
+        ),
+      );
       if (showV2raySettings) {
         children.add(const _V2raySettingsPage());
       } else {
         for (final child in selectedConnectionSection.children) {
           if (child is FirefoxVpnSettingsPage) {
-            children.add(FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage));
+            children.add(
+              FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage),
+            );
           } else {
             children.add(child);
           }
@@ -2152,7 +2477,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
     final showConnection = connectionSelected;
     final contentSectionTitle =
-        rootSelected?.title ?? _firefoxSubpageTitle ?? selectedConnectionSection?.title;
+        rootSelected?.title ??
+        _firefoxSubpageTitle ??
+        selectedConnectionSection?.title;
     final contentIconColor = contentSectionTitle == null
         ? theme.colorScheme.primary
         : _sectionColor(contentSectionTitle);
@@ -2165,7 +2492,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
             child: CardBorderStyleOverlay(
               style: state.device.sidePanelBorderStyle,
-              glowColor: cardGlowColor(state.device.sidePanelGlowColor, theme.colorScheme.primary),
+              glowColor: cardGlowColor(
+                state.device.sidePanelGlowColor,
+                theme.colorScheme.primary,
+              ),
               radius: 15,
               strokeWidth: 0.9,
               child: ClipRRect(
@@ -2178,58 +2508,100 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                       color: theme.colorScheme.surfaceContainerLow.withValues(
                         alpha: state.device.settingsCardsGlass ? 0.58 : 0.96,
                       ),
-                      border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.88)),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant.withValues(
+                          alpha: 0.88,
+                        ),
+                      ),
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 12,
+                      ),
                       children: [
-                        for (final section in navigation.rootSections.where((s) => s.title == 'Global'))
-                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                            setState(() {
-                              _routingPage = null;
-                              _versionsOpen = false;
-                              _selectedId = section.id;
-                              _connectionGroup = null;
-                              _connectionSection = null;
-                              _appearanceSubsection = null;
-                              _firefoxSubpageTitle = null;
-                              _firefoxSubpageIcon = null;
-                              _firefoxSubpageBack = null;
-                            });
-                            widget.onSectionChanged?.call(false);
-                          }),
-                        _navTile(context, 'Connection', 'connection::home', isConnectionHome || showConnection, theme, _openConnection),
-                        for (final section in navigation.rootSections.where((s) => s.title == 'Browser Security'))
-                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                            setState(() {
-                              _routingPage = null;
-                              _versionsOpen = false;
-                              _selectedId = section.id;
-                              _connectionGroup = null;
-                              _connectionSection = null;
-                              _appearanceSubsection = null;
-                              _firefoxSubpageTitle = null;
-                              _firefoxSubpageIcon = null;
-                              _firefoxSubpageBack = null;
-                            });
-                            widget.onSectionChanged?.call(false);
-                          }),
-                        for (final section in navigation.rootSections.where((s) => !['Global', 'Browser Security'].contains(s.title)))
-                          _navTile(context, section.title, section.id, section.id == _selectedId, theme, () {
-                            setState(() {
-                              _routingPage = null;
-                              _versionsOpen = false;
-                              _selectedId = section.id;
-                              _connectionGroup = null;
-                              _connectionSection = null;
-                              _appearanceSubsection = null;
-                              _firefoxSubpageTitle = null;
-                              _firefoxSubpageIcon = null;
-                              _firefoxSubpageBack = null;
-                            });
-                            widget.onSectionChanged?.call(false);
-                          }),
+                        for (final section in navigation.rootSections.where(
+                          (s) => s.title == 'Global',
+                        ))
+                          _navTile(
+                            context,
+                            section.title,
+                            section.id,
+                            section.id == _selectedId,
+                            theme,
+                            () {
+                              setState(() {
+                                _routingPage = null;
+                                _versionsOpen = false;
+                                _selectedId = section.id;
+                                _connectionGroup = null;
+                                _connectionSection = null;
+                                _appearanceSubsection = null;
+                                _firefoxSubpageTitle = null;
+                                _firefoxSubpageIcon = null;
+                                _firefoxSubpageBack = null;
+                              });
+                              widget.onSectionChanged?.call(false);
+                            },
+                          ),
+                        _navTile(
+                          context,
+                          'Connection',
+                          'connection::home',
+                          isConnectionHome || showConnection,
+                          theme,
+                          _openConnection,
+                        ),
+                        for (final section in navigation.rootSections.where(
+                          (s) => s.title == 'Browser Security',
+                        ))
+                          _navTile(
+                            context,
+                            section.title,
+                            section.id,
+                            section.id == _selectedId,
+                            theme,
+                            () {
+                              setState(() {
+                                _routingPage = null;
+                                _versionsOpen = false;
+                                _selectedId = section.id;
+                                _connectionGroup = null;
+                                _connectionSection = null;
+                                _appearanceSubsection = null;
+                                _firefoxSubpageTitle = null;
+                                _firefoxSubpageIcon = null;
+                                _firefoxSubpageBack = null;
+                              });
+                              widget.onSectionChanged?.call(false);
+                            },
+                          ),
+                        for (final section in navigation.rootSections.where(
+                          (s) =>
+                              !['Global', 'Browser Security'].contains(s.title),
+                        ))
+                          _navTile(
+                            context,
+                            section.title,
+                            section.id,
+                            section.id == _selectedId,
+                            theme,
+                            () {
+                              setState(() {
+                                _routingPage = null;
+                                _versionsOpen = false;
+                                _selectedId = section.id;
+                                _connectionGroup = null;
+                                _connectionSection = null;
+                                _appearanceSubsection = null;
+                                _firefoxSubpageTitle = null;
+                                _firefoxSubpageIcon = null;
+                                _firefoxSubpageBack = null;
+                              });
+                              widget.onSectionChanged?.call(false);
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -2241,20 +2613,46 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         Expanded(
           child: DecoratedBox(
             decoration: const BoxDecoration(
-              image: DecorationImage(image: AssetImage('images/icon/bgs.jpg'), fit: BoxFit.cover, opacity: 0.24),
+              image: DecorationImage(
+                image: AssetImage('images/icon/bgs.jpg'),
+                fit: BoxFit.cover,
+                opacity: 0.24,
+              ),
             ),
             child: Theme(
               data: theme.copyWith(
                 textTheme: theme.textTheme.copyWith(
-                  titleLarge: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
-                  titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.normal),
-                  titleSmall: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal),
-                  bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.normal),
-                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
-                  bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.normal),
-                  labelLarge: theme.textTheme.labelLarge?.copyWith(fontSize: 12.5, fontWeight: FontWeight.normal),
-                  labelMedium: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
-                  labelSmall: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.normal),
+                  titleLarge: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
+                  titleMedium: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.normal,
+                  ),
+                  titleSmall: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
+                  bodyLarge: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
+                  bodyMedium: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.normal,
+                  ),
+                  bodySmall: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.normal,
+                  ),
+                  labelLarge: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.normal,
+                  ),
+                  labelMedium: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
+                  labelSmall: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
                 ),
                 iconTheme: theme.iconTheme.copyWith(
                   size: 18,
@@ -2268,13 +2666,19 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
                 cardTheme: theme.cardTheme.copyWith(
-                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   color: theme.colorScheme.surfaceContainer.withValues(
                     alpha: state.device.settingsCardsGlass ? 0.58 : 0.80,
                   ),
                   shape: StyledCardShape(
                     style: state.device.settingsCardBorderStyle,
-                    glowColor: cardGlowColor(state.device.settingsCardGlowColor, theme.colorScheme.primary),
+                    glowColor: cardGlowColor(
+                      state.device.settingsCardGlowColor,
+                      theme.colorScheme.primary,
+                    ),
                     gradientColor: theme.colorScheme.tertiary,
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide.none,
@@ -2313,8 +2717,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   child: _V2raySettingsNavigation(
                     onOpen: _openV2raySettings,
                     child: ListView(
-                    padding: const EdgeInsets.only(bottom: 32, top: 4),
-                    children: children,
+                      padding: const EdgeInsets.only(bottom: 32, top: 4),
+                      children: children,
                     ),
                   ),
                 ),
@@ -2326,7 +2730,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     );
   }
 }
-
 
 Color _sectionColor(String title) => switch (title) {
   'Global' => const Color(0xFF3B82F6),
@@ -2375,9 +2778,19 @@ Widget _sectionIconWidget(String title, double size) {
   };
   final Widget icon = asset == null
       ? fallback
-      : Image.asset(asset, width: size, height: size, fit: BoxFit.contain,
-          filterQuality: FilterQuality.high, errorBuilder: (_, _, _) => fallback);
-  return SizedBox(width: size, height: size, child: Center(child: icon));
+      : Image.asset(
+          asset,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, _, _) => fallback,
+        );
+  return SizedBox(
+    width: size,
+    height: size,
+    child: Center(child: icon),
+  );
 }
 
 /// Consistent rounded icons for the Settings navigation.
@@ -2424,47 +2837,71 @@ class _FontScaleTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                Icon(Symbols.text_fields_rounded, color: theme.colorScheme.primary, size: 20),
-                const SizedBox(width: 10),
-                Text('Font Size', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-              ]),
+              Row(
+                children: [
+                  Icon(
+                    Symbols.text_fields_rounded,
+                    color: theme.colorScheme.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Font Size',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 6),
-              Text('Adjust the text scale throughout the app.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              Text(
+                'Adjust the text scale throughout the app.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 14),
-              LayoutBuilder(builder: (context, constraints) {
-                final usableWidth = (constraints.maxWidth - 24).clamp(0.0, double.infinity).toDouble();
-                return Column(
-                  children: [
-                    Slider(
-                      value: scale,
-                      min: 0.8,
-                      max: 1.3,
-                      divisions: 10,
-                      label: null,
-                      onChanged: state.setFontScale,
-                    ),
-                    SizedBox(
-                      height: 22,
-                      child: Stack(children: [
-                        Positioned(
-                          left: (12 + usableWidth * percent).clamp(0.0, constraints.maxWidth - 12).toDouble(),
-                          child: Transform.translate(
-                            offset: const Offset(-12, 0),
-                            child: Text(
-                              '${(scale * 100).round()}%',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.normal,
-                                                              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final usableWidth = (constraints.maxWidth - 24)
+                      .clamp(0.0, double.infinity)
+                      .toDouble();
+                  return Column(
+                    children: [
+                      Slider(
+                        value: scale,
+                        min: 0.8,
+                        max: 1.3,
+                        divisions: 10,
+                        label: null,
+                        onChanged: state.setFontScale,
+                      ),
+                      SizedBox(
+                        height: 22,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              left: (12 + usableWidth * percent)
+                                  .clamp(0.0, constraints.maxWidth - 12)
+                                  .toDouble(),
+                              child: Transform.translate(
+                                offset: const Offset(-12, 0),
+                                child: Text(
+                                  '${(scale * 100).round()}%',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ]),
-                    ),
-                  ],
-                );
-              }),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         );
@@ -2481,7 +2918,8 @@ class _UserFontTile extends StatefulWidget {
   State<_UserFontTile> createState() => _UserFontTileState();
 }
 
-class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserver {
+class _UserFontTileState extends State<_UserFontTile>
+    with WidgetsBindingObserver {
   String? _selectedFamily;
   String? _hoveredBuiltInFont;
 
@@ -2521,12 +2959,18 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
       await AppScope.read(context).applyFontFamily(family);
       if (!mounted) return;
       final state = AppScope.read(context);
-      AppToast.showSnackBar(context, 
-        SnackBar(content: Text('Font applied: ${_builtInFonts[family] ?? state.userFonts.where((font) => font.family == family).firstOrNull?.name ?? family}')),
+      AppToast.showSnackBar(
+        context,
+        SnackBar(
+          content: Text(
+            'Font applied: ${_builtInFonts[family] ?? state.userFonts.where((font) => font.family == family).firstOrNull?.name ?? family}',
+          ),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         SnackBar(content: Text('Could not load this font: $error')),
       );
     }
@@ -2543,11 +2987,22 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Icon(Symbols.font_download_rounded, color: theme.colorScheme.primary, size: 19),
-            const SizedBox(width: 9),
-            Text('Built-in Fonts', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-          ]),
+          Row(
+            children: [
+              Icon(
+                Symbols.font_download_rounded,
+                color: theme.colorScheme.primary,
+                size: 19,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                'Built-in Fonts',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -2556,15 +3011,20 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
               children: [
                 for (final entry in _builtInFonts.entries) ...[
                   MouseRegion(
-                    onEnter: (_) => setState(() => _hoveredBuiltInFont = entry.key),
+                    onEnter: (_) =>
+                        setState(() => _hoveredBuiltInFont = entry.key),
                     onExit: (_) => setState(() {
-                      if (_hoveredBuiltInFont == entry.key) _hoveredBuiltInFont = null;
+                      if (_hoveredBuiltInFont == entry.key)
+                        _hoveredBuiltInFont = null;
                     }),
                     child: ChoiceChip(
                       label: Text(entry.value),
                       selected: _selectedFamily == entry.key,
                       showCheckmark: false,
-                      visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+                      visualDensity: const VisualDensity(
+                        horizontal: -1,
+                        vertical: -1,
+                      ),
                       labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       backgroundColor: _hoveredBuiltInFont == entry.key
@@ -2572,9 +3032,9 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                           : null,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onSelected: (_) {
-                         setState(() => _selectedFamily = entry.key);
-                         unawaited(_apply());
-                       },
+                        setState(() => _selectedFamily = entry.key);
+                        unawaited(_apply());
+                      },
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -2589,14 +3049,15 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                 child: ChipMenu<String>(
                   values: [for (final font in fonts) font.family],
                   selected: customSelected ? _selectedFamily : null,
-                  label: (family) => fonts.firstWhere((font) => font.family == family).name,
+                  label: (family) =>
+                      fonts.firstWhere((font) => font.family == family).name,
                   placeholder: 'Select from Fonts folder',
                   width: 280,
                   expand: true,
                   onSelected: (value) {
-                     setState(() => _selectedFamily = value);
-                     unawaited(_apply());
-                   },
+                    setState(() => _selectedFamily = value);
+                    unawaited(_apply());
+                  },
                   enabled: fonts.isNotEmpty,
                 ),
               ),
@@ -2610,8 +3071,11 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
                     await state.openUserFontsFolder();
                   } catch (error) {
                     if (!context.mounted) return;
-                    AppToast.showSnackBar(context, 
-                      SnackBar(content: Text('Could not open Fonts folder: $error')),
+                    AppToast.showSnackBar(
+                      context,
+                      SnackBar(
+                        content: Text('Could not open Fonts folder: $error'),
+                      ),
                     );
                   }
                 },
@@ -2621,7 +3085,9 @@ class _UserFontTileState extends State<_UserFontTile> with WidgetsBindingObserve
           const SizedBox(height: 9),
           Text(
             'Place .ttf or .otf files in the Fonts folder inside the app directory.',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 4),
         ],
@@ -2654,13 +3120,17 @@ class _GlowColorWheel extends StatelessWidget {
           onTapDown: (details) => _pick(details.localPosition, size),
           onPanDown: (details) => _pick(details.localPosition, size),
           onPanUpdate: (details) => _pick(details.localPosition, size),
-          child: CustomPaint(size: size, painter: _GlowColorWheelPainter(selectedColor)),
+          child: CustomPaint(
+            size: size,
+            painter: _GlowColorWheelPainter(selectedColor),
+          ),
         ),
         const SizedBox(height: 6),
-        Text('Drag on the wheel to choose a custom Glow color',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          )),
+        Text(
+          'Drag on the wheel to choose a custom Glow color',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
@@ -2676,34 +3146,62 @@ class _GlowColorWheelPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 5;
     final rect = Rect.fromCircle(center: center, radius: radius);
     // Match HSV's clockwise hue direction: red → yellow → green → cyan → blue → magenta.
-    final hueWheel = SweepGradient(colors: const [
-      Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
-      Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF),
-      Color(0xFFFF0000),
-    ]);
-    canvas.drawCircle(center, radius, Paint()..shader = hueWheel.createShader(rect));
+    final hueWheel = SweepGradient(
+      colors: const [
+        Color(0xFFFF0000),
+        Color(0xFFFFFF00),
+        Color(0xFF00FF00),
+        Color(0xFF00FFFF),
+        Color(0xFF0000FF),
+        Color(0xFFFF00FF),
+        Color(0xFFFF0000),
+      ],
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..shader = hueWheel.createShader(rect),
+    );
     final saturation = RadialGradient(
       colors: const [Colors.white, Colors.transparent],
       stops: const [0, 1],
     );
-    canvas.drawCircle(center, radius, Paint()..shader = saturation.createShader(rect));
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..shader = saturation.createShader(rect),
+    );
 
     final hsv = HSVColor.fromColor(selectedColor);
     final angle = hsv.hue * math.pi / 180;
-    final marker = center + Offset(math.cos(angle), math.sin(angle)) * (radius * hsv.saturation);
-    canvas.drawCircle(marker, 7, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = Colors.white);
-    canvas.drawCircle(marker, 7, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = Colors.black.withValues(alpha: 0.65));
+    final marker =
+        center +
+        Offset(math.cos(angle), math.sin(angle)) * (radius * hsv.saturation);
+    canvas.drawCircle(
+      marker,
+      7,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white,
+    );
+    canvas.drawCircle(
+      marker,
+      7,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.black.withValues(alpha: 0.65),
+    );
     canvas.drawCircle(marker, 4, Paint()..color = selectedColor);
-    canvas.drawCircle(center, radius, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = Colors.white.withValues(alpha: 0.75));
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: 0.75),
+    );
   }
 
   @override
@@ -2715,84 +3213,201 @@ class _GlowColorWheelPainter extends CustomPainter {
 class _CardBorderStyleSettings extends StatefulWidget {
   const _CardBorderStyleSettings();
   @override
-  State<_CardBorderStyleSettings> createState() => _CardBorderStyleSettingsState();
+  State<_CardBorderStyleSettings> createState() =>
+      _CardBorderStyleSettingsState();
 }
 
 class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
   String? _expandedGlowSection;
 
-  Widget _section(BuildContext context, {required String title, required String description, required String path, required String selected, required String colorPath, required String selectedColor}) {
+  Widget _section(
+    BuildContext context, {
+    required String title,
+    required String description,
+    required String path,
+    required String selected,
+    required String colorPath,
+    required String selectedColor,
+  }) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final activeColor = cardGlowColor(selectedColor, theme.colorScheme.primary);
     Widget option(String label, String value) {
       final active = selected == value;
-      return Expanded(child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Material(
-          color: active ? theme.colorScheme.secondaryContainer : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(
-            color: active && value == 'glow' ? activeColor : active ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
-            width: active ? 1.4 : 0.7,
-          )),
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            borderRadius: BorderRadius.circular(9),
-            onTap: () {
-              state.write(path, value);
-              setState(() => _expandedGlowSection = value == 'glow' ? (_expandedGlowSection == title ? null : title) : null);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
-              child: Center(child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (value == 'glow') ...[
-                  Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: activeColor, boxShadow: [BoxShadow(color: activeColor.withValues(alpha: 0.72), blurRadius: 7)])),
-                  const SizedBox(width: 5),
-                ],
-                if (value == 'gradient') ...[const _GradientBorderPreview(), const SizedBox(width: 5)],
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium?.copyWith(color: active ? theme.colorScheme.onSecondaryContainer : theme.colorScheme.onSurface, fontWeight: FontWeight.normal))),
-              ])),
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Material(
+            color: active
+                ? theme.colorScheme.secondaryContainer
+                : theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.52,
+                  ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+              side: BorderSide(
+                color: active && value == 'glow'
+                    ? activeColor
+                    : active
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outlineVariant,
+                width: active ? 1.4 : 0.7,
+              ),
             ),
-          ),
-        ),
-      ));
-    }
-    return SettingsCard(children: [Padding(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-        const SizedBox(height: 4),
-        Text(description, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 12),
-        Row(children: [option('Classic', 'classic'), option('Glow', 'glow'), option('Gradient', 'gradient')]),
-        if (selected == 'glow' && _expandedGlowSection == title) ...[
-          const SizedBox(height: 14),
-          Text('Pick Your Favorite Color', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500)),
-          const SizedBox(height: 10),
-          Center(
-            child: _GlowColorWheel(
-              selectedColor: activeColor,
-              onChanged: (color) => state.write(
-                colorPath,
-                '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+            child: InkWell(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              borderRadius: BorderRadius.circular(9),
+              onTap: () {
+                state.write(path, value);
+                setState(
+                  () => _expandedGlowSection = value == 'glow'
+                      ? (_expandedGlowSection == title ? null : title)
+                      : null,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 3,
+                  vertical: 10,
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (value == 'glow') ...[
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: activeColor,
+                            boxShadow: [
+                              BoxShadow(
+                                color: activeColor.withValues(alpha: 0.72),
+                                blurRadius: 7,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      if (value == 'gradient') ...[
+                        const _GradientBorderPreview(),
+                        const SizedBox(width: 5),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: active
+                                ? theme.colorScheme.onSecondaryContainer
+                                : theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ],
-      ]),
-    )]);
+        ),
+      );
+    }
+
+    return SettingsCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                description,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  option('Classic', 'classic'),
+                  option('Glow', 'glow'),
+                  option('Gradient', 'gradient'),
+                ],
+              ),
+              if (selected == 'glow' && _expandedGlowSection == title) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Pick Your Favorite Color',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: _GlowColorWheel(
+                    selectedColor: activeColor,
+                    onChanged: (color) => state.write(
+                      colorPath,
+                      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final device = AppScope.of(context).device;
-    return Column(children: [
-      _section(context, title: 'Home Cards', description: 'Cards shown on the main dashboard.', path: 'device.theme.homeCardBorderStyle', selected: device.homeCardBorderStyle, colorPath: 'device.theme.homeCardGlowColor', selectedColor: device.homeCardGlowColor),
-      const SizedBox(height: 12),
-      _section(context, title: 'Settings Cards', description: 'Cards throughout the right-hand settings pages.', path: 'device.theme.settingsCardBorderStyle', selected: device.settingsCardBorderStyle, colorPath: 'device.theme.settingsCardGlowColor', selectedColor: device.settingsCardGlowColor),
-      const SizedBox(height: 12),
-      _section(context, title: 'Side Panel', description: 'The Connections side panel and its border.', path: 'device.theme.sidePanelBorderStyle', selected: device.sidePanelBorderStyle, colorPath: 'device.theme.sidePanelGlowColor', selectedColor: device.sidePanelGlowColor),
-    ]);
+    return Column(
+      children: [
+        _section(
+          context,
+          title: 'Home Cards',
+          description: 'Cards shown on the main dashboard.',
+          path: 'device.theme.homeCardBorderStyle',
+          selected: device.homeCardBorderStyle,
+          colorPath: 'device.theme.homeCardGlowColor',
+          selectedColor: device.homeCardGlowColor,
+        ),
+        const SizedBox(height: 12),
+        _section(
+          context,
+          title: 'Settings Cards',
+          description: 'Cards throughout the right-hand settings pages.',
+          path: 'device.theme.settingsCardBorderStyle',
+          selected: device.settingsCardBorderStyle,
+          colorPath: 'device.theme.settingsCardGlowColor',
+          selectedColor: device.settingsCardGlowColor,
+        ),
+        const SizedBox(height: 12),
+        _section(
+          context,
+          title: 'Side Panel',
+          description: 'The Connections side panel and its border.',
+          path: 'device.theme.sidePanelBorderStyle',
+          selected: device.sidePanelBorderStyle,
+          colorPath: 'device.theme.sidePanelGlowColor',
+          selectedColor: device.sidePanelGlowColor,
+        ),
+      ],
+    );
   }
 }
 
@@ -2814,7 +3429,10 @@ class _GradientBorderPreview extends StatelessWidget {
           Color(0xFF9B5DE5),
         ],
       ),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.72), width: 0.7),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: 0.72),
+        width: 0.7,
+      ),
     ),
   );
 }
@@ -2864,43 +3482,66 @@ class _GlassCardSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    return SettingsCard(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-        child: Row(children: [
-          Icon(Icons.blur_on_rounded, color: theme.colorScheme.primary, size: 22),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SettingsCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+          child: Row(
             children: [
-              Text('Glass Theme', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Text(
-                'Transparent surface style independently for each area.',
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              Icon(
+                Icons.blur_on_rounded,
+                color: theme.colorScheme.primary,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Glass Theme',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Transparent surface style independently for each area.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
-          )),
-        ]),
-      ),
-      _GlassThemeToggle(
-        title: 'Home Cards',
-        subtitle: 'Use a subtle transparent glass surface on dashboard cards.',
-        value: state.device.homeCardsGlass,
-        onChanged: (next) => state.write('device.theme.homeCardsGlass', next),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Divider(height: 1, thickness: 0.7, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
-      ),
-      _GlassThemeToggle(
-        title: 'Settings Cards + Side Panel',
-        subtitle: 'Apply the glass surface to settings cards and the Connections side panel.',
-        value: state.device.settingsCardsGlass,
-        onChanged: (next) => state.write('device.theme.settingsCardsGlass', next),
-      ),
-      const SizedBox(height: 8),
-    ]);
+          ),
+        ),
+        _GlassThemeToggle(
+          title: 'Home Cards',
+          subtitle:
+              'Use a subtle transparent glass surface on dashboard cards.',
+          value: state.device.homeCardsGlass,
+          onChanged: (next) => state.write('device.theme.homeCardsGlass', next),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Divider(
+            height: 1,
+            thickness: 0.7,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+        _GlassThemeToggle(
+          title: 'Settings Cards + Side Panel',
+          subtitle: 'Apply the glass surface to settings cards and the Connections side panel.',
+          value: state.device.settingsCardsGlass,
+          onChanged: (next) =>
+              state.write('device.theme.settingsCardsGlass', next),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
   }
 }
 
@@ -2922,37 +3563,49 @@ class _GlassThemeToggle extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(children: [
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.normal)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-          ],
-        )),
-        const SizedBox(width: 16),
-        Semantics(
-          toggled: value,
-          button: true,
-          label: title,
-          child: Transform.scale(
-            scale: 0.42,
-            alignment: Alignment.centerRight,
-            child: Switch(
-              value: value,
-              activeTrackColor: const Color(0xFF159B69),
-              activeThumbColor: Colors.white,
-              inactiveTrackColor: scheme.surfaceContainerHighest,
-              inactiveThumbColor: Colors.white,
-              trackOutlineColor: WidgetStatePropertyAll(
-                value ? const Color(0xFF39C98C) : scheme.outlineVariant,
-              ),
-              onChanged: onChanged,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.normal),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
-        ),
-      ]),
+          const SizedBox(width: 16),
+          Semantics(
+            toggled: value,
+            button: true,
+            label: title,
+            child: Transform.scale(
+              scale: 0.42,
+              alignment: Alignment.centerRight,
+              child: Switch(
+                value: value,
+                activeTrackColor: const Color(0xFF159B69),
+                activeThumbColor: Colors.white,
+                inactiveTrackColor: scheme.surfaceContainerHighest,
+                inactiveThumbColor: Colors.white,
+                trackOutlineColor: WidgetStatePropertyAll(
+                  value ? const Color(0xFF39C98C) : scheme.outlineVariant,
+                ),
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -3053,8 +3706,8 @@ class _RulesTile extends StatelessWidget {
     ];
     final countrySummary = group == 'bypass'
         ? routing.geoFilesCountry != routing.geoCountry
-            ? 'Please Update Geo Files'
-            : '${RoutingPage.geoCountries[routing.geoCountry] ?? 'Country'} Geo Rules'
+              ? 'Please Update Geo Files'
+              : '${RoutingPage.geoCountries[routing.geoCountry] ?? 'Country'} Geo Rules'
         : null;
     final presetSummary = [
       ?countrySummary,
@@ -3088,12 +3741,14 @@ class _RulesTile extends StatelessWidget {
         if (navigation != null) {
           navigation.onOpen(destination);
         } else {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: RoutingPage(config: destination),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: RoutingPage(config: destination),
+              ),
             ),
-          ));
+          );
         }
       },
     );
@@ -3215,7 +3870,10 @@ class _CertificateStep extends StatelessWidget {
         children: [
           SizedBox(
             width: 26,
-            child: Text(number, style: const TextStyle(fontWeight: FontWeight.normal)),
+            child: Text(
+              number,
+              style: const TextStyle(fontWeight: FontWeight.normal),
+            ),
           ),
           Expanded(child: Text(text)),
         ],
@@ -3251,12 +3909,14 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
     try {
       await AppScope.read(context).createMitmCa();
       if (!mounted) return;
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         const SnackBar(content: Text('Certificate created successfully.')),
       );
     } catch (e) {
       if (!mounted) return;
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         SnackBar(content: Text('Could not create the certificate: $e')),
       );
     } finally {
@@ -3275,29 +3935,57 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
       barrierDismissible: true,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          icon: const Icon(Symbols.verified_user_rounded, size: 36, weight: 600),
+          icon: const Icon(
+            Symbols.verified_user_rounded,
+            size: 36,
+            weight: 600,
+          ),
           title: const Text('Install NotDev MITM certificate'),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const _CertificateStep('1.', 'Press “Install” below to open the certificate.'),
-                const _CertificateStep('2.', 'In the certificate window, click “Install Certificate...”.'),
-                const _CertificateStep('3.', 'Choose “Current User” and click Next.'),
-                const _CertificateStep('4.', 'Select “Place all certificates in the following store”.'),
-                const _CertificateStep('5.', 'Click Browse, then choose “Trusted Root Certification Authorities”.'),
-                const _CertificateStep('6.', 'Click Next → Finish and confirm the Windows security prompt.'),
+                const _CertificateStep(
+                  '1.',
+                  'Press “Install” below to open the certificate.',
+                ),
+                const _CertificateStep(
+                  '2.',
+                  'In the certificate window, click “Install Certificate...”.',
+                ),
+                const _CertificateStep(
+                  '3.',
+                  'Choose “Current User” and click Next.',
+                ),
+                const _CertificateStep(
+                  '4.',
+                  'Select “Place all certificates in the following store”.',
+                ),
+                const _CertificateStep(
+                  '5.',
+                  'Click Browse, then choose “Trusted Root Certification Authorities”.',
+                ),
+                const _CertificateStep(
+                  '6.',
+                  'Click Next → Finish and confirm the Windows security prompt.',
+                ),
                 const SizedBox(height: 16),
-                const Text('Edge and Chrome use the Windows certificate store.'),
+                const Text(
+                  'Edge and Chrome use the Windows certificate store.',
+                ),
                 const SizedBox(height: 8),
                 const Text('For Firefox:'),
                 const Padding(
                   padding: EdgeInsets.only(left: 12, top: 4),
-                  child: Text('Import the certificate under Settings → Privacy & Security → Certificates.'),
+                  child: Text(
+                    'Import the certificate under Settings → Privacy & Security → Certificates.',
+                  ),
                 ),
                 const SizedBox(height: 16),
-                const Text('⚠️ Only trust the certificate generated by this NotDev installation.'),
+                const Text(
+                  '⚠️ Only trust the certificate generated by this NotDev installation.',
+                ),
                 const SizedBox(height: 6),
                 const Text('⚠️ Never share NotDev-Cert.key.'),
               ],
@@ -3318,8 +4006,13 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
                       } catch (e) {
                         if (dialogContext.mounted) {
                           setDialogState(() => installStarted = false);
-                          AppToast.showSnackBar(context, 
-                            SnackBar(content: Text('Could not open the certificate: $e')),
+                          AppToast.showSnackBar(
+                            context,
+                            SnackBar(
+                              content: Text(
+                                'Could not open the certificate: $e',
+                              ),
+                            ),
                           );
                         }
                       }
@@ -3344,10 +4037,10 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
         final subtitle = snapshot.connectionState == ConnectionState.waiting
             ? 'Checking certificate…'
             : !created
-                ? 'Not installed'
-                : installed
-                    ? 'Installed'
-                    : 'Created · Not installed';
+            ? 'Not installed'
+            : installed
+            ? 'Installed'
+            : 'Created · Not installed';
         return ListTile(
           leading: const Icon(Symbols.vpn_key_rounded),
           title: const Text('MITM certificate'),
@@ -3367,8 +4060,8 @@ class _WindowsMitmCaTileState extends State<_WindowsMitmCaTile> {
                   onPressed: snapshot.connectionState == ConnectionState.waiting
                       ? null
                       : created
-                          ? _install
-                          : _create,
+                      ? _install
+                      : _create,
                 ),
         );
       },
@@ -3419,10 +4112,14 @@ class _MitmCaTileState extends State<_MitmCaTile> {
     try {
       final saved = await state.installMitmCa();
       if (saved != null) {
-        AppToast.showSnackBar(context, SnackBar(content: Text('Saved to $saved')));
+        AppToast.showSnackBar(
+          context,
+          SnackBar(content: Text('Saved to $saved')),
+        );
       }
     } catch (e) {
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         SnackBar(content: Text('Could not install the certificate: $e')),
       );
     } finally {
@@ -3508,11 +4205,15 @@ class _WarpAccountTile extends StatelessWidget {
                 }
                 try {
                   await state.renewWarpAccount();
-                  AppToast.showSnackBar(context, 
+                  AppToast.showSnackBar(
+                    context,
                     const SnackBar(content: Text('WARP account updated')),
                   );
                 } on StateError catch (e) {
-                  AppToast.showSnackBar(context, SnackBar(content: Text(e.message)));
+                  AppToast.showSnackBar(
+                    context,
+                    SnackBar(content: Text(e.message)),
+                  );
                 }
               },
             ),
@@ -3538,25 +4239,32 @@ class _AetherMasqueAccountTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(snapshot.connectionState == ConnectionState.waiting
-                  ? 'Checking…'
-                  : registered ? 'Registered' : 'Not registered'),
+              Text(
+                snapshot.connectionState == ConnectionState.waiting
+                    ? 'Checking…'
+                    : registered
+                    ? 'Registered'
+                    : 'Not registered',
+              ),
               if (state.isBusy)
                 Text(
                   'Wait until the connection attempt finishes before registering.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
             ],
           ),
           trailing: state.renewingAetherMasque
-              ? const SizedBox(width: 24, height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : FilledButton.tonalIcon(
                   icon: const Icon(Symbols.autorenew_rounded, size: 18),
                   label: Text(registered ? 'Renew' : 'Register'),
-                  onPressed: snapshot.connectionState == ConnectionState.waiting ||
+                  onPressed:
+                      snapshot.connectionState == ConnectionState.waiting ||
                           state.isBusy
                       ? null
                       : () async {
@@ -3564,17 +4272,21 @@ class _AetherMasqueAccountTile extends StatelessWidget {
                             final ok = await showDialog<bool>(
                               context: context,
                               builder: (context) => AlertDialog(
-                                title: const Text('Renew Aether MASQUE identity'),
+                                title: const Text(
+                                  'Renew Aether MASQUE identity',
+                                ),
                                 content: const Text(
                                   'A new MASQUE identity will replace the current one. Continue?',
                                 ),
                                 actions: [
                                   TextButton(
-                                    onPressed: () => Navigator.of(context).pop(false),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(false),
                                     child: const Text('Cancel'),
                                   ),
                                   FilledButton(
-                                    onPressed: () => Navigator.of(context).pop(true),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(true),
                                     child: const Text('Renew'),
                                   ),
                                 ],
@@ -3584,11 +4296,17 @@ class _AetherMasqueAccountTile extends StatelessWidget {
                           }
                           try {
                             await state.renewAetherMasqueIdentity();
-                            AppToast.showSnackBar(context, 
-                              const SnackBar(content: Text('Aether MASQUE identity updated')),
+                            AppToast.showSnackBar(
+                              context,
+                              const SnackBar(
+                                content: Text('Aether MASQUE identity updated'),
+                              ),
                             );
                           } catch (e) {
-                            AppToast.showSnackBar(context, SnackBar(content: Text('$e')));
+                            AppToast.showSnackBar(
+                              context,
+                              SnackBar(content: Text('$e')),
+                            );
                           }
                         },
                 ),
@@ -3616,25 +4334,32 @@ class _AetherWgAccountTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(snapshot.connectionState == ConnectionState.waiting
-                  ? 'Checking…'
-                  : registered ? 'Registered' : 'Not registered'),
+              Text(
+                snapshot.connectionState == ConnectionState.waiting
+                    ? 'Checking…'
+                    : registered
+                    ? 'Registered'
+                    : 'Not registered',
+              ),
               if (state.isBusy)
                 Text(
                   'Wait until the connection attempt finishes before registering.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
             ],
           ),
           trailing: state.renewingAetherWg
-              ? const SizedBox(width: 24, height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : FilledButton.tonalIcon(
                   icon: const Icon(Symbols.autorenew_rounded, size: 18),
                   label: Text(registered ? 'Renew' : 'Register'),
-                  onPressed: snapshot.connectionState == ConnectionState.waiting ||
+                  onPressed:
+                      snapshot.connectionState == ConnectionState.waiting ||
                           state.isBusy
                       ? null
                       : () async {
@@ -3648,11 +4373,13 @@ class _AetherWgAccountTile extends StatelessWidget {
                                 ),
                                 actions: [
                                   TextButton(
-                                    onPressed: () => Navigator.of(context).pop(false),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(false),
                                     child: const Text('Cancel'),
                                   ),
                                   FilledButton(
-                                    onPressed: () => Navigator.of(context).pop(true),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(true),
                                     child: const Text('Renew'),
                                   ),
                                 ],
@@ -3662,11 +4389,17 @@ class _AetherWgAccountTile extends StatelessWidget {
                           }
                           try {
                             await state.renewAetherWgIdentity();
-                            AppToast.showSnackBar(context, 
-                              const SnackBar(content: Text('Aether WARP identity updated')),
+                            AppToast.showSnackBar(
+                              context,
+                              const SnackBar(
+                                content: Text('Aether WARP identity updated'),
+                              ),
                             );
                           } catch (e) {
-                            AppToast.showSnackBar(context, SnackBar(content: Text('$e')));
+                            AppToast.showSnackBar(
+                              context,
+                              SnackBar(content: Text('$e')),
+                            );
                           }
                         },
                 ),
@@ -3722,11 +4455,15 @@ class _MasqueAccountTile extends StatelessWidget {
                 }
                 try {
                   await state.renewMasqueAccount();
-                  AppToast.showSnackBar(context, 
+                  AppToast.showSnackBar(
+                    context,
                     const SnackBar(content: Text('MASQUE account updated')),
                   );
                 } on StateError catch (e) {
-                  AppToast.showSnackBar(context, SnackBar(content: Text(e.message)));
+                  AppToast.showSnackBar(
+                    context,
+                    SnackBar(content: Text(e.message)),
+                  );
                 }
               },
             ),
@@ -3746,56 +4483,56 @@ class _V2raySettingsPage extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
       children: [
-          SettingsCard(
-            children: [
-              const IntPref(
-                'device.connection.v2rayProxyPort',
-                'Local Proxy Port',
-                min: 1024,
-                max: 65535,
-                suffix: '',
-                icon: Symbols.numbers_rounded,
-                help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
-              ),
-              const TextPref(
-                'device.connection.v2rayRemoteDns',
-                'Remote DNS',
-                icon: Symbols.dns_rounded,
-                hint: 'https://8.8.8.8/dns-query',
-                help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
-                validator: validateRemoteDns,
-              ),
-              const TextPref(
-                'device.connection.v2rayDomesticDns',
-                'Domestic DNS',
-                icon: Symbols.home_work_rounded,
-                hint: '8.8.8.8 or tcp://1.1.1.1',
-                help: 'DNS resolver used for domestic and direct-routed domains in V2Ray mode.',
-                validator: validateSanctionDns,
-              ),
-              const TextPref(
-                'device.connection.v2rayBootstrapDns',
-                'Bootstrap DNS',
-                icon: Symbols.public_rounded,
-                hint: 'IP, tcp://IP or localhost',
-                help: 'Bootstrap resolver used only to resolve a domain-based Remote DNS server before Xray can use it.',
-                validator: validateLocalDns,
-              ),
-              ListTile(
-                leading: const Icon(Symbols.view_week_rounded),
-                title: const Text('TCP Fragmentation'),
-                subtitle: Text(_fragmentSummary(state.profile.v2rayFragments)),
-                trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => _CompactSettingsTheme(
-                      child: const FragmentsPage(section: 'v2ray.'),
-                    ),
+        SettingsCard(
+          children: [
+            const IntPref(
+              'device.connection.v2rayProxyPort',
+              'Local Proxy Port',
+              min: 1024,
+              max: 65535,
+              suffix: '',
+              icon: Symbols.numbers_rounded,
+              help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
+            ),
+            const TextPref(
+              'device.connection.v2rayRemoteDns',
+              'Remote DNS',
+              icon: Symbols.dns_rounded,
+              hint: 'https://8.8.8.8/dns-query',
+              help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
+              validator: validateRemoteDns,
+            ),
+            const TextPref(
+              'device.connection.v2rayDomesticDns',
+              'Domestic DNS',
+              icon: Symbols.home_work_rounded,
+              hint: '8.8.8.8 or tcp://1.1.1.1',
+              help: 'DNS resolver used for domestic and direct-routed domains in V2Ray mode.',
+              validator: validateSanctionDns,
+            ),
+            const TextPref(
+              'device.connection.v2rayBootstrapDns',
+              'Bootstrap DNS',
+              icon: Symbols.public_rounded,
+              hint: 'IP, tcp://IP or localhost',
+              help: 'Bootstrap resolver used only to resolve a domain-based Remote DNS server before Xray can use it.',
+              validator: validateLocalDns,
+            ),
+            ListTile(
+              leading: const Icon(Symbols.view_week_rounded),
+              title: const Text('TCP Fragmentation'),
+              subtitle: Text(_fragmentSummary(state.profile.v2rayFragments)),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => _CompactSettingsTheme(
+                    child: const FragmentsPage(section: 'v2ray.'),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -3911,13 +4648,14 @@ class _CloudflareAccountsTile extends StatelessWidget {
           ? null
           : Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: const Icon(Symbols.chevron_right_rounded),
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) =>_CompactSettingsTheme(child:  const CfAccountsPage()))),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => _CompactSettingsTheme(child: const CfAccountsPage()),
+        ),
+      ),
     );
   }
 }
-
 
 /// The installed app's version (pubspec.yaml's); opens the cores' versions.
 class _VersionTile extends StatelessWidget {
@@ -3940,9 +4678,13 @@ class _VersionTile extends StatelessWidget {
               children: [
                 if (update != null)
                   _UpdateAvailableButton(
-                    onPressed: () => showUpdateAvailableDialog(context, state, update),
+                    onPressed: () =>
+                        showUpdateAvailableDialog(context, state, update),
                   ),
-                const Icon(Symbols.chevron_right_rounded, color: Color(0xFF3B82F6)),
+                const Icon(
+                  Symbols.chevron_right_rounded,
+                  color: Color(0xFF3B82F6),
+                ),
               ],
             );
           },
@@ -3981,7 +4723,13 @@ class _VersionsPage extends StatelessWidget {
               leading: _sectionIconWidget('Xray Core', 24),
               title: Row(
                 children: [
-                  const Expanded(child: Text('Xray Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const Expanded(
+                    child: Text(
+                      'Xray Core',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
@@ -3992,7 +4740,13 @@ class _VersionsPage extends StatelessWidget {
               leading: _sectionIconWidget('Aether Core', 24),
               title: Row(
                 children: [
-                  const Expanded(child: Text('Aether Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const Expanded(
+                    child: Text(
+                      'Aether Core',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
@@ -4003,7 +4757,13 @@ class _VersionsPage extends StatelessWidget {
               leading: _sectionIconWidget('Firefox VPN', 24),
               title: Row(
                 children: [
-                  const Expanded(child: Text('Firefox VPN Core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const Expanded(
+                    child: Text(
+                      'Firefox VPN Core',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
@@ -4011,15 +4771,29 @@ class _VersionsPage extends StatelessWidget {
               subtitle: const Text('2.0.22'),
             ),
             ListTile(
-              leading: const Icon(Symbols.cloud_rounded, color: Color(0xFFF48120)),
+              leading: const Icon(
+                Symbols.cloud_rounded,
+                color: Color(0xFFF48120),
+              ),
               title: const Text('Worker version'),
               subtitle: Text('v${CloudflareApi.workerVersion}'),
             ),
             ListTile(
-              leading: Image.asset('images/icon/Psiphon-Icon.png', width: 24, height: 24, fit: BoxFit.contain),
+              leading: Image.asset(
+                'images/icon/Psiphon-Icon.png',
+                width: 24,
+                height: 24,
+                fit: BoxFit.contain,
+              ),
               title: Row(
                 children: [
-                  const Expanded(child: Text('Psiphon tunnel core', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const Expanded(
+                    child: Text(
+                      'Psiphon tunnel core',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Text('Mod', style: TextStyle(color: Colors.red.shade400)),
                 ],
@@ -4073,8 +4847,11 @@ class _UpdateTileState extends State<_UpdateTile> {
       final update = await state.checkForUpdate(manual: true);
       if (!mounted) return;
       if (update == null) {
-        AppToast.showSnackBar(context, 
-          const SnackBar(content: Text("You're already on the latest version!")),
+        AppToast.showSnackBar(
+          context,
+          const SnackBar(
+            content: Text("You're already on the latest version!"),
+          ),
         );
       } else {
         await showUpdateAvailableDialog(context, state, update);
@@ -4085,7 +4862,6 @@ class _UpdateTileState extends State<_UpdateTile> {
       if (mounted) setState(() => _checking = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -4198,9 +4974,7 @@ class _GeoAssetsTileState extends State<_GeoAssetsTile>
         ListTile(
           leading: const Icon(Symbols.update_rounded),
           title: const Text('Update Geo assets'),
-          subtitle: Text(
-            _updating ? progressLabel : updatedLabel,
-          ),
+          subtitle: Text(_updating ? progressLabel : updatedLabel),
           trailing: _updating
               ? const SizedBox(
                   width: 24,
@@ -4240,7 +5014,10 @@ class _ExportSettingsTile extends StatelessWidget {
       if (download) {
         final where = await VpnChannel.saveFile(name: name, content: content);
         if (where != null) {
-          AppToast.showSnackBar(context, SnackBar(content: Text('Saved to $where')));
+          AppToast.showSnackBar(
+            context,
+            SnackBar(content: Text('Saved to $where')),
+          );
         }
       } else {
         await VpnChannel.shareFile(
@@ -4250,7 +5027,8 @@ class _ExportSettingsTile extends StatelessWidget {
         );
       }
     } on PlatformException catch (e) {
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         SnackBar(content: Text("Couldn't export: ${e.message}")),
       );
     }
@@ -4279,7 +5057,8 @@ class _ImportSettingsTile extends StatelessWidget {
     try {
       text = (await VpnChannel.pickFile())?.content;
     } on PlatformException catch (e) {
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         SnackBar(content: Text("Couldn't read the file: ${e.message}")),
       );
       return;
@@ -4309,7 +5088,8 @@ class _ImportSettingsTile extends StatelessWidget {
     if (ok != true) return;
     try {
       state.importSettingsFile(text);
-      AppToast.showSnackBar(context, 
+      AppToast.showSnackBar(
+        context,
         const SnackBar(content: Text('Settings imported')),
       );
     } on FormatException catch (e) {

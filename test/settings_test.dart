@@ -6,81 +6,90 @@ import 'package:notdev_vpn/ui/prefs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('GOOL maps MASQUE outer settings and GOOL inner settings to Aether env', () {
-    final device = DeviceSettings.fromJson({
-      'aether': {
-        'scanMode': 'balanced',
-        'ipVersion': 'both',
-        'masqueDns': '1.1.1.1, 8.8.8.8',
-        'masqueTransport': 'h2',
-        'opener': 'quic-v2',
-        'echEnabled': true,
-        'echDns': 'udp://8.8.8.8',
-        'echDomain': 'crypto.cloudflare.com',
-        'masqueNoize': 'firewall',
-        'masqueSni': 'masque.example',
-        'masqueFragment': true,
-        'masqueFragmentSize': '10-20',
-        'masqueFragmentDelay': '5-10',
-        'quicV2': false,
-        'masqueEndpoints': ['masque.example:443', 'backup.example:443'],
-        'wgDns': '9.9.9.9',
-        'wgNoize': 'wg-noise',
-        'wgEndpoints': ['wg.example:2408'],
-        'goolNat64': 'NL',
-        'goolInner': '  203.0.113.8:2408  ',
-      },
-    });
-
-    final environment = buildAetherEnvironment(device, 'gool');
-    expect(environment, {
-      'AETHER_SCAN': 'balanced',
-      'AETHER_IP': 'dual',
-      'AETHER_NOIZE': 'firewall',
-      'AETHER_DNS': '1.1.1.1,8.8.8.8',
-      'AETHER_MASQUE_HTTP2': '1',
-      'AETHER_MASQUE_SNI': 'masque.example',
-      'AETHER_ECH': 'auto',
-      'AETHER_ECH_DNS': 'udp://8.8.8.8',
-      'AETHER_ECH_DOMAIN': 'crypto.cloudflare.com',
-      'AETHER_MASQUE_H2_FRAGMENT': '1',
-      'AETHER_MASQUE_H2_FRAGMENT_SIZE': '10-20',
-      'AETHER_MASQUE_H2_FRAGMENT_DELAY': '5-10',
-      'AETHER_PEER': 'masque.example:443',
-      'AETHER_NAT64': 'NL',
-      'AETHER_GOOL_INNER': '203.0.113.8:2408',
-    });
-    expect(environment.containsKey('AETHER_OPENER'), isFalse);
-    expect(environment.containsKey('AETHER_QUIC_V2'), isFalse);
-    expect(environment.containsKey('AETHER_WG_PEER'), isFalse);
-    expect(environment.containsKey('AETHER_WG_KEEPALIVE'), isFalse);
-
-    final scanEnvironment = buildAetherEnvironment(
-      device,
-      'gool',
-      includeSavedEndpoint: false,
-    );
-    expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
-  });
-
-  test('Aether Opener is sent only for H3 and Auto follows the core default', () {
-    for (final opener in ['auto', 'stun', 'quic-v2', 'off']) {
+  test(
+    'GOOL maps MASQUE outer settings and GOOL inner settings to Aether env',
+    () {
       final device = DeviceSettings.fromJson({
-        'aether': {'masqueTransport': 'h3', 'opener': opener},
+        'aether': {
+          'scanMode': 'balanced',
+          'ipVersion': 'both',
+          'masqueDns': '1.1.1.1, 8.8.8.8',
+          'masqueTransport': 'h2',
+          'opener': 'quic-v2',
+          'echEnabled': true,
+          'echDns': 'udp://8.8.8.8',
+          'echDomain': 'crypto.cloudflare.com',
+          'masqueNoize': 'firewall',
+          'masqueSni': 'masque.example',
+          'masqueFragment': true,
+          'masqueFragmentSize': '10-20',
+          'masqueFragmentDelay': '5-10',
+          'quicV2': false,
+          'masqueEndpoints': ['masque.example:443', 'backup.example:443'],
+          'wgDns': '9.9.9.9',
+          'wgNoize': 'wg-noise',
+          'wgEndpoints': ['wg.example:2408'],
+          'goolNat64': 'NL',
+          'goolInner': '  203.0.113.8:2408  ',
+        },
       });
-      final environment = buildAetherEnvironment(device, 'masque');
-      if (opener == 'auto') {
-        expect(environment.containsKey('AETHER_OPENER'), isFalse);
-      } else {
-        expect(environment['AETHER_OPENER'], opener);
-      }
-    }
 
-    final h2 = DeviceSettings.fromJson({
-      'aether': {'masqueTransport': 'h2', 'opener': 'stun'},
-    });
-    expect(buildAetherEnvironment(h2, 'masque').containsKey('AETHER_OPENER'), isFalse);
-  });
+      final environment = buildAetherEnvironment(device, 'gool');
+      expect(environment, {
+        'AETHER_SCAN': 'balanced',
+        'AETHER_IP': 'dual',
+        'AETHER_NOIZE': 'firewall',
+        'AETHER_DNS': '1.1.1.1,8.8.8.8',
+        'AETHER_MASQUE_HTTP2': '1',
+        'AETHER_MASQUE_SNI': 'masque.example',
+        'AETHER_ECH': 'auto',
+        'AETHER_ECH_DNS': 'udp://8.8.8.8',
+        'AETHER_ECH_DOMAIN': 'crypto.cloudflare.com',
+        'AETHER_MASQUE_H2_FRAGMENT': '1',
+        'AETHER_MASQUE_H2_FRAGMENT_SIZE': '10-20',
+        'AETHER_MASQUE_H2_FRAGMENT_DELAY': '5-10',
+        'AETHER_PEER': 'masque.example:443',
+        'AETHER_NAT64': 'NL',
+        'AETHER_GOOL_INNER': '203.0.113.8:2408',
+      });
+      expect(environment.containsKey('AETHER_OPENER'), isFalse);
+      expect(environment.containsKey('AETHER_QUIC_V2'), isFalse);
+      expect(environment.containsKey('AETHER_WG_PEER'), isFalse);
+      expect(environment.containsKey('AETHER_WG_KEEPALIVE'), isFalse);
+
+      final scanEnvironment = buildAetherEnvironment(
+        device,
+        'gool',
+        includeSavedEndpoint: false,
+      );
+      expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
+    },
+  );
+
+  test(
+    'Aether Opener is sent only for H3 and Auto follows the core default',
+    () {
+      for (final opener in ['auto', 'stun', 'quic-v2', 'off']) {
+        final device = DeviceSettings.fromJson({
+          'aether': {'masqueTransport': 'h3', 'opener': opener},
+        });
+        final environment = buildAetherEnvironment(device, 'masque');
+        if (opener == 'auto') {
+          expect(environment.containsKey('AETHER_OPENER'), isFalse);
+        } else {
+          expect(environment['AETHER_OPENER'], opener);
+        }
+      }
+
+      final h2 = DeviceSettings.fromJson({
+        'aether': {'masqueTransport': 'h2', 'opener': 'stun'},
+      });
+      expect(
+        buildAetherEnvironment(h2, 'masque').containsKey('AETHER_OPENER'),
+        isFalse,
+      );
+    },
+  );
 
   test('Aether ECH defaults off and settings persist through sparse JSON', () {
     const defaults = DeviceSettings();
@@ -107,60 +116,82 @@ void main() {
     final dialMode = DeviceSettings.fromJson({
       'aether': {'exitDialMode': 'oob.0,0'},
     });
-    expect(DeviceSettings.fromJson(dialMode.toSparseJson()).aetherExitDialMode, 'oob.0,0');
-  });
-
-  test('Aether scanner keeps every selected endpoint without a three-item cap', () {
-    final endpoints = List.generate(10, (index) => '162.159.198.${index + 1}:443');
-    expect(normalizeAetherScannedEndpoints(endpoints), endpoints);
     expect(
-      normalizeAetherScannedEndpoints([' 162.159.198.1:443 ', '', '162.159.198.1:443']),
-      ['162.159.198.1:443'],
-    );
-    final device = DeviceSettings.fromJson({
-      'aether': {'masqueEndpoints': endpoints},
-    });
-    expect(device.aetherMasqueEndpoints, endpoints);
-    expect(DeviceSettings.fromJson(device.toSparseJson()).aetherMasqueEndpoints, endpoints);
-  });
-
-  test('V2Ray ping batches remain available and replace the previous batch', () {
-    final state = AppState();
-    state.replaceV2rayPings({'config-a': '42 ms'});
-    expect(state.v2rayPings, {'config-a': '42 ms'});
-    state.replaceV2rayPings({'config-a': '18 ms', 'config-b': 'Timeout'});
-    expect(state.v2rayPings, {'config-a': '18 ms', 'config-b': 'Timeout'});
-    state.dispose();
-  });
-
-  test('AppState selects the GOOL protocol only for Aether Core GOOL connections', () {
-    final device = DeviceSettings.fromJson({
-      'aether': {
-        'goolNat64': 'NL',
-        'goolInner': '203.0.113.8:2408',
-        'masqueEndpoints': ['masque.example:443'],
-      },
-    });
-
-    final gool = aetherConnectionFor(
-      ConnectionMode.gool,
-      CoreType.aether,
-      device,
-    );
-    expect(gool?.protocol, 'gool');
-    expect(gool?.environment['AETHER_NAT64'], 'NL');
-    expect(gool?.environment['AETHER_GOOL_INNER'], '203.0.113.8:2408');
-    expect(gool?.environment['AETHER_PEER'], 'masque.example:443');
-
-    expect(
-      aetherConnectionFor(ConnectionMode.gool, CoreType.bpb, device),
-      isNull,
-    );
-    expect(
-      aetherConnectionFor(ConnectionMode.worker, CoreType.aether, device),
-      isNull,
+      DeviceSettings.fromJson(dialMode.toSparseJson()).aetherExitDialMode,
+      'oob.0,0',
     );
   });
+
+  test(
+    'Aether scanner keeps every selected endpoint without a three-item cap',
+    () {
+      final endpoints = List.generate(
+        10,
+        (index) => '162.159.198.${index + 1}:443',
+      );
+      expect(normalizeAetherScannedEndpoints(endpoints), endpoints);
+      expect(
+        normalizeAetherScannedEndpoints([
+          ' 162.159.198.1:443 ',
+          '',
+          '162.159.198.1:443',
+        ]),
+        ['162.159.198.1:443'],
+      );
+      final device = DeviceSettings.fromJson({
+        'aether': {'masqueEndpoints': endpoints},
+      });
+      expect(device.aetherMasqueEndpoints, endpoints);
+      expect(
+        DeviceSettings.fromJson(device.toSparseJson()).aetherMasqueEndpoints,
+        endpoints,
+      );
+    },
+  );
+
+  test(
+    'V2Ray ping batches remain available and replace the previous batch',
+    () {
+      final state = AppState();
+      state.replaceV2rayPings({'config-a': '42 ms'});
+      expect(state.v2rayPings, {'config-a': '42 ms'});
+      state.replaceV2rayPings({'config-a': '18 ms', 'config-b': 'Timeout'});
+      expect(state.v2rayPings, {'config-a': '18 ms', 'config-b': 'Timeout'});
+      state.dispose();
+    },
+  );
+
+  test(
+    'AppState selects the GOOL protocol only for Aether Core GOOL connections',
+    () {
+      final device = DeviceSettings.fromJson({
+        'aether': {
+          'goolNat64': 'NL',
+          'goolInner': '203.0.113.8:2408',
+          'masqueEndpoints': ['masque.example:443'],
+        },
+      });
+
+      final gool = aetherConnectionFor(
+        ConnectionMode.gool,
+        CoreType.aether,
+        device,
+      );
+      expect(gool?.protocol, 'gool');
+      expect(gool?.environment['AETHER_NAT64'], 'NL');
+      expect(gool?.environment['AETHER_GOOL_INNER'], '203.0.113.8:2408');
+      expect(gool?.environment['AETHER_PEER'], 'masque.example:443');
+
+      expect(
+        aetherConnectionFor(ConnectionMode.gool, CoreType.bpb, device),
+        isNull,
+      );
+      expect(
+        aetherConnectionFor(ConnectionMode.worker, CoreType.aether, device),
+        isNull,
+      );
+    },
+  );
 
   test('GOOL Windows start payload uses the Go request JSON field names', () {
     final fields = VpnChannel.aetherStartFields(
@@ -233,7 +264,9 @@ void main() {
   test('custom SNI and NAT64 prefixes persist and reach their cores', () {
     const customSni = 'edge.example.net';
     const customNat64 = '2a00:1098:2b::1:0:0/96';
-    final profile = Profile.fromJson({'masque': {'sni': customSni}});
+    final profile = Profile.fromJson({
+      'masque': {'sni': customSni},
+    });
     expect(profile.masque.sni, customSni);
 
     final device = DeviceSettings.fromJson({
@@ -244,7 +277,10 @@ void main() {
     final restored = DeviceSettings.fromJson(device.toSparseJson());
     expect(restored.aetherMasqueSni, customSni);
     expect(restored.aetherGoolNat64, customNat64);
-    expect(buildAetherEnvironment(device, 'masque')['AETHER_MASQUE_SNI'], customSni);
+    expect(
+      buildAetherEnvironment(device, 'masque')['AETHER_MASQUE_SNI'],
+      customSni,
+    );
     expect(buildAetherEnvironment(device, 'gool')['AETHER_NAT64'], customNat64);
   });
 
@@ -258,34 +294,41 @@ void main() {
     expect(validateNat64Prefix('not-an-ipv6-prefix'), isNotNull);
   });
 
-  test('Aether GOOL builds the Aether Xray base without a WARP or MASQUE account', () async {
-    final built = await XrayConfigBuilder(
-      const Profile(),
-      const DeviceSettings(),
-      resolver: (host, {required ipv6}) async => ['1.1.1.1'],
-    ).build(ConnectionMode.gool, core: CoreType.aether);
+  test(
+    'Aether GOOL builds the Aether Xray base without a WARP or MASQUE account',
+    () async {
+      final built = await XrayConfigBuilder(
+        const Profile(),
+        const DeviceSettings(),
+        resolver: (host, {required ipv6}) async => ['1.1.1.1'],
+      ).build(ConnectionMode.gool, core: CoreType.aether);
 
-    final inbounds = (built.config['inbounds'] as List)
-        .whereType<Map>()
-        .toList();
-    final outbounds = (built.config['outbounds'] as List)
-        .whereType<Map>()
-        .toList();
-    expect(
-      inbounds.any((item) =>
-          item['tag'] == 'aether-upstream' &&
-          item['listen'] == '127.0.0.1' &&
-          item['port'] == XrayConfigBuilder.aetherUpstreamPort),
-      isTrue,
-    );
-    expect(outbounds.any((item) => item['tag'] == 'aether-direct'), isTrue);
-    final aetherProxy = outbounds.where((item) => item['tag'] == 'proxy').single;
-    expect(aetherProxy['protocol'], 'socks');
-    expect(
-      (aetherProxy['settings'] as Map)['port'],
-      XrayConfigBuilder.aetherListenPort,
-    );
-  });
+      final inbounds = (built.config['inbounds'] as List)
+          .whereType<Map>()
+          .toList();
+      final outbounds = (built.config['outbounds'] as List)
+          .whereType<Map>()
+          .toList();
+      expect(
+        inbounds.any(
+          (item) =>
+              item['tag'] == 'aether-upstream' &&
+              item['listen'] == '127.0.0.1' &&
+              item['port'] == XrayConfigBuilder.aetherUpstreamPort,
+        ),
+        isTrue,
+      );
+      expect(outbounds.any((item) => item['tag'] == 'aether-direct'), isTrue);
+      final aetherProxy = outbounds
+          .where((item) => item['tag'] == 'proxy')
+          .single;
+      expect(aetherProxy['protocol'], 'socks');
+      expect(
+        (aetherProxy['settings'] as Map)['port'],
+        XrayConfigBuilder.aetherListenPort,
+      );
+    },
+  );
 
   test('GOOL is an Aether WireGuard-over-MASQUE connection mode', () {
     expect(ConnectionMode.gool.isWarpLike, isTrue);
@@ -307,7 +350,16 @@ void main() {
         defaults.homeCardsGlass,
         defaults.settingsCardsGlass,
       ],
-      ['glow', 'gradient', 'gradient', '#ff5500', '#8EDCFF', '#8EDCFF', true, true],
+      [
+        'glow',
+        'gradient',
+        'gradient',
+        '#ff5500',
+        '#8EDCFF',
+        '#8EDCFF',
+        true,
+        true,
+      ],
     );
 
     final configured = DeviceSettings.fromJson({
@@ -334,7 +386,16 @@ void main() {
         restored.homeCardsGlass,
         restored.settingsCardsGlass,
       ],
-      ['glow', 'gradient', 'classic', '#B9FFDA', '#E5D2FF', '#FFE2B8', true, false],
+      [
+        'glow',
+        'gradient',
+        'classic',
+        '#B9FFDA',
+        '#E5D2FF',
+        '#FFE2B8',
+        true,
+        false,
+      ],
     );
 
     final invalid = DeviceSettings.fromJson({
@@ -400,40 +461,59 @@ void main() {
     );
     const profile = Profile(
       v2raySubscriptions: [subscription],
-      v2rayFragments: [Fragment(lengths: [Range(3, 5)])],
+      v2rayFragments: [
+        Fragment(lengths: [Range(3, 5)]),
+      ],
     );
     final restored = Profile.fromJson(profile.toSparseJson());
     expect(restored.v2raySubscriptions.single.url, subscription.url);
     expect(restored.v2raySubscriptions.single.configs.single.id, 'config-1');
-    expect(restored.v2raySubscriptions.single.upload + restored.v2raySubscriptions.single.download, 46);
+    expect(
+      restored.v2raySubscriptions.single.upload +
+          restored.v2raySubscriptions.single.download,
+      46,
+    );
     expect(restored.v2rayFragments.single.lengths, [const Range(3, 5)]);
     expect(profile.toExportJson().containsKey('v2raySubscriptions'), isFalse);
-    expect(profile.keepingPrivate(Profile.fromJson({})).v2raySubscriptions.single.url, subscription.url);
+    expect(
+      profile
+          .keepingPrivate(Profile.fromJson({}))
+          .v2raySubscriptions
+          .single
+          .url,
+      subscription.url,
+    );
   });
 
-  test('Geo routing defaults to Iran and tracks the installed country separately', () {
-    final defaults = Profile.fromJson({});
-    expect(defaults.routing.geoCountry, 'iran');
-    expect(defaults.routing.geoFilesCountry, 'iran');
-    expect(RoutingPresets.bypass.keys.toList(), ['bittorrent']);
+  test(
+    'Geo routing defaults to Iran and tracks the installed country separately',
+    () {
+      final defaults = Profile.fromJson({});
+      expect(defaults.routing.geoCountry, 'iran');
+      expect(defaults.routing.geoFilesCountry, 'iran');
+      expect(RoutingPresets.bypass.keys.toList(), ['bittorrent']);
 
-    final selectedChina = defaults.updated('routing.country', 'china');
-    expect(selectedChina.routing.geoCountry, 'china');
-    expect(selectedChina.routing.geoFilesCountry, 'iran');
+      final selectedChina = defaults.updated('routing.country', 'china');
+      expect(selectedChina.routing.geoCountry, 'china');
+      expect(selectedChina.routing.geoFilesCountry, 'iran');
 
-    final downloadedChina = selectedChina.updated('routing.geoFilesCountry', 'china');
-    expect(downloadedChina.routing.geoCountry, 'china');
-    expect(downloadedChina.routing.geoFilesCountry, 'china');
+      final downloadedChina = selectedChina.updated(
+        'routing.geoFilesCountry',
+        'china',
+      );
+      expect(downloadedChina.routing.geoCountry, 'china');
+      expect(downloadedChina.routing.geoFilesCountry, 'china');
 
-    final unsupported = Profile.fromJson({
-      'routing': {'country': 'unknown'},
-    });
-    expect(unsupported.routing.geoCountry, 'iran');
-    final unknownFiles = Profile.fromJson({
-      'routing': {'geoFilesCountry': 'unknown'},
-    });
-    expect(unknownFiles.routing.geoFilesCountry, 'unknown');
-  });
+      final unsupported = Profile.fromJson({
+        'routing': {'country': 'unknown'},
+      });
+      expect(unsupported.routing.geoCountry, 'iran');
+      final unknownFiles = Profile.fromJson({
+        'routing': {'geoFilesCountry': 'unknown'},
+      });
+      expect(unknownFiles.routing.geoFilesCountry, 'unknown');
+    },
+  );
 
   const vless = ChainProxy(
     id: 'a1',

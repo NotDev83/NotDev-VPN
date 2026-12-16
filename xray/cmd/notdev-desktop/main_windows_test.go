@@ -47,15 +47,15 @@ func TestAetherStartRequestDecodesFlutterJSONFields(t *testing.T) {
 		t.Fatal("AetherConfigDir was not decoded")
 	}
 	for key, want := range map[string]string{
-		"AETHER_NAT64": "NL",
-		"AETHER_GOOL_INNER": "203.0.113.8:2408",
+		"AETHER_NAT64":        "NL",
+		"AETHER_GOOL_INNER":   "203.0.113.8:2408",
 		"AETHER_MASQUE_HTTP2": "1",
-		"AETHER_MASQUE_SNI": "example.com",
-		"AETHER_OPENER": "stun",
-		"AETHER_ECH": "auto",
-		"AETHER_ECH_DNS": "udp://1.1.1.1",
-		"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
-		"AETHER_PEER": "masque.example:443",
+		"AETHER_MASQUE_SNI":   "example.com",
+		"AETHER_OPENER":       "stun",
+		"AETHER_ECH":          "auto",
+		"AETHER_ECH_DNS":      "udp://1.1.1.1",
+		"AETHER_ECH_DOMAIN":   "cloudflare-ech.com",
+		"AETHER_PEER":         "masque.example:443",
 	} {
 		if got := req.AetherEnvironment[key]; got != want {
 			t.Errorf("AetherEnvironment[%q] = %q, want %q", key, got, want)
@@ -68,9 +68,9 @@ func TestAetherStartRequestDecodesFlutterJSONFields(t *testing.T) {
 
 func TestAetherProtocolFlag(t *testing.T) {
 	for protocol, want := range map[string]string{
-		"gool": "--gool",
+		"gool":   "--gool",
 		"masque": "--masque",
-		"wg": "--wg",
+		"wg":     "--wg",
 	} {
 		if got := aetherProtocolFlag(protocol); got != want {
 			t.Errorf("aetherProtocolFlag(%q) = %q, want %q", protocol, got, want)
@@ -83,18 +83,18 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 		[]string{"PATH=C:\\Windows", "AETHER_NAT64=stale", "AETHER_UNRELATED=stale", "RUST_LOG=debug"},
 		"C:\\NotDev\\aether",
 		map[string]string{
-			"AETHER_NAT64": "NL",
-			"AETHER_GOOL_INNER": "203.0.113.8:2408",
+			"AETHER_NAT64":        "NL",
+			"AETHER_GOOL_INNER":   "203.0.113.8:2408",
 			"AETHER_MASQUE_HTTP2": "1",
-			"AETHER_MASQUE_SNI": "example.com",
-			"AETHER_OPENER": "stun",
-			"AETHER_QUIC_V2": "0", // legacy toggle must no longer pass through
-			"AETHER_ECH": "auto",
-			"AETHER_ECH_DNS": "udp://1.1.1.1",
-			"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
-			"AETHER_PEER": "masque.example:443",
-			"AETHER_WG_PEER": "must-not-be-used",
-			"AETHER_UNRELATED": "must-not-pass",
+			"AETHER_MASQUE_SNI":   "example.com",
+			"AETHER_OPENER":       "stun",
+			"AETHER_QUIC_V2":      "0", // legacy toggle must no longer pass through
+			"AETHER_ECH":          "auto",
+			"AETHER_ECH_DNS":      "udp://1.1.1.1",
+			"AETHER_ECH_DOMAIN":   "cloudflare-ech.com",
+			"AETHER_PEER":         "masque.example:443",
+			"AETHER_WG_PEER":      "must-not-be-used",
+			"AETHER_UNRELATED":    "must-not-pass",
 		},
 		"gool",
 	)
@@ -106,16 +106,16 @@ func TestAetherEnvironmentKeepsGOOLAndMASQUESettingsOnly(t *testing.T) {
 		}
 	}
 	for key, want := range map[string]string{
-		"AETHER_NAT64": "NL",
-		"AETHER_GOOL_INNER": "203.0.113.8:2408",
-		"AETHER_MASQUE_HTTP2": "1",
-		"AETHER_MASQUE_SNI": "example.com",
-		"AETHER_OPENER": "stun",
-		"AETHER_ECH": "auto",
-		"AETHER_ECH_DNS": "udp://1.1.1.1",
-		"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
-		"AETHER_PEER": "masque.example:443",
-		"AETHER_CONFIG": filepath.Join("C:\\NotDev\\aether", "aether.toml"),
+		"AETHER_NAT64":         "NL",
+		"AETHER_GOOL_INNER":    "203.0.113.8:2408",
+		"AETHER_MASQUE_HTTP2":  "1",
+		"AETHER_MASQUE_SNI":    "example.com",
+		"AETHER_OPENER":        "stun",
+		"AETHER_ECH":           "auto",
+		"AETHER_ECH_DNS":       "udp://1.1.1.1",
+		"AETHER_ECH_DOMAIN":    "cloudflare-ech.com",
+		"AETHER_PEER":          "masque.example:443",
+		"AETHER_CONFIG":        filepath.Join("C:\\NotDev\\aether", "aether.toml"),
 		"AETHER_MASQUE_CONFIG": filepath.Join("C:\\NotDev\\aether", "aether-masque.toml"),
 	} {
 		if values[key] != want {
@@ -166,8 +166,6 @@ func TestAetherGOOLIdentityFilesUseMASQUEOuterAndDedicatedInnerIdentity(t *testi
 		t.Fatalf("GOOL identity files = %#v, want %#v", got, want)
 	}
 }
-
-
 
 func TestWaitForAetherReadyReturnsWhenSOCKSProbeSucceeds(t *testing.T) {
 	cancel := make(chan struct{})

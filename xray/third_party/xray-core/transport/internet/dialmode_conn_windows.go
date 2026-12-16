@@ -16,14 +16,14 @@ import (
 // Windows implementation adapted from Patterniha/Xray-core (MPL-2.0).
 type dialModeConn struct {
 	net.Conn
-	oob  []dialStep
-	ttl  []dialStep
-	ipv6 bool
-	idx  int
-	n    int
-	defTTL int
-	sent uint64
-	urgentSent bool
+	oob           []dialStep
+	ttl           []dialStep
+	ipv6          bool
+	idx           int
+	n             int
+	defTTL        int
+	sent          uint64
+	urgentSent    bool
 	writeDeadline atomic.Int64
 }
 
