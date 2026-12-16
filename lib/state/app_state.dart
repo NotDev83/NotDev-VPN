@@ -2061,14 +2061,37 @@ class AppState extends ChangeNotifier {
     final exitMode = mode == ConnectionMode.aether
         ? ConnectionMode.worker
         : mode;
-    final built = await builder.build(
-      exitMode,
-      variant: variant,
-      core: CoreType.bpb,
-    );
-    final config = Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(built.config)) as Map,
-    );
+    Map<String, dynamic> config;
+    if (mode == ConnectionMode.aether && worker == null) {
+      // No Worker Exit Node is configured: mirror PattN's direct freedom fallback.
+      config = {
+        'log': {'loglevel': 'warning'},
+        'inbounds': <Map<String, dynamic>>[],
+        'outbounds': [
+          {
+            'tag': 'proxy',
+            'protocol': 'freedom',
+            'streamSettings': {
+              'sockopt': {
+                'domainStrategy': 'UseIP',
+                if (device.aetherExitDialMode != 'default')
+                  'dialMode': device.aetherExitDialMode,
+              },
+            },
+          },
+        ],
+        'routing': {'rules': <Map<String, dynamic>>[]},
+      };
+    } else {
+      final built = await builder.build(
+        exitMode,
+        variant: variant,
+        core: CoreType.bpb,
+      );
+      config = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(built.config)) as Map,
+      );
+    }
 
     final originalInbounds = (config['inbounds'] as List?) ?? const [];
     final helperInbounds = originalInbounds
