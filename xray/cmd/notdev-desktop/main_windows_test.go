@@ -35,7 +35,7 @@ func TestSystemProxyAddressFromConfigRejectsInvalidJSON(t *testing.T) {
 }
 
 func TestAetherStartRequestDecodesFlutterJSONFields(t *testing.T) {
-	raw := `{"command":"start","aetherConfigDir":"C:\\Users\\test\\AppData\\Local\\NotDev\\aether","aetherProtocol":"gool","aetherEnvironment":{"AETHER_NAT64":"NL","AETHER_GOOL_INNER":"203.0.113.8:2408","AETHER_MASQUE_HTTP2":"1","AETHER_MASQUE_SNI":"example.com","AETHER_PEER":"masque.example:443"},"verifyConnection":true}`
+	raw := `{"command":"start","aetherConfigDir":"C:\\Users\\test\\AppData\\Local\\NotDev\\aether","aetherProtocol":"gool","aetherEnvironment":{"AETHER_NAT64":"NL","AETHER_GOOL_INNER":"203.0.113.8:2408","AETHER_MASQUE_HTTP2":"0","AETHER_MASQUE_SNI":"example.com","AETHER_OPENER":"stun","AETHER_ECH":"auto","AETHER_ECH_DNS":"udp://1.1.1.1","AETHER_ECH_DOMAIN":"cloudflare-ech.com","AETHER_PEER":"masque.example:443"},"verifyConnection":true}`
 	var req request
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		t.Fatal(err)
