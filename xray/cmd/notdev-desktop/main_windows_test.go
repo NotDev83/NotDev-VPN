@@ -291,10 +291,24 @@ func TestParseAetherSelectedEndpointSupportsWireGuardAndGOOL(t *testing.T) {
 	wg, ok := parseAetherSelectedEndpoint("wg", "[+] selected WireGuard endpoint 162.159.192.1:894 using aethernoize profile 'balanced'")
 	if !ok || wg.Endpoint != "162.159.192.1:894" { t.Fatalf("WireGuard result = %#v, ok=%v", wg, ok) }
 	gool, ok := parseAetherSelectedEndpoint("gool", "[+] gool ready: masque 162.159.197.3:443 carries wireguard 162.159.192.1:2408")
-	if !ok || gool.Endpoint != "162.159.197.3:443" { t.Fatalf("GOOL result = %#v, ok=%v", gool, ok) }
+	if !ok || gool.Endpoint != "162.159.197.3:443" || gool.InnerEndpoint != "162.159.192.1:2408" { t.Fatalf("GOOL result = %#v, ok=%v", gool, ok) }
 }
 
 func TestAetherScanWaitsForConfiguredExitAcceptance(t *testing.T) {
 	if !aetherScanNeedsExitAcceptance(map[string]string{"AETHER_EXIT_LOC": "DE"}) { t.Fatal("AETHER_EXIT_LOC must require exit acceptance") }
 	if aetherScanNeedsExitAcceptance(map[string]string{"AETHER_SCAN": "balanced"}) { t.Fatal("scan without an exit rule must not wait for acceptance") }
+}
+
+func TestParseAetherMasqueSniMove(t *testing.T) {
+	sni := parseAetherMasqueSniMove("the scan reached gateways only with the server name cloudflare-ech.com; switching to it")
+	if sni != "cloudflare-ech.com" {
+		t.Fatalf("MASQUE SNI = %q, want cloudflare-ech.com", sni)
+	}
+}
+
+func TestParseAetherRttMicroseconds(t *testing.T) {
+	ping, ok := parseAetherRttMs("250µs")
+	if !ok || ping != 0.25 {
+		t.Fatalf("RTT = %v, ok=%v; want 0.25 ms", ping, ok)
+	}
 }
