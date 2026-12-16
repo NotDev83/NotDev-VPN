@@ -417,7 +417,8 @@ class VpnChannel {
       return (result['aetherResults'] as List? ?? const [])
           .whereType<Map>()
           .map(
-            (item) => AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
+            (item) =>
+                AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
           )
           .toList();
     } finally {

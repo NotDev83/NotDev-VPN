@@ -271,14 +271,22 @@ func TestWaitForAetherReadyRejectsProcessExitDuringSuccessfulProbe(t *testing.T)
 
 func TestParseAetherSelectedEndpointUsesPattNFinalGatewayLine(t *testing.T) {
 	hit, ok := parseAetherSelectedEndpoint("masque", "[+] selected MASQUE gateway 162.159.197.3:443 (rtt 84ms)")
-	if !ok { t.Fatal("expected PattN-style selected MASQUE gateway to be accepted") }
-	if hit.Endpoint != "162.159.197.3:443" { t.Fatalf("endpoint = %q", hit.Endpoint) }
-	if hit.PingMs != 84 { t.Fatalf("ping = %v, want 84 ms", hit.PingMs) }
+	if !ok {
+		t.Fatal("expected PattN-style selected MASQUE gateway to be accepted")
+	}
+	if hit.Endpoint != "162.159.197.3:443" {
+		t.Fatalf("endpoint = %q", hit.Endpoint)
+	}
+	if hit.PingMs != 84 {
+		t.Fatalf("ping = %v, want 84 ms", hit.PingMs)
+	}
 }
 
 func TestParseAetherSelectedEndpointNormalizesIPv6(t *testing.T) {
 	hit, ok := parseAetherSelectedEndpoint("masque", "[+] selected MASQUE gateway 2606:4700:102::3:443 (rtt 90ms)")
-	if !ok || hit.Endpoint != "[2606:4700:102::3]:443" { t.Fatalf("IPv6 result = %#v, ok=%v", hit, ok) }
+	if !ok || hit.Endpoint != "[2606:4700:102::3]:443" {
+		t.Fatalf("IPv6 result = %#v, ok=%v", hit, ok)
+	}
 }
 
 func TestParseAetherSelectedEndpointRejectsIntermediateCandidate(t *testing.T) {
@@ -289,14 +297,22 @@ func TestParseAetherSelectedEndpointRejectsIntermediateCandidate(t *testing.T) {
 
 func TestParseAetherSelectedEndpointSupportsWireGuardAndGOOL(t *testing.T) {
 	wg, ok := parseAetherSelectedEndpoint("wg", "[+] selected WireGuard endpoint 162.159.192.1:894 using aethernoize profile 'balanced'")
-	if !ok || wg.Endpoint != "162.159.192.1:894" { t.Fatalf("WireGuard result = %#v, ok=%v", wg, ok) }
+	if !ok || wg.Endpoint != "162.159.192.1:894" {
+		t.Fatalf("WireGuard result = %#v, ok=%v", wg, ok)
+	}
 	gool, ok := parseAetherSelectedEndpoint("gool", "[+] gool ready: masque 162.159.197.3:443 carries wireguard 162.159.192.1:2408")
-	if !ok || gool.Endpoint != "162.159.197.3:443" || gool.InnerEndpoint != "162.159.192.1:2408" { t.Fatalf("GOOL result = %#v, ok=%v", gool, ok) }
+	if !ok || gool.Endpoint != "162.159.197.3:443" || gool.InnerEndpoint != "162.159.192.1:2408" {
+		t.Fatalf("GOOL result = %#v, ok=%v", gool, ok)
+	}
 }
 
 func TestAetherScanWaitsForConfiguredExitAcceptance(t *testing.T) {
-	if !aetherScanNeedsExitAcceptance(map[string]string{"AETHER_EXIT_LOC": "DE"}) { t.Fatal("AETHER_EXIT_LOC must require exit acceptance") }
-	if aetherScanNeedsExitAcceptance(map[string]string{"AETHER_SCAN": "balanced"}) { t.Fatal("scan without an exit rule must not wait for acceptance") }
+	if !aetherScanNeedsExitAcceptance(map[string]string{"AETHER_EXIT_LOC": "DE"}) {
+		t.Fatal("AETHER_EXIT_LOC must require exit acceptance")
+	}
+	if aetherScanNeedsExitAcceptance(map[string]string{"AETHER_SCAN": "balanced"}) {
+		t.Fatal("scan without an exit rule must not wait for acceptance")
+	}
 }
 
 func TestParseAetherMasqueSniMove(t *testing.T) {

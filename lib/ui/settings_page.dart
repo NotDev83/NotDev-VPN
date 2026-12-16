@@ -1520,10 +1520,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
     }
   }
 
-  static int _compareAetherResults(
-    AetherScanResult a,
-    AetherScanResult b,
-  ) {
+  static int _compareAetherResults(AetherScanResult a, AetherScanResult b) {
     final aPing = a.pingMs > 0 ? a.pingMs : double.infinity;
     final bPing = b.pingMs > 0 ? b.pingMs : double.infinity;
     return aPing.compareTo(bPing);

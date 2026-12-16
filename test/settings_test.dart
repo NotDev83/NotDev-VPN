@@ -82,7 +82,10 @@ void main() {
     final h2 = DeviceSettings.fromJson({
       'aether': {'masqueTransport': 'h2', 'masqueNoize': 'firewall'},
     });
-    expect(buildAetherEnvironment(h2, 'masque').containsKey('AETHER_NOIZE'), isFalse);
+    expect(
+      buildAetherEnvironment(h2, 'masque').containsKey('AETHER_NOIZE'),
+      isFalse,
+    );
 
     final h3 = DeviceSettings.fromJson({
       'aether': {'masqueTransport': 'h3', 'masqueNoize': 'gfw'},

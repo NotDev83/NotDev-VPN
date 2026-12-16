@@ -2044,22 +2044,26 @@ class AppState extends ChangeNotifier {
   /// Builds the short-lived Xray tunnel PattN uses as the Aether scan's Exit Node.
   /// It keeps the selected base outbound and its chain/exit routing, but replaces the
   /// application/TUN inbounds with one private SOCKS listener for Aether's --upstream.
-  Future<({
-    String config,
-    String? exit,
-    bool exitDirect,
-    String exitRegion,
-    String? psiphonConfig,
-    String? torBridge,
-    List<String> torCustomBridges,
-    String? sshConfig,
-    bool firefoxVpn,
-  })> _buildAetherScanExit() async {
+  Future<
+    ({
+      String config,
+      String? exit,
+      bool exitDirect,
+      String exitRegion,
+      String? psiphonConfig,
+      String? torBridge,
+      List<String> torCustomBridges,
+      String? sshConfig,
+      bool firefoxVpn,
+    })
+  >
+  _buildAetherScanExit() async {
     final upstreamPort = XrayConfigBuilder.aetherUpstreamPort;
     // For Aether-core WARP-like modes, the upstream Exit Node is the Worker profile.
     // Build it as a standalone Xray tunnel rather than using Aether's own runtime.
     final usesAetherCore =
-        mode == ConnectionMode.aether || aetherConnectionFor(mode, core, device) != null;
+        mode == ConnectionMode.aether ||
+        aetherConnectionFor(mode, core, device) != null;
     final exitMode = usesAetherCore ? ConnectionMode.worker : mode;
     Map<String, dynamic> config;
     if (usesAetherCore && worker == null) {
@@ -2098,7 +2102,11 @@ class AppState extends ChangeNotifier {
         .where(
           (item) =>
               item is Map &&
-              const {'psiphon-in', 'tor-in', 'firefox-in'}.contains(item['tag']),
+              const {
+                'psiphon-in',
+                'tor-in',
+                'firefox-in',
+              }.contains(item['tag']),
         )
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
@@ -2135,7 +2143,8 @@ class AppState extends ChangeNotifier {
       config['outbounds'] = outbounds;
     }
 
-    bool hasInbound(String tag) => helperInbounds.any((item) => item['tag'] == tag);
+    bool hasInbound(String tag) =>
+        helperInbounds.any((item) => item['tag'] == tag);
     final directExit = switch (mode) {
       ConnectionMode.psiphon => ExitNode.psiphon,
       ConnectionMode.tor => ExitNode.tor,
@@ -2144,12 +2153,14 @@ class AppState extends ChangeNotifier {
     final selectedExit = usesAetherCore && worker == null
         ? ExitNode.worker
         : XrayConfigBuilder.exitFor(exitMode, device, profile.chains);
-    final exit = directExit?.name ??
+    final exit =
+        directExit?.name ??
         (selectedExit == ExitNode.firefox
             ? 'firefox'
-            : const ['psiphon', 'tor']
-                .where((name) => hasInbound('$name-in'))
-                .firstOrNull);
+            : const [
+                'psiphon',
+                'tor',
+              ].where((name) => hasInbound('$name-in')).firstOrNull);
 
     return (
       config: jsonEncode(config),
@@ -2159,7 +2170,9 @@ class AppState extends ChangeNotifier {
       psiphonConfig: exit == 'psiphon'
           ? XrayConfigBuilder.psiphonConfigFor(exitMode, device) == null
                 ? null
-                : jsonEncode(XrayConfigBuilder.psiphonConfigFor(exitMode, device))
+                : jsonEncode(
+                    XrayConfigBuilder.psiphonConfigFor(exitMode, device),
+                  )
           : null,
       torBridge: exit == 'tor' ? device.torBridge : null,
       torCustomBridges: profile.tor.bridges,
@@ -2259,7 +2272,8 @@ class AppState extends ChangeNotifier {
       metadataChanged = true;
     }
 
-    final endpointsChanged = current.length != selected.length ||
+    final endpointsChanged =
+        current.length != selected.length ||
         !current.asMap().entries.every(
           (entry) => entry.value == selected[entry.key],
         );
