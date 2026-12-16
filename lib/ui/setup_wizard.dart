@@ -65,7 +65,9 @@ class _SetupWizardState extends State<SetupWizard> {
     return PopScope(
       canPop: !canGoBack,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (!didPop) {
+          _back();
+        }
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF050B14),
@@ -566,11 +568,15 @@ class _TokenStepState extends State<_TokenStep> {
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim() ?? '';
-    if (text.isNotEmpty) setState(() => _token.text = text);
+    if (text.isNotEmpty) {
+      setState(() => _token.text = text);
+    }
   }
 
   Future<void> _next() async {
-    if (_token.text.trim().isEmpty) return setState(() => _error = 'Paste your API token first');
+    if (_token.text.trim().isEmpty) {
+      return setState(() => _error = 'Paste your API token first');
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -578,9 +584,13 @@ class _TokenStepState extends State<_TokenStep> {
     try {
       widget.onNext(await AppScope.read(context).checkCfToken(_token.text));
     } on StateError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = e.message);
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -800,7 +810,9 @@ class _InstallStepState extends State<_InstallStep> {
   void initState() {
     super.initState();
     _embeddedBridges().then((b) {
-      if (mounted) setState(() => _bridges = b);
+      if (mounted) {
+        setState(() => _bridges = b);
+      }
     });
   }
 
@@ -842,7 +854,9 @@ class _InstallStepState extends State<_InstallStep> {
         ..network = isNetworkError(e)
         ..message = isNetworkError(e) ? "Can't reach the server" : (e is StateError ? e.message : '$e');
     }
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   /// Installs [items] side by side; when nothing failed, moves on.
@@ -851,7 +865,9 @@ class _InstallStepState extends State<_InstallStep> {
       _started = true;
       widget.onStarted();
       // First run: keep the wizard on screen until its last page, though things now exist.
-      if (!widget.addingAccount) AppScope.read(context).setSetupInProgress(true);
+      if (!widget.addingAccount) {
+        AppScope.read(context).setSetupInProgress(true);
+      }
     }
     setState(() => _busy = true);
     final pending = items.toList();
@@ -859,7 +875,9 @@ class _InstallStepState extends State<_InstallStep> {
     final installAetherLast = pending.remove(_Item.aether);
     await Future.wait([for (final item in pending) _install(item)]);
     if (installAetherLast) await _install(_Item.aether);
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     // The account is added only with both its workers deployed.
     if (!_saved && _deployed.length == WorkerType.values.length) {
       try {
@@ -876,10 +894,14 @@ class _InstallStepState extends State<_InstallStep> {
           ..status = _Status.failed
           ..message = '$e';
       }
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
     }
     setState(() => _busy = false);
-    if (_failed.isEmpty) widget.onDone(_rows);
+    if (_failed.isEmpty) {
+      widget.onDone(_rows);
+    }
   }
 
   /// Starts Tor with the embedded bridges, then retries the failed items through it.
@@ -895,7 +917,9 @@ class _InstallStepState extends State<_InstallStep> {
       var since = DateTime.now();
       while (true) {
         await Future<void>.delayed(const Duration(seconds: 1));
-        if (!mounted) return;
+        if (!mounted) {
+          return;
+        }
         final status = await VpnChannel.setupTorStatus();
         if (!status.running) throw StateError(status.error ?? 'Tor stopped');
         if (status.progress != last) {
@@ -903,7 +927,9 @@ class _InstallStepState extends State<_InstallStep> {
           since = DateTime.now();
         }
         setState(() => _torProgress = status.progress);
-        if (status.progress >= 100) break;
+        if (status.progress >= 100) {
+          break;
+        }
         if (DateTime.now().difference(since) > const Duration(minutes: 2)) {
           throw StateError("Tor couldn't connect with the built-in bridges");
         }
@@ -932,9 +958,13 @@ class _InstallStepState extends State<_InstallStep> {
           .deleteFresh(token: widget.token.token, accountId: _account.id, deployments: _deployed.values.toList())
           .catchError((_) {});
       _deployed.clear();
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       for (final item in [_Item.workers, _Item.pages]) {
-        if (_rows[item]?.status == _Status.done) _rows[item]!.status = _Status.skipped;
+        if (_rows[item]?.status == _Status.done) {
+          _rows[item]!.status = _Status.skipped;
+        }
       }
     }
     for (final item in _failed.toList()) {
@@ -1087,7 +1117,9 @@ class _InstallStepState extends State<_InstallStep> {
             label: const Text('Cloudflare account'),
             dropdownMenuEntries: [for (final a in accounts) DropdownMenuEntry(value: a, label: a.name)],
             onSelected: (a) {
-              if (a != null) setState(() => _account = a);
+              if (a != null) {
+                setState(() => _account = a);
+              }
             },
           ),
           const SizedBox(height: 8),
