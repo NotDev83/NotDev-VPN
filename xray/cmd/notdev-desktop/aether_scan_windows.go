@@ -27,6 +27,7 @@ var (
 	aetherGoolEdgeLine       = regexp.MustCompile(`using cloudflare edge (\S+) \(outer\) and (\S+) \(inner\)`)
 	aetherExitAcceptedLine   = regexp.MustCompile(`exit location \S+ accepted`)
 	aetherExitRejectedLine   = regexp.MustCompile(`exit location \S+ rejected`)
+	aetherMasqueSniMoveLine  = regexp.MustCompile(`the scan reached gateways only with the server name ([^ \t\n\x0B\f\r;]+); switching to it`)
 )
 
 type aetherScanHit struct {
