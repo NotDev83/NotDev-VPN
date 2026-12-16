@@ -16,18 +16,29 @@ void main() {
     );
   }
 
-  testWidgets('welcome step places the primary action below the sign-up link', (tester) async {
+  testWidgets('welcome step places the primary action below the sign-up link', (
+    tester,
+  ) async {
     await pumpWizard(tester);
     expect(find.text('Welcome'), findsOneWidget);
-    expect(find.text('Already have a Cloudflare account? Just tap the button below.'), findsOneWidget);
+    expect(
+      find.text(
+        'Already have a Cloudflare account? Just tap the button below.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('New here? Create a free account'), findsOneWidget);
     expect(find.text("LET'S GET STARTED"), findsOneWidget);
-    final newHere = tester.getCenter(find.text('New here? Create a free account'));
+    final newHere = tester.getCenter(
+      find.text('New here? Create a free account'),
+    );
     final start = tester.getCenter(find.text("LET'S GET STARTED"));
     expect(start.dy, greaterThan(newHere.dy));
   });
 
-  testWidgets('sign-up path remains reachable and Back returns to welcome', (tester) async {
+  testWidgets('sign-up path remains reachable and Back returns to welcome', (
+    tester,
+  ) async {
     await pumpWizard(tester);
     await tester.tap(find.text('New here? Create a free account'));
     await tester.pumpAndSettle();
@@ -37,7 +48,9 @@ void main() {
     expect(find.text('Welcome to NotDev VPN'), findsOneWidget);
   });
 
-  testWidgets('token step displays the privacy notice and validation', (tester) async {
+  testWidgets('token step displays the privacy notice and validation', (
+    tester,
+  ) async {
     await pumpWizard(tester);
     await tester.tap(find.text("LET'S GET STARTED"));
     await tester.pumpAndSettle();

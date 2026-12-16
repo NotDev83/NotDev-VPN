@@ -4,7 +4,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'app_toast.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -60,7 +62,10 @@ class _SetupWizardState extends State<SetupWizard> {
 
   @override
   Widget build(BuildContext context) {
-    final canGoBack = _step != _Step.done && !_installing && (_step != _Step.account || _signingUp);
+    final canGoBack =
+        _step != _Step.done &&
+        !_installing &&
+        (_step != _Step.account || _signingUp);
 
     return PopScope(
       canPop: !canGoBack,
@@ -79,7 +84,11 @@ class _SetupWizardState extends State<SetupWizard> {
                   gradient: RadialGradient(
                     center: Alignment(-0.85, -0.65),
                     radius: 1.35,
-                    colors: [Color(0xFF062C2A), Color(0xFF071321), Color(0xFF050B14)],
+                    colors: [
+                      Color(0xFF062C2A),
+                      Color(0xFF071321),
+                      Color(0xFF050B14),
+                    ],
                     stops: [0, 0.42, 1],
                   ),
                 ),
@@ -110,13 +119,17 @@ class _SetupWizardState extends State<SetupWizard> {
                         Expanded(
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 250),
-                            transitionBuilder: (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween(begin: const Offset(0.025, 0), end: Offset.zero).animate(animation),
-                                child: child,
-                              ),
-                            ),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween(
+                                      begin: const Offset(0.025, 0),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
                             child: KeyedSubtree(
                               key: ValueKey(_step),
                               child: switch (_step) {
@@ -140,13 +153,17 @@ class _SetupWizardState extends State<SetupWizard> {
                                   token: _token!,
                                   addingAccount: widget.addingAccount,
                                   onBack: _back,
-                                  onStarted: () => setState(() => _installing = true),
+                                  onStarted: () =>
+                                      setState(() => _installing = true),
                                   onDone: (rows) {
                                     _results = rows;
                                     _go(_Step.done);
                                   },
                                 ),
-                                _Step.done => _DoneStep(rows: _results, addingAccount: widget.addingAccount),
+                                _Step.done => _DoneStep(
+                                  rows: _results,
+                                  addingAccount: widget.addingAccount,
+                                ),
                               },
                             ),
                           ),
@@ -192,10 +209,16 @@ class _StepBar extends StatelessWidget {
               child: Container(
                 height: 2,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: i <= current ? const Color(0xFF12D9B0) : const Color(0xFF203448),
+                color: i <= current
+                    ? const Color(0xFF12D9B0)
+                    : const Color(0xFF203448),
               ),
             ),
-          _StepLabel(label: _labels[i], active: i == current, complete: i < current),
+          _StepLabel(
+            label: _labels[i],
+            active: i == current,
+            complete: i < current,
+          ),
         ],
       ],
     );
@@ -206,11 +229,17 @@ class _StepLabel extends StatelessWidget {
   final String label;
   final bool active;
   final bool complete;
-  const _StepLabel({required this.label, required this.active, required this.complete});
+  const _StepLabel({
+    required this.label,
+    required this.active,
+    required this.complete,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final color = active || complete ? const Color(0xFF18D9AC) : const Color(0xFF657D96);
+    final color = active || complete
+        ? const Color(0xFF18D9AC)
+        : const Color(0xFF657D96);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -220,10 +249,18 @@ class _StepLabel extends StatelessWidget {
           height: active ? 11 : 8,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active || complete ? const Color(0xFF18D9AC) : const Color(0xFF071321),
+            color: active || complete
+                ? const Color(0xFF18D9AC)
+                : const Color(0xFF071321),
             border: Border.all(color: color, width: active ? 2.5 : 1.8),
             boxShadow: active
-                ? [const BoxShadow(color: Color(0xAA16DDB5), blurRadius: 10, spreadRadius: 2)]
+                ? [
+                    const BoxShadow(
+                      color: Color(0xAA16DDB5),
+                      blurRadius: 10,
+                      spreadRadius: 2,
+                    ),
+                  ]
                 : null,
           ),
         ),
@@ -233,7 +270,11 @@ class _StepLabel extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: color, fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -259,7 +300,10 @@ class _WizardHeading extends StatelessWidget {
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: first, style: const TextStyle(color: Color(0xFFEAF4FC))),
+          TextSpan(
+            text: first,
+            style: const TextStyle(color: Color(0xFFEAF4FC)),
+          ),
           if (accent.isNotEmpty)
             TextSpan(
               text: accent,
@@ -268,7 +312,11 @@ class _WizardHeading extends StatelessWidget {
         ],
       ),
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: compact ? 25 : 31, height: 1.15, fontWeight: FontWeight.w700),
+      style: TextStyle(
+        fontSize: compact ? 25 : 31,
+        height: 1.15,
+        fontWeight: FontWeight.w700,
+      ),
     );
   }
 }
@@ -277,7 +325,11 @@ class _StepLayout extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget> buttons;
-  const _StepLayout({required this.title, required this.children, required this.buttons});
+  const _StepLayout({
+    required this.title,
+    required this.children,
+    required this.buttons,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -293,46 +345,68 @@ class _StepLayout extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF16D9A8),
                     foregroundColor: const Color(0xFF05202A),
-                    padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 26,
+                      vertical: 17,
+                    ),
                     shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6, fontSize: 11),
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
                 outlinedButtonTheme: OutlinedButtonThemeData(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFC9D8E6),
                     side: const BorderSide(color: Color(0xFF14515A)),
-                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
                     shape: const StadiumBorder(),
                   ),
                 ),
                 textButtonTheme: TextButtonThemeData(
-                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF20DCC0)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF20DCC0),
+                  ),
                 ),
               ),
               child: Column(
                 children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        _WizardHeading(title: title, compact: compact),
-                        const SizedBox(height: 18),
-                        DefaultTextStyle.merge(
-                          style: const TextStyle(color: Color(0xFFB7C8D8), fontSize: 15, height: 1.5),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-                        ),
-                      ],
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          _WizardHeading(title: title, compact: compact),
+                          const SizedBox(height: 18),
+                          DefaultTextStyle.merge(
+                            style: const TextStyle(
+                              color: Color(0xFFB7C8D8),
+                              fontSize: 15,
+                              height: 1.5,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (buttons.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Row(children: buttons),
-                ],
+                  if (buttons.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Row(children: buttons),
+                  ],
                 ],
               ),
             ),
@@ -361,7 +435,11 @@ class _Instruction extends StatelessWidget {
             backgroundColor: const Color(0xFF18DCC0),
             child: Text(
               '$number',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF05202A)),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF05202A),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -380,7 +458,10 @@ TextSpan _bold(String text) => TextSpan(
 Future<void> _openUrl(BuildContext context, String url) async {
   if (!await VpnChannel.openUrl(url)) {
     await Clipboard.setData(ClipboardData(text: url));
-    AppToast.showSnackBar(context, const SnackBar(content: Text('Link copied. Open it in your browser.')));
+    AppToast.showSnackBar(
+      context,
+      const SnackBar(content: Text('Link copied. Open it in your browser.')),
+    );
   }
 }
 
@@ -400,7 +481,13 @@ class _GradientActionButton extends StatelessWidget {
         end: Alignment.centerRight,
       ),
       borderRadius: BorderRadius.circular(40),
-      boxShadow: const [BoxShadow(color: Color(0x3313D9B0), blurRadius: 18, offset: Offset(0, 5))],
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x3313D9B0),
+          blurRadius: 18,
+          offset: Offset(0, 5),
+        ),
+      ],
     ),
     child: FilledButton(
       onPressed: onPressed,
@@ -410,7 +497,11 @@ class _GradientActionButton extends StatelessWidget {
         shadowColor: Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.0, fontSize: 13),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.0,
+          fontSize: 13,
+        ),
       ),
       child: child,
     ),
@@ -427,7 +518,11 @@ class _WelcomeFeature extends StatelessWidget {
     children: [
       Icon(icon, color: const Color(0xFF18DDB5), size: 23),
       const SizedBox(height: 8),
-      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB8C9D9), fontSize: 12)),
+      Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Color(0xFFB8C9D9), fontSize: 12),
+      ),
     ],
   );
 }
@@ -449,7 +544,12 @@ class _AccountStep extends StatelessWidget {
   final VoidCallback onNo;
   final VoidCallback onYes;
   final VoidCallback onBack;
-  const _AccountStep({required this.signingUp, required this.onNo, required this.onYes, required this.onBack});
+  const _AccountStep({
+    required this.signingUp,
+    required this.onNo,
+    required this.onYes,
+    required this.onBack,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -461,12 +561,23 @@ class _AccountStep extends StatelessWidget {
           const SizedBox(width: 12),
           // Takes the rest of the row, so the label stays on one line (and can't overflow).
           Expanded(
-            child: FilledButton(onPressed: onYes, child: const Text("I've verified it")),
+            child: FilledButton(
+              onPressed: onYes,
+              child: const Text("I've verified it"),
+            ),
           ),
         ],
         children: [
-          const _Instruction(1, TextSpan(text: 'Sign up on the Cloudflare page that just opened.')),
-          const _Instruction(2, TextSpan(text: 'Open the email Cloudflare sends you and verify your address.')),
+          const _Instruction(
+            1,
+            TextSpan(text: 'Sign up on the Cloudflare page that just opened.'),
+          ),
+          const _Instruction(
+            2,
+            TextSpan(
+              text: 'Open the email Cloudflare sends you and verify your address.',
+            ),
+          ),
           const _Instruction(3, TextSpan(text: 'Come back here and continue.')),
           const SizedBox(height: 8),
           TextButton.icon(
@@ -483,7 +594,12 @@ class _AccountStep extends StatelessWidget {
       children: [
         const SizedBox(height: 6),
         Center(
-          child: Image.asset('images/icon/NotDev-Icon-all.png', width: 150, height: 118, fit: BoxFit.contain),
+          child: Image.asset(
+            'images/icon/NotDev-Icon-all.png',
+            width: 150,
+            height: 118,
+            fit: BoxFit.contain,
+          ),
         ),
         const SizedBox(height: 12),
         const Text(
@@ -494,11 +610,26 @@ class _AccountStep extends StatelessWidget {
         const SizedBox(height: 34),
         const Row(
           children: [
-            Expanded(child: _WelcomeFeature(icon: Symbols.verified_user_rounded, label: 'Private by design')),
+            Expanded(
+              child: _WelcomeFeature(
+                icon: Symbols.verified_user_rounded,
+                label: 'Private by design',
+              ),
+            ),
             _WelcomeDivider(),
-            Expanded(child: _WelcomeFeature(icon: Symbols.public_rounded, label: 'Rock-solid links')),
+            Expanded(
+              child: _WelcomeFeature(
+                icon: Symbols.public_rounded,
+                label: 'Rock-solid links',
+              ),
+            ),
             _WelcomeDivider(),
-            Expanded(child: _WelcomeFeature(icon: Symbols.bolt_rounded, label: 'Ready in minutes')),
+            Expanded(
+              child: _WelcomeFeature(
+                icon: Symbols.bolt_rounded,
+                label: 'Ready in minutes',
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 26),
@@ -510,9 +641,16 @@ class _AccountStep extends StatelessWidget {
         Center(
           child: TextButton(
             onPressed: onNo,
-            child: const Text('New here? Create a free account', style: TextStyle(color: Color(0xFF20DCC0), fontWeight: FontWeight.w700)),
+            child: const Text(
+              'New here? Create a free account',
+              style: TextStyle(
+                color: Color(0xFF20DCC0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-        ),        const SizedBox(height: 10),
+        ),
+        const SizedBox(height: 10),
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 280),
@@ -599,12 +737,22 @@ class _TokenStepState extends State<_TokenStep> {
     return _StepLayout(
       title: 'Link your Cloudflare',
       buttons: [
-        TextButton(onPressed: _busy ? null : widget.onBack, child: const Text('Back')),
+        TextButton(
+          onPressed: _busy ? null : widget.onBack,
+          child: const Text('Back'),
+        ),
         const Spacer(),
         _GradientActionButton(
           onPressed: _busy ? null : _next,
           child: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF05202A)))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFF05202A),
+                  ),
+                )
               : const Text('CONTINUE'),
         ),
       ],
@@ -625,38 +773,48 @@ class _TokenStepState extends State<_TokenStep> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Grab your token', style: TextStyle(color: Color(0xFFE7F2FA), fontWeight: FontWeight.w700)),
+              const Text(
+                'Grab your token',
+                style: TextStyle(
+                  color: Color(0xFFE7F2FA),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 14),
               _Instruction(
-          1,
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Tap '),
-              _bold('Create token'),
-              const TextSpan(text: ' below. The permissions are filled in for you.'),
-            ],
-          ),
-        ),
-        _Instruction(
-          2,
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Log in if asked, scroll down and tap '),
-              _bold('Continue to summary'),
-              const TextSpan(text: '.'),
-            ],
-          ),
-        ),
-        _Instruction(
-          3,
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Tap '),
-              _bold('Create Token'),
-              const TextSpan(text: ', then copy the token.'),
-            ],
-          ),
-        ),
+                1,
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Tap '),
+                    _bold('Create token'),
+                    const TextSpan(
+                      text: ' below. The permissions are filled in for you.',
+                    ),
+                  ],
+                ),
+              ),
+              _Instruction(
+                2,
+                TextSpan(
+                  children: [
+                    const TextSpan(
+                      text: 'Log in if asked, scroll down and tap ',
+                    ),
+                    _bold('Continue to summary'),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+              ),
+              _Instruction(
+                3,
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Tap '),
+                    _bold('Create Token'),
+                    const TextSpan(text: ', then copy the token.'),
+                  ],
+                ),
+              ),
               const SizedBox(height: 4),
               OutlinedButton.icon(
                 onPressed: () => openTokenPage(context),
@@ -684,7 +842,10 @@ class _TokenStepState extends State<_TokenStep> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: Color(0xFF19DCC0), width: 1.4),
+              borderSide: const BorderSide(
+                color: Color(0xFF19DCC0),
+                width: 1.4,
+              ),
             ),
             errorText: _error,
             errorMaxLines: 4,
@@ -697,7 +858,11 @@ class _TokenStepState extends State<_TokenStep> {
               ),
               child: const Text(
                 'Stored only on this device.',
-                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             suffixIcon: Row(
@@ -711,7 +876,11 @@ class _TokenStepState extends State<_TokenStep> {
                 IconButton(
                   tooltip: _obscure ? 'Show' : 'Hide',
                   onPressed: () => setState(() => _obscure = !_obscure),
-                  icon: Icon(_obscure ? Symbols.visibility_rounded : Symbols.visibility_off_rounded),
+                  icon: Icon(
+                    _obscure
+                        ? Symbols.visibility_rounded
+                        : Symbols.visibility_off_rounded,
+                  ),
                 ),
               ],
             ),
@@ -753,7 +922,9 @@ class _Row {
 /// scripts/fetch_tor_bridges.sh), or null without them. Only the wizard uses them.
 Future<List<String>?> _embeddedBridges() async {
   try {
-    final json = jsonDecode(await rootBundle.loadString('assets/tor/bridges.json')) as Map;
+    final json = jsonDecode(
+      await rootBundle.loadString('assets/tor/bridges.json'),
+    ) as Map;
     final bridges = (json['bridges'] as List).whereType<String>().toList();
     return bridges.isEmpty ? null : bridges;
   } catch (_) {
@@ -796,7 +967,8 @@ class _InstallStepState extends State<_InstallStep> {
   /// Adding an account only deploys; WARP and MASQUE belong to the device.
   late final _rows = {
     for (final i in _Item.values)
-      if (!widget.addingAccount || i == _Item.workers || i == _Item.pages) i: _Row(),
+      if (!widget.addingAccount || i == _Item.workers || i == _Item.pages)
+        i: _Row(),
   };
   bool _started = false;
   bool _busy = false;
@@ -833,7 +1005,9 @@ class _InstallStepState extends State<_InstallStep> {
     try {
       switch (item) {
         case _Item.workers || _Item.pages:
-          final type = item == _Item.workers ? WorkerType.workers : WorkerType.pages;
+          final type = item == _Item.workers
+              ? WorkerType.workers
+              : WorkerType.pages;
           _deployed[type] = await state.deployFresh(
             token: widget.token.token,
             accountId: _account.id,
@@ -852,7 +1026,9 @@ class _InstallStepState extends State<_InstallStep> {
       row
         ..status = _Status.failed
         ..network = isNetworkError(e)
-        ..message = isNetworkError(e) ? "Can't reach the server" : (e is StateError ? e.message : '$e');
+        ..message = isNetworkError(e)
+            ? "Can't reach the server"
+            : (e is StateError ? e.message : '$e');
     }
     if (mounted) {
       setState(() {});
@@ -955,7 +1131,11 @@ class _InstallStepState extends State<_InstallStep> {
     if (!_saved && _deployed.isNotEmpty) {
       setState(() => _busy = true);
       await AppScope.read(context)
-          .deleteFresh(token: widget.token.token, accountId: _account.id, deployments: _deployed.values.toList())
+          .deleteFresh(
+            token: widget.token.token,
+            accountId: _account.id,
+            deployments: _deployed.values.toList(),
+          )
           .catchError((_) {});
       _deployed.clear();
       if (!mounted) {
@@ -984,12 +1164,40 @@ class _InstallStepState extends State<_InstallStep> {
     final scheme = theme.colorScheme;
     final icon = switch (row.status) {
       _Status.waiting when item == _Item.aether && _started && _busy =>
-        const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF16D9B1))),
-      _Status.waiting => const Icon(Symbols.radio_button_unchecked_rounded, color: Color(0xFF58748D)),
-      _Status.running => const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF16D9B1))),
-      _Status.done => const Icon(Symbols.check_circle_rounded, color: Color(0xFF16D9A8), fill: 1),
-      _Status.failed => const Icon(Symbols.cancel_rounded, color: Color(0xFFFF647C), fill: 1),
-      _Status.skipped => const Icon(Symbols.do_not_disturb_on_rounded, color: Color(0xFF58748D)),
+        const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: Color(0xFF16D9B1),
+          ),
+        ),
+      _Status.waiting => const Icon(
+        Symbols.radio_button_unchecked_rounded,
+        color: Color(0xFF58748D),
+      ),
+      _Status.running => const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: Color(0xFF16D9B1),
+        ),
+      ),
+      _Status.done => const Icon(
+        Symbols.check_circle_rounded,
+        color: Color(0xFF16D9A8),
+        fill: 1,
+      ),
+      _Status.failed => const Icon(
+        Symbols.cancel_rounded,
+        color: Color(0xFFFF647C),
+        fill: 1,
+      ),
+      _Status.skipped => const Icon(
+        Symbols.do_not_disturb_on_rounded,
+        color: Color(0xFF58748D),
+      ),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1002,9 +1210,19 @@ class _InstallStepState extends State<_InstallStep> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.label, style: theme.textTheme.bodyLarge?.copyWith(color: const Color(0xFFDCE9F4))),
+                Text(
+                  item.label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: const Color(0xFFDCE9F4),
+                  ),
+                ),
                 if (row.message != null)
-                  Text(row.message!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
+                  Text(
+                    row.message!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1022,10 +1240,14 @@ class _InstallStepState extends State<_InstallStep> {
         !widget.addingAccount &&
         _saved &&
         failed.any((i) => i == _Item.warp || i == _Item.masque) &&
-        failed.every((i) => i == _Item.warp || i == _Item.masque || i == _Item.aether) &&
+        failed.every(
+          (i) => i == _Item.warp || i == _Item.masque || i == _Item.aether,
+        ) &&
         failed.any((i) => _rows[i]!.network);
-    final offerTor = defaultTargetPlatform != TargetPlatform.windows &&
-        _bridges != null && failed.any((i) => _rows[i]!.network);
+    final offerTor =
+        defaultTargetPlatform != TargetPlatform.windows &&
+        _bridges != null &&
+        failed.any((i) => _rows[i]!.network);
     final List<Widget> buttons;
     if (!_started) {
       buttons = [
@@ -1110,63 +1332,94 @@ class _InstallStepState extends State<_InstallStep> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-        if (accounts.length > 1 && !_started) ...[
-          DropdownMenu<CfAccount>(
-            initialSelection: _account,
-            expandedInsets: EdgeInsets.zero,
-            label: const Text('Cloudflare account'),
-            dropdownMenuEntries: [for (final a in accounts) DropdownMenuEntry(value: a, label: a.name)],
-            onSelected: (a) {
-              if (a != null) {
-                setState(() => _account = a);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-        for (final MapEntry(key: item, value: row) in _rows.entries) _rowTile(context, item, row),
-        if (_torProgress case final progress?) ...[
-          const SizedBox(height: 12),
-          Text('Connecting through Tor… $progress%', style: theme.textTheme.bodyMedium),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: progress / 100),
-        ],
-        if (_torError != null) ...[
-          const SizedBox(height: 12),
-          Text(_torError!, style: TextStyle(color: theme.colorScheme.error)),
-        ],
-        if (!_busy && failed.any((i) => _rows[i]!.network)) ...[
-          const SizedBox(height: 12),
-          Text(
-            canContinueWithoutRegistration
-                ? 'Connect to a VPN, or click Continue to finish setup. You can register WARP and MASQUE later from inside NotDev VPN.'
-                : "Some steps couldn't reach the server. Connect through another VPN or proxy and retry"
-                    '${offerTor ? ', retry through Tor' : ''}, or skip them and finish later from Settings.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
-          ),
-        ],
-        if (!_busy && failed.any((i) => (i == _Item.workers || i == _Item.pages) && !_rows[i]!.network)) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Workers could not be deployed. Please check your Cloudflare account or use another account.',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-          ),
-        ],
+              if (accounts.length > 1 && !_started) ...[
+                DropdownMenu<CfAccount>(
+                  initialSelection: _account,
+                  expandedInsets: EdgeInsets.zero,
+                  label: const Text('Cloudflare account'),
+                  dropdownMenuEntries: [
+                    for (final a in accounts)
+                      DropdownMenuEntry(value: a, label: a.name),
+                  ],
+                  onSelected: (a) {
+                    if (a != null) {
+                      setState(() => _account = a);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+              for (final MapEntry(key: item, value: row) in _rows.entries)
+                _rowTile(context, item, row),
+              if (_torProgress case final progress?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Connecting through Tor… $progress%',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: progress / 100),
+              ],
+              if (_torError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _torError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ],
+              if (!_busy && failed.any((i) => _rows[i]!.network)) ...[
+                const SizedBox(height: 12),
+                Text(
+                  canContinueWithoutRegistration
+                      ? 'Connect to a VPN, or click Continue to finish setup. You can register WARP and MASQUE later from inside NotDev VPN.'
+                      : "Some steps couldn't reach the server. Connect through another VPN or proxy and retry"
+                            '${offerTor ? ', retry through Tor' : ''}, or skip them and finish later from Settings.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+                ),
+              ],
+              if (!_busy &&
+                  failed.any(
+                    (i) =>
+                        (i == _Item.workers || i == _Item.pages) &&
+                        !_rows[i]!.network,
+                  )) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Workers could not be deployed. Please check your Cloudflare account or use another account.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         if (_started && !_busy && failed.isEmpty) ...[
           const SizedBox(height: 18),
-          const LinearProgressIndicator(value: 1, minHeight: 5, color: Color(0xFF16D9B1), backgroundColor: Color(0xFF203448)),
+          const LinearProgressIndicator(
+            value: 1,
+            minHeight: 5,
+            color: Color(0xFF16D9B1),
+            backgroundColor: Color(0xFF203448),
+          ),
         ] else if (_busy) ...[
           const SizedBox(height: 18),
-          const LinearProgressIndicator(minHeight: 5, color: Color(0xFF16D9B1), backgroundColor: Color(0xFF203448)),
+          const LinearProgressIndicator(
+            minHeight: 5,
+            color: Color(0xFF16D9B1),
+            backgroundColor: Color(0xFF203448),
+          ),
         ],
-        if (_busy) const Padding(
-          padding: EdgeInsets.only(top: 10),
-          child: Text('Please keep the app open while we set things up.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF8299AE), fontSize: 12)),
-        ),
+        if (_busy)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'Please keep the app open while we set things up.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFF8299AE), fontSize: 12),
+            ),
+          ),
       ],
     );
   }
@@ -1188,20 +1441,32 @@ class _DoneStep extends StatelessWidget {
       for (final e in rows.entries)
         if (e.value.status == _Status.skipped) e.key,
     ];
-    final deploySkipped = skipped.any((i) => i == _Item.workers || i == _Item.pages);
-    final registerSkipped = skipped.any((i) => i == _Item.warp || i == _Item.masque);
+    final deploySkipped = skipped.any(
+      (i) => i == _Item.workers || i == _Item.pages,
+    );
+    final registerSkipped = skipped.any(
+      (i) => i == _Item.warp || i == _Item.masque,
+    );
     return _StepLayout(
       title: skipped.isEmpty ? "You're all set" : 'Almost done',
-      buttons: skipped.isEmpty ? const [] : [
-        Center(
-          child: SizedBox(
-            width: 320,
-            child: addingAccount
-                ? _GradientActionButton(onPressed: () => Navigator.of(context).pop(), child: const Text('DONE'))
-                : _GradientActionButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
-          ),
-        ),
-      ],
+      buttons: skipped.isEmpty
+          ? const []
+          : [
+              Center(
+                child: SizedBox(
+                  width: 320,
+                  child: addingAccount
+                      ? _GradientActionButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('DONE'),
+                        )
+                      : _GradientActionButton(
+                          onPressed: state.finishSetup,
+                          child: const Text('START USING NOTDEV VPN'),
+                        ),
+                ),
+              ),
+            ],
       children: [
         if (skipped.isEmpty) ...[
           const SizedBox(height: 4),
@@ -1209,7 +1474,12 @@ class _DoneStep extends StatelessWidget {
             child: CircleAvatar(
               radius: 39,
               backgroundColor: Color(0xFF16D9B1),
-              child: Icon(Symbols.check_rounded, color: Color(0xFF05202A), size: 42, weight: 700),
+              child: Icon(
+                Symbols.check_rounded,
+                color: Color(0xFF05202A),
+                size: 42,
+                weight: 700,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1219,51 +1489,82 @@ class _DoneStep extends StatelessWidget {
             style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
           ),
           const SizedBox(height: 18),
-        Center(
-          child: SizedBox(
-            width: 320,
-            child: addingAccount
-                ? _GradientActionButton(onPressed: () => Navigator.of(context).pop(), child: const Text('DONE'))
-                : _GradientActionButton(onPressed: state.finishSetup, child: const Text('START USING NOTDEV VPN')),
+          Center(
+            child: SizedBox(
+              width: 320,
+              child: addingAccount
+                  ? _GradientActionButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('DONE'),
+                    )
+                  : _GradientActionButton(
+                      onPressed: state.finishSetup,
+                      child: const Text('START USING NOTDEV VPN'),
+                    ),
+            ),
           ),
-        ),
         ],
-        if (skipped.isNotEmpty) Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0B1928),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF124A50)),
-          ),
-          child: Column(
-            children: [
-              for (final MapEntry(key: item, value: row) in rows.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
-                    children: [
-                      row.status == _Status.done
-                          ? const Icon(Symbols.check_circle_rounded, color: Color(0xFF16D9A8), fill: 1)
-                          : const Icon(Symbols.do_not_disturb_on_rounded, color: Color(0xFF58748D)),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
-                          row.status == _Status.done ? item.label : '${item.label} (skipped)',
-                          style: const TextStyle(color: Color(0xFFDCE9F4)),
+        if (skipped.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B1928),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF124A50)),
+            ),
+            child: Column(
+              children: [
+                for (final MapEntry(key: item, value: row) in rows.entries)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        row.status == _Status.done
+                            ? const Icon(
+                                Symbols.check_circle_rounded,
+                                color: Color(0xFF16D9A8),
+                                fill: 1,
+                              )
+                            : const Icon(
+                                Symbols.do_not_disturb_on_rounded,
+                                color: Color(0xFF58748D),
+                              ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(
+                            row.status == _Status.done
+                                ? item.label
+                                : '${item.label} (skipped)',
+                            style: const TextStyle(color: Color(0xFFDCE9F4)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         if (skipped.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text("These protocols will be available once you finish setting them up:", style: TextStyle(color: Color(0xFFDCE9F4))),
-          if (deploySkipped) const Text('• Worker: add a Cloudflare account in Settings → VLESS → Cloudflare accounts.', style: TextStyle(color: Color(0xFFA8BBCD))),
-          if (registerSkipped) const Text('• WARP / MASQUE: Settings → Warp or Masque → Register.', style: TextStyle(color: Color(0xFFA8BBCD))),
-          if (!addingAccount) const Text('Psiphon, Tor and Serverless work without them.', style: TextStyle(color: Color(0xFFA8BBCD))),
+          const Text(
+            "These protocols will be available once you finish setting them up:",
+            style: TextStyle(color: Color(0xFFDCE9F4)),
+          ),
+          if (deploySkipped)
+            const Text(
+              '• Worker: add a Cloudflare account in Settings → VLESS → Cloudflare accounts.',
+              style: TextStyle(color: Color(0xFFA8BBCD)),
+            ),
+          if (registerSkipped)
+            const Text(
+              '• WARP / MASQUE: Settings → Warp or Masque → Register.',
+              style: TextStyle(color: Color(0xFFA8BBCD)),
+            ),
+          if (!addingAccount)
+            const Text(
+              'Psiphon, Tor and Serverless work without them.',
+              style: TextStyle(color: Color(0xFFA8BBCD)),
+            ),
         ],
       ],
     );
