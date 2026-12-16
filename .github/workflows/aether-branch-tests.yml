@@ -72,16 +72,16 @@ jobs:
       - name: Format changed Dart files
         shell: bash
         run: |
-          dart format lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+          dart format lib/models/settings.dart lib/ui/setup_wizard.dart test/setup_wizard_test.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
 
       - name: Analyze changed Dart code
-        run: dart analyze lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+        run: dart analyze lib/models/settings.dart lib/ui/setup_wizard.dart test/setup_wizard_test.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
 
       - name: Analyze the full Flutter project
         run: flutter analyze --no-pub
 
       - name: Run tests for changed Dart behavior
-        run: flutter test --no-pub test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=2.3.2-ND27
+        run: flutter test --no-pub test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart test/setup_wizard_test.dart --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=2.3.2-ND27
 
       - name: Install Go
         uses: actions/setup-go@v7
@@ -100,7 +100,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+          git add lib/models/settings.dart lib/ui/setup_wizard.dart test/setup_wizard_test.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
           git add xray/xray.go xray/xray_probe_url_test.go xray/cmd/notdev-desktop/main_windows.go xray/cmd/notdev-desktop/aether_windows.go xray/cmd/notdev-desktop/main_windows_test.go xray/third_party/xray-core/infra/conf/transport_sockopt.go xray/third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go xray/third_party/xray-core/transport/internet/system_dialer.go xray/third_party/xray-core/transport/internet/dialmode.go xray/third_party/xray-core/transport/internet/dialmode_other.go xray/third_party/xray-core/transport/internet/dialmode_conn_windows.go xray/third_party/xray-core/transport/internet/dialmode_oob_windows.go xray/third_party/xray-core/transport/internet/dialmode_ack_windows.go xray/third_party/xray-core/transport/internet/dialmode_ttl_windows.go xray/third_party/xray-core/transport/internet/dialmode_test.go
           if ! git diff --cached --quiet; then
             git commit -m "Format Aether feature branch changes"
