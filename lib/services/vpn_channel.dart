@@ -379,7 +379,7 @@ class VpnChannel {
     List<String> torCustomBridges = const [],
     String? sshConfig,
     bool firefoxVpn = false,
-    int timeoutSeconds = 150,
+    int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
     if (!Platform.isWindows) {
@@ -408,7 +408,7 @@ class VpnChannel {
         'torCustomBridges': torCustomBridges,
         'sshConfig': sshConfig,
         'firefoxVpn': firefoxVpn,
-      }, timeout: const Duration(minutes: 6));
+      }, timeout: const Duration(minutes: 10));
       if (result['ok'] != true) {
         throw StateError(
           result['error'] as String? ?? 'Aether endpoint scan failed.',
