@@ -232,18 +232,18 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		return nil, err
 	}
 
-	protocolFlag := "--masque"
-	if protocol == "wg" {
-		protocolFlag = "--wg"
-	}
-	if protocol == "gool" {
-		protocolFlag = "--gool"
-	}
+	protocolFlag := aetherProtocolFlag(protocol)
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
 	if scanMode == "" {
 		scanMode = "balanced"
 	}
-	args := []string{protocolFlag, "--scan", scanMode, "--bind", "127.0.0.1:0", "--log-level", "info"}
+	args := []string{
+		protocolFlag,
+		"--scan", scanMode,
+		"--bind", "127.0.0.1:0",
+		"--log-level", "info",
+		"--no-quick-reconnect",
+	}
 	if upstream != "" {
 		args = append(args, "--upstream", upstream)
 	}
