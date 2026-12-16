@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -20,17 +21,17 @@ import (
 )
 
 var (
-	aetherSelectedMasqueLine = regexp.MustCompile(\`selected MASQUE gateway (\\S+)(?: \\(rtt ([^ )]+)\\))?\`)
-	aetherSelectedWgLine     = regexp.MustCompile(\`selected WireGuard endpoint (\\S+)(?:.*?rtt ([^ )]+))?\`)
-	aetherGoolReadyLine      = regexp.MustCompile(\`gool ready: masque (\\S+) carries wireguard (\\S+)\`)
-	aetherGoolEdgeLine       = regexp.MustCompile(\`using cloudflare edge (\\S+) \\(outer\\) and (\\S+) \\(inner\\)\`)
-	aetherExitAcceptedLine   = regexp.MustCompile(\`exit location \\S+ accepted\`)
-	aetherExitRejectedLine   = regexp.MustCompile(\`exit location \\S+ rejected\`)
+	aetherSelectedMasqueLine = regexp.MustCompile(`selected MASQUE gateway (\S+)(?: \(rtt ([^ )]+)\))?`)
+	aetherSelectedWgLine     = regexp.MustCompile(`selected WireGuard endpoint (\S+)(?:.*?rtt ([^ )]+))?`)
+	aetherGoolReadyLine      = regexp.MustCompile(`gool ready: masque (\S+) carries wireguard (\S+)`)
+	aetherGoolEdgeLine       = regexp.MustCompile(`using cloudflare edge (\S+) \(outer\) and (\S+) \(inner\)`)
+	aetherExitAcceptedLine   = regexp.MustCompile(`exit location \S+ accepted`)
+	aetherExitRejectedLine   = regexp.MustCompile(`exit location \S+ rejected`)
 )
 
 type aetherScanHit struct {
-	Endpoint string  \`json:"endpoint"\`
-	PingMs   float64 \`json:"pingMs"\`
+	Endpoint string  `json:"endpoint"`
+	PingMs   float64 `json:"pingMs"`
 }
 
 const processSuspendResumeAccess = 0x0800
