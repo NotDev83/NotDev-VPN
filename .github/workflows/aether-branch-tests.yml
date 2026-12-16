@@ -108,7 +108,9 @@ jobs:
         shell: bash
         run: |
           cd xray
-          go test ./cmd/notdev-desktop ./third_party/xray-core/infra/conf ./third_party/xray-core/transport/internet
+          go test ./cmd/notdev-desktop
+          cd third_party/xray-core
+          go test ./infra/conf ./transport/internet
 
       - name: Build NotDev native core
         shell: bash
