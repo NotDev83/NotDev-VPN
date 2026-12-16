@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import 'app_toast.dart';
+
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../services/scanner_channel.dart';
@@ -384,7 +386,8 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
       port: _resultPort!,
     );
     final skipped = ips.length - added;
-    AppToast.showSnackBar(context, 
+    AppToast.showSnackBar(
+      context,
       SnackBar(
         content: Text(
           added == 0
@@ -452,61 +455,83 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      SizedBox(width: fieldWidth, child: _DropdownSetting<String>(
-                        label: 'Mode',
-                        values: [
-                          'normal',
-                          _protocol == ScanProtocol.masqueH3 ||
-                                  _protocol == ScanProtocol.warp
-                              ? 'noise'
-                              : 'fragment',
-                        ],
-                        value: _mode,
-                        itemLabel: (value) => switch (value) {
-                          'normal' => 'Normal',
-                          'fragment' => 'Fragment',
-                          'noise' => 'Obfuscated',
-                          _ => value,
-                        },
-                        enabled: !_running,
-                        onChanged: (value) => setState(() => _mode = value),
-                      )),
-                      SizedBox(width: fieldWidth, child: _DropdownSetting<int>(
-                        label: 'Port',
-                        value: _port,
-                        values: _protocol.isWarpLike
-                            ? ScannerAssets.warpPorts
-                            : XrayConfigBuilder.httpsPorts,
-                        enabled: !_running,
-                        onChanged: (value) => setState(() => _port = value),
-                      )),
-                      SizedBox(width: fieldWidth, child: _NumberInput(
-                        controller: _probeCount,
-                        label: 'Probes count',
-                        enabled: !_running,
-                      )),
-                      SizedBox(width: fieldWidth, child: _NumberInput(
-                        controller: _probeInterval,
-                        label: 'Probes interval (ms)',
-                        enabled: !_running,
-                      )),
-                      SizedBox(width: fieldWidth, child: _DropdownSetting<int>(
-                        label: 'Attempts count',
-                        value: _attemptCount,
-                        values: const [1, 2, 3, 4, 5],
-                        enabled: !_running,
-                        onChanged: (value) => setState(() => _attemptCount = value),
-                      )),
-                      SizedBox(width: fieldWidth, child: _NumberInput(
-                        controller: _attemptInterval,
-                        label: 'Attempts interval (ms)',
-                        enabled: !_running,
-                      )),
-                      SizedBox(width: fieldWidth, child: _NumberInput(
-                        controller: _outputCount,
-                        label: 'Outputs count',
-                        enabled: !_running,
-                      )),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _DropdownSetting<String>(
+                          label: 'Mode',
+                          values: [
+                            'normal',
+                            _protocol == ScanProtocol.masqueH3 ||
+                                    _protocol == ScanProtocol.warp
+                                ? 'noise'
+                                : 'fragment',
+                          ],
+                          value: _mode,
+                          itemLabel: (value) => switch (value) {
+                            'normal' => 'Normal',
+                            'fragment' => 'Fragment',
+                            'noise' => 'Obfuscated',
+                            _ => value,
+                          },
+                          enabled: !_running,
+                          onChanged: (value) => setState(() => _mode = value),
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _DropdownSetting<int>(
+                          label: 'Port',
+                          value: _port,
+                          values: _protocol.isWarpLike
+                              ? ScannerAssets.warpPorts
+                              : XrayConfigBuilder.httpsPorts,
+                          enabled: !_running,
+                          onChanged: (value) => setState(() => _port = value),
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _NumberInput(
+                          controller: _probeCount,
+                          label: 'Probes count',
+                          enabled: !_running,
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _NumberInput(
+                          controller: _probeInterval,
+                          label: 'Probes interval (ms)',
+                          enabled: !_running,
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _DropdownSetting<int>(
+                          label: 'Attempts count',
+                          value: _attemptCount,
+                          values: const [1, 2, 3, 4, 5],
+                          enabled: !_running,
+                          onChanged: (value) =>
+                              setState(() => _attemptCount = value),
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _NumberInput(
+                          controller: _attemptInterval,
+                          label: 'Attempts interval (ms)',
+                          enabled: !_running,
+                        ),
+                      ),
+                      SizedBox(
+                        width: fieldWidth,
+                        child: _NumberInput(
+                          controller: _outputCount,
+                          label: 'Outputs count',
+                          enabled: !_running,
+                        ),
+                      ),
                       SizedBox(width: fieldWidth),
                       SizedBox(
                         width: fieldWidth,
@@ -526,10 +551,16 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                                   activeThumbColor: Colors.white,
                                   onChanged: _running
                                       ? null
-                                      : (value) => setState(() => _customCidrs = value),
+                                      : (value) => setState(
+                                          () => _customCidrs = value,
+                                        ),
                                 ),
                               ),
-                              onTap: _running ? null : () => setState(() => _customCidrs = !_customCidrs),
+                              onTap: _running
+                                  ? null
+                                  : () => setState(
+                                      () => _customCidrs = !_customCidrs,
+                                    ),
                             ),
                             if (_customCidrs)
                               ListTile(
@@ -537,11 +568,15 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                                 contentPadding: EdgeInsets.zero,
                                 enabled: !_loadingCidrs && !_running,
                                 title: const Text('Select CIDRs'),
-                                trailing: const Icon(Symbols.chevron_right_rounded),
+                                trailing: const Icon(
+                                  Symbols.chevron_right_rounded,
+                                ),
                                 subtitle: Text(
                                   '${_selectedCidrs.length} of ${_cidrs.length} CIDRs selected',
                                 ),
-                                onTap: _loadingCidrs || _running ? null : _selectCidrs,
+                                onTap: _loadingCidrs || _running
+                                    ? null
+                                    : _selectCidrs,
                               ),
                           ],
                         ),

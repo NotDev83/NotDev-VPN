@@ -82,7 +82,10 @@ class VpnChannel {
     if (line.isEmpty) return;
     _windowsLogLines.add(line);
     if (_windowsLogLines.length > _windowsMaxLogLines) {
-      _windowsLogLines.removeRange(0, _windowsLogLines.length - _windowsMaxLogLines);
+      _windowsLogLines.removeRange(
+        0,
+        _windowsLogLines.length - _windowsMaxLogLines,
+      );
     }
   }
 
@@ -92,12 +95,16 @@ class VpnChannel {
     String? detail,
   ]) {
     _windowsStatus = status;
-    _windowsStates.add(VpnStateEvent(
-      status,
-      error,
-      status == VpnStatus.connected ? (_windowsConnectedAt ??= DateTime.now()) : null,
-      detail,
-    ));
+    _windowsStates.add(
+      VpnStateEvent(
+        status,
+        error,
+        status == VpnStatus.connected
+            ? (_windowsConnectedAt ??= DateTime.now())
+            : null,
+        detail,
+      ),
+    );
     if (status == VpnStatus.connecting || status == VpnStatus.disconnected) {
       _windowsConnectedAt = null;
     }
@@ -106,47 +113,59 @@ class VpnChannel {
   static Future<void> _ensureWindowsProcess() async {
     if (_windowsProcess != null) return;
     final executable = File(Platform.resolvedExecutable).parent.uri
-        .resolve('NotDev-Core.exe').toFilePath();
+        .resolve('NotDev-Core.exe')
+        .toFilePath();
     if (!await File(executable).exists()) {
       throw StateError('NotDev core executable was not found: $executable');
     }
     final process = await Process.start(executable, const []);
     _windowsProcess = process;
-    process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
-      if (!line.startsWith('NOTDEV:')) {
-        _appendWindowsLog(line);
-        return;
-      }
-      try {
-        final value = jsonDecode(line.substring('NOTDEV:'.length));
-        if (value is Map && value['event'] == 'state') {
-          _emitWindowsState(
-            _windowsStatus,
-            null,
-            value['detail'] as String?,
-          );
-          return;
-        }
+    process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+          if (!line.startsWith('NOTDEV:')) {
+            _appendWindowsLog(line);
+            return;
+          }
+          try {
+            final value = jsonDecode(line.substring('NOTDEV:'.length));
+            if (value is Map && value['event'] == 'state') {
+              _emitWindowsState(
+                _windowsStatus,
+                null,
+                value['detail'] as String?,
+              );
+              return;
+            }
+            final pending = _windowsPending;
+            if (value is Map && pending != null && !pending.isCompleted) {
+              pending.complete(Map<String, dynamic>.from(value));
+            }
+          } catch (error) {
+            _appendWindowsLog('NotDev protocol decode error: $error');
+          }
+        });
+    process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+          _appendWindowsLog('[stderr] $line');
+        });
+    unawaited(
+      process.exitCode.then((code) {
+        if (identical(_windowsProcess, process)) _windowsProcess = null;
         final pending = _windowsPending;
-        if (value is Map && pending != null && !pending.isCompleted) {
-          pending.complete(Map<String, dynamic>.from(value));
+        if (pending != null && !pending.isCompleted) {
+          pending.completeError(StateError('NotDev core exited (code $code).'));
         }
-      } catch (error) {
-        _appendWindowsLog('NotDev protocol decode error: $error');
-      }
-    });
-    process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
-      _appendWindowsLog('[stderr] $line');
-    });
-    unawaited(process.exitCode.then((code) {
-      if (identical(_windowsProcess, process)) _windowsProcess = null;
-      final pending = _windowsPending;
-      if (pending != null && !pending.isCompleted) {
-        pending.completeError(StateError('NotDev core exited (code $code).'));
-      }
-      _windowsPending = null;
-      _emitWindowsState(VpnStatus.disconnected, 'NotDev core exited (code $code).');
-    }));
+        _windowsPending = null;
+        _emitWindowsState(
+          VpnStatus.disconnected,
+          'NotDev core exited (code $code).',
+        );
+      }),
+    );
   }
 
   static Future<Map<String, dynamic>> _sendWindowsCommand(
@@ -173,11 +192,20 @@ class VpnChannel {
           return await completer.future.timeout(timeout);
         } on TimeoutException {
           // Do not let a late response be consumed as the next command's response.
-          await Process.run('taskkill.exe', ['/T', '/F', '/PID', process.pid.toString()]);
+          await Process.run('taskkill.exe', [
+            '/T',
+            '/F',
+            '/PID',
+            process.pid.toString(),
+          ]);
           process.kill();
-          try { await process.exitCode.timeout(const Duration(seconds: 3)); } catch (_) {}
+          try {
+            await process.exitCode.timeout(const Duration(seconds: 3));
+          } catch (_) {}
           if (identical(_windowsProcess, process)) _windowsProcess = null;
-          throw StateError('NotDev core command timed out; the core process was terminated.');
+          throw StateError(
+            'NotDev core command timed out; the core process was terminated.',
+          );
         }
       } finally {
         if (identical(_windowsPending, completer)) _windowsPending = null;
@@ -190,18 +218,25 @@ class VpnChannel {
   /// Reads the SSH host key before first use; no user authentication is attempted.
   static Future<String> fetchSshHostKey(Map<String, dynamic> config) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('SSH host key discovery is available on Windows only.');
+      throw UnsupportedError(
+        'SSH host key discovery is available on Windows only.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'sshHostKey',
       'sshConfig': jsonEncode(config),
     }, timeout: const Duration(seconds: 20));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Could not read the SSH server host key.');
+      throw StateError(
+        result['error'] as String? ?? 'Could not read the SSH server host key.',
+      );
     }
     final fingerprint = result['fingerprint'] as String?;
-    if (fingerprint == null || !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
-      throw StateError('The SSH server returned an invalid host key fingerprint.');
+    if (fingerprint == null ||
+        !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
+      throw StateError(
+        'The SSH server returned an invalid host key fingerprint.',
+      );
     }
     return fingerprint;
   }
@@ -209,7 +244,9 @@ class VpnChannel {
   /// Tests one Tor bridge in a temporary isolated Tor instance on Windows.
   static Future<void> testTorBridge(String bridge) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('Tor bridge testing is available on Windows only.');
+      throw UnsupportedError(
+        'Tor bridge testing is available on Windows only.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'testTorBridge',
@@ -231,7 +268,9 @@ class VpnChannel {
       'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Aether first-run provisioning failed.');
+      throw StateError(
+        result['error'] as String? ?? 'Aether first-run provisioning failed.',
+      );
     }
   }
 
@@ -240,7 +279,9 @@ class VpnChannel {
     String? upstream,
   }) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('Aether MASQUE identity renewal is available on Windows only.');
+      throw UnsupportedError(
+        'Aether MASQUE identity renewal is available on Windows only.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'renewAetherMasque',
@@ -248,7 +289,9 @@ class VpnChannel {
       'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Aether MASQUE identity renewal failed.');
+      throw StateError(
+        result['error'] as String? ?? 'Aether MASQUE identity renewal failed.',
+      );
     }
   }
 
@@ -256,7 +299,8 @@ class VpnChannel {
   static Future<void> _sendAetherScanControl(String command) async {
     if (!Platform.isWindows) return;
     final process = _windowsProcess;
-    if (process == null) throw StateError('NotDev core process is not running.');
+    if (process == null)
+      throw StateError('NotDev core process is not running.');
     process.stdin.writeln(jsonEncode({'command': command}));
     await process.stdin.flush();
   }
@@ -280,7 +324,9 @@ class VpnChannel {
     String? upstream,
   }) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('Aether WARP identity renewal is available on Windows only.');
+      throw UnsupportedError(
+        'Aether WARP identity renewal is available on Windows only.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'renewAetherWg',
@@ -288,7 +334,9 @@ class VpnChannel {
       'aetherUpstream': upstream,
     }, timeout: const Duration(minutes: 5));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Aether WARP identity renewal failed.');
+      throw StateError(
+        result['error'] as String? ?? 'Aether WARP identity renewal failed.',
+      );
     }
   }
 
@@ -300,7 +348,9 @@ class VpnChannel {
     int timeoutSeconds = 150,
   }) async {
     if (!Platform.isWindows) {
-      throw UnsupportedError('Aether endpoint scanning is available on Windows only.');
+      throw UnsupportedError(
+        'Aether endpoint scanning is available on Windows only.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'scanAether',
@@ -311,13 +361,15 @@ class VpnChannel {
       'aetherScanTimeoutSeconds': timeoutSeconds,
     }, timeout: const Duration(minutes: 6));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Aether endpoint scan failed.');
+      throw StateError(
+        result['error'] as String? ?? 'Aether endpoint scan failed.',
+      );
     }
     return (result['aetherResults'] as List? ?? const [])
         .whereType<Map>()
-        .map((item) => AetherScanResult.fromJson(
-              Map<String, dynamic>.from(item),
-            ))
+        .map(
+          (item) => AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
+        )
         .toList();
   }
 
@@ -368,39 +420,48 @@ class VpnChannel {
   }) async {
     _emitWindowsState(VpnStatus.connecting);
     try {
-      final result = await _sendWindowsCommand({
-        'command': 'start',
-        'mode': appMode,
-        'config': jsonEncode(config),
-        'browserDialer': browserDialer,
-        'exit': exit,
-        'exitDirect': exitDirect,
-        'exitRegion': exitRegion,
-        'psiphonConfig': psiphonConfig == null ? null : jsonEncode(psiphonConfig),
-        'torBridge': torBridge,
-        'torCustomBridges': torCustomBridges,
-        ...aetherStartFields(
-          configDir: aetherConfigDir,
-          protocol: aetherProtocol,
-          environment: aetherEnvironment,
-        ),
-        'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
-        'firefoxVpn': firefoxVpn,
-        // Do not report CONNECTED until Xray can complete a request through its outbound.
-        'verifyConnection': verifyConnection,
-      }, timeout: firefoxVpn
-          ? const Duration(seconds: 65)
-          : exit == null && aetherProtocol == null
-              ? const Duration(seconds: 30)
-              : const Duration(minutes: 16));
+      final result = await _sendWindowsCommand(
+        {
+          'command': 'start',
+          'mode': appMode,
+          'config': jsonEncode(config),
+          'browserDialer': browserDialer,
+          'exit': exit,
+          'exitDirect': exitDirect,
+          'exitRegion': exitRegion,
+          'psiphonConfig': psiphonConfig == null
+              ? null
+              : jsonEncode(psiphonConfig),
+          'torBridge': torBridge,
+          'torCustomBridges': torCustomBridges,
+          ...aetherStartFields(
+            configDir: aetherConfigDir,
+            protocol: aetherProtocol,
+            environment: aetherEnvironment,
+          ),
+          'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
+          'firefoxVpn': firefoxVpn,
+          // Do not report CONNECTED until Xray can complete a request through its outbound.
+          'verifyConnection': verifyConnection,
+        },
+        timeout: firefoxVpn
+            ? const Duration(seconds: 65)
+            : exit == null && aetherProtocol == null
+            ? const Duration(seconds: 30)
+            : const Duration(minutes: 16),
+      );
       if (result['ok'] != true) {
-        throw StateError(result['error'] as String? ?? 'NotDev core failed to start.');
+        throw StateError(
+          result['error'] as String? ?? 'NotDev core failed to start.',
+        );
       }
       if (browserDialer) await WindowsBrowserDialer.load();
       _emitWindowsState(VpnStatus.connected);
     } catch (error) {
       // A failed start must release the previous core session before another mode is tried.
-      try { await _sendWindowsCommand({'command': 'stop'}); } catch (_) {}
+      try {
+        await _sendWindowsCommand({'command': 'stop'});
+      } catch (_) {}
       await WindowsBrowserDialer.stop();
       _emitWindowsState(VpnStatus.disconnected, '$error');
       rethrow;
@@ -414,7 +475,9 @@ class VpnChannel {
     Map<String, dynamic>? data,
   }) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
-      throw UnsupportedError('Firefox VPN is available only in the Windows desktop app.');
+      throw UnsupportedError(
+        'Firefox VPN is available only in the Windows desktop app.',
+      );
     }
     final result = await _sendWindowsCommand({
       'command': 'firefox',
@@ -422,7 +485,9 @@ class VpnChannel {
       'firefoxData': data == null ? null : jsonEncode(data),
     }, timeout: const Duration(seconds: 90));
     if (result['ok'] != true) {
-      throw StateError(result['error'] as String? ?? 'Firefox VPN request failed.');
+      throw StateError(
+        result['error'] as String? ?? 'Firefox VPN request failed.',
+      );
     }
     final raw = result['firefox'] as String?;
     if (raw == null || raw.isEmpty) return <String, dynamic>{};
@@ -453,7 +518,9 @@ class VpnChannel {
       final result = await _sendWindowsCommand({'command': 'stop'})
           .timeout(const Duration(seconds: 12));
       if (result['ok'] != true) {
-        throw StateError(result['error'] as String? ?? 'NotDev core failed to stop.');
+        throw StateError(
+          result['error'] as String? ?? 'NotDev core failed to stop.',
+        );
       }
       _emitWindowsState(VpnStatus.disconnected);
     } catch (error) {
@@ -463,7 +530,6 @@ class VpnChannel {
       await WindowsBrowserDialer.stop();
     }
   }
-
 
   static Future<bool> get supportsAppendHttpProxy {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
@@ -475,7 +541,8 @@ class VpnChannel {
   }
 
   static Stream<VpnStateEvent> get states {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) return _windowsStates.stream;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+      return _windowsStates.stream;
     return _events.receiveBroadcastStream().map((e) {
       final map = Map<String, dynamic>.from(e as Map);
       final at = (map['connectedAt'] as num?)?.toInt() ?? 0;
@@ -525,12 +592,15 @@ class VpnChannel {
         );
       }
       if (perAppMode != 'off') {
-        throw UnsupportedError('Per-app routing is not available on Windows yet.');
+        throw UnsupportedError(
+          'Per-app routing is not available on Windows yet.',
+        );
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
       if (appMode == 'vpn' && !await isWindowsElevated()) {
         final executable = Platform.resolvedExecutable.replaceAll("'", "''");
-        final script = "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--notdev-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
+        final script =
+            "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--notdev-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
         final launch = await Process.run('powershell.exe', [
           '-NoProfile',
           '-NonInteractive',
@@ -566,29 +636,29 @@ class VpnChannel {
       return;
     }
     await _methods.invokeMethod('start', {
-    'config': jsonEncode(config),
-    'remark': remark,
-    'perAppMode': perAppMode,
-    'apps': apps,
-    'mtu': mtu,
-    'appendHttpProxy': appendHttpProxy,
-    'proxyOnly': proxyOnly,
-    'appMode': appMode,
-    // Starts that exit process ("psiphon" / "tor"); null for none.
-    'exit': exit,
-    // The Psiphon / Tor type: the exit connects by itself, not through Xray's psiphon-in / tor-in.
-    'exitDirect': exitDirect,
-    // The exit's region; "" for the fastest.
-    'exitRegion': exitRegion,
-    // Tor type: direct, a built-in bridge transport, or custom (torCustomBridges).
-    'torBridge': torBridge,
-    'torCustomBridges': torCustomBridges,
-    'aetherConfigDir': aetherConfigDir,
-    // Psiphon config fields for the mode, added to the app's psiphon_config.json (see PsiphonExit.kt).
-    'psiphonConfig': psiphonConfig == null ? null : jsonEncode(psiphonConfig),
-    // Worker's Browser Dialer: Xray's WebSockets are opened by a WebView (see BrowserDialer.kt).
-    'browserDialer': browserDialer,
-    'verifyConnection': verifyConnection,
+      'config': jsonEncode(config),
+      'remark': remark,
+      'perAppMode': perAppMode,
+      'apps': apps,
+      'mtu': mtu,
+      'appendHttpProxy': appendHttpProxy,
+      'proxyOnly': proxyOnly,
+      'appMode': appMode,
+      // Starts that exit process ("psiphon" / "tor"); null for none.
+      'exit': exit,
+      // The Psiphon / Tor type: the exit connects by itself, not through Xray's psiphon-in / tor-in.
+      'exitDirect': exitDirect,
+      // The exit's region; "" for the fastest.
+      'exitRegion': exitRegion,
+      // Tor type: direct, a built-in bridge transport, or custom (torCustomBridges).
+      'torBridge': torBridge,
+      'torCustomBridges': torCustomBridges,
+      'aetherConfigDir': aetherConfigDir,
+      // Psiphon config fields for the mode, added to the app's psiphon_config.json (see PsiphonExit.kt).
+      'psiphonConfig': psiphonConfig == null ? null : jsonEncode(psiphonConfig),
+      // Worker's Browser Dialer: Xray's WebSockets are opened by a WebView (see BrowserDialer.kt).
+      'browserDialer': browserDialer,
+      'verifyConnection': verifyConnection,
     });
   }
 
@@ -610,9 +680,12 @@ class VpnChannel {
         jsonEncode(request),
       );
     } else {
-      throw UnsupportedError('DNS server testing is not available on this platform.');
+      throw UnsupportedError(
+        'DNS server testing is not available on this platform.',
+      );
     }
-    if (raw == null || raw.isEmpty) throw StateError('DNS test returned no result.');
+    if (raw == null || raw.isEmpty)
+      throw StateError('DNS test returned no result.');
     final response = Map<String, dynamic>.from(jsonDecode(raw) as Map);
     final ok = response['ok'] == true;
     final latency = response['latency'];
@@ -624,7 +697,9 @@ class VpnChannel {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       if (log == 'xray') return _windowsLogLines.join('\n');
       if (log == 'ssh') {
-        return _windowsLogLines.where((line) => line.contains('[SSH]')).join('\n');
+        return _windowsLogLines
+            .where((line) => line.contains('[SSH]'))
+            .join('\n');
       }
       if (log == 'aether') {
         final path = _windowsAetherLogPath;
@@ -659,11 +734,16 @@ class VpnChannel {
           return 0;
         }
       }
+
       return {
         'xray': utf8.encode(_windowsLogLines.join('\n')).length,
-        'ssh': utf8.encode(
-          _windowsLogLines.where((line) => line.contains('[SSH]')).join('\n'),
-        ).length,
+        'ssh': utf8
+            .encode(
+              _windowsLogLines
+                  .where((line) => line.contains('[SSH]'))
+                  .join('\n'),
+            )
+            .length,
         'tor': await sizeOf('tor.log'),
         'psiphon': await sizeOf('psiphon.log'),
         'aether': _windowsAetherLogPath == null
@@ -671,7 +751,8 @@ class VpnChannel {
             : await _fileSize(_windowsAetherLogPath!),
       };
     }
-    return (await _methods.invokeMapMethod<String, int>('logSizes')) ?? const {};
+    return (await _methods.invokeMapMethod<String, int>('logSizes')) ??
+        const {};
   }
 
   static Future<int> _fileSize(String path) async {
@@ -707,12 +788,20 @@ class VpnChannel {
   }
 
   /// Saves [content] as [name] and opens the share sheet (Android) or a Save As dialog (Windows).
-  static Future<void> shareFile({required String name, required String content, String title = 'Share'}) async {
+  static Future<void> shareFile({
+    required String name,
+    required String content,
+    String title = 'Share',
+  }) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       await _saveWindowsFile(name: name, content: content, title: title);
       return;
     }
-    await _methods.invokeMethod('shareFile', {'name': name, 'content': content, 'title': title});
+    await _methods.invokeMethod('shareFile', {
+      'name': name,
+      'content': content,
+      'title': title,
+    });
   }
 
   /// Shows a native Windows Save As dialog and returns the saved path.
@@ -752,11 +841,17 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Saves [content] as [name] in a Save As dialog on Windows or Downloads on Android.
   /// Returns the path, or null if the user cancelled.
-  static Future<String?> saveFile({required String name, required String content}) {
+  static Future<String?> saveFile({
+    required String name,
+    required String content,
+  }) {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       return _saveWindowsFile(name: name, content: content);
     }
-    return _methods.invokeMethod<String>('saveFile', {'name': name, 'content': content});
+    return _methods.invokeMethod<String>('saveFile', {
+      'name': name,
+      'content': content,
+    });
   }
 
   /// Opens the system file picker and returns the chosen file's name and text, or null if cancelled.
@@ -772,17 +867,22 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   [Console]::Out.Write($d.FileName)
 }
 ''';
-      final result = await Process.run(
-        'powershell.exe',
-        ['-NoProfile', '-STA', '-Command', script],
-      );
+      final result = await Process.run('powershell.exe', [
+        '-NoProfile',
+        '-STA',
+        '-Command',
+        script,
+      ]);
       if (result.exitCode != 0) {
         throw StateError('Windows file picker failed: ${result.stderr}');
       }
       final path = (result.stdout as String).trim();
       if (path.isEmpty) return null;
       final file = File(path);
-      return (name: file.uri.pathSegments.last, content: await file.readAsString());
+      return (
+        name: file.uri.pathSegments.last,
+        content: await file.readAsString(),
+      );
     }
     final file = await _methods.invokeMapMethod<String, String>('pickFile');
     if (file == null) return null;
@@ -816,8 +916,12 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       await process.exitCode.timeout(const Duration(seconds: 4));
     } catch (_) {
       try {
-        await Process.run('taskkill.exe', ['/T', '/F', '/PID', process.pid.toString()])
-            .timeout(const Duration(seconds: 1));
+        await Process.run('taskkill.exe', [
+          '/T',
+          '/F',
+          '/PID',
+          process.pid.toString(),
+        ]).timeout(const Duration(seconds: 1));
       } catch (_) {}
       process.kill();
       try {
@@ -828,7 +932,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     try {
       await WindowsBrowserDialer.stop().timeout(const Duration(seconds: 1));
     } catch (error) {
-      _appendWindowsLog('Browser Dialer shutdown exceeded its deadline: $error');
+      _appendWindowsLog(
+        'Browser Dialer shutdown exceeded its deadline: $error',
+      );
     }
     _emitWindowsState(VpnStatus.disconnected);
   }
@@ -844,29 +950,48 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Starts the setup wizard's Tor with [bridges]; returns its HTTP proxy port (SetupTor.kt).
   static Future<int> startSetupTor(List<String> bridges) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      throw UnsupportedError('Tor setup retry is not available on Windows yet.');
+      throw UnsupportedError(
+        'Tor setup retry is not available on Windows yet.',
+      );
     }
-    return await _methods.invokeMethod<int>('startSetupTor', {'bridges': bridges}) ?? 0;
+    return await _methods.invokeMethod<int>('startSetupTor', {
+          'bridges': bridges,
+        }) ??
+        0;
   }
 
   /// The setup wizard's Tor: bootstrap progress (0-100), whether it runs, and why it stopped.
-  static Future<({int progress, bool running, String? error})> setupTorStatus() async {
+  static Future<({int progress, bool running, String? error})>
+  setupTorStatus() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      return (progress: 0, running: false, error: 'Tor setup retry is not available on Windows yet.');
+      return (
+        progress: 0,
+        running: false,
+        error: 'Tor setup retry is not available on Windows yet.',
+      );
     }
-    final m = await _methods.invokeMapMethod<String, dynamic>('setupTorStatus') ?? const {};
-    return (progress: (m['progress'] as int?) ?? 0, running: m['running'] == true, error: m['error'] as String?);
+    final m =
+        await _methods.invokeMapMethod<String, dynamic>('setupTorStatus') ??
+        const {};
+    return (
+      progress: (m['progress'] as int?) ?? 0,
+      running: m['running'] == true,
+      error: m['error'] as String?,
+    );
   }
 
   static Future<void> stopSetupTor() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) return Future.value();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+      return Future.value();
     return _methods.invokeMethod('stopSetupTor');
   }
 
   /// Starts the local ECH gateway (networking/), used when Cloudflare can't be reached directly.
   static Future<void> startEchGateway() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      throw UnsupportedError('The ECH gateway is not available on Windows yet.');
+      throw UnsupportedError(
+        'The ECH gateway is not available on Windows yet.',
+      );
     }
     return _methods.invokeMethod('startEchGateway');
   }
@@ -874,23 +999,27 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Opens an HTTP(S) [url] in the default browser; false if it cannot be opened.
   static Future<bool> openUrl(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri == null || !{'http', 'https'}.contains(uri.scheme) || uri.host.isEmpty) {
+    if (uri == null ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty) {
       return false;
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       try {
-        await Process.start(
-          'rundll32.exe',
-          ['url.dll,FileProtocolHandler', uri.toString()],
-          mode: ProcessStartMode.detached,
-        );
+        await Process.start('rundll32.exe', [
+          'url.dll,FileProtocolHandler',
+          uri.toString(),
+        ], mode: ProcessStartMode.detached);
         return true;
       } on ProcessException {
         return false;
       }
     }
     try {
-      return await _methods.invokeMethod<bool>('openUrl', {'url': uri.toString()}) ?? false;
+      return await _methods.invokeMethod<bool>('openUrl', {
+            'url': uri.toString(),
+          }) ??
+          false;
     } on PlatformException {
       return false;
     }
@@ -932,7 +1061,10 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         final encoded = pem
             .replaceAll(RegExp(r'-----[^-]+-----'), '')
             .replaceAll(RegExp(r'\s+'), '');
-        final derText = utf8.decode(base64.decode(encoded), allowMalformed: true);
+        final derText = utf8.decode(
+          base64.decode(encoded),
+          allowMalformed: true,
+        );
         if (derText.contains('BPB MITM CA')) {
           await candidateCert.delete();
           if (await candidateKey.exists()) await candidateKey.delete();
@@ -971,7 +1103,8 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   static Future<bool> mitmCaExists() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       final path = await _ensureWindowsMitmCaPath();
-      return await File('$path.crt').exists() && await File('$path.key').exists();
+      return await File('$path.crt').exists() &&
+          await File('$path.key').exists();
     }
     return await _methods.invokeMethod<bool>('mitmCaExists') ?? false;
   }
@@ -983,14 +1116,18 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     final certPath = '$caPath.crt';
     if (!await File(certPath).exists()) return false;
     final escapedPath = certPath.replaceAll("'", "''");
-    final script = """
+    final script =
+        """
 \$cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new('$escapedPath')
 \$match = Get-ChildItem -Path 'Cert:\\CurrentUser\\Root' | Where-Object { \$_.Thumbprint -eq \$cert.Thumbprint } | Select-Object -First 1
 if (\$match) { 'true' } else { 'false' }
 """;
     try {
       final result = await Process.run('powershell.exe', [
-        '-NoProfile', '-NonInteractive', '-Command', script,
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        script,
       ]);
       return result.exitCode == 0 &&
           result.stdout.toString().trim().toLowerCase() == 'true';
@@ -1023,16 +1160,18 @@ if (\$match) { 'true' } else { 'false' }
     }
     final caPath = await _ensureWindowsMitmCaPath();
     final path = '$caPath.crt';
-    if (!await File(path).exists()) throw StateError('Create the certificate first.');
-    await Process.start(
-      'rundll32.exe', ['url.dll,FileProtocolHandler', path],
-      mode: ProcessStartMode.detached,
-    );
+    if (!await File(path).exists())
+      throw StateError('Create the certificate first.');
+    await Process.start('rundll32.exe', [
+      'url.dll,FileProtocolHandler',
+      path,
+    ], mode: ProcessStartMode.detached);
   }
 
   /// Opens Android's CA install; on Android 11+ after saving NotDev-Cert.crt to Downloads,
   /// whose path it returns.
-  static Future<String?> installMitmCa() => _methods.invokeMethod<String>('installMitmCa');
+  static Future<String?> installMitmCa() =>
+      _methods.invokeMethod<String>('installMitmCa');
 
   static const _geoCountryMarkerName = 'geo-country.txt';
 
@@ -1044,7 +1183,9 @@ if (\$match) { 'true' } else { 'false' }
     );
     if (!await file.exists()) return null;
     final value = (await file.readAsString()).trim().toLowerCase();
-    return const {'iran', 'china', 'russia', 'unknown'}.contains(value) ? value : null;
+    return const {'iran', 'china', 'russia', 'unknown'}.contains(value)
+        ? value
+        : null;
   }
 
   /// Update the marker only after the Geo pair has been saved and verified.
@@ -1072,7 +1213,9 @@ if (\$match) { 'true' } else { 'false' }
       final file = File('${directory.path}\\$name');
       if (!await file.exists()) return null;
       final digest = SHA256Digest().process(await file.readAsBytes());
-      hashes.add(digest.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join());
+      hashes.add(
+        digest.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join(),
+      );
     }
     return hashes.join(':');
   }
@@ -1090,7 +1233,8 @@ if (\$match) { 'true' } else { 'false' }
       final digest = SHA256Digest();
       // Verify every file before touching the installed assets.
       for (final entry in files.entries) {
-        final actual = digest.process(entry.value.data)
+        final actual = digest
+            .process(entry.value.data)
             .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
             .join();
         if (actual != entry.value.sha256.toLowerCase()) {
@@ -1137,8 +1281,13 @@ if (\$match) { 'true' } else { 'false' }
         tor: result['tor'] as String? ?? '',
       );
     }
-    final m = await _methods.invokeMapMethod<String, String>('versions') ?? const {};
-    return (xray: m['xray'] ?? '', psiphon: m['psiphon'] ?? '', tor: m['tor'] ?? '');
+    final m =
+        await _methods.invokeMapMethod<String, String>('versions') ?? const {};
+    return (
+      xray: m['xray'] ?? '',
+      psiphon: m['psiphon'] ?? '',
+      tor: m['tor'] ?? '',
+    );
   }
 
   /// The installed app's version and, on Android, supported ABIs.
@@ -1146,12 +1295,10 @@ if (\$match) { 'true' } else { 'false' }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       // Keep this in sync with the version field in pubspec.yaml until a desktop
       // release channel supplies package metadata.
-      return (
-        version: appVersionLabel,
-        abis: const <String>[],
-      );
+      return (version: appVersionLabel, abis: const <String>[]);
     }
-    final m = await _methods.invokeMapMethod<String, dynamic>('appInfo') ?? const {};
+    final m =
+        await _methods.invokeMapMethod<String, dynamic>('appInfo') ?? const {};
     return (
       version: '${m['version'] ?? ''}',
       abis: (m['abis'] as List? ?? const []).map((e) => '$e').toList(),
@@ -1163,10 +1310,9 @@ if (\$match) { 'true' } else { 'false' }
   /// state-event lifecycle and do not use this Windows-only poll.
   static Future<bool> isCoreRunning() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      final result = await _sendWindowsCommand(
-        {'command': 'status'},
-        timeout: const Duration(seconds: 5),
-      );
+      final result = await _sendWindowsCommand({
+        'command': 'status',
+      }, timeout: const Duration(seconds: 5));
       return result['running'] == true;
     }
     return true;
@@ -1175,7 +1321,10 @@ if (\$match) { 'true' } else { 'false' }
   /// Delay in ms through the running tunnel.
   static Future<int> measureDelay({String? url}) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      final result = await _sendWindowsCommand({'command': 'delay', 'url': url});
+      final result = await _sendWindowsCommand({
+        'command': 'delay',
+        'url': url,
+      });
       return (result['delay'] as num?)?.toInt() ?? -1;
     }
     final ms = await _methods.invokeMethod<int>('measureDelay', {'url': url});
@@ -1189,20 +1338,32 @@ if (\$match) { 'true' } else { 'false' }
     String? probeUrl,
   }) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      return _sendWindowsCommand(
-        {'command': 'probeV2ray', 'outbounds': outbounds, 'url': probeUrl},
-        timeout: const Duration(seconds: 10),
-      );
+      return _sendWindowsCommand({
+        'command': 'probeV2ray',
+        'outbounds': outbounds,
+        'url': probeUrl,
+      }, timeout: const Duration(seconds: 10));
     }
-    throw UnsupportedError('Real V2Ray subscription delay testing is available on Windows only.');
+    throw UnsupportedError(
+      'Real V2Ray subscription delay testing is available on Windows only.',
+    );
   }
 
   /// Proxied traffic: bytes in the last second and since connecting, sampled by the
   /// VPN service (which also shows proxy and direct rates in its notification).
-  static Future<({
-    int up, int down, int totalUp, int totalDown,
-    int vpnUp, int vpnDown, int directUp, int directDown,
-  })> traffic() async {
+  static Future<
+    ({
+      int up,
+      int down,
+      int totalUp,
+      int totalDown,
+      int vpnUp,
+      int vpnDown,
+      int directUp,
+      int directDown,
+    })
+  >
+  traffic() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       final result = await _sendWindowsCommand({'command': 'traffic'});
       var vpnUp = 0;
@@ -1216,21 +1377,38 @@ if (\$match) { 'true' } else { 'false' }
         final fields = item.split(',');
         if (fields.length != 3) continue;
         final tag = fields[0];
-        if (ignored.contains(tag) || tag.startsWith('chain-') || tag.startsWith('redirect-out-')) continue;
+        if (ignored.contains(tag) ||
+            tag.startsWith('chain-') ||
+            tag.startsWith('redirect-out-'))
+          continue;
         final bytes = int.tryParse(fields[2]) ?? 0;
         if (bytes <= 0) continue;
         final direct = tag == 'direct';
         if (fields[1] == 'uplink') {
-          if (direct) { directUp += bytes; } else { vpnUp += bytes; }
+          if (direct) {
+            directUp += bytes;
+          } else {
+            vpnUp += bytes;
+          }
         } else if (fields[1] == 'downlink') {
-          if (direct) { directDown += bytes; } else { vpnDown += bytes; }
+          if (direct) {
+            directDown += bytes;
+          } else {
+            vpnDown += bytes;
+          }
         }
       }
       final up = vpnUp + directUp;
       final down = vpnDown + directDown;
       return (
-        up: up, down: down, totalUp: up, totalDown: down,
-        vpnUp: vpnUp, vpnDown: vpnDown, directUp: directUp, directDown: directDown,
+        up: up,
+        down: down,
+        totalUp: up,
+        totalDown: down,
+        vpnUp: vpnUp,
+        vpnDown: vpnDown,
+        directUp: directUp,
+        directDown: directDown,
       );
     }
     final m = await _methods.invokeMapMethod<String, int>('trafficStats');
@@ -1251,7 +1429,8 @@ if (\$match) { 'true' } else { 'false' }
   }
 
   static Future<List<InstalledApp>> installedApps() async {
-    final list = await _methods.invokeListMethod<Map>('installedApps') ?? const [];
+    final list =
+        await _methods.invokeListMethod<Map>('installedApps') ?? const [];
     return list
         .map(
           (m) => InstalledApp(

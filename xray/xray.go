@@ -23,9 +23,6 @@ import (
 	"sync"
 	"time"
 
-	"notdev/networking"
-	"notdev/scanner"
-	sshproxy "notdev/xray/sshproxy"
 	applog "github.com/xtls/xray-core/app/log"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
@@ -34,6 +31,9 @@ import (
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/main/distro/all"
 	"github.com/xtls/xray-core/transport/internet/browser_dialer"
+	"notdev/networking"
+	"notdev/scanner"
+	sshproxy "notdev/xray/sshproxy"
 )
 
 // ScannerBridge adapts the independent scanner API to gomobile's primitive Go types.
