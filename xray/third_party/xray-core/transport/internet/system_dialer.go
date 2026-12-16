@@ -168,7 +168,23 @@ func (d *DefaultSystemDialer) Dial(ctx context.Context, src net.Address, dest ne
 		}
 	}
 
-	return dialer.DialContext(ctx, dest.Network.SystemString(), dest.NetAddr())
+	conn, err := dialer.DialContext(ctx, dest.Network.SystemString(), dest.NetAddr())
+	if err != nil {
+		return nil, err
+	}
+	if dest.Network == net.Network_TCP {
+		if mode := notDevDialModeFromSocketConfig(sockopt); mode != "" {
+			options, parseErr := parseNotDevDialMode(mode)
+			if parseErr != nil {
+				_ = conn.Close()
+				return nil, parseErr
+			}
+			if options != nil {
+				conn = newDialModeConn(conn, options.oob, options.ttl, addrIsIPv6(conn.RemoteAddr()))
+			}
+		}
+	}
+	return conn, nil
 }
 
 func (d *DefaultSystemDialer) DestIpAddress() net.IP {

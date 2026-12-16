@@ -218,16 +218,21 @@ String? validateHostPort(String v, {bool requirePort = false}) {
 String? validateEndpoint(String v) => validateHostPort(v, requirePort: true);
 
 String? validateCleanIps(List<String> values) =>
-    values.any((v) => InternetAddress.tryParse(v)?.type == InternetAddressType.IPv4)
+    values.any(
+      (v) => InternetAddress.tryParse(v)?.type == InternetAddressType.IPv4,
+    )
     ? null
     : 'Add at least one IPv4 address';
 
 String? validateIpv4Endpoints(List<String> values) {
-  final count = values.where((v) {
-    if (validateEndpoint(v) != null) return false;
-    final host = v.substring(0, v.lastIndexOf(':'));
-    return InternetAddress.tryParse(host)?.type == InternetAddressType.IPv4;
-  }).toSet().length;
+  final count = values
+      .where((v) {
+        if (validateEndpoint(v) != null) return false;
+        final host = v.substring(0, v.lastIndexOf(':'));
+        return InternetAddress.tryParse(host)?.type == InternetAddressType.IPv4;
+      })
+      .toSet()
+      .length;
   return count >= 2 ? null : 'Add at least two IPv4 endpoints';
 }
 
@@ -354,9 +359,17 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final device = context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.device ?? const DeviceSettings();
+    final device =
+        context
+            .dependOnInheritedWidgetOfExactType<AppScope>()
+            ?.notifier
+            ?.device ??
+        const DeviceSettings();
     final borderStyle = device.settingsCardBorderStyle;
-    final borderColor = cardGlowColor(device.settingsCardGlowColor, scheme.primary);
+    final borderColor = cardGlowColor(
+      device.settingsCardGlowColor,
+      scheme.primary,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: CardBorderStyleOverlay(
@@ -374,7 +387,11 @@ class SettingsCard extends StatelessWidget {
             ),
           ),
           elevation: 0,
-          color: backgroundColor ?? scheme.surfaceContainer.withValues(alpha: device.settingsCardsGlass ? 0.58 : 0.80),
+          color:
+              backgroundColor ??
+              scheme.surfaceContainer.withValues(
+                alpha: device.settingsCardsGlass ? 0.58 : 0.80,
+              ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -383,26 +400,30 @@ class SettingsCard extends StatelessWidget {
                 horizontal: firefoxMetrics ? 0 : (Platform.isWindows ? 8 : 10),
                 vertical: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
               ),
-              minTileHeight: firefoxMetrics ? 68 : (Platform.isWindows ? 44 : 0),
-              minVerticalPadding: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
+              minTileHeight: firefoxMetrics
+                  ? 68
+                  : (Platform.isWindows ? 44 : 0),
+              minVerticalPadding: firefoxMetrics
+                  ? 14
+                  : (Platform.isWindows ? 4 : 10),
               child: IconTheme.merge(
                 data: IconThemeData(size: firefoxMetrics ? 22 : null),
                 child: Column(
-                children: [
-                  for (final (index, child) in children.indexed) ...[
-                    child,
-                    if (index < children.length - 1)
-                      Divider(
-                        height: 1,
-                        thickness: 0.75,
-                        color: borderStyle == 'classic'
-                            ? scheme.outlineVariant.withValues(alpha: 0.75)
-                            : borderColor.withValues(alpha: 0.30),
-                        indent: 16,
-                        endIndent: 16,
-                      ),
+                  children: [
+                    for (final (index, child) in children.indexed) ...[
+                      child,
+                      if (index < children.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 0.75,
+                          color: borderStyle == 'classic'
+                              ? scheme.outlineVariant.withValues(alpha: 0.75)
+                              : borderColor.withValues(alpha: 0.30),
+                          indent: 16,
+                          endIndent: 16,
+                        ),
+                    ],
                   ],
-                ],
                 ),
               ),
               titleTextStyle: Theme.of(context).textTheme.titleMedium,
@@ -590,8 +611,8 @@ class HoverableDialogOptionState extends State<HoverableDialogOption> {
     final color = widget.selected
         ? scheme.primary.withValues(alpha: _hovered ? 0.22 : 0.14)
         : _hovered
-            ? scheme.primary.withValues(alpha: 0.11)
-            : Colors.transparent;
+        ? scheme.primary.withValues(alpha: 0.11)
+        : Colors.transparent;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -656,12 +677,11 @@ class CompactDialogDropdown<T> extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: optionBuilder?.call(dialogContext, option) ??
+                    child:
+                        optionBuilder?.call(dialogContext, option) ??
                         Text(
                           labelBuilder(option),
-                          style: Theme.of(dialogContext)
-                              .textTheme
-                              .bodyMedium
+                          style: Theme.of(dialogContext).textTheme.bodyMedium
                               ?.copyWith(fontSize: 12.5),
                         ),
                   ),
@@ -693,7 +713,8 @@ class CompactDialogDropdown<T> extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: selectedBuilder?.call(context, value) ??
+                child:
+                    selectedBuilder?.call(context, value) ??
                     Text(
                       labelBuilder(value),
                       style: theme.textTheme.titleMedium,
@@ -800,39 +821,63 @@ class ChoicePref extends StatelessWidget {
                 HoverableDialogOption(
                   selected: value == e.key,
                   onTap: () => Navigator.of(dialogContext).pop(e.key),
-                  child: Row(children: [
-                    Expanded(
-                      child: showOptionValue
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _labelled(
-                                  context,
-                                  e.key,
-                                  Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: showOptionValue
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _labelled(
+                                    context,
+                                    e.key,
+                                    Text(
+                                      e.value,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(fontSize: 12.5),
+                                    ),
+                                  ),
+                                  Text(
+                                    e.key,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
+                              )
+                            : _labelled(
+                                context,
+                                e.key,
+                                Text(
+                                  e.value,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(fontSize: 12.5),
                                 ),
-                                Text(e.key, style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            )
-                          : _labelled(
-                              context,
-                              e.key,
-                              Text(e.value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5)),
-                            ),
-                    ),
-                    if (value == e.key)
-                      const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
-                  ]),
+                              ),
+                      ),
+                      if (value == e.key)
+                        const Icon(
+                          Icons.check_rounded,
+                          color: Color(0xFF16A36A),
+                          size: 18,
+                        ),
+                    ],
+                  ),
                 ),
               if (allowCustom)
                 HoverableDialogOption(
                   selected: !options.containsKey(value),
-                  onTap: () => Navigator.of(dialogContext).pop(_customChoicePref),
-                  child: const Row(children: [
-                    Icon(Icons.edit_rounded, size: 18),
-                    SizedBox(width: 12),
-                    Expanded(child: Text('Enter custom value…')),
-                  ]),
+                  onTap: () =>
+                      Navigator.of(dialogContext).pop(_customChoicePref),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.edit_rounded, size: 18),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('Enter custom value…')),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -847,8 +892,12 @@ class ChoicePref extends StatelessWidget {
             help: customHelp,
             validator: customValidator,
           );
-          if (!context.mounted || custom == null || custom.trim().isEmpty) return;
-          _save(state, preserveCustomCase ? custom.trim() : custom.trim().toLowerCase());
+          if (!context.mounted || custom == null || custom.trim().isEmpty)
+            return;
+          _save(
+            state,
+            preserveCustomCase ? custom.trim() : custom.trim().toLowerCase(),
+          );
           return;
         }
         _save(state, result);

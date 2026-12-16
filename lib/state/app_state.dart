@@ -7,7 +7,8 @@ import 'dart:math';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kDebugMode;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform, kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,11 +55,18 @@ Map<String, String> buildAetherEnvironment(
       _ => '4',
     },
     'AETHER_NOIZE': masque ? device.aetherMasqueNoize : device.aetherWgNoize,
-    'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns).replaceAll(' ', ''),
+    'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns)
+        .replaceAll(' ', ''),
     if (masque) ...{
       'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
+      if (device.aetherMasqueTransport == 'h3' && device.aetherOpener != 'auto')
+        'AETHER_OPENER': device.aetherOpener,
+      if (device.aetherEchEnabled) ...{
+        'AETHER_ECH': 'auto',
+        'AETHER_ECH_DNS': device.aetherEchDns,
+        'AETHER_ECH_DOMAIN': device.aetherEchDomain,
+      },
       'AETHER_MASQUE_SNI': device.aetherMasqueSni,
-      if (!device.aetherQuicV2) 'AETHER_QUIC_V2': '0',
       if (device.aetherMasqueFragment) ...{
         'AETHER_MASQUE_H2_FRAGMENT': '1',
         'AETHER_MASQUE_H2_FRAGMENT_SIZE': device.aetherMasqueFragmentSize,
@@ -100,6 +108,15 @@ Map<String, String> buildAetherEnvironment(
   );
 }
 
+/// Keeps every distinct, non-empty endpoint the user selected in the Aether scanner.
+/// No arbitrary count limit is applied here; the scanner itself bounds its result set.
+List<String> normalizeAetherScannedEndpoints(Iterable<String> endpoints) =>
+    endpoints
+        .map((endpoint) => endpoint.trim())
+        .where((endpoint) => endpoint.isNotEmpty)
+        .toSet()
+        .toList();
+
 /// The app's state. Settings live in three stores (see models/settings.dart): the profile,
 /// [device] (this phone only) and secrets (the Cloudflare accounts with their tokens, UUIDs
 /// and deployments, encrypted). Each deployment has its own VLESS settings.
@@ -124,9 +141,11 @@ class AppState extends ChangeNotifier {
   bool _prefsReady = false;
   late String _portableNamespace;
   String get _aetherConfigDir {
-    final base = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+    final base =
+        Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
     return '$base${Platform.pathSeparator}$appDataDirectoryName${Platform.pathSeparator}aether-$_portableNamespace';
   }
+
   String get _secretAccountsKey => '$_kSecretAccounts.$_portableNamespace';
   final _secrets = const FlutterSecureStorage();
 
@@ -143,6 +162,15 @@ class AppState extends ChangeNotifier {
       .updated('vless', vless.toJson());
 
   DeviceSettings device = const DeviceSettings();
+
+  Map<String, String> _v2rayPings = {};
+  Map<String, String> get v2rayPings => Map.unmodifiable(_v2rayPings);
+
+  /// Replaces the last completed V2Ray ping batch; values survive page navigation.
+  void replaceV2rayPings(Map<String, String> values) {
+    _v2rayPings = Map<String, String>.from(values);
+    notifyListeners();
+  }
 
   /// Last successful Windows geo-assets update, stored per app preferences.
   DateTime? get geoAssetsUpdatedAt {
@@ -274,6 +302,7 @@ class AppState extends ChangeNotifier {
   int totalDown = 0;
   int allTimeUp = 0;
   int allTimeDown = 0;
+
   /// Daily VPN/direct traffic history. Older aggregate-only totals remain unclassified.
   final Map<String, TrafficUsageDay> trafficDays = {};
   int? pingMs;
@@ -347,10 +376,15 @@ class AppState extends ChangeNotifier {
       if (switch (m) {
         ConnectionMode.worker => deployments.isNotEmpty,
         ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
-        ConnectionMode.warp => profile.warp.account != null || defaultTargetPlatform == TargetPlatform.windows,
-        ConnectionMode.masque => profile.masque.account != null || defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.warp =>
+          profile.warp.account != null ||
+              defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.masque =>
+          profile.masque.account != null ||
+              defaultTargetPlatform == TargetPlatform.windows,
         ConnectionMode.gool => defaultTargetPlatform == TargetPlatform.windows,
-        ConnectionMode.firefox => isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
+        ConnectionMode.firefox =>
+          isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
         _ => true,
       })
         m,
@@ -372,8 +406,11 @@ class AppState extends ChangeNotifier {
   void setCore(CoreType value) => write('device.connection.core', value.name);
 
   ConnectionMode get mode {
-    final savedType = device.connectionType == 'aether' ? 'masque' : device.connectionType;
-    final chosen = ConnectionMode.values.asNameMap()[savedType] ?? ConnectionMode.worker;
+    final savedType = device.connectionType == 'aether'
+        ? 'masque'
+        : device.connectionType;
+    final chosen =
+        ConnectionMode.values.asNameMap()[savedType] ?? ConnectionMode.worker;
     final available = availableModes;
     return available.contains(chosen) ? chosen : available.first;
   }
@@ -383,7 +420,8 @@ class AppState extends ChangeNotifier {
   bool get hasModeOption =>
       (core == CoreType.bpb &&
           (mode.hasVariants || mode == ConnectionMode.masque)) ||
-      (core == CoreType.aether && mode == ConnectionMode.masque &&
+      (core == CoreType.aether &&
+          mode == ConnectionMode.masque &&
           device.aetherMasqueTransport == 'h2') ||
       mode == ConnectionMode.serverless ||
       mode == ConnectionMode.tor ||
@@ -396,8 +434,8 @@ class AppState extends ChangeNotifier {
       ConnectionMode.warp => device.warpVariant,
       _ => null,
     };
-    final selected = ConnectionVariant.values.asNameMap()[name] ??
-        ConnectionVariant.normal;
+    final selected =
+        ConnectionVariant.values.asNameMap()[name] ?? ConnectionVariant.normal;
     return selected;
   }
 
@@ -507,7 +545,9 @@ class AppState extends ChangeNotifier {
     if (current == null || configs.isEmpty) return 0;
 
     final seenLinks = current.configs.map((config) => config.link).toSet();
-    final additions = configs.where((config) => seenLinks.add(config.link)).toList();
+    final additions = configs
+        .where((config) => seenLinks.add(config.link))
+        .toList();
     if (additions.isEmpty) return 0;
 
     final updated = V2raySubscription(
@@ -587,7 +627,9 @@ class AppState extends ChangeNotifier {
       _v2rayAutoUpdateTimer = null;
       return;
     }
-    final hasAutoUpdate = profile.v2raySubscriptions.any((item) => item.autoUpdate);
+    final hasAutoUpdate = profile.v2raySubscriptions.any(
+      (item) => item.autoUpdate,
+    );
     if (!hasAutoUpdate) {
       _v2rayAutoUpdateTimer?.cancel();
       _v2rayAutoUpdateTimer = null;
@@ -657,7 +699,9 @@ class AppState extends ChangeNotifier {
   V2raySubscription? get v2raySubscription {
     final subscriptions = profile.v2raySubscriptions;
     if (subscriptions.isEmpty) return null;
-    return subscriptions.where((s) => s.id == device.v2raySubscriptionId).firstOrNull ??
+    return subscriptions
+            .where((s) => s.id == device.v2raySubscriptionId)
+            .firstOrNull ??
         subscriptions.first;
   }
 
@@ -681,14 +725,14 @@ class AppState extends ChangeNotifier {
   void setV2rayConfig(ChainProxy config) =>
       write('device.connection.v2rayConfigId', config.id);
 
-  void setV2rayMode(String mode) =>
-      write('device.connection.v2rayMode', mode);
+  void setV2rayMode(String mode) => write('device.connection.v2rayMode', mode);
 
   void _refreshDueV2raySubscriptions() {
     if (_disposed || isBusy) return;
     final now = DateTime.now();
     for (final subscription in profile.v2raySubscriptions) {
-      final lastAttempt = _v2rayAutoUpdateLastAttemptAt[subscription.id] ??
+      final lastAttempt =
+          _v2rayAutoUpdateLastAttemptAt[subscription.id] ??
           subscription.updatedAt;
       if (!subscription.autoUpdate ||
           subscription.url.trim().isEmpty ||
@@ -702,7 +746,9 @@ class AppState extends ChangeNotifier {
       unawaited(
         refreshV2raySubscription(subscription.id)
             .catchError((_) {})
-            .whenComplete(() => _v2rayAutoUpdatesInProgress.remove(subscription.id)),
+            .whenComplete(
+              () => _v2rayAutoUpdatesInProgress.remove(subscription.id),
+            ),
       );
     }
   }
@@ -712,9 +758,12 @@ class AppState extends ChangeNotifier {
     final current = profile.v2raySubscriptions
         .where((item) => item.id == id)
         .firstOrNull;
-    if (current == null) throw StateError('The selected subscription no longer exists.');
+    if (current == null)
+      throw StateError('The selected subscription no longer exists.');
     if (current.url.trim().isEmpty) {
-      throw StateError('This tab has no subscription URL. Import configs directly or add a URL first.');
+      throw StateError(
+        'This tab has no subscription URL. Import configs directly or add a URL first.',
+      );
     }
     final payload = await fetchV2raySubscription(
       current.url,
@@ -727,7 +776,8 @@ class AppState extends ChangeNotifier {
       configs: [
         for (final incoming in payload.configs)
           ChainProxy(
-            id: current.configs
+            id:
+                current.configs
                     .where((saved) => saved.link == incoming.link)
                     .firstOrNull
                     ?.id ??
@@ -768,13 +818,19 @@ class AppState extends ChangeNotifier {
 
   void setThemeMode(ThemeMode value) => write('device.theme.mode', value.name);
 
-  void setFontScale(double value) => write('device.fontScale', value.clamp(0.8, 1.3));
+  void setFontScale(double value) =>
+      write('device.fontScale', value.clamp(0.8, 1.3));
 
   Future<void> applyFontFamily(String family) async {
     final custom = userFonts.where((font) => font.family == family).firstOrNull;
     if (custom != null) {
       await UserFontService.load(custom);
-    } else if (!const {'Tahoma', 'ClashGrotesk', 'Segoe UI', 'Arial'}.contains(family)) {
+    } else if (!const {
+      'Tahoma',
+      'ClashGrotesk',
+      'Segoe UI',
+      'Arial',
+    }.contains(family)) {
       return;
     }
     write('device.theme.fontFamily', family);
@@ -827,22 +883,29 @@ class AppState extends ChangeNotifier {
   );
 
   /// Builds the config used for both display and connection startup.
-  Future<XrayBuild> buildConfig() => builder.build(mode, variant: variant, core: core);
+  Future<XrayBuild> buildConfig() =>
+      builder.build(mode, variant: variant, core: core);
 
   // endregion
 
   // region init
 
-  Future<void> init({bool cleanStart = false, bool startLanTimer = true}) async {
+  Future<void> init({
+    bool cleanStart = false,
+    bool startLanTimer = true,
+  }) async {
     // Portable copies keep independent settings/secrets based on their own folder.
     // Moving a portable folder intentionally starts a separate profile; old folders remain untouched.
     var executablePath =
         (executablePathForTesting ?? Platform.resolvedExecutable).toLowerCase();
     // Build 59 used this filename to derive the Firefox profile namespace. Keep
     // that identity while the actual installed executable is renamed to NotDev-VPN.exe.
-    if (Platform.isWindows && isFirefoxProduct &&
-        File(executablePath).uri.pathSegments.last.toLowerCase() == 'notdev-vpn.exe') {
-      executablePath = '${File(executablePath).parent.path}${Platform.pathSeparator}notdev-vpn-firefox.exe';
+    if (Platform.isWindows &&
+        isFirefoxProduct &&
+        File(executablePath).uri.pathSegments.last.toLowerCase() ==
+            'notdev-vpn.exe') {
+      executablePath =
+          '${File(executablePath).parent.path}${Platform.pathSeparator}notdev-vpn-firefox.exe';
     }
     var hash = 0x811c9dc5;
     for (final unit in executablePath.codeUnits) {
@@ -851,11 +914,18 @@ class AppState extends ChangeNotifier {
     _portableNamespace = hash.toRadixString(16).padLeft(8, '0');
     // Move the existing F-edition Aether data folder to its neutral name once.
     // This preserves saved Core settings while removing the old product label.
-    if (Platform.isWindows && isFirefoxProduct && executablePathForTesting == null) {
+    if (Platform.isWindows &&
+        isFirefoxProduct &&
+        executablePathForTesting == null) {
       // Unit tests must not inspect or move folders in the runner's real LocalAppData.
-      final localAppData = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
-      final oldDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN Firefox');
-      final newDataDir = Directory('$localAppData${Platform.pathSeparator}NotDev VPN F');
+      final localAppData =
+          Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+      final oldDataDir = Directory(
+        '$localAppData${Platform.pathSeparator}NotDev VPN Firefox',
+      );
+      final newDataDir = Directory(
+        '$localAppData${Platform.pathSeparator}NotDev VPN F',
+      );
       if (!await newDataDir.exists() && await oldDataDir.exists()) {
         await oldDataDir.rename(newDataDir.path);
       }
@@ -875,7 +945,9 @@ class AppState extends ChangeNotifier {
             final date = entry.key.toString();
             final value = entry.value;
             if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) && value is Map) {
-              trafficDays[date] = TrafficUsageDay.fromJson(Map<String, dynamic>.from(value));
+              trafficDays[date] = TrafficUsageDay.fromJson(
+                Map<String, dynamic>.from(value),
+              );
             }
           }
         }
@@ -939,7 +1011,9 @@ class AppState extends ChangeNotifier {
     device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
     if (Platform.isWindows) {
       // Register both Aether identities in the background on first launch; existing files are kept.
-      _aetherProvisioning = VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+      _aetherProvisioning = VpnChannel.provisionAetherIdentities(
+        _aetherConfigDir,
+      );
       unawaited(
         _aetherProvisioning!
             .then((_) => _syncAetherEndpointsFromXray())
@@ -1035,12 +1109,14 @@ class AppState extends ChangeNotifier {
     if (path.startsWith('device.')) {
       _setDevice(
         device.updated(path.substring(7), value),
-        // Theme and IP-provider preferences do not change the running tunnel.
-        // The ping URL is part of the Xray observatory config and requests Apply.
-        reconnect: !path.startsWith('device.theme.') &&
+        // Appearance-only preferences are persisted immediately and never request
+        // a VPN reconnect or create the main-window Apply banner.
+        reconnect:
+            !path.startsWith('device.theme.') &&
             path != 'device.fontScale' &&
             path != 'device.connectionInfoUrl',
-        connectionSelection: path == 'device.appMode' ||
+        connectionSelection:
+            path == 'device.appMode' ||
             path.startsWith('device.connection.') ||
             path.startsWith('device.exit.') ||
             path == 'device.aether.masqueFragment',
@@ -1063,7 +1139,9 @@ class AppState extends ChangeNotifier {
   /// Pins the first SSH host key after the user explicitly accepts it.
   /// This is identity metadata for the just-starting session, not a tunnel setting change.
   Future<void> saveSshHostKey(String fingerprint) async {
-    _stored = profile.updated('ssh.hostKey', fingerprint).updated('vless', null);
+    _stored = profile
+        .updated('ssh.hostKey', fingerprint)
+        .updated('vless', null);
     _profile = null;
     await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
     notifyListeners();
@@ -1079,7 +1157,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final verified = await WebRtcLeakProtection.apply(enabled, _prefs);
     if (enabled && !verified) {
-      _stored = profile.updated('general.webRtcLeakProtection', false).updated('vless', null);
+      _stored = profile
+          .updated('general.webRtcLeakProtection', false)
+          .updated('vless', null);
       _profile = null;
       await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
       await WebRtcLeakProtection.apply(false, _prefs);
@@ -1179,7 +1259,8 @@ class AppState extends ChangeNotifier {
   void _markChangedWhileConnected({bool connectionSelection = false}) {
     if (status == VpnStatus.disconnected) return;
     if (connectionSelection) {
-      if (status == VpnStatus.connected && _connectedSelectionSnapshot == null) {
+      if (status == VpnStatus.connected &&
+          _connectedSelectionSnapshot == null) {
         _connectedSelectionSnapshot = _selectionSnapshot();
       }
       _connectionSelectionDirty = true;
@@ -1273,7 +1354,7 @@ class AppState extends ChangeNotifier {
         event.status == VpnStatus.connected &&
         event.connectedAt != connectedAt) {
       // Windows Xray can start before its outbound is usable. Keep the UI in CONNECTING
-      // while optional exit-info and latency checks run; provider failures are non-fatal.
+      // until an exit IP and a successful latency probe have both been obtained.
       final token = ++_windowsVerificationToken;
       _ipCountryRetryToken++;
       status = VpnStatus.connecting;
@@ -1319,7 +1400,7 @@ class AppState extends ChangeNotifier {
     } else {
       _trafficTimer?.cancel();
       _healthTimer?.cancel();
-          upSpeed = downSpeed = 0;
+      upSpeed = downSpeed = 0;
       if (status == VpnStatus.disconnected) {
         _syncLocalProxyPort();
         pingMs = null;
@@ -1335,7 +1416,9 @@ class AppState extends ChangeNotifier {
   Future<void> _verifyWindowsConnection(VpnStateEvent event, int token) async {
     String? failure;
     try {
-      if (mode == ConnectionMode.serverless && serverlessMode == ServerlessMode.dns) {
+      // Serverless DNS is a DNS-only service and has no exit IP to display.
+      if (mode == ConnectionMode.serverless &&
+          serverlessMode == ServerlessMode.dns) {
         if (token != _windowsVerificationToken) return;
         status = VpnStatus.connected;
         connectedAt = event.connectedAt ?? DateTime.now();
@@ -1346,25 +1429,31 @@ class AppState extends ChangeNotifier {
         return;
       }
       if (mode == ConnectionMode.ssh) {
-        VpnChannel.appendLog('[SSH] Tunnel started; checking the exit IP through the local proxy.');
+        VpnChannel.appendLog(
+          '[SSH] Tunnel started; checking the exit IP through the local proxy.',
+        );
       }
       final ips = await fetchMyIps(
         proxyPort: LocalProxy.port,
         infoUrl: device.connectionInfoUrl,
       ).timeout(const Duration(seconds: 24));
       if (mode == ConnectionMode.ssh) {
-        VpnChannel.appendLog('[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.');
+        VpnChannel.appendLog(
+          '[SSH] Exit IP lookup result: Cloudflare=${ips.cloudflare != null}, alternate=${ips.other != null}.',
+        );
       }
       if (token != _windowsVerificationToken) return;
       if (ips.cloudflare == null && ips.other == null) {
-        throw StateError('Could not retrieve an exit IP through the connection.');
+        throw StateError(
+          'Could not retrieve an exit IP through the connection.',
+        );
       }
       final delay = await VpnChannel.measureDelay(url: device.testPingUrl)
           .timeout(const Duration(seconds: 22));
+      if (token != _windowsVerificationToken) return;
       if (delay < 0) {
         throw StateError('The connection did not pass the latency test.');
       }
-      if (token != _windowsVerificationToken) return;
       myIps = ips;
       pingMs = delay;
       status = VpnStatus.connected;
@@ -1388,7 +1477,12 @@ class AppState extends ChangeNotifier {
       connectedAt = null;
       myIps = null;
       pingMs = null;
-      try { await VpnChannel.stop(); } catch (_) {}
+      try {
+        await VpnChannel.stop();
+      } catch (_) {
+        // Keep the original verification failure visible.
+      }
+      // Let the asynchronous stop events settle before restoring the verification error.
       await Future<void>.delayed(Duration.zero);
       status = VpnStatus.disconnected;
       error = failure;
@@ -1403,6 +1497,7 @@ class AppState extends ChangeNotifier {
       }
     }
   }
+
   void _scheduleMissingCountryRetry(MyIps initial, DateTime session) {
     if (!_hasMissingIpCountry(initial)) return;
     unawaited(_retryMissingIpCountries(session, _ipCountryRetryToken));
@@ -1410,23 +1505,33 @@ class AppState extends ChangeNotifier {
 
   bool _hasMissingIpCountry(MyIps? ips) {
     if (ips == null) return false;
-    return (ips.cloudflare != null && (ips.cloudflare!.country?.isNotEmpty ?? false) == false) ||
-        (ips.other != null && (ips.other!.country?.isNotEmpty ?? false) == false);
+    return (ips.cloudflare != null &&
+            (ips.cloudflare!.country?.isNotEmpty ?? false) == false) ||
+        (ips.other != null &&
+            (ips.other!.country?.isNotEmpty ?? false) == false);
   }
 
   Future<void> _retryMissingIpCountries(DateTime session, int token) async {
     for (var attempt = 0; attempt < 6; attempt++) {
-      if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+      if (token != _ipCountryRetryToken ||
+          !isConnected ||
+          connectedAt != session)
+        return;
       if (!_hasMissingIpCountry(myIps)) return;
       await Future<void>.delayed(const Duration(seconds: 10));
-      if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+      if (token != _ipCountryRetryToken ||
+          !isConnected ||
+          connectedAt != session)
+        return;
 
       final current = myIps;
       if (current == null) return;
       final missingIps = <String>{
-        if (current.cloudflare != null && (current.cloudflare!.country?.isNotEmpty ?? false) == false)
+        if (current.cloudflare != null &&
+            (current.cloudflare!.country?.isNotEmpty ?? false) == false)
           current.cloudflare!.ip,
-        if (current.other != null && (current.other!.country?.isNotEmpty ?? false) == false)
+        if (current.other != null &&
+            (current.other!.country?.isNotEmpty ?? false) == false)
           current.other!.ip,
       };
       if (missingIps.isEmpty) return;
@@ -1436,7 +1541,10 @@ class AppState extends ChangeNotifier {
           proxyPort: LocalProxy.port,
           infoUrl: device.connectionInfoUrl,
         ).timeout(const Duration(seconds: 22));
-        if (token != _ipCountryRetryToken || !isConnected || connectedAt != session) return;
+        if (token != _ipCountryRetryToken ||
+            !isConnected ||
+            connectedAt != session)
+          return;
         final latest = myIps;
         if (latest == null) return;
         IpInfo? addCountry(IpInfo? info) {
@@ -1444,6 +1552,7 @@ class AppState extends ChangeNotifier {
           final country = countries[info.ip];
           return country == null ? info : (ip: info.ip, country: country);
         }
+
         final updated = MyIps(
           cloudflare: addCountry(latest.cloudflare),
           other: addCountry(latest.other),
@@ -1481,7 +1590,8 @@ class AppState extends ChangeNotifier {
           unawaited(_prefs.setInt('traffic.allTimeDown', allTimeDown));
 
           final now = DateTime.now();
-          final dayKey = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+          final dayKey =
+              '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
           final previous = trafficDays[dayKey] ?? const TrafficUsageDay();
           trafficDays[dayKey] = previous.add(
             vpnUp: t.vpnUp,
@@ -1495,9 +1605,15 @@ class AppState extends ChangeNotifier {
               trafficDays.remove(key);
             }
           }
-          unawaited(_prefs.setString('traffic.daily.v1', jsonEncode({
-            for (final entry in trafficDays.entries) entry.key: entry.value.toJson(),
-          })));
+          unawaited(
+            _prefs.setString(
+              'traffic.daily.v1',
+              jsonEncode({
+                for (final entry in trafficDays.entries)
+                  entry.key: entry.value.toJson(),
+              }),
+            ),
+          );
         } else {
           totalUp = t.totalUp;
           totalDown = t.totalDown;
@@ -1542,10 +1658,8 @@ class AppState extends ChangeNotifier {
 
   Future<int> _measureHealthPing() async {
     try {
-      return await VpnChannel.measureDelay(url: device.testPingUrl).timeout(
-        const Duration(seconds: 22),
-        onTimeout: () => -1,
-      );
+      return await VpnChannel.measureDelay(url: device.testPingUrl)
+          .timeout(const Duration(seconds: 22), onTimeout: () => -1);
     } catch (_) {
       return -1;
     }
@@ -1640,12 +1754,14 @@ class AppState extends ChangeNotifier {
         recoveryDeadline.difference(DateTime.now());
     try {
       final prepareTimeout = remainingRecoveryTime();
-      if (prepareTimeout <= Duration.zero) throw TimeoutException('Reconnect timed out');
+      if (prepareTimeout <= Duration.zero)
+        throw TimeoutException('Reconnect timed out');
       if (!await VpnChannel.prepare(vpn: tunMode).timeout(prepareTimeout)) {
         throw StateError('VPN permission denied');
       }
       final startTimeout = remainingRecoveryTime();
-      if (startTimeout <= Duration.zero) throw TimeoutException('Reconnect timed out');
+      if (startTimeout <= Duration.zero)
+        throw TimeoutException('Reconnect timed out');
       await _start().timeout(startTimeout);
       final remaining = remainingRecoveryTime();
       if (remaining > Duration.zero && !isConnected) {
@@ -1677,12 +1793,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> toggle({Future<bool> Function(String fingerprint)? onSshHostKey}) =>
-      status == VpnStatus.disconnected
-          ? connect(onSshHostKey: onSshHostKey)
-          : disconnect();
+  Future<void> toggle({
+    Future<bool> Function(String fingerprint)? onSshHostKey,
+  }) => status == VpnStatus.disconnected
+      ? connect(onSshHostKey: onSshHostKey)
+      : disconnect();
 
-  Future<void> connect({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
+  Future<void> connect({
+    Future<bool> Function(String fingerprint)? onSshHostKey,
+  }) async {
     if (isBusy) return;
     error = null;
     status = VpnStatus.connecting;
@@ -1693,10 +1812,13 @@ class AppState extends ChangeNotifier {
       }
       // First WARP / MASQUE connection: register the account, which also gives its endpoints.
       final warp = profile.warp, masque = profile.masque;
-      if (core == CoreType.bpb && mode.isWarp && (warp.account == null || warp.endpoints.isEmpty)) {
+      if (core == CoreType.bpb &&
+          mode.isWarp &&
+          (warp.account == null || warp.endpoints.isEmpty)) {
         await renewWarpAccount();
       }
-      if (core == CoreType.bpb && mode == ConnectionMode.masque &&
+      if (core == CoreType.bpb &&
+          mode == ConnectionMode.masque &&
           (masque.account == null || masque.endpoints.isEmpty)) {
         await renewMasqueAccount();
       }
@@ -1805,7 +1927,9 @@ class AppState extends ChangeNotifier {
           await hasAetherMasqueIdentity && await hasAetherWgIdentity;
     }
     if (!identitiesReady) {
-      throw StateError('Aether did not create both MASQUE and WARP identities.');
+      throw StateError(
+        'Aether did not create both MASQUE and WARP identities.',
+      );
     }
 
     // Reuse the same WARP / MASQUE endpoint candidates already registered for Xray.
@@ -1826,10 +1950,12 @@ class AppState extends ChangeNotifier {
   void _syncAetherEndpointsFromXray() {
     final masque = profile.masque.endpoints.take(3).toList();
     final warp = profile.warp.endpoints.take(3).toList();
-    if (masque.isNotEmpty && device.aetherMasqueEndpoints.join('|') != masque.join('|')) {
+    if (masque.isNotEmpty &&
+        device.aetherMasqueEndpoints.join('|') != masque.join('|')) {
       write('device.aether.masqueEndpoints', masque);
     }
-    if (warp.isNotEmpty && device.aetherWgEndpoints.join('|') != warp.join('|')) {
+    if (warp.isNotEmpty &&
+        device.aetherWgEndpoints.join('|') != warp.join('|')) {
       write('device.aether.wgEndpoints', warp);
     }
   }
@@ -1838,8 +1964,9 @@ class AppState extends ChangeNotifier {
     if (defaultTargetPlatform != TargetPlatform.windows) {
       return Future.value(false);
     }
-    return _aetherMasqueIdentityCheck ??=
-        _readAetherIdentity('aether-masque.toml');
+    return _aetherMasqueIdentityCheck ??= _readAetherIdentity(
+      'aether-masque.toml',
+    );
   }
 
   Future<bool> _readAetherIdentity(String fileName) async {
@@ -1858,7 +1985,9 @@ class AppState extends ChangeNotifier {
   Future<void> renewAetherMasqueIdentity() async {
     if (renewingAetherMasque) return;
     if (isBusy) {
-      throw StateError('Wait until the connection attempt finishes before registering Aether MASQUE.');
+      throw StateError(
+        'Wait until the connection attempt finishes before registering Aether MASQUE.',
+      );
     }
     renewingAetherMasque = true;
     notifyListeners();
@@ -1886,7 +2015,9 @@ class AppState extends ChangeNotifier {
   Future<void> renewAetherWgIdentity() async {
     if (renewingAetherWg) return;
     if (isBusy) {
-      throw StateError('Wait until the connection attempt finishes before registering Aether WARP.');
+      throw StateError(
+        'Wait until the connection attempt finishes before registering Aether WARP.',
+      );
     }
     renewingAetherWg = true;
     notifyListeners();
@@ -1913,7 +2044,9 @@ class AppState extends ChangeNotifier {
     int timeoutSeconds = 150,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.windows) {
-      throw UnsupportedError('Aether endpoint scanning is available on Windows only.');
+      throw UnsupportedError(
+        'Aether endpoint scanning is available on Windows only.',
+      );
     }
     if (isBusy || isConnected) {
       throw StateError('Disconnect before scanning Aether endpoints.');
@@ -1928,7 +2061,8 @@ class AppState extends ChangeNotifier {
       outputCount: outputCount.clamp(1, 10).toInt(),
       timeoutSeconds: timeoutSeconds.clamp(10, 150).toInt(),
     );
-    if (results.isEmpty) throw StateError('Aether did not find any healthy endpoints.');
+    if (results.isEmpty)
+      throw StateError('Aether did not find any healthy endpoints.');
     return results;
   }
 
@@ -1940,22 +2074,21 @@ class AppState extends ChangeNotifier {
     final path =
         'device.aether.${protocol == 'wg' ? 'wgEndpoints' : 'masqueEndpoints'}';
     final current = readList(path);
-    final selected = endpoints
-        .map((endpoint) => endpoint.trim())
-        .where((endpoint) => endpoint.isNotEmpty)
-        .toSet()
-        .take(3)
-        .toList();
+    final selected = normalizeAetherScannedEndpoints(endpoints);
     if (selected.isEmpty) return 0;
     if (current.length == selected.length &&
-        current.asMap().entries.every((entry) => entry.value == selected[entry.key])) {
+        current.asMap().entries.every(
+          (entry) => entry.value == selected[entry.key],
+        )) {
       return 0;
     }
     write(path, selected);
     return selected.length;
   }
 
-  Future<void> _start({Future<bool> Function(String fingerprint)? onSshHostKey}) async {
+  Future<void> _start({
+    Future<bool> Function(String fingerprint)? onSshHostKey,
+  }) async {
     if (defaultTargetPlatform == TargetPlatform.windows) {
       // A background first-run Aether scan must not hold up a user-initiated connection.
       try {
@@ -1975,8 +2108,9 @@ class AppState extends ChangeNotifier {
     final inbounds = (build.config['inbounds'] as List?) ?? const [];
     if (defaultTargetPlatform == TargetPlatform.windows && tunMode) {
       // Xray-core owns the Wintun adapter, routes and DNS lifecycle on Windows.
-      final tunInbound = inbounds.where((item) =>
-          item is Map && item['tag'] == 'tun').firstOrNull;
+      final tunInbound = inbounds
+          .where((item) => item is Map && item['tag'] == 'tun')
+          .firstOrNull;
       if (tunInbound is Map) {
         final settings = Map<String, dynamic>.from(
           (tunInbound['settings'] as Map?) ?? const {},
@@ -2002,23 +2136,32 @@ class AppState extends ChangeNotifier {
     // The exit process: "psiphon" or "tor".
     final aetherConnection = aetherConnectionFor(mode, core, device);
     final aetherMode = aetherConnection != null;
-    final selectedExit = XrayConfigBuilder.exitFor(mode, device, profile.chains);
+    final selectedExit = XrayConfigBuilder.exitFor(
+      mode,
+      device,
+      profile.chains,
+    );
     final exit = dnsMode
         ? null
         : exitType?.name ??
-            (selectedExit == ExitNode.firefox
-                ? 'firefox'
-                : const ['psiphon', 'tor']
-                    .where((name) => hasInbound('$name-in'))
-                    .firstOrNull);
+              (selectedExit == ExitNode.firefox
+                  ? 'firefox'
+                  : const [
+                      'psiphon',
+                      'tor',
+                    ].where((name) => hasInbound('$name-in')).firstOrNull);
     // The Psiphon / Tor types are already named after their exit.
     final exitInRemark = exit != null && exitType == null && !aetherMode;
-    Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh ? profile.ssh.toJson() : null;
+    Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh
+        ? profile.ssh.toJson()
+        : null;
     if (defaultTargetPlatform == TargetPlatform.windows &&
         mode == ConnectionMode.ssh &&
         profile.ssh.hostKey.trim().isEmpty) {
       if (onSshHostKey == null) {
-        throw StateError('The SSH server must be verified on its first connection.');
+        throw StateError(
+          'The SSH server must be verified on its first connection.',
+        );
       }
       final fingerprint = await VpnChannel.fetchSshHostKey(sshConfig!);
       if (!await onSshHostKey(fingerprint)) {
@@ -2063,7 +2206,8 @@ class AppState extends ChangeNotifier {
           mode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,
       verifyConnection:
-          mode.verifiesConnection || aetherMode ||
+          mode.verifiesConnection ||
+          aetherMode ||
           (mode == ConnectionMode.serverless &&
               serverlessMode != ServerlessMode.dns),
     );
@@ -2144,7 +2288,9 @@ class AppState extends ChangeNotifier {
     if (!Platform.isWindows || _checkingForUpdate || _disposed) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final last = _prefs.getInt(_kLastUpdateCheck) ?? 0;
-    if (!force && last > 0 && now - last < const Duration(hours: 24).inMilliseconds) {
+    if (!force &&
+        last > 0 &&
+        now - last < const Duration(hours: 24).inMilliseconds) {
       return;
     }
     _checkingForUpdate = true;
@@ -2224,7 +2370,9 @@ class AppState extends ChangeNotifier {
 
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
     if (!Platform.isWindows) {
-      throw const UpdateException('Automatic installer downloads are supported on Windows only.');
+      throw const UpdateException(
+        'Automatic installer downloads are supported on Windows only.',
+      );
     }
     if (updateDownloading) {
       throw const UpdateException('An update download is already in progress.');
@@ -2246,10 +2394,12 @@ class AppState extends ChangeNotifier {
     final downloader = isConnected
         ? UpdateDownloader.withDirectFallback(client)
         : UpdateDownloader(client);
-    final downloadControl = UpdateDownloadControl(onCancel: () {
-      client.close();
-      downloader.close();
-    });
+    final downloadControl = UpdateDownloadControl(
+      onCancel: () {
+        client.close();
+        downloader.close();
+      },
+    );
     _updateDownloadControl = downloadControl;
     updateDownloadPaused = false;
     try {
@@ -2260,10 +2410,14 @@ class AppState extends ChangeNotifier {
             )
           : update;
       if (selectedUpdate == null) {
-        throw const UpdateException('The selected update is no longer available.');
+        throw const UpdateException(
+          'The selected update is no longer available.',
+        );
       }
       if (useDelta && Platform.isWindows && !selectedUpdate.isDelta) {
-        throw const UpdateException('A Delta package for this exact installed version is not available. Choose Full Update.');
+        throw const UpdateException(
+          'A Delta package for this exact installed version is not available. Choose Full Update.',
+        );
       }
       final file = await downloader.download(
         selectedUpdate,
@@ -2315,16 +2469,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> installDownloadedUpdate() async {
     if (!Platform.isWindows) {
-      throw const UpdateException('The standalone updater is supported on Windows only.');
+      throw const UpdateException(
+        'The standalone updater is supported on Windows only.',
+      );
     }
     final packagePath = downloadedUpdatePath;
     final expectedSha256 = downloadedUpdateSha256;
     if (packagePath == null || !await File(packagePath).exists()) {
-      throw const UpdateException('The verified update package is not available.');
+      throw const UpdateException(
+        'The verified update package is not available.',
+      );
     }
     if (expectedSha256 == null ||
         !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedSha256)) {
-      throw const UpdateException('The verified update package hash is unavailable.');
+      throw const UpdateException(
+        'The verified update package hash is unavailable.',
+      );
     }
 
     final executable = executablePathForTesting ?? Platform.resolvedExecutable;
@@ -2332,9 +2492,12 @@ class AppState extends ChangeNotifier {
     final executableName = executable.substring(
       executable.lastIndexOf(Platform.pathSeparator) + 1,
     );
-    final updaterPath = '$installDirectory${Platform.pathSeparator}NotDev-Updater.exe';
+    final updaterPath =
+        '$installDirectory${Platform.pathSeparator}NotDev-Updater.exe';
     if (!await File(updaterPath).exists()) {
-      throw UpdateException('The standalone updater was not found: $updaterPath');
+      throw UpdateException(
+        'The standalone updater was not found: $updaterPath',
+      );
     }
 
     final random = Random.secure();
@@ -2347,8 +2510,10 @@ class AppState extends ChangeNotifier {
     final logPath =
         '${Directory.systemTemp.path}${Platform.pathSeparator}notdev-updater-$pid.log';
     final mode = downloadedUpdateIsDelta ? 'delta' : 'full';
-    final baseVersion = UpdateChecker.parseDesktopVersion(appVersion) ?? appVersion;
-    final targetVersion = downloadedUpdateVersion ??
+    final baseVersion =
+        UpdateChecker.parseDesktopVersion(appVersion) ?? appVersion;
+    final targetVersion =
+        downloadedUpdateVersion ??
         UpdateChecker.parseDesktopVersion(appVersion) ??
         appVersion;
     final handoffLog = File(logPath);
@@ -2363,19 +2528,32 @@ class AppState extends ChangeNotifier {
         // Logging must not prevent an otherwise valid update handoff.
       }
     }
+
     final arguments = [
-      '--pid', pid.toString(),
-      '--mode', mode,
-      '--package', packagePath,
-      '--install-dir', installDirectory,
-      '--app-exe', executableName,
-      '--product', appProduct,
-      '--base-version', baseVersion,
-      '--target-version', targetVersion,
-      '--sha256', expectedSha256,
-      '--log', logPath,
-      '--control-port', server.port.toString(),
-      '--token', token,
+      '--pid',
+      pid.toString(),
+      '--mode',
+      mode,
+      '--package',
+      packagePath,
+      '--install-dir',
+      installDirectory,
+      '--app-exe',
+      executableName,
+      '--product',
+      appProduct,
+      '--base-version',
+      baseVersion,
+      '--target-version',
+      targetVersion,
+      '--sha256',
+      expectedSha256,
+      '--log',
+      logPath,
+      '--control-port',
+      server.port.toString(),
+      '--token',
+      token,
     ];
 
     await writeHandoffLog(
@@ -2389,9 +2567,13 @@ class AppState extends ChangeNotifier {
         mode: ProcessStartMode.detached,
       );
       if (updater.pid <= 0) {
-        throw const UpdateException('Windows did not start the standalone updater.');
+        throw const UpdateException(
+          'Windows did not start the standalone updater.',
+        );
       }
-      await writeHandoffLog('Process.start succeeded; updater pid=${updater.pid}');
+      await writeHandoffLog(
+        'Process.start succeeded; updater pid=${updater.pid}',
+      );
 
       // The independent updater asks the app to shut down over a one-time loopback channel.
       controlSocket = await server.first.timeout(const Duration(seconds: 20));
@@ -2401,7 +2583,9 @@ class AppState extends ChangeNotifier {
           .first
           .timeout(const Duration(seconds: 10));
       if (request != 'PREPARE $token') {
-        throw const UpdateException('The updater sent an invalid shutdown request.');
+        throw const UpdateException(
+          'The updater sent an invalid shutdown request.',
+        );
       }
       await writeHandoffLog('Updater requested graceful application shutdown.');
 
@@ -2415,7 +2599,9 @@ class AppState extends ChangeNotifier {
 
       controlSocket.write('READY\n');
       await controlSocket.flush();
-      await writeHandoffLog('Application sent READY; updater handoff completed.');
+      await writeHandoffLog(
+        'Application sent READY; updater handoff completed.',
+      );
     } catch (error) {
       await writeHandoffLog('HANDOFF ERROR: $error');
       if (controlSocket != null) {
@@ -2424,7 +2610,9 @@ class AppState extends ChangeNotifier {
           await controlSocket.flush();
         } catch (_) {}
       }
-      throw UpdateException('Could not hand off the update to NotDev-Updater: $error');
+      throw UpdateException(
+        'Could not hand off the update to NotDev-Updater: $error',
+      );
     } finally {
       await server.close();
       controlSocket?.destroy();
@@ -2442,9 +2630,8 @@ class AppState extends ChangeNotifier {
     final country = profile.routing.geoCountry;
     final client = proxiedClient(isConnected ? LocalProxy.port : null);
     try {
-      final files = await GeoAssetsDownloader(
-        client,
-      ).download(country: country, onProgress: onProgress);
+      final files = await GeoAssetsDownloader(client)
+          .download(country: country, onProgress: onProgress);
       await VpnChannel.saveGeoAssets(files);
       // Persist the country marker and fingerprint only after the verified Geo pair is saved.
       // This prevents init() from mistaking our own download for an external asset replacement.
@@ -2458,7 +2645,10 @@ class AppState extends ChangeNotifier {
       _profile = null;
       _markChangedWhileConnected();
       notifyListeners();
-      await _prefs.setString(_kGeoAssetsUpdatedAt, DateTime.now().toUtc().toIso8601String());
+      await _prefs.setString(
+        _kGeoAssetsUpdatedAt,
+        DateTime.now().toUtc().toIso8601String(),
+      );
     } on GeoAssetsException catch (e) {
       throw StateError(e.message);
     } on PlatformException catch (e) {
@@ -2500,7 +2690,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// Adds scan results to the selected protocol's existing endpoint setting.
-  int installScannedIPs(List<String> ips, {required String protocol, required int port}) {
+  int installScannedIPs(
+    List<String> ips, {
+    required String protocol,
+    required int port,
+  }) {
     final path = switch (protocol) {
       'vless' => 'vless.cleanIps',
       'warp' => 'warp.endpoints',
@@ -2512,7 +2706,10 @@ class AppState extends ChangeNotifier {
       if (protocol == 'vless') return ip;
       return ip.contains(':') ? '[$ip]:$port' : '$ip:$port';
     });
-    final added = values.where((value) => !current.contains(value)).toSet().toList();
+    final added = values
+        .where((value) => !current.contains(value))
+        .toSet()
+        .toList();
     if (added.isNotEmpty) write(path, [...current, ...added]);
     return added.length;
   }
@@ -2712,7 +2909,8 @@ class AppState extends ChangeNotifier {
   Future<void> refreshUsageForAccount(SavedCfAccount account) async {
     if (loadingUsageAccounts.contains(account.id)) return;
     final type = selected?.deployment.type ?? WorkerType.workers;
-    final deployment = account.deployment(type) ?? account.deployments.firstOrNull;
+    final deployment =
+        account.deployment(type) ?? account.deployments.firstOrNull;
     if (deployment == null) return;
     loadingUsageAccounts.add(account.id);
     usageErrorsByAccount.remove(account.id);

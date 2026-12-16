@@ -45,14 +45,13 @@ flutter:
     - LICENSE
     - images/icon/bg.jpg
     - images/icon/bgs.jpg
-    - images/icon/NotDev-Icon.png
-    - images/icon/tray.png
+    - images/icon/NotDev-Icon-all.png
     - images/icon/Connected.png
     - images/icon/Connecting.png
     - images/icon/Disconnected.png
-    - images/icon/NotDev-connected.png
+    - images/icon/NotDev-Connected.png
     - images/icon/NotDev-Disconnected.png
-    - images/icon/NotDev-connecting.png
+    - images/icon/NotDev-Connecting.png
     - images/icon/NotDev-Connected-Firefox.png
     - images/icon/NotDev-Tray-Disconnected.png
     - images/icon/NotDev-Tray-Connected.png

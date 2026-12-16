@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	aetherSocksAddress  = "127.0.0.1:1819"
-	aetherUpstreamURL   = "socks5://127.0.0.1:10833"
+	aetherSocksAddress = "127.0.0.1:1819"
+	aetherUpstreamURL  = "socks5://127.0.0.1:10833"
 )
 
 type aetherRuntime struct {
@@ -119,7 +119,9 @@ func startAetherWindows(root string, req request, cancel <-chan struct{}) error 
 
 	protocolFlag := aetherProtocolFlag(protocol)
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
-	if scanMode == "" { scanMode = "balanced" }
+	if scanMode == "" {
+		scanMode = "balanced"
+	}
 	args := []string{
 		protocolFlag,
 		"--scan", scanMode,
@@ -231,7 +233,9 @@ func ensureAetherIdentities(exe, configDir string, settings map[string]string, u
 	identities := aetherIdentityFiles(protocol)
 	for _, identity := range identities {
 		path := filepath.Join(configDir, identity.file)
-		if info, err := os.Stat(path); err == nil && info.Size() > 0 { continue }
+		if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+			continue
+		}
 		env := append(aetherEnvironment(os.Environ(), configDir, settings, identity.name), "AETHER_REGISTER="+identity.name)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		args := []string{}
@@ -358,12 +362,16 @@ func aetherEnvironment(inherited []string, configDir string, settings map[string
 	)
 	allowed := map[string]bool{
 		"AETHER_SCAN": true, "AETHER_IP": true, "AETHER_NOIZE": true, "AETHER_DNS": true,
-		"AETHER_PEER": true,
+		"AETHER_PEER":         true,
 		"AETHER_MASQUE_HTTP2": true, "AETHER_MASQUE_SNI": true,
-		"AETHER_QUIC_V2": true, "AETHER_MASQUE_H2_FRAGMENT": true,
+		"AETHER_ECH": true, "AETHER_ECH_DNS": true, "AETHER_ECH_DOMAIN": true,
+		"AETHER_MASQUE_H2_FRAGMENT":      true,
 		"AETHER_MASQUE_H2_FRAGMENT_SIZE": true, "AETHER_MASQUE_H2_FRAGMENT_DELAY": true,
 		"AETHER_WG_KEEPALIVE": true, "AETHER_WG_NO_PROFILE_RETRY": true,
 		"AETHER_NAT64": true, "AETHER_GOOL_INNER": true,
+	}
+	if (protocol == "masque" || protocol == "gool") && settings["AETHER_MASQUE_HTTP2"] == "0" {
+		allowed["AETHER_OPENER"] = true
 	}
 	if protocol == "wg" {
 		allowed["AETHER_WG_PEER"] = true

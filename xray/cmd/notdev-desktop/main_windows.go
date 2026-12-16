@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strings"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"notdev/xray"
@@ -21,51 +21,51 @@ import (
 type request struct {
 	Outbounds []xray.OutboundProbe `json:"outbounds,omitempty"`
 
-	Command string `json:"command"`
-	URL     string `json:"url,omitempty"`
-	Config  string `json:"config,omitempty"`
-	Mode    string `json:"mode,omitempty"`
-	DNS     string `json:"dns,omitempty"`
-	VerifyConnection bool `json:"verifyConnection,omitempty"`
-	BrowserDialer bool `json:"browserDialer,omitempty"`
-	Exit string `json:"exit,omitempty"`
-	ExitDirect bool `json:"exitDirect,omitempty"`
-	ExitRegion string `json:"exitRegion,omitempty"`
-	PsiphonConfig string `json:"psiphonConfig,omitempty"`
-	TorBridge string `json:"torBridge,omitempty"`
-	TorCustomBridges []string `json:"torCustomBridges,omitempty"`
-	TorBridgeLine string `json:"torBridgeLine,omitempty"`
-	AetherConfigDir string `json:"aetherConfigDir,omitempty"`
-	AetherUpstream string `json:"aetherUpstream,omitempty"`
-	AetherProtocol string `json:"aetherProtocol,omitempty"`
-	AetherOutputCount int `json:"aetherOutputCount,omitempty"`
-	AetherScanTimeoutSeconds int `json:"aetherScanTimeoutSeconds,omitempty"`
-	AetherEnvironment map[string]string `json:"aetherEnvironment,omitempty"`
-	SSHConfig string `json:"sshConfig,omitempty"`
-	FirefoxVPN bool `json:"firefoxVpn,omitempty"`
-	FirefoxAction string `json:"firefoxAction,omitempty"`
-	FirefoxData string `json:"firefoxData,omitempty"`
+	Command                  string            `json:"command"`
+	URL                      string            `json:"url,omitempty"`
+	Config                   string            `json:"config,omitempty"`
+	Mode                     string            `json:"mode,omitempty"`
+	DNS                      string            `json:"dns,omitempty"`
+	VerifyConnection         bool              `json:"verifyConnection,omitempty"`
+	BrowserDialer            bool              `json:"browserDialer,omitempty"`
+	Exit                     string            `json:"exit,omitempty"`
+	ExitDirect               bool              `json:"exitDirect,omitempty"`
+	ExitRegion               string            `json:"exitRegion,omitempty"`
+	PsiphonConfig            string            `json:"psiphonConfig,omitempty"`
+	TorBridge                string            `json:"torBridge,omitempty"`
+	TorCustomBridges         []string          `json:"torCustomBridges,omitempty"`
+	TorBridgeLine            string            `json:"torBridgeLine,omitempty"`
+	AetherConfigDir          string            `json:"aetherConfigDir,omitempty"`
+	AetherUpstream           string            `json:"aetherUpstream,omitempty"`
+	AetherProtocol           string            `json:"aetherProtocol,omitempty"`
+	AetherOutputCount        int               `json:"aetherOutputCount,omitempty"`
+	AetherScanTimeoutSeconds int               `json:"aetherScanTimeoutSeconds,omitempty"`
+	AetherEnvironment        map[string]string `json:"aetherEnvironment,omitempty"`
+	SSHConfig                string            `json:"sshConfig,omitempty"`
+	FirefoxVPN               bool              `json:"firefoxVpn,omitempty"`
+	FirefoxAction            string            `json:"firefoxAction,omitempty"`
+	FirefoxData              string            `json:"firefoxData,omitempty"`
 }
 
 type response struct {
 	Pings []xray.OutboundProbeResult `json:"pings,omitempty"`
 
-	OK      bool   `json:"ok"`
-	Event   string `json:"event,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	Error   string `json:"error,omitempty"`
-	Running bool   `json:"running,omitempty"`
-	Delay   int64  `json:"delay,omitempty"`
-	Traffic string `json:"traffic,omitempty"`
-	Xray    string `json:"xray,omitempty"`
-	DNS     string `json:"dns,omitempty"`
-	Psiphon string `json:"psiphon,omitempty"`
-	Tor     string `json:"tor,omitempty"`
-	AetherEndpoints []string `json:"aetherEndpoints,omitempty"`
+	OK              bool            `json:"ok"`
+	Event           string          `json:"event,omitempty"`
+	Detail          string          `json:"detail,omitempty"`
+	Error           string          `json:"error,omitempty"`
+	Running         bool            `json:"running,omitempty"`
+	Delay           int64           `json:"delay,omitempty"`
+	Traffic         string          `json:"traffic,omitempty"`
+	Xray            string          `json:"xray,omitempty"`
+	DNS             string          `json:"dns,omitempty"`
+	Psiphon         string          `json:"psiphon,omitempty"`
+	Tor             string          `json:"tor,omitempty"`
+	AetherEndpoints []string        `json:"aetherEndpoints,omitempty"`
 	AetherResults   []aetherScanHit `json:"aetherResults,omitempty"`
-	Fingerprint string `json:"fingerprint,omitempty"`
-	Firefox string `json:"firefox,omitempty"`
-	FirefoxCore string `json:"firefoxCore,omitempty"`
+	Fingerprint     string          `json:"fingerprint,omitempty"`
+	Firefox         string          `json:"firefox,omitempty"`
+	FirefoxCore     string          `json:"firefoxCore,omitempty"`
 }
 
 func startController(controller *xray.Controller, req request) error {
@@ -86,9 +86,9 @@ func startController(controller *xray.Controller, req request) error {
 }
 
 var (
-	aetherScanMu sync.Mutex
-	activeAetherScanCancel context.CancelFunc
-	activeAetherScanDone chan struct{}
+	aetherScanMu            sync.Mutex
+	activeAetherScanCancel  context.CancelFunc
+	activeAetherScanDone    chan struct{}
 	activeAetherScanControl chan string
 )
 
@@ -96,8 +96,12 @@ func cancelAetherScanAndWait() {
 	aetherScanMu.Lock()
 	cancel, done := activeAetherScanCancel, activeAetherScanDone
 	aetherScanMu.Unlock()
-	if cancel != nil { cancel() }
-	if done != nil { <-done }
+	if cancel != nil {
+		cancel()
+	}
+	if done != nil {
+		<-done
+	}
 }
 
 var protocolMu sync.Mutex
@@ -113,28 +117,41 @@ func stopExitProcesses() {
 }
 
 var (
-	startControlMu sync.Mutex
+	startControlMu    sync.Mutex
 	activeStartCancel chan struct{}
-	activeStartDone chan struct{}
+	activeStartDone   chan struct{}
 )
 
 func cancelActiveStart() {
 	startControlMu.Lock()
 	cancel := activeStartCancel
 	startControlMu.Unlock()
-	if cancel == nil { return }
-	select { case <-cancel: default: close(cancel) }
+	if cancel == nil {
+		return
+	}
+	select {
+	case <-cancel:
+	default:
+		close(cancel)
+	}
 }
 
 func waitForActiveStart() {
 	startControlMu.Lock()
 	done := activeStartDone
 	startControlMu.Unlock()
-	if done != nil { <-done }
+	if done != nil {
+		<-done
+	}
 }
 
 func isStartCanceled(cancel <-chan struct{}) bool {
-	select { case <-cancel: return true; default: return false }
+	select {
+	case <-cancel:
+		return true
+	default:
+		return false
+	}
 }
 
 func systemProxyAddressFromConfig(config string) (string, error) {
@@ -161,16 +178,28 @@ func systemProxyAddressFromConfig(config string) (string, error) {
 
 func runStart(controller *xray.Controller, root string, req request, cancel <-chan struct{}) response {
 	mode := req.Mode
-	if mode == "" { mode = "proxy" }
+	if mode == "" {
+		mode = "proxy"
+	}
 	if mode != "proxy" && mode != "systemProxy" && mode != "vpn" {
 		return response{Error: "unsupported connection mode"}
 	}
-	if req.Config == "" { return response{Error: "Xray config is required"} }
+	if req.Config == "" {
+		return response{Error: "Xray config is required"}
+	}
 	stopExitProcesses()
-	if err := controller.Stop(); err != nil { return response{Error: "stop previous Xray session: " + err.Error()} }
-	if err := stopFirefoxProxy(); err != nil { return response{Error: "stop previous Firefox VPN session: " + err.Error()} }
-	if err := restoreSystemProxy(); err != nil { return response{Error: "restore previous Windows proxy settings: " + err.Error()} }
-	if isStartCanceled(cancel) { return response{Error: "Connection attempt canceled."} }
+	if err := controller.Stop(); err != nil {
+		return response{Error: "stop previous Xray session: " + err.Error()}
+	}
+	if err := stopFirefoxProxy(); err != nil {
+		return response{Error: "stop previous Firefox VPN session: " + err.Error()}
+	}
+	if err := restoreSystemProxy(); err != nil {
+		return response{Error: "restore previous Windows proxy settings: " + err.Error()}
+	}
+	if isStartCanceled(cancel) {
+		return response{Error: "Connection attempt canceled."}
+	}
 	firefoxAsExit := req.Exit == "firefox"
 	// Firefox as the primary connection has no upstream proxy. As an exit, its
 	// control-plane must use the Xray inbound opened below, so start it afterward.
@@ -181,7 +210,9 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	}
 	// Xray starts first to expose the selected base connection and Firefox's upstream SOCKS inbound.
 	if err := startController(controller, req); err != nil {
-		if req.FirefoxVPN && !firefoxAsExit { _ = stopFirefoxProxy() }
+		if req.FirefoxVPN && !firefoxAsExit {
+			_ = stopFirefoxProxy()
+		}
 		return response{Error: err.Error()}
 	}
 	cleanup := func() {
@@ -222,8 +253,11 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	} else if req.Exit != "" && req.Exit != "firefox" {
 		cleanup()
 		return response{Error: "unsupported exit process"}
-}
-	if isStartCanceled(cancel) { cleanup(); return response{Error: "Connection attempt canceled."} }
+	}
+	if isStartCanceled(cancel) {
+		cleanup()
+		return response{Error: "Connection attempt canceled."}
+	}
 	if mode == "systemProxy" {
 		address, err := systemProxyAddressFromConfig(req.Config)
 		if err != nil {
@@ -237,7 +271,6 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 	}
 	return response{OK: true}
 }
-
 
 func writeResponse(res response) {
 	protocolMu.Lock()
@@ -254,9 +287,13 @@ func writeState(detail string) {
 }
 
 func binaryVersion(path string, args ...string) string {
-	if _, err := os.Stat(path); err != nil { return "" }
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
 	output, err := exec.Command(path, args...).CombinedOutput()
-	if err != nil { return "" }
+	if err != nil {
+		return ""
+	}
 	return strings.TrimSpace(string(output))
 }
 
@@ -316,7 +353,9 @@ func main() {
 				writeResponse(runStart(controller, filepath.Dir(executable), req, cancel))
 				close(done)
 				startControlMu.Lock()
-				if activeStartDone == done { activeStartCancel, activeStartDone = nil, nil }
+				if activeStartDone == done {
+					activeStartCancel, activeStartDone = nil, nil
+				}
 				startControlMu.Unlock()
 			}()
 			continue
@@ -359,13 +398,17 @@ func main() {
 			}
 		case "probeV2ray":
 			pings, err := controller.ProbeOutbounds(req.Outbounds, req.URL)
-			if err != nil { res = response{Error: err.Error()} } else { res.Pings = pings }
-        case "testTorBridge":
-            if err := testTorBridgeWindows(filepath.Dir(executable), req.TorBridgeLine); err != nil {
-                res = response{Error: err.Error()}
-            } else {
-                res = response{OK: true}
-            }
+			if err != nil {
+				res = response{Error: err.Error()}
+			} else {
+				res.Pings = pings
+			}
+		case "testTorBridge":
+			if err := testTorBridgeWindows(filepath.Dir(executable), req.TorBridgeLine); err != nil {
+				res = response{Error: err.Error()}
+			} else {
+				res = response{OK: true}
+			}
 		case "checkDns":
 			if req.DNS == "" {
 				res = response{Error: "DNS test request is required"}
@@ -457,7 +500,9 @@ func main() {
 			aetherScanMu.Lock()
 			cancel := activeAetherScanCancel
 			aetherScanMu.Unlock()
-			if cancel != nil { cancel() }
+			if cancel != nil {
+				cancel()
+			}
 			continue
 		case "versions":
 			root := filepath.Dir(executable)

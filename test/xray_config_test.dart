@@ -103,103 +103,146 @@ void main() {
     const link =
         'vless://11111111-1111-4111-8111-111111111111@vless.example.com:443'
         '?type=ws&security=tls&sni=cdn.example.com&fp=chrome&host=cdn.example.com&path=%2Fedge';
-    final config = (await builder({
-      'v2raySubscriptions': [
-        {
-          'id': 'sub-1',
-          'name': 'Personal',
-          'url': 'https://sub.example.com/link',
-          'configs': [
-            {'id': 'config-1', 'name': 'VLESS WS', 'link': link},
-          ],
-        },
-      ],
-    }, {
-      'connection': {
-        'v2raySubscriptionId': 'sub-1',
-        'v2rayConfigId': 'config-1',
-        'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
+    final config = (await builder(
+      {
+        'v2raySubscriptions': [
+          {
+            'id': 'sub-1',
+            'name': 'Personal',
+            'url': 'https://sub.example.com/link',
+            'configs': [
+              {'id': 'config-1', 'name': 'VLESS WS', 'link': link},
+            ],
+          },
+        ],
       },
-    }).build(ConnectionMode.v2ray)).config;
+      {
+        'connection': {
+          'v2raySubscriptionId': 'sub-1',
+          'v2rayConfigId': 'config-1',
+          'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
+        },
+      },
+    ).build(ConnectionMode.v2ray)).config;
     final outbounds = (config['outbounds'] as List).cast<Map>();
     final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
     expect(proxy['protocol'], 'vless');
     expect(proxy['settings']['address'], 'vless.example.com');
     expect(proxy['streamSettings']['network'], 'ws');
-    expect(proxy['streamSettings']['tlsSettings']['serverName'], 'cdn.example.com');
-    expect((config['dns']['servers'] as List).any((server) =>
-        server is Map && server['address'] == 'https://1.1.1.1/dns-query'), isTrue);
-    expect(outbounds.any((item) => item['protocol'] == 'freedom' && item['tag'] == 'direct'), isTrue);
+    expect(
+      proxy['streamSettings']['tlsSettings']['serverName'],
+      'cdn.example.com',
+    );
+    expect(
+      (config['dns']['servers'] as List).any(
+        (server) =>
+            server is Map && server['address'] == 'https://1.1.1.1/dns-query',
+      ),
+      isTrue,
+    );
+    expect(
+      outbounds.any(
+        (item) => item['protocol'] == 'freedom' && item['tag'] == 'direct',
+      ),
+      isTrue,
+    );
     expect(outbounds.any((item) => item['tag'] == 'exit'), isFalse);
   });
 
-  test('V2Ray Fragment mode applies TCP fragmentation to TLS outbounds', () async {
-    final config = (await builder({
-      'v2raySubscriptions': [
+  test(
+    'V2Ray Fragment mode applies TCP fragmentation to TLS outbounds',
+    () async {
+      final config = (await builder(
         {
-          'id': 'sub-1',
-          'name': 'Personal',
-          'url': 'https://sub.example.com/link',
-          'configs': [
+          'v2raySubscriptions': [
             {
-              'id': 'config-1',
-              'name': 'Reality',
-              'link': 'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443?type=tcp&security=tls&sni=reality.example.com',
+              'id': 'sub-1',
+              'name': 'Personal',
+              'url': 'https://sub.example.com/link',
+              'configs': [
+                {
+                  'id': 'config-1',
+                  'name': 'Reality',
+                  'link': 'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443?type=tcp&security=tls&sni=reality.example.com',
+                },
+              ],
+            },
+          ],
+          'v2ray': {
+            'fragments': [
+              {
+                'packets': 'tlshello',
+                'lengths': [r(3, 5)],
+                'delays': [r(10, 20)],
+              },
+            ],
+          },
+        },
+        {
+          'connection': {
+            'v2raySubscriptionId': 'sub-1',
+            'v2rayConfigId': 'config-1',
+            'v2rayMode': 'fragment',
+          },
+        },
+      ).build(ConnectionMode.v2ray)).config;
+      final proxy = (config['outbounds'] as List).cast<Map>().singleWhere(
+        (item) => item['tag'] == 'proxy',
+      );
+      expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
+    },
+  );
+
+  test(
+    'V2Ray XHTTP Reality settings are mapped to the Xray outbound',
+    () async {
+      const link =
+          'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443'
+          '?type=xhttp&mode=packet-up&security=reality&sni=front.example.com'
+          '&fp=chrome&pbk=public-key&sid=abcd&spx=%2Fedge';
+      final config = (await builder(
+        {
+          'v2raySubscriptions': [
+            {
+              'id': 'sub-1',
+              'name': 'Personal',
+              'url': 'https://sub.example.com/link',
+              'configs': [
+                {'id': 'config-1', 'name': 'Reality XHTTP', 'link': link},
+              ],
             },
           ],
         },
-      ],
-      'v2ray': {
-        'fragments': [
-          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
-        ],
-      },
-    }, {
-      'connection': {
-        'v2raySubscriptionId': 'sub-1',
-        'v2rayConfigId': 'config-1',
-        'v2rayMode': 'fragment',
-      },
-    }).build(ConnectionMode.v2ray)).config;
-    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
-    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
-  });
-
-  test('V2Ray XHTTP Reality settings are mapped to the Xray outbound', () async {
-    const link =
-        'vless://11111111-1111-4111-8111-111111111111@reality.example.com:443'
-        '?type=xhttp&mode=packet-up&security=reality&sni=front.example.com'
-        '&fp=chrome&pbk=public-key&sid=abcd&spx=%2Fedge';
-    final config = (await builder({
-      'v2raySubscriptions': [
         {
-          'id': 'sub-1',
-          'name': 'Personal',
-          'url': 'https://sub.example.com/link',
-          'configs': [
-            {'id': 'config-1', 'name': 'Reality XHTTP', 'link': link},
-          ],
+          'connection': {
+            'v2raySubscriptionId': 'sub-1',
+            'v2rayConfigId': 'config-1',
+            'v2rayMode': 'fragment',
+          },
+          'v2ray': {
+            'fragments': [
+              {
+                'packets': 'tlshello',
+                'lengths': [r(3, 5)],
+                'delays': [r(10, 20)],
+              },
+            ],
+          },
         },
-      ],
-    }, {
-      'connection': {
-        'v2raySubscriptionId': 'sub-1',
-        'v2rayConfigId': 'config-1',
-        'v2rayMode': 'fragment',
-      },
-      'v2ray': {
-        'fragments': [
-          {'packets': 'tlshello', 'lengths': [r(3, 5)], 'delays': [r(10, 20)]},
-        ],
-      },
-    }).build(ConnectionMode.v2ray)).config;
-    final proxy = (config['outbounds'] as List).cast<Map>().singleWhere((item) => item['tag'] == 'proxy');
-    expect(proxy['streamSettings']['network'], 'xhttp');
-    expect(proxy['streamSettings']['xhttpSettings']['mode'], 'packet-up');
-    expect(proxy['streamSettings']['realitySettings']['publicKey'], 'public-key');
-    expect(proxy['streamSettings']['realitySettings']['shortId'], 'abcd');
-    expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
-  });
+      ).build(ConnectionMode.v2ray)).config;
+      final proxy = (config['outbounds'] as List).cast<Map>().singleWhere(
+        (item) => item['tag'] == 'proxy',
+      );
+      expect(proxy['streamSettings']['network'], 'xhttp');
+      expect(proxy['streamSettings']['xhttpSettings']['mode'], 'packet-up');
+      expect(
+        proxy['streamSettings']['realitySettings']['publicKey'],
+        'public-key',
+      );
+      expect(proxy['streamSettings']['realitySettings']['shortId'], 'abcd');
+      expect(proxy['streamSettings']['finalmask']['tcp'], isNotEmpty);
+    },
+  );
 
   test('SSH uses its local SOCKS proxy as the base connection', () async {
     final config = (await builder({
@@ -218,35 +261,44 @@ void main() {
     expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.sshPort);
   });
 
-  test('Firefox VPN uses its local SOCKS5 core while NotDev retains routing', () async {
-    final config = (await builder({}).build(ConnectionMode.firefox)).config;
-    final outbounds = (config['outbounds'] as List).cast<Map>();
-    final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
-    final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+  test(
+    'Firefox VPN uses its local SOCKS5 core while NotDev retains routing',
+    () async {
+      final config = (await builder({}).build(ConnectionMode.firefox)).config;
+      final outbounds = (config['outbounds'] as List).cast<Map>();
+      final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
+      final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
 
-    expect(proxy['protocol'], 'socks');
-    expect((proxy['settings'] as Map)['address'], '127.0.0.1');
-    expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.firefoxPort);
-    expect(rules.last['outboundTag'], 'proxy');
-    expect(
-      rules.any((rule) =>
-          (rule['inboundTag'] as List?)?.contains('remote-dns') == true &&
-          rule['outboundTag'] == 'proxy'),
-      isTrue,
-    );
-    expect(
-      rules.any((rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block'),
-      isFalse,
-    );
-  });
+      expect(proxy['protocol'], 'socks');
+      expect((proxy['settings'] as Map)['address'], '127.0.0.1');
+      expect((proxy['settings'] as Map)['port'], XrayConfigBuilder.firefoxPort);
+      expect(rules.last['outboundTag'], 'proxy');
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('remote-dns') == true &&
+              rule['outboundTag'] == 'proxy',
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+        ),
+        isFalse,
+      );
+    },
+  );
 
   test('VLESS no longer exposes Firefox as an Exit Node', () async {
     if (!isFirefoxProduct) return;
     const legacyFirefoxExit = {
       'exit': {'node': 'firefox'},
     };
-    final config =
-        (await builder({}, legacyFirefoxExit).build(ConnectionMode.worker)).config;
+    final config = (await builder(
+      {},
+      legacyFirefoxExit,
+    ).build(ConnectionMode.worker)).config;
     final inbounds = (config['inbounds'] as List).cast<Map>();
     final outbounds = (config['outbounds'] as List).cast<Map>();
 
@@ -254,41 +306,41 @@ void main() {
     expect(outbounds.any((outbound) => outbound['tag'] == 'exit'), isFalse);
   });
 
-  test('Firefox VPN exit uses the Aether core as its upstream when selected', () async {
-    if (!isFirefoxProduct) return;
-    const firefoxExit = {
-      'exit': {'node': 'firefox'},
-    };
-    final config = (await builder({}, firefoxExit).build(
-      ConnectionMode.warp,
-      core: CoreType.aether,
-    )).config;
-    final inbounds = (config['inbounds'] as List).cast<Map>();
-    final outbounds = (config['outbounds'] as List).cast<Map>();
-    final rules = (config['routing']['rules'] as List).cast<Map>();
-    expect(
-      inbounds.any((inbound) => inbound['tag'] == 'firefox-in'),
-      isTrue,
-    );
-    expect(
-      outbounds.any(
-        (outbound) =>
-            outbound['tag'] == 'exit' &&
-            (outbound['settings'] as Map)['port'] ==
-                XrayConfigBuilder.firefoxPort,
-      ),
-      isTrue,
-    );
-    expect(
-      rules.any(
-        (rule) =>
-            (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
-            rule['outboundTag'] == 'proxy',
-      ),
-      isTrue,
-    );
-    expect(rules.last['outboundTag'], 'exit');
-  });
+  test(
+    'Firefox VPN exit uses the Aether core as its upstream when selected',
+    () async {
+      if (!isFirefoxProduct) return;
+      const firefoxExit = {
+        'exit': {'node': 'firefox'},
+      };
+      final config = (await builder(
+        {},
+        firefoxExit,
+      ).build(ConnectionMode.warp, core: CoreType.aether)).config;
+      final inbounds = (config['inbounds'] as List).cast<Map>();
+      final outbounds = (config['outbounds'] as List).cast<Map>();
+      final rules = (config['routing']['rules'] as List).cast<Map>();
+      expect(inbounds.any((inbound) => inbound['tag'] == 'firefox-in'), isTrue);
+      expect(
+        outbounds.any(
+          (outbound) =>
+              outbound['tag'] == 'exit' &&
+              (outbound['settings'] as Map)['port'] ==
+                  XrayConfigBuilder.firefoxPort,
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('firefox-in') == true &&
+              rule['outboundTag'] == 'proxy',
+        ),
+        isTrue,
+      );
+      expect(rules.last['outboundTag'], 'exit');
+    },
+  );
 
   test('Firefox VPN cannot select itself as its own Exit Node', () async {
     const recursiveFirefoxExit = {
@@ -296,79 +348,94 @@ void main() {
     };
     final device = DeviceSettings.fromJson(recursiveFirefoxExit);
     expect(
-      XrayConfigBuilder.exitFor(
-        ConnectionMode.firefox,
-        device,
-        const [],
-      ),
+      XrayConfigBuilder.exitFor(ConnectionMode.firefox, device, const []),
       ExitNode.worker,
     );
-    final config =
-        (await builder({}, recursiveFirefoxExit).build(ConnectionMode.firefox))
-            .config;
+    final config = (await builder(
+      {},
+      recursiveFirefoxExit,
+    ).build(ConnectionMode.firefox)).config;
     final outbounds = (config['outbounds'] as List).cast<Map>();
     expect(outbounds.where((outbound) => outbound['tag'] == 'exit'), isEmpty);
   });
 
-  test('Firefox VPN supports selectable Chain, Psiphon and Tor exit nodes', () async {
-    const chainLink = 'socks://user:pass@9.9.9.9:1080#chain';
+  test(
+    'Firefox VPN supports selectable Chain, Psiphon and Tor exit nodes',
+    () async {
+      const chainLink = 'socks://user:pass@9.9.9.9:1080#chain';
 
-    final chainConfig = (await builder(
-      chains(chainLink),
-      chainExit,
-    ).build(ConnectionMode.firefox)).config;
-    final chainOutbounds = (chainConfig['outbounds'] as List).cast<Map>();
-    expect(chainOutbounds.where((outbound) => outbound['tag'] == 'exit'), hasLength(1));
-    expect(chainOutbounds.where((outbound) => outbound['tag'] == 'exit-dialer'), hasLength(1));
-    expect(
-      (chainConfig['routing']['rules'] as List).cast<Map>().last['outboundTag'],
-      'exit',
-    );
+      final chainConfig = (await builder(
+        chains(chainLink),
+        chainExit,
+      ).build(ConnectionMode.firefox)).config;
+      final chainOutbounds = (chainConfig['outbounds'] as List).cast<Map>();
+      expect(
+        chainOutbounds.where((outbound) => outbound['tag'] == 'exit'),
+        hasLength(1),
+      );
+      expect(
+        chainOutbounds.where((outbound) => outbound['tag'] == 'exit-dialer'),
+        hasLength(1),
+      );
+      expect(
+        (chainConfig['routing']['rules'] as List)
+            .cast<Map>()
+            .last['outboundTag'],
+        'exit',
+      );
 
-    const psiphonExit = {
-      'exit': {'node': 'psiphon', 'region': 'DE'},
-    };
-    final psiphonConfig = (await builder({}, psiphonExit)
-        .build(ConnectionMode.firefox)).config;
-    expect(
-      (psiphonConfig['outbounds'] as List).cast<Map>()
-          .where((outbound) => outbound['tag'] == 'exit'),
-      hasLength(1),
-    );
-    expect(
-      (psiphonConfig['inbounds'] as List).cast<Map>()
-          .any((inbound) => inbound['tag'] == 'psiphon-in'),
-      isTrue,
-    );
-    final psiphonRules =
-        (psiphonConfig['routing']['rules'] as List).cast<Map>();
-    expect(psiphonRules.last['network'], 'tcp,udp');
-    expect(
-      psiphonRules.any(
-        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
-      ),
-      isFalse,
-    );
+      const psiphonExit = {
+        'exit': {'node': 'psiphon', 'region': 'DE'},
+      };
+      final psiphonConfig = (await builder(
+        {},
+        psiphonExit,
+      ).build(ConnectionMode.firefox)).config;
+      expect(
+        (psiphonConfig['outbounds'] as List).cast<Map>().where(
+          (outbound) => outbound['tag'] == 'exit',
+        ),
+        hasLength(1),
+      );
+      expect(
+        (psiphonConfig['inbounds'] as List).cast<Map>().any(
+          (inbound) => inbound['tag'] == 'psiphon-in',
+        ),
+        isTrue,
+      );
+      final psiphonRules = (psiphonConfig['routing']['rules'] as List)
+          .cast<Map>();
+      expect(psiphonRules.last['network'], 'tcp,udp');
+      expect(
+        psiphonRules.any(
+          (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+        ),
+        isFalse,
+      );
 
-    const torExit = {
-      'exit': {'node': 'tor'},
-    };
-    final torConfig =
-        (await builder({}, torExit).build(ConnectionMode.firefox)).config;
-    expect(
-      (torConfig['inbounds'] as List).cast<Map>()
-          .any((inbound) => inbound['tag'] == 'tor-in'),
-      isTrue,
-    );
-    final torRules = (torConfig['routing']['rules'] as List).cast<Map>();
-    expect(torRules.last['network'], 'tcp');
-    expect(
-      torRules.any(
-        (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
-      ),
-      isTrue,
-    );
-  });
+      const torExit = {
+        'exit': {'node': 'tor'},
+      };
+      final torConfig = (await builder(
+        {},
+        torExit,
+      ).build(ConnectionMode.firefox)).config;
+      expect(
+        (torConfig['inbounds'] as List).cast<Map>().any(
+          (inbound) => inbound['tag'] == 'tor-in',
+        ),
+        isTrue,
+      );
+      final torRules = (torConfig['routing']['rules'] as List).cast<Map>();
+      expect(torRules.last['network'], 'tcp');
+      expect(
+        torRules.any(
+          (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+        ),
+        isTrue,
+      );
+    },
+  );
 
   test('SSH can use a TCP Chain Proxy as its exit', () async {
     const link = 'socks://user:pass@9.9.9.9:1080#chain';
@@ -388,72 +455,139 @@ void main() {
 
     expect(chain['protocol'], 'socks');
     expect(chain['streamSettings']['sockopt']['dialerProxy'], 'exit-dialer');
-    expect(outbounds.singleWhere((item) => item['tag'] == 'exit-dialer')['protocol'], 'loopback');
+    expect(
+      outbounds.singleWhere((item) => item['tag'] == 'exit-dialer')['protocol'],
+      'loopback',
+    );
     expect((ssh['settings'] as Map)['port'], XrayConfigBuilder.sshPort);
     expect(
-      rules.firstWhere((rule) =>
-          (rule['inboundTag'] as List?)?.contains('chain-in') == true)['outboundTag'],
+      rules.firstWhere(
+        (rule) => (rule['inboundTag'] as List?)?.contains('chain-in') == true,
+      )['outboundTag'],
       'proxy',
     );
     expect(rules.last['outboundTag'], 'exit');
   });
 
-  test('Aether uses its SOCKS5 exit and routes its upstream through Xray direct', () async {
-    final config = (await builder({}).build(ConnectionMode.aether)).config;
-    final inbounds = (config['inbounds'] as List).cast<Map>();
-    final outbounds = (config['outbounds'] as List).cast<Map>();
-    final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
+  test(
+    'Aether exit dialMode is applied only to the aether-direct Xray outbound',
+    () async {
+      for (final preset in ['default', 'oob.0', 'oob.0,0', 'ttl.10']) {
+        for (final mode in [ConnectionMode.aether, ConnectionMode.gool]) {
+          final config =
+              (await builder({}, {
+                    'aether': {'exitDialMode': preset},
+                  }).build(
+                    mode,
+                    core: mode == ConnectionMode.gool
+                        ? CoreType.aether
+                        : CoreType.bpb,
+                  ))
+                  .config;
+          final outbounds = (config['outbounds'] as List).cast<Map>();
+          final aetherDirect = outbounds.singleWhere(
+            (item) => item['tag'] == 'aether-direct',
+          );
+          final aetherSockopt =
+              (aetherDirect['streamSettings'] as Map)['sockopt'] as Map;
+          if (preset == 'default') {
+            expect(aetherSockopt.containsKey('dialMode'), isFalse);
+          } else {
+            expect(aetherSockopt['dialMode'], preset);
+          }
+          final normalDirect = outbounds.singleWhere(
+            (item) => item['tag'] == 'direct',
+          );
+          final normalSockopt =
+              (normalDirect['streamSettings'] as Map)['sockopt'] as Map;
+          expect(normalSockopt.containsKey('dialMode'), isFalse);
+        }
+      }
+    },
+  );
 
-    expect(
-      (outbounds.singleWhere((item) => item['tag'] == 'proxy')['settings'] as Map)['port'],
-      XrayConfigBuilder.aetherListenPort,
-    );
-    final upstream = inbounds.singleWhere((item) => item['tag'] == 'aether-upstream');
-    expect(upstream['port'], XrayConfigBuilder.aetherUpstreamPort);
-    expect((upstream['settings'] as Map)['udp'], isTrue);
-    expect(
-      rules.any((rule) =>
-          (rule['inboundTag'] as List?)?.contains('aether-upstream') == true &&
-          rule['outboundTag'] == 'aether-direct'),
-      isTrue,
-    );
-    expect(
-      outbounds.any((item) =>
-          item['tag'] == 'aether-direct' &&
-          ((item['streamSettings'] as Map)['sockopt'] as Map)['domainStrategy'] == 'UseIP'),
-      isTrue,
-    );
-    expect(
-      rules.any((rule) =>
-          (rule['inboundTag'] as List?)?.contains('aether-dns') == true &&
-          rule['outboundTag'] == 'aether-direct'),
-      isTrue,
-    );
-    final dnsServers = ((config['dns'] as Map)['servers'] as List).cast<Map>();
-    expect(
-      dnsServers.any((server) =>
-          server['tag'] == 'aether-dns' &&
-          (server['domains'] as List).contains('domain:api.devices.cloudflare.com') &&
-          server['skipFallback'] == true),
-      isTrue,
-    );
-    expect(
-      rules.any((rule) =>
-          (rule['inboundTag'] as List?)?.contains('remote-dns') == true &&
-          rule['outboundTag'] == 'proxy'),
-      isTrue,
-    );
-    expect(
-      rules.any((rule) =>
-          (rule['inboundTag'] as List?)?.contains('dns') == true &&
-          rule['outboundTag'] == 'proxy'),
-      isTrue,
-    );
-    expect(
-      rules.any((rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block'),
-      isFalse,
-    );
-  });
+  test(
+    'Aether uses its SOCKS5 exit and routes its upstream through Xray direct',
+    () async {
+      final config = (await builder({}).build(ConnectionMode.aether)).config;
+      final inbounds = (config['inbounds'] as List).cast<Map>();
+      final outbounds = (config['outbounds'] as List).cast<Map>();
+      final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
+
+      expect(
+        (outbounds.singleWhere((item) => item['tag'] == 'proxy')['settings']
+            as Map)['port'],
+        XrayConfigBuilder.aetherListenPort,
+      );
+      final upstream = inbounds.singleWhere(
+        (item) => item['tag'] == 'aether-upstream',
+      );
+      expect(upstream['port'], XrayConfigBuilder.aetherUpstreamPort);
+      expect((upstream['settings'] as Map)['udp'], isTrue);
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('aether-upstream') ==
+                  true &&
+              rule['outboundTag'] == 'aether-direct',
+        ),
+        isTrue,
+      );
+      expect(
+        outbounds.any(
+          (item) =>
+              item['tag'] == 'aether-direct' &&
+              ((item['streamSettings'] as Map)['sockopt']
+                      as Map)['domainStrategy'] ==
+                  'UseIP',
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('aether-dns') == true &&
+              rule['outboundTag'] == 'aether-direct',
+        ),
+        isTrue,
+      );
+      final dnsServers = ((config['dns'] as Map)['servers'] as List)
+          .cast<Map>();
+      expect(
+        dnsServers.any(
+          (server) =>
+              server['tag'] == 'aether-dns' &&
+              (server['domains'] as List).contains(
+                'domain:api.devices.cloudflare.com',
+              ) &&
+              server['skipFallback'] == true,
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('remote-dns') == true &&
+              rule['outboundTag'] == 'proxy',
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) =>
+              (rule['inboundTag'] as List?)?.contains('dns') == true &&
+              rule['outboundTag'] == 'proxy',
+        ),
+        isTrue,
+      );
+      expect(
+        rules.any(
+          (rule) => rule['network'] == 'udp' && rule['outboundTag'] == 'block',
+        ),
+        isFalse,
+      );
+    },
+  );
 
   for (final node in ['psiphon', 'tor']) {
     test('Aether Core uses the $node exit for user traffic', () async {
@@ -464,25 +598,34 @@ void main() {
       final outbounds = (config['outbounds'] as List).cast<Map>();
       final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
 
-      final exitInbound = inbounds.singleWhere((item) => item['tag'] == '$node-in');
+      final exitInbound = inbounds.singleWhere(
+        (item) => item['tag'] == '$node-in',
+      );
       expect(exitInbound['port'], XrayConfigBuilder.exitUpstreamPort);
-      final upstreamRule = rules.firstWhere((rule) =>
-          (rule['inboundTag'] as List?)?.contains('$node-in') == true);
+      final upstreamRule = rules.firstWhere(
+        (rule) => (rule['inboundTag'] as List?)?.contains('$node-in') == true,
+      );
       expect(upstreamRule['outboundTag'], 'proxy');
 
-      final exitOutbound = outbounds.singleWhere((item) => item['tag'] == 'exit');
+      final exitOutbound = outbounds.singleWhere(
+        (item) => item['tag'] == 'exit',
+      );
       expect(exitOutbound['protocol'], 'socks');
-      expect((exitOutbound['settings'] as Map)['port'], XrayConfigBuilder.exitPort);
+      expect(
+        (exitOutbound['settings'] as Map)['port'],
+        XrayConfigBuilder.exitPort,
+      );
       expect(rules.last['outboundTag'], 'exit');
     });
   }
 
   test('Aether Core keeps Chain Proxy as the user traffic exit', () async {
-    final config = (await builder({
-      ...chains('socks://user:pass@9.9.9.9:1080#x'),
-    }, {
-      'exit': {'node': 'chain'},
-    }).build(ConnectionMode.warp, core: CoreType.aether)).config;
+    final config = (await builder(
+      {...chains('socks://user:pass@9.9.9.9:1080#x')},
+      {
+        'exit': {'node': 'chain'},
+      },
+    ).build(ConnectionMode.warp, core: CoreType.aether)).config;
     final outbounds = (config['outbounds'] as List).cast<Map>();
     final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
 
@@ -839,10 +982,10 @@ void main() {
 
   test('burst observatory uses the selected global ping URL', () async {
     const selectedUrl = 'https://ping.example.test/generate_204';
-    final c = (await builder(
-      everything,
-      {...everythingDevice, 'testPingUrl': selectedUrl},
-    ).build(ConnectionMode.worker)).config;
+    final c = (await builder(everything, {
+      ...everythingDevice,
+      'testPingUrl': selectedUrl,
+    }).build(ConnectionMode.worker)).config;
     final burst = c['burstObservatory'] as Map;
     expect((burst['pingConfig'] as Map)['destination'], selectedUrl);
   });
@@ -874,43 +1017,71 @@ void main() {
     dump('fragment_best', c);
   });
 
-  test('Aether core is the base tunnel and Chain Proxy dials through it', () async {
-    const link = 'socks://user:pass@9.9.9.9:1080#chain';
-    final c = (await builder(chains(link), chainExit)
-        .build(ConnectionMode.masque, core: CoreType.aether)).config;
-    final outbounds = (c['outbounds'] as List).cast<Map>();
-    expect(outbounds[0]['tag'], 'aether-base');
-    expect(outbounds[0]['protocol'], 'socks');
-    expect(outbounds[0]['settings']['port'], XrayConfigBuilder.aetherListenPort);
-    expect(outbounds[1]['tag'], 'proxy');
-    expect(outbounds[1]['streamSettings']['sockopt']['dialerProxy'], 'aether-base');
-    expect(outbounds.any((o) => o['tag'] == 'exit-dialer'), isFalse);
-    expect((c['inbounds'] as List).any((i) => i['tag'] == 'aether-upstream'), isTrue);
-    expect(outbounds.any((o) => o['tag'] == 'aether-direct'), isTrue);
-    final bootstrapRule = (c['routing']['rules'] as List).cast<Map>().firstWhere(
-      (rule) => (rule['inboundTag'] as List?)?.contains('aether-upstream') == true,
-    );
-    expect(bootstrapRule['outboundTag'], 'aether-direct');
-    final dnsRule = (c['routing']['rules'] as List).cast<Map>().firstWhere(
-      (rule) => (rule['inboundTag'] as List?)?.contains('dns') == true,
-    );
-    expect(dnsRule['outboundTag'], 'proxy');
-    final bootstrapDnsRule = (c['routing']['rules'] as List).cast<Map>().firstWhere(
-      (rule) => (rule['inboundTag'] as List?)?.contains('aether-dns') == true,
-    );
-    expect(bootstrapDnsRule['outboundTag'], 'aether-direct');
-    final catchAllRule = (c['routing']['rules'] as List).cast<Map>().firstWhere(
-      (rule) => rule['network'] == 'tcp,udp' ||
-          (rule['ip'] as List?)?.contains('0.0.0.0/0') == true,
-    );
-    expect(catchAllRule['outboundTag'], 'proxy');
-    expect(outbounds.any((o) => o['tag'] == 'exit'), isFalse);
-  });
+  test(
+    'Aether core is the base tunnel and Chain Proxy dials through it',
+    () async {
+      const link = 'socks://user:pass@9.9.9.9:1080#chain';
+      final c = (await builder(
+        chains(link),
+        chainExit,
+      ).build(ConnectionMode.masque, core: CoreType.aether)).config;
+      final outbounds = (c['outbounds'] as List).cast<Map>();
+      expect(outbounds[0]['tag'], 'aether-base');
+      expect(outbounds[0]['protocol'], 'socks');
+      expect(
+        outbounds[0]['settings']['port'],
+        XrayConfigBuilder.aetherListenPort,
+      );
+      expect(outbounds[1]['tag'], 'proxy');
+      expect(
+        outbounds[1]['streamSettings']['sockopt']['dialerProxy'],
+        'aether-base',
+      );
+      expect(outbounds.any((o) => o['tag'] == 'exit-dialer'), isFalse);
+      expect(
+        (c['inbounds'] as List).any((i) => i['tag'] == 'aether-upstream'),
+        isTrue,
+      );
+      expect(outbounds.any((o) => o['tag'] == 'aether-direct'), isTrue);
+      final bootstrapRule = (c['routing']['rules'] as List)
+          .cast<Map>()
+          .firstWhere(
+            (rule) =>
+                (rule['inboundTag'] as List?)?.contains('aether-upstream') ==
+                true,
+          );
+      expect(bootstrapRule['outboundTag'], 'aether-direct');
+      final dnsRule = (c['routing']['rules'] as List).cast<Map>().firstWhere(
+        (rule) => (rule['inboundTag'] as List?)?.contains('dns') == true,
+      );
+      expect(dnsRule['outboundTag'], 'proxy');
+      final bootstrapDnsRule = (c['routing']['rules'] as List)
+          .cast<Map>()
+          .firstWhere(
+            (rule) =>
+                (rule['inboundTag'] as List?)?.contains('aether-dns') == true,
+          );
+      expect(bootstrapDnsRule['outboundTag'], 'aether-direct');
+      final catchAllRule = (c['routing']['rules'] as List)
+          .cast<Map>()
+          .firstWhere(
+            (rule) =>
+                rule['network'] == 'tcp,udp' ||
+                (rule['ip'] as List?)?.contains('0.0.0.0/0') == true,
+          );
+      expect(catchAllRule['outboundTag'], 'proxy');
+      expect(outbounds.any((o) => o['tag'] == 'exit'), isFalse);
+    },
+  );
 
   test('Aether core without a chain uses its own SOCKS as the proxy', () async {
-    final c = (await builder({}, const {})
-        .build(ConnectionMode.warp, core: CoreType.aether)).config;
-    final proxy = (c['outbounds'] as List).cast<Map>().firstWhere((o) => o['tag'] == 'proxy');
+    final c = (await builder(
+      {},
+      const {},
+    ).build(ConnectionMode.warp, core: CoreType.aether)).config;
+    final proxy = (c['outbounds'] as List).cast<Map>().firstWhere(
+      (o) => o['tag'] == 'proxy',
+    );
     expect(proxy['protocol'], 'socks');
     expect(proxy['settings']['port'], XrayConfigBuilder.aetherListenPort);
   });
@@ -1158,7 +1329,8 @@ void main() {
       );
       expect(
         servers.any(
-          (d) => d['tag'] == 'exit-dns' &&
+          (d) =>
+              d['tag'] == 'exit-dns' &&
               d['address'] == '127.0.0.1' &&
               d['port'] == XrayConfigBuilder.exitDnsPort,
         ),
@@ -1226,7 +1398,8 @@ void main() {
       );
       expect(
         servers.any(
-          (d) => d['tag'] == 'exit-dns' &&
+          (d) =>
+              d['tag'] == 'exit-dns' &&
               d['address'] == '127.0.0.1' &&
               d['port'] == XrayConfigBuilder.exitDnsPort,
         ),
@@ -1304,7 +1477,8 @@ void main() {
       );
       expect(
         servers.any(
-          (d) => d['tag'] == 'exit-dns' &&
+          (d) =>
+              d['tag'] == 'exit-dns' &&
               d['address'] == '127.0.0.1' &&
               d['port'] == XrayConfigBuilder.exitDnsPort,
         ),
@@ -1635,7 +1809,7 @@ void main() {
             'inboundTag': ['$exit-in'],
             'ip': ['10.10.34.34/24', '2001:4188:2:600:10:10:34:34/112'],
             'outboundTag': 'block',
-            'ruleTag': 'block-ip'
+            'ruleTag': 'block-ip',
           },
           {
             'inboundTag': ['$exit-in'],
@@ -2655,27 +2829,30 @@ void main() {
     });
     expect(DeviceSettings.fromJson(device.toJson()).v2rayProxyPort, 10990);
 
-    final v2ray = (await builder({
-      'v2raySubscriptions': [
-        {
-          'id': 'sub-1',
-          'name': 'Personal',
-          'url': 'https://sub.example.com/link',
-          'configs': [
-            {'id': 'config-1', 'name': 'VLESS XHTTP', 'link': link},
-          ],
-        },
-      ],
-    }, {
-      'connection': {
-        'v2raySubscriptionId': 'sub-1',
-        'v2rayConfigId': 'config-1',
-        'v2rayProxyPort': 10990,
+    final v2ray = (await builder(
+      {
+        'v2raySubscriptions': [
+          {
+            'id': 'sub-1',
+            'name': 'Personal',
+            'url': 'https://sub.example.com/link',
+            'configs': [
+              {'id': 'config-1', 'name': 'VLESS XHTTP', 'link': link},
+            ],
+          },
+        ],
       },
-    }).build(ConnectionMode.v2ray)).config;
-    final v2rayMixed = (v2ray['inbounds'] as List)
-        .cast<Map>()
-        .singleWhere((inbound) => inbound['tag'] == 'mixed-in');
+      {
+        'connection': {
+          'v2raySubscriptionId': 'sub-1',
+          'v2rayConfigId': 'config-1',
+          'v2rayProxyPort': 10990,
+        },
+      },
+    ).build(ConnectionMode.v2ray)).config;
+    final v2rayMixed = (v2ray['inbounds'] as List).cast<Map>().singleWhere(
+      (inbound) => inbound['tag'] == 'mixed-in',
+    );
     expect(v2rayMixed['port'], 10990);
 
     final worker = (await builder({}, {

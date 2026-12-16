@@ -23,9 +23,6 @@ import (
 	"sync"
 	"time"
 
-	"notdev/networking"
-	"notdev/scanner"
-	sshproxy "notdev/xray/sshproxy"
 	applog "github.com/xtls/xray-core/app/log"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
@@ -34,6 +31,9 @@ import (
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/main/distro/all"
 	"github.com/xtls/xray-core/transport/internet/browser_dialer"
+	"notdev/networking"
+	"notdev/scanner"
+	sshproxy "notdev/xray/sshproxy"
 )
 
 // ScannerBridge adapts the independent scanner API to gomobile's primitive Go types.
@@ -392,12 +392,34 @@ func (c *Controller) OutboundTraffic() string {
 // MeasureDelay is the time in ms for a GET of url (a 204 / 200 page) through the running
 // instance, the faster of two tries on one connection, so the second skips the handshakes.
 func (c *Controller) MeasureDelay(url string) (int64, error) {
-	url = strings.TrimSpace(url)
-	if url == "" {
-		url = "https://www.gstatic.com/generate_204"
+	// Do not make one blocked probe host a single point of failure. Some networks
+	// can reach Cloudflare but not Google (or the reverse), especially through chains.
+	candidates := []string{
+		url,
+		"https://cp.cloudflare.com/generate_204",
+		"https://connectivitycheck.gstatic.com/generate_204",
+		"https://www.google.com/generate_204",
+		"https://www.cloudflare.com/cdn-cgi/trace",
 	}
-	return c.measureDelayURL(url, 4*time.Second)
+	seen := make(map[string]bool, len(candidates))
+	var lastErr error
+	for _, candidate := range candidates {
+		if candidate == "" || seen[candidate] {
+			continue
+		}
+		seen[candidate] = true
+		ms, err := c.measureDelayURL(candidate, 4*time.Second)
+		if err == nil {
+			return ms, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = errors.New("no connectivity probe URL configured")
+	}
+	return -1, lastErr
 }
+
 func (c *Controller) measureDelayURL(url string, timeout time.Duration) (int64, error) {
 	c.mu.Lock()
 	instance := c.instance
@@ -497,6 +519,7 @@ func selectedOutboundProbeURL(urls []string) string {
 	}
 	return "https://www.gstatic.com/generate_204"
 }
+
 func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe, probeURLs ...string) ([]OutboundProbeResult, error) {
 	probe.url = selectedOutboundProbeURL(probeURLs)
 	results := make([]OutboundProbeResult, len(probes))

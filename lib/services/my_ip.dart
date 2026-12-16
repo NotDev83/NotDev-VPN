@@ -64,15 +64,19 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
       final code = value.trim().toUpperCase();
       return RegExp(r'^[A-Z]{2}$').hasMatch(code) ? code : null;
     }
-    final country = countryCode(data['countryCode']) ??
+
+    final country =
+        countryCode(data['countryCode']) ??
         countryCode(data['country_code']) ??
         countryCode(location['country']) ??
         countryCode(location['country_code']) ??
         countryCode(data['country']);
-    final reportedIp = data['query']?.toString() ??
+    final reportedIp =
+        data['query']?.toString() ??
         data['ip']?.toString() ??
         data['address']?.toString();
-    if (expectedIp != null && reportedIp != null &&
+    if (expectedIp != null &&
+        reportedIp != null &&
         reportedIp.trim() != expectedIp) {
       return null;
     }
@@ -94,12 +98,15 @@ Future<MyIps> fetchMyIps({
   final client = proxiedClient(proxyPort);
   Future<String?> get(Uri uri) async {
     try {
-      final response = await client.get(uri).timeout(const Duration(seconds: 20));
+      final response = await client
+          .get(uri)
+          .timeout(const Duration(seconds: 20));
       return response.statusCode == 200 ? response.body : null;
     } catch (_) {
       return null;
     }
   }
+
   Future<IpInfo?> lookup({String? ip}) async {
     if (ip != null && !infoUrl.contains('{ip}')) return null;
     try {
@@ -109,6 +116,7 @@ Future<MyIps> fetchMyIps({
       return null;
     }
   }
+
   Future<IpInfo?> cloudflareTarget() async {
     // Discover the worker IP separately, then use the selected provider for its location.
     final host = Uri.tryParse(infoUrl)?.host.toLowerCase();
@@ -122,6 +130,7 @@ Future<MyIps> fetchMyIps({
     if (ip == null || InternetAddress.tryParse(ip) == null) return null;
     return lookup(ip: ip);
   }
+
   try {
     final results = await Future.wait([cloudflareTarget(), lookup()]);
     return MyIps(cloudflare: results[0], other: results[1]);
@@ -129,13 +138,17 @@ Future<MyIps> fetchMyIps({
     client.close();
   }
 }
+
 /// "DE" → 🇩🇪 (regional indicator symbols).
 String countryFlag(String code) => String.fromCharCodes(
   code.toUpperCase().codeUnits.map((c) => 0x1F1E6 + c - 0x41),
 );
 
 /// HTTP client that goes through the tunnel when [proxyPort] is set.
-http.Client proxiedClient(int? proxyPort, {Duration connectTimeout = const Duration(seconds: 15)}) {
+http.Client proxiedClient(
+  int? proxyPort, {
+  Duration connectTimeout = const Duration(seconds: 15),
+}) {
   final inner = HttpClient()..connectionTimeout = connectTimeout;
   if (proxyPort != null) LocalProxy.apply(inner, port: proxyPort);
   return IOClient(inner);
@@ -146,9 +159,7 @@ String? parseIpApiCountry(String body) {
   try {
     final data = jsonDecode(body) as Map<String, dynamic>;
     final code = (data['countryCode'] as String?)?.trim().toUpperCase();
-    return code != null && RegExp(r'^[A-Z]{2}$').hasMatch(code)
-        ? code
-        : null;
+    return code != null && RegExp(r'^[A-Z]{2}$').hasMatch(code) ? code : null;
   } catch (_) {
     return null;
   }
@@ -170,19 +181,21 @@ Future<Map<String, String>> fetchIpCountries(
   if (uniqueIps.isEmpty || !infoUrl.contains('{ip}')) return const {};
   final client = proxiedClient(proxyPort);
   try {
-    final results = await Future.wait(uniqueIps.map((ip) async {
-      try {
-        final response = await client
-            .get(buildConnectionInfoUri(infoUrl, ip: ip))
-            .timeout(const Duration(seconds: 20));
-        if (response.statusCode != 200) return null;
-        final info = parseConnectionInfo(response.body, expectedIp: ip);
-        final country = info?.country;
-        return country == null ? null : MapEntry(ip, country);
-      } catch (_) {
-        return null;
-      }
-    }));
+    final results = await Future.wait(
+      uniqueIps.map((ip) async {
+        try {
+          final response = await client
+              .get(buildConnectionInfoUri(infoUrl, ip: ip))
+              .timeout(const Duration(seconds: 20));
+          if (response.statusCode != 200) return null;
+          final info = parseConnectionInfo(response.body, expectedIp: ip);
+          final country = info?.country;
+          return country == null ? null : MapEntry(ip, country);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
     return {
       for (final result in results)
         if (result != null) result.key: result.value,
@@ -191,6 +204,7 @@ Future<Map<String, String>> fetchIpCountries(
     client.close();
   }
 }
+
 /// This phone's IPv4 address on a local network (Wi-Fi, hotspot, USB tethering), for
 /// devices using its proxy over LAN. Null when it's on none (e.g. mobile data only).
 Future<String?> lanIPv4() async {

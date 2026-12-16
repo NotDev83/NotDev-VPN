@@ -63,6 +63,7 @@ type SocketConfig struct {
 	AddressPortStrategy   string                 `json:"addressPortStrategy"`
 	HappyEyeballsSettings *HappyEyeballsConfig   `json:"happyEyeballs"`
 	TrustedXForwardedFor  []string               `json:"trustedXForwardedFor"`
+	DialMode              string                 `json:"dialMode"`
 }
 
 // Build implements Buildable.
@@ -160,6 +161,21 @@ func (c *SocketConfig) Build() (*internet.SocketConfig, error) {
 		happyEyeballs.Interleave = c.HappyEyeballsSettings.Interleave
 		happyEyeballs.TryDelayMs = c.HappyEyeballsSettings.TryDelayMs
 		happyEyeballs.MaxConcurrentTry = c.HappyEyeballsSettings.MaxConcurrentTry
+	}
+
+	dialMode := strings.TrimSpace(c.DialMode)
+	if dialMode == "default" {
+		dialMode = ""
+	}
+	if dialMode != "" {
+		if err := internet.ValidateNotDevDialMode(dialMode); err != nil {
+			return nil, err
+		}
+		customSockopts = append(customSockopts, &internet.CustomSockopt{
+			System:  "notdev-internal",
+			Network: "dialmode",
+			Value:   dialMode,
+		})
 	}
 
 	return &internet.SocketConfig{

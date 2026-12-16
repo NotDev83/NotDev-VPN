@@ -1,0 +1,120 @@
+name: Aether branch validation
+
+on:
+  push:
+    branches:
+      - feature/aether-masque-enhancements
+
+concurrency:
+  group: aether-branch-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Generate the Flutter Windows runner
+        run: flutter create --platforms=windows --project-name=notdev_vpn .
+
+      - name: Generate the Flutter and Windows icon assets
+        run: |
+          python -m pip install Pillow
+          python scripts/generate_app_icons.py
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Install Node.js for Worker assets
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build and test the bundled Worker
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:firefox
+          npm run minify
+
+      - name: Fetch Xray routing geo assets
+        shell: bash
+        run: bash scripts/fetch_geo.sh
+
+      - name: Generate VLESS scanner CIDRs
+        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+
+      - name: Prepare Tor bridge test asset
+        shell: bash
+        run: |
+          mkdir -p assets/tor
+          printf '%s\\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+
+      - name: Remove generated Flutter sample test
+        shell: bash
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q "MyApp" test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
+
+      - name: Format changed Dart files
+        shell: bash
+        run: |
+          dart format lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+
+      - name: Analyze changed Dart code
+        run: dart analyze lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+
+      - name: Run tests for changed Dart behavior
+        run: flutter test --no-pub test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart --dart-define=NOTDEV_PRODUCT=normal --dart-define=NOTDEV_APP_VERSION=2.3.2-ND27
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: xray/go.mod
+          cache-dependency-path: xray/go.sum
+
+      - name: Format changed Go files
+        shell: bash
+        run: |
+          cd xray
+          gofmt -w xray.go xray_probe_url_test.go cmd/notdev-desktop/main_windows.go cmd/notdev-desktop/aether_windows.go cmd/notdev-desktop/main_windows_test.go third_party/xray-core/infra/conf/transport_sockopt.go third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go third_party/xray-core/transport/internet/system_dialer.go third_party/xray-core/transport/internet/dialmode.go third_party/xray-core/transport/internet/dialmode_other.go third_party/xray-core/transport/internet/dialmode_conn_windows.go third_party/xray-core/transport/internet/dialmode_oob_windows.go third_party/xray-core/transport/internet/dialmode_ack_windows.go third_party/xray-core/transport/internet/dialmode_ttl_windows.go third_party/xray-core/transport/internet/dialmode_test.go
+
+      - name: Commit formatter changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/models/settings.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart
+          git add xray/xray.go xray/xray_probe_url_test.go xray/cmd/notdev-desktop/main_windows.go xray/cmd/notdev-desktop/aether_windows.go xray/cmd/notdev-desktop/main_windows_test.go xray/third_party/xray-core/infra/conf/transport_sockopt.go xray/third_party/xray-core/infra/conf/transport_sockopt_dialmode_test.go xray/third_party/xray-core/transport/internet/system_dialer.go xray/third_party/xray-core/transport/internet/dialmode.go xray/third_party/xray-core/transport/internet/dialmode_other.go xray/third_party/xray-core/transport/internet/dialmode_conn_windows.go xray/third_party/xray-core/transport/internet/dialmode_oob_windows.go xray/third_party/xray-core/transport/internet/dialmode_ack_windows.go xray/third_party/xray-core/transport/internet/dialmode_ttl_windows.go xray/third_party/xray-core/transport/internet/dialmode_test.go
+          if ! git diff --cached --quiet; then
+            git commit -m "Format Aether feature branch changes"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Test changed Go packages
+        shell: bash
+        run: |
+          cd xray
+          go test .
+          go test ./cmd/notdev-desktop
+          cd third_party/xray-core
+          go test ./infra/conf ./transport/internet
+
+      - name: Build NotDev native core
+        shell: bash
+        run: |
+          cd xray
+          go build -trimpath -ldflags="-s -w" -o ../NotDev-Core-validation.exe ./cmd/notdev-desktop

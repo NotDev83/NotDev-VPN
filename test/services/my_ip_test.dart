@@ -4,31 +4,64 @@ import 'package:notdev_vpn/services/my_ip.dart';
 void main() {
   group('Connection Info provider parsing', () {
     test('parses IP-API and IP.SB response fields', () {
-      expect(parseConnectionInfo('{"query":"203.0.113.8","countryCode":"de"}'),
-          (ip: '203.0.113.8', country: 'DE'));
-      expect(parseConnectionInfo('{"ip":"203.0.113.9","country_code":"ir"}'),
-          (ip: '203.0.113.9', country: 'IR'));
+      expect(
+        parseConnectionInfo('{"query":"203.0.113.8","countryCode":"de"}'),
+        (ip: '203.0.113.8', country: 'DE'),
+      );
+      expect(parseConnectionInfo('{"ip":"203.0.113.9","country_code":"ir"}'), (
+        ip: '203.0.113.9',
+        country: 'IR',
+      ));
     });
     test('parses nested location country fields', () {
-      expect(parseConnectionInfo('{"ip":"203.0.113.10","location":{"country":"NL"}}'),
-          (ip: '203.0.113.10', country: 'NL'));
+      expect(
+        parseConnectionInfo(
+          '{"ip":"203.0.113.10","location":{"country":"NL"}}',
+        ),
+        (ip: '203.0.113.10', country: 'NL'),
+      );
     });
     test('uses requested IP when provider returns only country', () {
-      expect(parseConnectionInfo('{"country_code":"US"}', expectedIp: '203.0.113.11'),
-          (ip: '203.0.113.11', country: 'US'));
+      expect(
+        parseConnectionInfo(
+          '{"country_code":"US"}',
+          expectedIp: '203.0.113.11',
+        ),
+        (ip: '203.0.113.11', country: 'US'),
+      );
     });
     test('builds current and specific IP URLs from templates', () {
-      expect(buildConnectionInfoUri('https://api.ip.sb/geoip/{ip}').toString(),
-          'https://api.ip.sb/geoip');
-      expect(buildConnectionInfoUri('https://api.ip.sb/geoip/{ip}', ip: '203.0.113.12').toString(),
-          'https://api.ip.sb/geoip/203.0.113.12');
-      expect(buildConnectionInfoUri('https://ipapi.co/{ip}/json/').toString(),
-          'https://ipapi.co/json/');
-      expect(buildConnectionInfoUri('https://ipapi.co/{ip}/json/', ip: '203.0.113.13').toString(),
-          'https://ipapi.co/203.0.113.13/json/');
-      expect(buildConnectionInfoUri('https://api.ip2location.io/?ip={ip}').queryParameters,
-          isEmpty);
-      expect(buildConnectionInfoUri('https://api.internetdata.io/{ip}').path, '/myip');
+      expect(
+        buildConnectionInfoUri('https://api.ip.sb/geoip/{ip}').toString(),
+        'https://api.ip.sb/geoip',
+      );
+      expect(
+        buildConnectionInfoUri(
+          'https://api.ip.sb/geoip/{ip}',
+          ip: '203.0.113.12',
+        ).toString(),
+        'https://api.ip.sb/geoip/203.0.113.12',
+      );
+      expect(
+        buildConnectionInfoUri('https://ipapi.co/{ip}/json/').toString(),
+        'https://ipapi.co/json/',
+      );
+      expect(
+        buildConnectionInfoUri(
+          'https://ipapi.co/{ip}/json/',
+          ip: '203.0.113.13',
+        ).toString(),
+        'https://ipapi.co/203.0.113.13/json/',
+      );
+      expect(
+        buildConnectionInfoUri('https://api.ip2location.io/?ip={ip}')
+            .queryParameters,
+        isEmpty,
+      );
+      expect(
+        buildConnectionInfoUri('https://api.internetdata.io/{ip}').path,
+        '/myip',
+      );
     });
   });
 
