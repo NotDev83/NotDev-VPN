@@ -122,11 +122,6 @@ func parseAetherMasqueSniMove(line string) string {
 	return strings.TrimSpace(match[1])
 }
 
-func aetherScanNeedsExitAcceptance(settings map[string]string) bool {
-	return strings.TrimSpace(settings["AETHER_EXIT_LOC"]) != "" ||
-		strings.TrimSpace(settings["AETHER_HANDSHAKE_VIA"]) != ""
-}
-
 func waitForAetherScanUpstream(port int, timeout time.Duration, cancel <-chan struct{}) error {
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	deadline := time.NewTimer(timeout)
@@ -141,75 +136,38 @@ func waitForAetherScanUpstream(port int, timeout time.Duration, cancel <-chan st
 		}
 		select {
 		case <-cancel:
-			return errors.New("Aether scan canceled while opening its Exit Node")
+			return errors.New("Aether scan canceled while opening its direct upstream")
 		case <-deadline.C:
-			return fmt.Errorf("the temporary Xray Exit Node did not open its SOCKS listener on %s", address)
+			return fmt.Errorf("the temporary direct upstream did not open its SOCKS listener on %s", address)
 		case <-ticker.C:
 		}
 	}
 }
 
-// PattN opens a separate Xray exit for the scan. This keeps endpoint discovery on the same
-// selected Exit Node as the eventual Aether profile without starting the user's TUN session.
-func startAetherScanExit(root string, req request, cancel <-chan struct{}) (string, func(), error) {
-	if strings.TrimSpace(req.AetherExitConfig) == "" {
-		return "", func() {}, errors.New("the temporary Xray Exit Node configuration was not provided")
+// startAetherScanUpstream provides the same direct Freedom path used by PattNG's
+// default Aether uplink. It is not the application's selected Exit Node.
+func startAetherScanUpstream(req request, cancel <-chan struct{}) (string, func(), error) {
+	if strings.TrimSpace(req.AetherUpstreamConfig) == "" {
+		return "", func() {}, errors.New("the direct Aether scan upstream configuration was not provided")
 	}
 	port := req.AetherUpstreamPort
 	if port < 1 || port > 65535 {
 		port = 10833
 	}
-	exitController := xray.NewController()
-	if strings.TrimSpace(req.SSHConfig) != "" {
-		if message := exitController.ConfigureSSH(req.SSHConfig); message != "" {
-			return "", func() {}, fmt.Errorf("configure SSH Exit Node: %s", message)
-		}
+	controller := xray.NewController()
+	if err := controller.Start(req.AetherUpstreamConfig, 0); err != nil {
+		return "", func() {}, fmt.Errorf("start direct Aether scan upstream: %w", err)
 	}
-	if err := exitController.Start(req.AetherExitConfig, 0); err != nil {
-		return "", func() {}, fmt.Errorf("start temporary Xray Exit Node: %w", err)
-	}
-	cleanup := func() {
-		stopPsiphonWindows()
-		stopTorWindows()
-		_ = stopFirefoxProxy()
-		stopFirefoxCore()
-		_ = exitController.Stop()
-	}
+	cleanup := func() { _ = controller.Stop() }
 	if err := waitForAetherScanUpstream(port, 5*time.Second, cancel); err != nil {
 		cleanup()
 		return "", func() {}, err
 	}
-
-	switch req.Exit {
-	case "psiphon":
-		if err := startPsiphonWindows(root, req, cancel); err != nil {
-			cleanup()
-			return "", func() {}, fmt.Errorf("start Psiphon Exit Node for Aether scan: %w", err)
-		}
-	case "tor":
-		if err := startTorWindows(root, req, cancel); err != nil {
-			cleanup()
-			return "", func() {}, fmt.Errorf("start Tor Exit Node for Aether scan: %w", err)
-		}
-	case "firefox":
-		if err := startFirefoxProxy(root, "127.0.0.1:10828"); err != nil {
-			cleanup()
-			return "", func() {}, fmt.Errorf("start Firefox VPN Exit Node for Aether scan: %w", err)
-		}
-	default:
-		if req.FirefoxVPN {
-			if err := startFirefoxProxy(root, ""); err != nil {
-				cleanup()
-				return "", func() {}, fmt.Errorf("start Firefox VPN for Aether scan: %w", err)
-			}
-		}
-	}
 	return fmt.Sprintf("socks5://127.0.0.1:%d", port), cleanup, nil
 }
 
-// scanAetherWindows runs Aether's own scanner with the same effective protocol settings as
-// the profile and a temporary Xray Exit Node. Only Aether's final selected/verified endpoint
-// is returned; raw candidate probes are never treated as healthy endpoints.
+// scanAetherWindows runs Aether's own scanner with the effective profile settings and a
+// direct Freedom upstream. Only Aether's final selected/verified endpoint is returned.
 func scanAetherWindows(root string, req request, parent context.Context, controls <-chan string, onResult func(aetherScanHit)) ([]aetherScanHit, error) {
 	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
 	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
@@ -233,11 +191,11 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		return nil, fmt.Errorf("Aether executable missing: %w", err)
 	}
 
-	upstream, closeExit, err := startAetherScanExit(root, req, parent.Done())
+	upstream, closeUpstream, err := startAetherScanUpstream(req, parent.Done())
 	if err != nil {
 		return nil, err
 	}
-	defer closeExit()
+	defer closeUpstream()
 
 	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, upstream, protocol); err != nil {
 		return nil, err
@@ -319,44 +277,22 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	go func() { wait <- cmd.Wait() }()
 
 	var selected *aetherScanHit
-	var pendingExitHit *aetherScanHit
 	var waitErr error
 	finished := false
 	paused := false
-	needsExitAcceptance := aetherScanNeedsExitAcceptance(settings)
+	
 	masqueSni := ""
 	candidateRtts := make(map[string]float64)
 	acceptLine := func(line string) {
 		if endpoint, ping, ok := parseAetherCandidateRtt(line); ok {
 			candidateRtts[endpoint] = ping
-			if pendingExitHit != nil && pendingExitHit.Endpoint == endpoint {
-				pendingExitHit.PingMs = ping
-			}
 			return
 		}
 		if movedSni := parseAetherMasqueSniMove(line); movedSni != "" {
 			masqueSni = movedSni
-			if pendingExitHit != nil {
-				pendingExitHit.MasqueSni = movedSni
-			}
 			return
 		}
 		if selected != nil {
-			return
-		}
-		if pendingExitHit != nil {
-			if aetherExitAcceptedLine.MatchString(line) {
-				hit := *pendingExitHit
-				selected = &hit
-				pendingExitHit = nil
-				if onResult != nil {
-					onResult(hit)
-				}
-				return
-			}
-			if aetherExitRejectedLine.MatchString(line) {
-				pendingExitHit = nil
-			}
 			return
 		}
 		hit, ok := parseAetherSelectedEndpoint(protocol, line)
@@ -367,10 +303,6 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 			hit.PingMs = candidateRtts[hit.Endpoint]
 		}
 		hit.MasqueSni = masqueSni
-		if needsExitAcceptance {
-			pendingExitHit = &hit
-			return
-		}
 		selected = &hit
 		if onResult != nil {
 			onResult(hit)
