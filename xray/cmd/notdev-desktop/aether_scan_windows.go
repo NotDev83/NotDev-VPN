@@ -11,27 +11,34 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"golang.org/x/sys/windows"
+	"notdev/xray"
 )
 
-var aetherCandidateLine = regexp.MustCompile(`(?:(?:wg|wireguard|masque)\s+)?candidate ok\s+(\S+)\s+rtt=(\S+)`)
+var (
+	aetherSelectedMasqueLine = regexp.MustCompile(\`selected MASQUE gateway (\\S+)(?: \\(rtt ([^ )]+)\\))?\`)
+	aetherSelectedWgLine     = regexp.MustCompile(\`selected WireGuard endpoint (\\S+)(?:.*?rtt ([^ )]+))?\`)
+	aetherGoolReadyLine      = regexp.MustCompile(\`gool ready: masque (\\S+) carries wireguard (\\S+)\`)
+	aetherGoolEdgeLine       = regexp.MustCompile(\`using cloudflare edge (\\S+) \\(outer\\) and (\\S+) \\(inner\\)\`)
+	aetherExitAcceptedLine   = regexp.MustCompile(\`exit location \\S+ accepted\`)
+	aetherExitRejectedLine   = regexp.MustCompile(\`exit location \\S+ rejected\`)
+)
 
 type aetherScanHit struct {
-	Endpoint string  `json:"endpoint"`
-	PingMs   float64 `json:"pingMs"`
+	Endpoint string  \`json:"endpoint"\`
+	PingMs   float64 \`json:"pingMs"\`
 }
 
 const processSuspendResumeAccess = 0x0800
 
 var (
-	aetherNTDLL          = windows.NewLazySystemDLL("ntdll.dll")
-	aetherNtSuspendProc  = aetherNTDLL.NewProc("NtSuspendProcess")
-	aetherNtResumeProc   = aetherNTDLL.NewProc("NtResumeProcess")
+	aetherNTDLL         = windows.NewLazySystemDLL("ntdll.dll")
+	aetherNtSuspendProc = aetherNTDLL.NewProc("NtSuspendProcess")
+	aetherNtResumeProc  = aetherNTDLL.NewProc("NtResumeProcess")
 )
 
 func setAetherProcessPaused(pid int, paused bool) error {
@@ -54,27 +61,137 @@ func setAetherProcessPaused(pid int, paused bool) error {
 	return nil
 }
 
-// scanAetherWindows asks the official Aether core to verify endpoints with its own
-// MASQUE / WireGuard data-plane probes. GOOL scans its outer MASQUE gateways.
-func scanAetherWindows(root string, req request, parent context.Context, controls <-chan string) ([]aetherScanHit, error) {
+// PattN's scanner trusts the endpoint Aether finally selected after its tunnel/data-plane
+// verification. Intermediate "candidate ok" lines are deliberately not imported: they are
+// probes, not the final endpoint accepted for the running tunnel.
+func parseAetherSelectedEndpoint(protocol, line string) (aetherScanHit, bool) {
+	var match []string
+	switch protocol {
+	case "masque":
+		match = aetherSelectedMasqueLine.FindStringSubmatch(line)
+	case "wg":
+		match = aetherSelectedWgLine.FindStringSubmatch(line)
+	case "gool":
+		match = aetherGoolReadyLine.FindStringSubmatch(line)
+		if len(match) != 3 {
+			match = aetherGoolEdgeLine.FindStringSubmatch(line)
+		}
+	default:
+		return aetherScanHit{}, false
+	}
+	if len(match) < 2 {
+		return aetherScanHit{}, false
+	}
+	endpoint := normalizeAetherEndpoint(match[1])
+	if endpoint == "" {
+		return aetherScanHit{}, false
+	}
+	var ping float64
+	if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
+		if parsed, ok := parseAetherRttMs(match[2]); ok {
+			ping = parsed
+		}
+	}
+	return aetherScanHit{Endpoint: endpoint, PingMs: ping}, true
+}
+
+func aetherScanNeedsExitAcceptance(settings map[string]string) bool {
+	return strings.TrimSpace(settings["AETHER_EXIT_LOC"]) != "" ||
+		strings.TrimSpace(settings["AETHER_HANDSHAKE_VIA"]) != ""
+}
+
+func waitForAetherScanUpstream(port int, timeout time.Duration, cancel <-chan struct{}) error {
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		conn, err := net.DialTimeout("tcp", address, 200*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		select {
+		case <-cancel:
+			return errors.New("Aether scan canceled while opening its Exit Node")
+		case <-deadline.C:
+			return fmt.Errorf("the temporary Xray Exit Node did not open its SOCKS listener on %s", address)
+		case <-ticker.C:
+		}
+	}
+}
+
+// PattN opens a separate Xray exit for the scan. This keeps endpoint discovery on the same
+// selected Exit Node as the eventual Aether profile without starting the user's TUN session.
+func startAetherScanExit(root string, req request, cancel <-chan struct{}) (string, func(), error) {
+	if strings.TrimSpace(req.AetherExitConfig) == "" {
+		return "", func() {}, errors.New("the temporary Xray Exit Node configuration was not provided")
+	}
+	port := req.AetherUpstreamPort
+	if port < 1 || port > 65535 {
+		port = 10833
+	}
+	exitController := xray.NewController()
+	if strings.TrimSpace(req.SSHConfig) != "" {
+		if message := exitController.ConfigureSSH(req.SSHConfig); message != "" {
+			return "", func() {}, fmt.Errorf("configure SSH Exit Node: %s", message)
+		}
+	}
+	if err := exitController.Start(req.AetherExitConfig, 0); err != nil {
+		return "", func() {}, fmt.Errorf("start temporary Xray Exit Node: %w", err)
+	}
+	cleanup := func() {
+		stopPsiphonWindows()
+		stopTorWindows()
+		_ = stopFirefoxProxy()
+		stopFirefoxCore()
+		_ = exitController.Stop()
+	}
+	if err := waitForAetherScanUpstream(port, 5*time.Second, cancel); err != nil {
+		cleanup()
+		return "", func() {}, err
+	}
+
+	switch req.Exit {
+	case "psiphon":
+		if err := startPsiphonWindows(root, req, cancel); err != nil {
+			cleanup()
+			return "", func() {}, fmt.Errorf("start Psiphon Exit Node for Aether scan: %w", err)
+		}
+	case "tor":
+		if err := startTorWindows(root, req, cancel); err != nil {
+			cleanup()
+			return "", func() {}, fmt.Errorf("start Tor Exit Node for Aether scan: %w", err)
+		}
+	case "firefox":
+		if err := startFirefoxProxy(root, "127.0.0.1:10828"); err != nil {
+			cleanup()
+			return "", func() {}, fmt.Errorf("start Firefox VPN Exit Node for Aether scan: %w", err)
+		}
+	default:
+		if req.FirefoxVPN {
+			if err := startFirefoxProxy(root, ""); err != nil {
+				cleanup()
+				return "", func() {}, fmt.Errorf("start Firefox VPN for Aether scan: %w", err)
+			}
+		}
+	}
+	return fmt.Sprintf("socks5://127.0.0.1:%d", port), cleanup, nil
+}
+
+// scanAetherWindows runs Aether's own scanner with the same effective protocol settings as
+// the profile and a temporary Xray Exit Node. Only Aether's final selected/verified endpoint
+// is returned; raw candidate probes are never treated as healthy endpoints.
+func scanAetherWindows(root string, req request, parent context.Context, controls <-chan string, onResult func(aetherScanHit)) ([]aetherScanHit, error) {
 	protocol := strings.ToLower(strings.TrimSpace(req.AetherProtocol))
-	outputCount := req.AetherOutputCount
-	if outputCount < 1 || outputCount > 10 {
-		outputCount = 3
-	}
-	// Collect a wider sample, then return only the fastest requested endpoints.
-	// Stopping at three candidates would merely return the first three responders.
-	candidateLimit := 10
-	if candidateLimit < outputCount {
-		candidateLimit = outputCount
-	}
 	if protocol != "masque" && protocol != "wg" && protocol != "gool" {
 		return nil, fmt.Errorf("unsupported Aether scan protocol %q", protocol)
 	}
 
 	configDir := strings.TrimSpace(req.AetherConfigDir)
 	if configDir == "" {
-		return nil, fmt.Errorf("Aether data directory was not provided")
+		return nil, errors.New("Aether data directory was not provided")
 	}
 	absoluteDir, err := filepath.Abs(configDir)
 	if err != nil {
@@ -88,7 +205,14 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if _, err := os.Stat(exe); err != nil {
 		return nil, fmt.Errorf("Aether executable missing: %w", err)
 	}
-	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, "", protocol); err != nil {
+
+	upstream, closeExit, err := startAetherScanExit(root, req, parent.Done())
+	if err != nil {
+		return nil, err
+	}
+	defer closeExit()
+
+	if err := ensureAetherIdentities(exe, absoluteDir, req.AetherEnvironment, upstream, protocol); err != nil {
 		return nil, err
 	}
 
@@ -96,11 +220,18 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if protocol == "wg" {
 		protocolFlag = "--wg"
 	}
+	if protocol == "gool" {
+		protocolFlag = "--gool"
+	}
 	scanMode := strings.TrimSpace(req.AetherEnvironment["AETHER_SCAN"])
 	if scanMode == "" {
 		scanMode = "balanced"
 	}
-	args := []string{protocolFlag, "--scan", scanMode, "--bind", "127.0.0.1:0"}
+	args := []string{protocolFlag, "--scan", scanMode, "--bind", "127.0.0.1:0", "--log-level", "info"}
+	if upstream != "" {
+		args = append(args, "--upstream", upstream)
+	}
+
 	timeoutSeconds := req.AetherScanTimeoutSeconds
 	if timeoutSeconds < 10 || timeoutSeconds > 150 {
 		timeoutSeconds = 150
@@ -119,7 +250,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	if scanProtocol == "gool" {
 		scanProtocol = "masque"
 	}
-	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, settings, protocol), "AETHER_PROTOCOL="+scanProtocol)
+	cmd.Env = append(aetherEnvironment(os.Environ(), absoluteDir, settings, scanProtocol), "AETHER_PROTOCOL="+scanProtocol)
 
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -148,29 +279,46 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	wait := make(chan error, 1)
 	go func() { wait <- cmd.Wait() }()
 
-	found := make(map[string]aetherScanHit)
-	addCandidate := func(line string) {
-		match := aetherCandidateLine.FindStringSubmatch(line)
-		if len(match) != 3 {
-			return
-		}
-		endpoint := normalizeAetherEndpoint(match[1])
-		rtt, ok := parseAetherRttMs(match[2])
-		if !ok || endpoint == "" {
-			return
-		}
-		key := endpoint
-		if host, _, err := net.SplitHostPort(endpoint); err == nil {
-			key = host // keep only the fastest verified port for each distinct IP
-		}
-		if previous, exists := found[key]; !exists || rtt < previous.PingMs {
-			found[key] = aetherScanHit{Endpoint: endpoint, PingMs: rtt}
-		}
-	}
+	var selected *aetherScanHit
+	var pendingExitHit *aetherScanHit
 	var waitErr error
 	finished := false
 	paused := false
-	for !finished && len(found) < candidateLimit {
+	needsExitAcceptance := aetherScanNeedsExitAcceptance(settings)
+	acceptLine := func(line string) {
+		if selected != nil {
+			return
+		}
+		if pendingExitHit != nil {
+			if aetherExitAcceptedLine.MatchString(line) {
+				hit := *pendingExitHit
+				selected = &hit
+				pendingExitHit = nil
+				if onResult != nil {
+					onResult(hit)
+				}
+				return
+			}
+			if aetherExitRejectedLine.MatchString(line) {
+				pendingExitHit = nil
+			}
+			return
+		}
+		hit, ok := parseAetherSelectedEndpoint(protocol, line)
+		if !ok {
+			return
+		}
+		if needsExitAcceptance {
+			pendingExitHit = &hit
+			return
+		}
+		selected = &hit
+		if onResult != nil {
+			onResult(hit)
+		}
+	}
+
+	for !finished && selected == nil {
 		select {
 		case action := <-controls:
 			switch action {
@@ -202,7 +350,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 				lines = nil
 				continue
 			}
-			addCandidate(line)
+			acceptLine(line)
 		case waitErr = <-wait:
 			finished = true
 		case <-ctx.Done():
@@ -214,7 +362,7 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		}
 	}
 
-	if len(found) >= candidateLimit && !finished {
+	if selected != nil && !finished {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 		}
@@ -225,28 +373,21 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		_ = cmd.Process.Kill()
 		waitErr = <-wait
 	}
-	// Drain lines already written before the process exited or was stopped at the requested count.
 	for line := range lines {
-		addCandidate(line)
+		acceptLine(line)
 	}
 	_ = reader.Close()
 
-	hits := make([]aetherScanHit, 0, len(found))
-	for _, hit := range found {
-		hits = append(hits, hit)
+	if selected != nil {
+		return []aetherScanHit{*selected}, nil
 	}
-	sort.Slice(hits, func(i, j int) bool { return hits[i].PingMs < hits[j].PingMs })
-
-	if len(hits) == 0 {
-		if waitErr != nil {
-			return nil, fmt.Errorf("Aether found no healthy %s endpoints: %w", protocol, waitErr)
-		}
-		return nil, fmt.Errorf("Aether found no healthy %s endpoints", protocol)
+	if waitErr != nil {
+		return nil, fmt.Errorf("Aether did not select a verified %s endpoint: %w; log: %s", protocol, waitErr, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
 	}
-	if len(hits) > outputCount {
-		hits = hits[:outputCount]
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("Aether %s scan stopped before a verified endpoint was selected; log: %s", protocol, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
 	}
-	return hits, nil
+	return nil, fmt.Errorf("Aether did not select a verified %s endpoint; log: %s", protocol, aetherLogTail(filepath.Join(absoluteDir, "aether.log")))
 }
 
 func parseAetherRttMs(value string) (float64, bool) {
@@ -257,10 +398,8 @@ func parseAetherRttMs(value string) (float64, bool) {
 		value = strings.TrimSuffix(value, "ms")
 	case strings.HasSuffix(value, "µs"):
 		value = strings.TrimSuffix(value, "µs")
-		multiplier = 0.001
 	case strings.HasSuffix(value, "μs"):
 		value = strings.TrimSuffix(value, "μs")
-		multiplier = 0.001
 	case strings.HasSuffix(value, "us"):
 		value = strings.TrimSuffix(value, "us")
 		multiplier = 0.001
