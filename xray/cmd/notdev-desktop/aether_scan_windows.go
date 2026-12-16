@@ -260,8 +260,8 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 	}
 
 	timeoutSeconds := req.AetherScanTimeoutSeconds
-	if timeoutSeconds < 10 || timeoutSeconds > 150 {
-		timeoutSeconds = 150
+	if timeoutSeconds < 10 || timeoutSeconds > 480 {
+		timeoutSeconds = 480
 	}
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutSeconds)*time.Second)
 	defer cancel()
