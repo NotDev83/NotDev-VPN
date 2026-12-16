@@ -2058,11 +2058,11 @@ class AppState extends ChangeNotifier {
     final upstreamPort = XrayConfigBuilder.aetherUpstreamPort;
     // In Aether mode the selected upstream Exit Node is the Worker profile.
     // Build that as a standalone Xray tunnel rather than using Aether's own runtime.
-    final exitMode = mode == ConnectionMode.aether
-        ? ConnectionMode.worker
-        : mode;
+    final usesAetherCore =
+        mode == ConnectionMode.aether || aetherConnectionFor(mode, core, device) != null;
+    final exitMode = usesAetherCore ? ConnectionMode.worker : mode;
     Map<String, dynamic> config;
-    if (mode == ConnectionMode.aether && worker == null) {
+    if (usesAetherCore && worker == null) {
       // No Worker Exit Node is configured: mirror PattN's direct freedom fallback.
       config = {
         'log': {'loglevel': 'warning'},
@@ -2141,7 +2141,7 @@ class AppState extends ChangeNotifier {
       ConnectionMode.tor => ExitNode.tor,
       _ => null,
     };
-    final selectedExit = mode == ConnectionMode.aether && worker == null
+    final selectedExit = usesAetherCore && worker == null
         ? ExitNode.worker
         : XrayConfigBuilder.exitFor(exitMode, device, profile.chains);
     final exit = directExit?.name ??
