@@ -1742,8 +1742,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                   result.pingMs > 0
                       ? 'Ping: ${result.pingMs.toStringAsFixed(2)} ms'
                             '${index == 0 ? ' · Fastest' : ''}'
-                      : 'Verified by Aether'
-                            '${index == 0 ? ' · Best result' : ''}',
+                      : 'Verified by Aether',
                 ),
                 controlAffinity: ListTileControlAffinity.leading,
               ),
