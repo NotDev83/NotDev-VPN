@@ -2046,7 +2046,15 @@ class AppState extends ChangeNotifier {
   Future<({String config})> _buildAetherScanUpstream() async {
     final config = <String, dynamic>{
       'log': {'loglevel': 'warning'},
-      'inbounds': <Map<String, dynamic>>[],
+      'inbounds': [
+        {
+          'tag': 'mixed-in',
+          'listen': '127.0.0.1',
+          'port': XrayConfigBuilder.aetherUpstreamPort,
+          'protocol': 'socks',
+          'settings': {'auth': 'noauth', 'udp': true, 'ip': '127.0.0.1'},
+        },
+      ],
       'outbounds': [
         {
           'tag': 'proxy',
