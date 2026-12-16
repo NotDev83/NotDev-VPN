@@ -21,7 +21,7 @@ import (
 )
 
 var (
-	aetherCandidateLine       = regexp.MustCompile(`(?:(?:wg|wireguard|masque)\\s+)?candidate ok\\s+(\\S+)\\s+rtt=(\\S+)`)
+	aetherCandidateLine       = regexp.MustCompile(`(?:(?:wg|wireguard|masque)\s+)?candidate ok\s+(\S+)\s+rtt=(\S+)`)
 	aetherSelectedMasqueLine = regexp.MustCompile(`selected MASQUE gateway (\S+)(?: \(rtt ([^ )]+)\))?`)
 	aetherSelectedWgLine     = regexp.MustCompile(`selected WireGuard endpoint (\S+)(?:.*?rtt ([^ )]+))?`)
 	aetherGoolReadyLine      = regexp.MustCompile(`gool ready: masque (\S+) carries wireguard (\S+)`)
