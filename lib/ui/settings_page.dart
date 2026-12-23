@@ -2859,7 +2859,7 @@ Widget _sectionIconWidget(String title, double size) {
     'Firefox VPN' => 'images/icon/Firefox-Icon.png',
     'Tor' => 'images/icon/Tor-Icon.png',
     'Aether Core' => 'images/icon/Aether-Icon.png',
-    'Xray Core' => 'images/icon/xray-Icon.png',
+    'Xray Core' => 'images/icon/Patterniha.png',
     'GOOL' => 'images/icon/GOOL-Icon.png',
     'V2ray' => 'images/icon/V2ray-Icon.png',
     'Statistics' => 'images/icon/Statistics-Icon.png',

@@ -110,6 +110,17 @@ void main() {
     // Xray Core has its own Worker VLESS, MASQUE and WARP cards.
     // GOOL belongs to Aether Core, not the Xray Core settings page.
     await _tapText(tester, 'Xray Core');
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'images/icon/Patterniha.png',
+      ),
+      findsWidgets,
+      reason: 'Xray Core settings must use the Patterniha icon asset.',
+    );
     for (final title in ['Worker VLESS', 'MASQUE', 'WARP']) {
       expect(find.text(title), findsOneWidget);
     }
@@ -177,6 +188,24 @@ void main() {
     expect(find.text('Version'), findsOneWidget);
     await _tapText(tester, 'Version');
     expect(find.text('2.5.0'), findsOneWidget);
+    final xrayAboutRow = find.ancestor(
+      of: find.text('Xray Core'),
+      matching: find.byType(ListTile),
+    ).first;
+    expect(
+      find.descendant(
+        of: xrayAboutRow,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'images/icon/Patterniha.png',
+        ),
+      ),
+      findsOneWidget,
+      reason: 'About must use the same Patterniha icon as Xray Core settings.',
+    );
     expect(find.text('GOOL · WireGuard over MASQUE'), findsNothing);
     final aetherRow = find.ancestor(
       of: find.text('Aether Core'),
