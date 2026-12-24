@@ -655,7 +655,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'Upstream TCP Proxy',
                 icon: Symbols.swap_vert_rounded,
                 hint: 'host:port',
-                help: 'Optional alternate Worker TCP endpoint. This is separate from the Spoof SNI settings.',
+                help: 'Optional alternate Worker TCP endpoint. This optional endpoint does not change the Spoof SNI settings.',
                 allowEmpty: true,
                 validator: validateEndpoint,
               ),
