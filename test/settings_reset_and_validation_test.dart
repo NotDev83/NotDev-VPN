@@ -173,19 +173,10 @@ void main() {
       await tester.tap(sectionTile);
       await tester.pumpAndSettle();
 
-      // The VLESS clean-IP editor is farther down its settings list and may
-      // not be built until the content ListView is scrolled to it.
-      final verticalScrollables = find.byWidgetPredicate(
-        (widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.down,
-      );
-      expect(verticalScrollables, findsWidgets);
-      final contentScrollable = verticalScrollables.last;
-      await tester.scrollUntilVisible(
-        pref,
-        300,
-        scrollable: contentScrollable,
-      );
+      // The settings content is an eager ListView; ensureVisible scrolls
+      // its actual ancestor Scrollable without depending on widget-tree order.
+      expect(pref, findsOneWidget);
+      await tester.ensureVisible(pref);
       expect(pref, findsOneWidget);
       await tester.tap(pref);
       await tester.pumpAndSettle();

@@ -184,10 +184,12 @@ void main() {
     expect(state.profile.ssh.host, 'work.example.com');
     expect(state.profile.ssh.port, 2222);
 
-    final hostField = find.byType(TextFormField).first;
+    final hostField = find.byKey(const ValueKey('ssh-host'));
     await tester.enterText(hostField, 'work-updated.example.com');
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    final saveButton = find.byKey(const ValueKey('ssh-save'));
+    await tester.ensureVisible(saveButton);
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     final profiles = state.device.sshProfiles;

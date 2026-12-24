@@ -437,6 +437,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextFormField(
+                      key: const ValueKey('ssh-host'),
                       controller: _host,
                       decoration: const InputDecoration(labelText: 'Host / IP'),
                       validator: _required,
@@ -491,6 +492,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                     shadowColor: const Color(0xFF1685D8).withValues(alpha: 0.30),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
+                  key: const ValueKey('ssh-save'),
                   onPressed: _dirty ? _save : null,
                   icon: const Icon(Symbols.save_rounded, size: 18),
                   label: const Text('Save'),
