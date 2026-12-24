@@ -352,6 +352,16 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
   Widget build(BuildContext context) {
     final baseTheme = Theme.of(context);
     final scheme = baseTheme.colorScheme;
+    final state = AppScope.read(context);
+    final profiles = state.device.sshProfiles.isEmpty
+        ? [
+            SshProfile(
+              id: _selectedProfileId,
+              name: 'Default',
+              settings: _initial,
+            ),
+          ]
+        : state.device.sshProfiles;
     final compactTheme = baseTheme.copyWith(
       textTheme: baseTheme.textTheme.copyWith(
         titleLarge: baseTheme.textTheme.titleLarge?.copyWith(fontSize: 18),
@@ -386,17 +396,9 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   child: CompactDialogDropdown<String>(
                     key: ValueKey(_selectedProfileId),
                     value: _selectedProfileId,
-                    values: AppScope.read(context)
-                        .device
-                        .sshProfiles
-                        .map((profile) => profile.id)
-                        .toList(),
-                    labelBuilder: (id) {
-                      final profiles = AppScope.read(context).device.sshProfiles;
-                      return profiles
-                          .firstWhere((profile) => profile.id == id)
-                          .name;
-                    },
+                    values: profiles.map((profile) => profile.id).toList(),
+                    labelBuilder: (id) =>
+                        profiles.firstWhere((profile) => profile.id == id).name,
                     onChanged: _selectProfile,
                     decoration: const InputDecoration(labelText: 'SSH profile'),
                   ),
