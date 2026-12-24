@@ -600,7 +600,9 @@ class XrayConfigBuilder {
     final spoof = _vless.sniSpoof;
     final host = p.customDomain ?? p.host;
     if (spoof.fakeSni.trim().isEmpty || spoof.connect.trim().isEmpty) {
-      throw StateError('Complete Fake SNI and Connect IP:Port in Worker Spoof settings.');
+      throw StateError(
+        'Complete Fake SNI and Connect IP:Port in Worker Spoof settings.',
+      );
     }
     final proxy = {
       'protocol': 'vless',
