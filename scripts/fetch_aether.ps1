@@ -55,7 +55,11 @@ $aetherVersion = "v2.5.2"
 $primaryRepository = "NotDev83/Aether-Core"
 $primaryCommitSha = "49d1921eae9012661167b74960213e531cf5af6c"
 
-$releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$primaryRepository/releases/tags/$aetherVersion"
+try {
+  $releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$primaryRepository/releases/tags/$aetherVersion" -ErrorAction Stop
+} catch {
+  throw "The required Aether $aetherVersion release is not published. Run the Create Aether Tag workflow: https://github.com/NotDev83/Aether-Core/actions/workflows/create-aether-tag.yml"
+}
 if ($releaseMetadata.draft -or $releaseMetadata.prerelease -or $releaseMetadata.tag_name -ne $aetherVersion) {
   throw "$primaryRepository does not publish a stable $aetherVersion release."
 }
