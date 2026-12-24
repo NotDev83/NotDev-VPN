@@ -466,6 +466,23 @@ func TestAppendAetherScanHitKeepsFinalSelectionWithinLimit(t *testing.T) {
 	}
 }
 
+func TestAppendAetherScanHitKeepsSlowerFinalSelectionWithinLimit(t *testing.T) {
+	var results []aetherScanHit
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 12}, 3, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.2:443", PingMs: 18}, 3, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.3:443", PingMs: 24}, 3, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.4:443", PingMs: 90}, 3, true, nil)
+
+	if len(results) != 3 {
+		t.Fatalf("results = %d, want 3", len(results))
+	}
+	if results[0].Endpoint != "162.159.1.1:443" ||
+		results[1].Endpoint != "162.159.1.2:443" ||
+		results[2].Endpoint != "162.159.1.4:443" {
+		t.Fatalf("slower final selection was not retained with RTT ordering: %#v", results)
+	}
+}
+
 func TestAppendAetherScanHitRetainsFastestWhenLimitReached(t *testing.T) {
 	var results []aetherScanHit
 	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 40}, 2, false, nil)
