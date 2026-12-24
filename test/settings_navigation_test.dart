@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _NavigationState extends AppState {
-  _NavigationState({super.executablePathForTesting});
+  _NavigationState({String? executablePathForTesting})
+    : super(executablePathForTesting: executablePathForTesting);
   @override
   List<String> readList(String path) => [];
 }
