@@ -53,7 +53,7 @@ Third-party license texts and notices are in the LICENSES directory.
 }
 $aetherVersion = "v2.5.5"
 $primaryRepository = "NotDev83/Aether-Core"
-$primaryCommitSha = "49d1921eae9012661167b74960213e531cf5af6c"
+$primaryCommitSha = "fa7a66e69b83969fb85f2db54dda1db1dac76673"
 
 try {
   $releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$primaryRepository/releases/tags/$aetherVersion" -ErrorAction Stop
