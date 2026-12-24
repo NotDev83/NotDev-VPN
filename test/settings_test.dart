@@ -752,6 +752,7 @@ void main() {
         DeviceSettings.fromJson({'connection': connection});
 
     expect(device({'workerVariant': 'fragment'}).workerVariant, 'fragment');
+    expect(device({'workerVariant': 'spoof'}).workerVariant, 'spoof');
     expect(device({'warpVariant': 'obfuscated'}).warpVariant, 'obfuscated');
     expect(device({'masqueVariant': 'obfuscated'}).masqueVariant, 'obfuscated');
     expect(device({'workerVariant': 'unknown'}).workerVariant, 'normal');
@@ -760,14 +761,30 @@ void main() {
 
     final canonical =
         DeviceSettings(
-              workerVariant: 'fragment',
+              workerVariant: 'spoof',
               warpVariant: 'obfuscated',
               masqueVariant: 'obfuscated',
             ).toJson()['connection']
             as Map;
-    expect(canonical['workerVariant'], 'fragment');
+    expect(canonical['workerVariant'], 'spoof');
     expect(canonical['warpVariant'], 'obfuscated');
     expect(canonical['masqueVariant'], 'obfuscated');
+  });
+
+  test('SNI Spoof settings default to Patterniha Decoy222 and persist', () {
+    const defaults = Profile();
+    expect(defaults.vless.sniSpoof.address, '188.114.99.0');
+    expect(defaults.vless.sniSpoof.port, 443);
+    expect(defaults.vless.sniSpoof.dialMode, 'Decoy222.auto.chatgpt.com');
+
+    final edited = defaults
+        .updated('vless.sniSpoof.address', '188.114.99.0')
+        .updated('vless.sniSpoof.port', 443)
+        .updated('vless.sniSpoof.dialMode', 'Decoy222.auto.chatgpt.com');
+    final restored = Profile.fromJson(edited.toSparseJson());
+    expect(restored.vless.sniSpoof.address, '188.114.99.0');
+    expect(restored.vless.sniSpoof.port, 443);
+    expect(restored.vless.sniSpoof.dialMode, 'Decoy222.auto.chatgpt.com');
   });
 
   test('global ping and connection-info URLs default and persist', () {
