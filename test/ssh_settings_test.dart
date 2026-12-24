@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/ssh_settings_page.dart';
 
 void main() {
