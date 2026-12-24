@@ -178,8 +178,12 @@ func appendAetherScanHit(results *[]aetherScanHit, hit aetherScanHit, limit int,
 				}
 			}
 			if finalIndex >= 0 {
-				*results = append((*results)[:finalIndex], (*results)[finalIndex+1:]...)
-				*results = append(*results, hit)
+				// Evict the slowest retained candidate other than the final selection.
+				evictIndex := len(*results) - 1
+				if evictIndex == finalIndex {
+					evictIndex--
+				}
+				*results = append((*results)[:evictIndex], (*results)[evictIndex+1:]...)
 				sortAetherScanHits(*results)
 			} else {
 				*results = (*results)[:limit]
