@@ -2920,7 +2920,9 @@ void main() {
     expect(socks['pass'], 'p');
   });
 
-  test('Worker Spoof uses Patterniha Decoy222 without ECH or fragmentation', () async {
+  test(
+    'Worker Spoof uses Patterniha Decoy222 without ECH or fragmentation',
+    () async {
     final config = (await builder({
       'vless': {
         'ech': {'enabled': true, 'dns': '8.8.8.8'},
@@ -2932,7 +2934,9 @@ void main() {
       },
     }).build(ConnectionMode.worker, variant: ConnectionVariant.spoof)).config;
     final outbounds = (config['outbounds'] as List).cast<Map>();
-    final proxies = outbounds.where((item) => item['protocol'] == 'vless').toList();
+    final proxies = outbounds
+        .where((item) => item['protocol'] == 'vless')
+        .toList();
     expect(proxies, hasLength(1));
     final proxy = proxies.single;
     expect(proxy['settings']['address'], '188.114.99.0');
@@ -2943,6 +2947,6 @@ void main() {
     expect(stream['tlsSettings'].containsKey('echConfigList'), isFalse);
     expect(stream['tlsSettings'].containsKey('echSockopt'), isFalse);
     expect(stream['wsSettings']['host'], 'vpn.example.com');
-  });
-
+    },
+  );
 }
