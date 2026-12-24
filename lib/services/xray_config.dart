@@ -94,7 +94,7 @@ enum ConnectionVariant {
   /// The variants [mode] offers.
   static List<ConnectionVariant> of(ConnectionMode mode) =>
       mode == ConnectionMode.worker
-      ? const [normal, fragment, spoof, browserDialer]
+      ? const [normal, fragment, browserDialer]
       : const [normal, obfuscated];
 
   String label(ConnectionMode mode) {
@@ -102,7 +102,6 @@ enum ConnectionVariant {
       return switch (this) {
         normal => 'Normal',
         fragment => 'Fragment',
-        spoof => 'Spoof',
         browserDialer => 'Browser Dialer',
         obfuscated => 'Obfuscated',
       };
@@ -111,7 +110,6 @@ enum ConnectionVariant {
       normal => 'Normal',
       obfuscated => 'Obfuscated',
       fragment => 'Fragment',
-      spoof => 'Spoof',
       browserDialer => 'Browser Dialer',
     };
   }
@@ -581,9 +579,6 @@ class XrayConfigBuilder {
     if (variant == ConnectionVariant.browserDialer) {
       return _buildBrowserDialer(p, chain);
     }
-    if (variant == ConnectionVariant.spoof) {
-      return _buildSniSpoof(p, chain);
-    }
     return _buildBestPing(p, isFragment, chain);
   }
 
@@ -768,39 +763,6 @@ class XrayConfigBuilder {
       'streamSettings': streamSettings,
       'tag': 'proxy',
     };
-  }
-
-  Future<XrayBuild> _buildSniSpoof(
-    ActiveWorker worker,
-    List<Map<String, dynamic>> chain,
-  ) async {
-    final spoof = _vless.sniSpoof;
-    final ip = InternetAddress.tryParse(spoof.address.trim());
-    if (ip?.type != InternetAddressType.IPv4) {
-      throw StateError('SNI Spoof Connect IP must be an IPv4 address.');
-    }
-    if (spoof.port < 1 || spoof.port > 65535) {
-      throw StateError('SNI Spoof Connect Port must be between 1 and 65535.');
-    }
-    if (!spoof.dialMode.startsWith('Decoy222.')) {
-      throw StateError('SNI Spoof requires a Patterniha Decoy222 dialMode.');
-    }
-
-    final domain = worker.customDomain ?? worker.host;
-    final proxy = _wsOutbound(
-      'proxy',
-      spoof.address.trim(),
-      spoof.port,
-      domain,
-      false,
-      dialMode: spoof.dialMode.trim(),
-    );
-    final config = await _buildConfig(
-      outbounds: [...chain, proxy],
-      isBalancer: false,
-      outboundAddrs: [spoof.address.trim()],
-    );
-    return XrayBuild(config);
   }
 
   Future<XrayBuild> _buildBestPing(

@@ -628,34 +628,6 @@ class CustomCdnSettings {
   };
 }
 
-class SniSpoofSettings {
-  final String address;
-  final int port;
-  final String dialMode;
-
-  const SniSpoofSettings({
-    this.address = '188.114.99.0',
-    this.port = 443,
-    this.dialMode = 'Decoy222.auto.chatgpt.com',
-  });
-
-  static SniSpoofSettings parse(Object? value) {
-    final j = _map(value);
-    const d = SniSpoofSettings();
-    return SniSpoofSettings(
-      address: _str(j['address'], d.address),
-      port: _int(j['port'], d.port).clamp(1, 65535).toInt(),
-      dialMode: _str(j['dialMode'], d.dialMode),
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'address': address,
-    'port': port,
-    'dialMode': dialMode,
-  };
-}
-
 class VlessSettings {
   final DnsServer remoteDns;
   final List<int> ports;
@@ -667,7 +639,6 @@ class VlessSettings {
   final bool enableTcpFastOpen;
   final EchSettings ech;
   final CustomCdnSettings customCdn;
-  final SniSpoofSettings sniSpoof;
 
   /// "host:port" of a TLS TCP relay in front of Cloudflare; not used with fragment.
   final String? upstreamProxy;
@@ -689,7 +660,6 @@ class VlessSettings {
     this.enableTcpFastOpen = false,
     this.ech = const EchSettings(),
     this.customCdn = const CustomCdnSettings(),
-    this.sniSpoof = const SniSpoofSettings(),
     this.upstreamProxy,
     this.proxyIps = const [],
     this.fallbackUrl,
@@ -707,7 +677,6 @@ class VlessSettings {
       enableTcpFastOpen: _bool(j['enableTcpFastOpen'], d.enableTcpFastOpen),
       ech: EchSettings.parse(j['ech']),
       customCdn: CustomCdnSettings.parse(j['customCdn']),
-      sniSpoof: SniSpoofSettings.parse(j['sniSpoof']),
       upstreamProxy: _strOrNull(j['upstreamProxy']),
       proxyIps: _strList(j['proxyIps'], d.proxyIps),
       fallbackUrl: _strOrNull(j['fallbackUrl']),
@@ -723,7 +692,6 @@ class VlessSettings {
     'enableTcpFastOpen': enableTcpFastOpen,
     'ech': ech.toJson(),
     'customCdn': customCdn.toJson(),
-    'sniSpoof': sniSpoof.toJson(),
     'upstreamProxy': upstreamProxy,
     'proxyIps': proxyIps,
     'fallbackUrl': fallbackUrl,
