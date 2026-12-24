@@ -8,6 +8,7 @@ require (
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
+	golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e
 	notdev/networking v0.0.0
 	notdev/scanner v0.0.0
 )
