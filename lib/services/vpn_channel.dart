@@ -645,7 +645,9 @@ class VpnChannel {
         );
       }
       if (sniSpoof != null && appMode != 'vpn' && !await isWindowsElevated()) {
-        throw StateError('Worker SNI Spoof requires running NotDev VPN as Administrator.');
+        throw StateError(
+          'Worker SNI Spoof requires running NotDev VPN as Administrator.',
+        );
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
       if (appMode == 'vpn' && !await isWindowsElevated()) {
