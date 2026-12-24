@@ -539,3 +539,17 @@ func TestParseAetherCandidateRttIsMetadataOnly(t *testing.T) {
 		t.Fatal("candidate RTT must not be accepted as a selected/verified endpoint")
 	}
 }
+
+func TestWorkerSniSpoofRequestDecodesFlutterFields(t *testing.T) {
+	raw := `{"command":"start","sniSpoof":{"listen":"127.0.0.1:10443","connect":"104.17.148.22:443","sni":"www.speedtest.net","method":"wrong-ack"}}`
+	var req request
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.SniSpoof == nil {
+		t.Fatal("SniSpoof config was not decoded")
+	}
+	if req.SniSpoof.Listen != "127.0.0.1:10443" || req.SniSpoof.Connect != "104.17.148.22:443" || req.SniSpoof.SNI != "www.speedtest.net" || req.SniSpoof.Method != "wrong-ack" {
+		t.Fatalf("decoded SniSpoof config = %#v", req.SniSpoof)
+	}
+}
