@@ -173,11 +173,28 @@ void main() {
       await tester.tap(sectionTile);
       await tester.pumpAndSettle();
 
-      // The settings content is an eager ListView; ensureVisible scrolls
-      // its actual ancestor Scrollable without depending on widget-tree order.
+      // Resolve the ListView that actually owns this preference. On the
+      // Worker VLESS page the card can be far below the initial viewport;
+      // ensureVisible alone did not reliably move the nested settings pane.
       expect(pref, findsOneWidget);
-      await tester.ensureVisible(pref);
+      final prefScrollable = find
+          .ancestor(of: pref, matching: find.byType(Scrollable))
+          .first;
+      expect(prefScrollable, findsOneWidget);
+      await tester.scrollUntilVisible(
+        pref,
+        320,
+        scrollable: prefScrollable,
+        maxScrolls: 20,
+      );
       expect(pref, findsOneWidget);
+      expect(
+        tester.getRect(pref).overlaps(
+          Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio),
+        ),
+        isTrue,
+        reason: '${scenario.path} must be inside the test viewport before tapping.',
+      );
       await tester.tap(pref);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '');
