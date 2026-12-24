@@ -83,7 +83,7 @@ enum ConnectionMode {
   bool get hasVariants => this == worker || this == warp;
 }
 
-/// Worker: Normal, Fragment or Browser Dialer. WARP: Normal or Obfuscated.
+/// Worker: Normal, Fragment, Spoof or Browser Dialer. WARP: Normal or Obfuscated.
 enum ConnectionVariant {
   normal,
   fragment,
