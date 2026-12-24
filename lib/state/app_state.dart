@@ -1582,6 +1582,7 @@ class AppState extends ChangeNotifier {
         final updated = MyIps(
           cloudflare: addCountry(latest.cloudflare),
           other: addCountry(latest.other),
+          local: latest.local,
         );
         if (updated.cloudflare?.country != latest.cloudflare?.country ||
             updated.other?.country != latest.other?.country) {

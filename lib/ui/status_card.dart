@@ -221,6 +221,17 @@ class StatusCard extends StatelessWidget {
                           side: WidgetStateProperty.all(
                             BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.78), width: 1),
                           ),
+                          backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                            states.contains(WidgetState.selected)
+                                ? scheme.secondaryContainer
+                                : Colors.transparent,
+                          ),
+                          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                            states.contains(WidgetState.selected)
+                                ? scheme.onSecondaryContainer
+                                : scheme.onSurfaceVariant,
+                          ),
+                          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                         ),
                       ),
                     ),
@@ -374,6 +385,8 @@ class _Metrics extends StatelessWidget {
     final twoIps = state.isConnected && state.mode.needsWorker &&
         state.mode != ConnectionMode.worker &&
         state.exitNode == ExitNode.worker;
+    final primaryIp = state.isConnected ? ips?.other : ips?.local;
+    final displayedIsp = state.isConnected ? ips?.other?.isp : ips?.local?.isp;
     final myIpValue = twoIps
         ? Column(mainAxisSize: MainAxisSize.min, children: [
             ip(ips?.other),
@@ -382,7 +395,7 @@ class _Metrics extends StatelessWidget {
               ip(ips?.cloudflare, cloudflare: true),
             ],
           ])
-        : ip(ips?.other);
+        : ip(primaryIp);
     return Column(
       children: [
         Row(textDirection: TextDirection.ltr, children: [
@@ -396,7 +409,7 @@ class _Metrics extends StatelessWidget {
               iconColor: const Color(0xFF29B6FF),
               label: 'ISP',
               value: Text(
-                ips?.other?.isp ?? (state.loadingIps ? '…' : '—'),
+                displayedIsp ?? (state.loadingIps ? '…' : '—'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

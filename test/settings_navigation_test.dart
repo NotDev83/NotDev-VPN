@@ -158,39 +158,28 @@ void main() {
     expect(find.text('GOOL'), findsNothing);
     await _tapText(tester, 'Worker VLESS');
     expect(find.byTooltip('Back'), findsOneWidget);
-    for (final title in [
-      'Spoof Method',
-      'Fake SNI',
-      'Connect',
-      'TLS ECH',
-      'Clean IPs or domains',
-      'Scan clean IPs',
-      'Cloudflare accounts',
-    ]) {
-      expect(find.text(title), findsOneWidget, reason: '$title must be in Worker VLESS');
-      final card = find.ancestor(
-        of: find.text(title),
-        matching: find.byType(SettingsCard),
-      ).first;
-      expect(card, findsOneWidget);
+    expect(find.text('Spoof SNI'), findsOneWidget);
+    expect(find.text('Spoof Method'), findsNothing);
+    expect(find.text('Fake SNI'), findsNothing);
+    expect(find.text('Connect'), findsNothing);
+    await _tapText(tester, 'Spoof SNI');
+    expect(find.byTooltip('Back'), findsOneWidget);
+    for (final title in ['Spoof Method', 'Fake SNI', 'Connect']) {
+      expect(find.text(title), findsOneWidget, reason: '$title must be in the Spoof SNI subpage');
     }
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    for (final title in ['TLS ECH', 'Clean IPs or domains', 'Scan clean IPs', 'Cloudflare accounts']) {
+      expect(find.text(title), findsOneWidget, reason: '$title must remain in Worker VLESS');
+      expect(find.ancestor(of: find.text(title), matching: find.byType(SettingsCard)), findsWidgets);
+    }
+    expect(find.text('Spoof Method'), findsNothing);
     expect(find.text('Worker Spoof'), findsNothing);
     expect(
       find.textContaining('Worker Spoof mode'),
       findsNothing,
       reason: 'Moved settings must not retain the old Worker Spoof wording.',
     );
-    final spoofCard = find.ancestor(
-      of: find.text('Spoof Method'),
-      matching: find.byType(SettingsCard),
-    ).first;
-    for (final title in ['TLS ECH', 'Clean IPs or domains', 'Cloudflare accounts']) {
-      expect(
-        find.descendant(of: spoofCard, matching: find.text(title)),
-        findsOneWidget,
-        reason: '$title must share the Worker VLESS card',
-      );
-    }
 
     // Selecting the root Connection tab from a nested page resets to its home.
     await _tapText(tester, 'Connection');

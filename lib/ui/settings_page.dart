@@ -595,32 +595,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   validator: validateHost,
                 ),
               ],
-              const ChoicePref(
-                'vless.sniSpoof.method',
-                'Spoof Method',
-                {
-                  'wrong-ack': 'Wrong ACK',
-                  'wrong-md5': 'Wrong MD5',
-                  'wrong-sequence': 'Wrong sequence',
-                  'wrong-checksum': 'Checksum',
-                  'wrong-timestamp': 'Wrong timestamp',
-                },
-                icon: Symbols.theater_comedy_rounded,
-              ),
-              const TextPref(
-                'vless.sniSpoof.fakeSni',
-                'Fake SNI',
-                icon: Symbols.host_rounded,
-                hint: '01d.ir',
-                validator: validateHost,
-              ),
-              const TextPref(
-                'vless.sniSpoof.connect',
-                'Connect',
-                icon: Symbols.public_rounded,
-                hint: '104.17.148.22:443',
-                validator: validateEndpoint,
-              ),
+              const _SpoofSniSettingsTile(),
               const SwitchPref(
                 'vless.ech.enabled',
                 'TLS ECH',
@@ -1877,6 +1852,14 @@ class _VersionNavigation extends InheritedWidget {
       oldWidget.onOpen != onOpen;
 }
 
+/// Marker tile rendered as a nested settings page in the right content pane.
+class _SpoofSniSettingsTile extends StatelessWidget {
+  const _SpoofSniSettingsTile();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 class _SettingsSections extends StatefulWidget {
   final List<Widget> children;
   final ValueChanged<bool>? onSectionChanged;
@@ -2010,6 +1993,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String _selectedId = 'root::Global';
   bool _v2raySettingsOpen = false;
   bool _versionsOpen = false;
+  bool _spoofSniOpen = false;
   String? _connectionGroup;
   String? _connectionSection;
   String? _appearanceSubsection;
@@ -2094,10 +2078,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
 
   void _openVersions() => setState(() => _versionsOpen = true);
 
+  void _openSpoofSni() => setState(() => _spoofSniOpen = true);
+
   void _openConnection() {
     setState(() {
       _v2raySettingsOpen = false;
       _versionsOpen = false;
+      _spoofSniOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -2114,6 +2101,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     setState(() {
       _v2raySettingsOpen = false;
       _versionsOpen = false;
+      _spoofSniOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -2130,6 +2118,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     setState(() {
       _v2raySettingsOpen = false;
       _versionsOpen = false;
+      _spoofSniOpen = false;
       _firefoxSubpageTitle = null;
       _firefoxSubpageIcon = null;
       _firefoxSubpageBack = null;
@@ -2168,7 +2157,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
       return;
     }
     setState(() {
-      if (_versionsOpen) {
+      if (_spoofSniOpen) {
+        _spoofSniOpen = false;
+      } else if (_versionsOpen) {
         _versionsOpen = false;
       } else if (_v2raySettingsOpen) {
         _v2raySettingsOpen = false;
@@ -2542,9 +2533,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     } else if (selectedConnectionSection != null) {
       final showV2raySettings =
           _v2raySettingsOpen && selectedConnectionSection.title == 'V2ray';
-      final headerTitle = showV2raySettings
-          ? 'V2ray Settings'
-          : _firefoxSubpageTitle ?? selectedConnectionSection.title;
+      final showSpoofSniSettings =
+          _spoofSniOpen && selectedConnectionSection.title == 'Worker VLESS';
+      final headerTitle = showSpoofSniSettings
+          ? 'Spoof SNI'
+          : showV2raySettings
+              ? 'V2ray Settings'
+              : _firefoxSubpageTitle ?? selectedConnectionSection.title;
       children.add(
         _pageHeader(
           headerTitle,
@@ -2555,11 +2550,58 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               : _firefoxSubpageIcon,
         ),
       );
-      if (showV2raySettings) {
+      if (showSpoofSniSettings) {
+        children.add(
+          SettingsCard(
+            children: [
+              const ChoicePref(
+                'vless.sniSpoof.method',
+                'Spoof Method',
+                {
+                  'wrong-ack': 'Wrong ACK',
+                  'wrong-md5': 'Wrong MD5',
+                  'wrong-sequence': 'Wrong sequence',
+                  'wrong-checksum': 'Checksum',
+                  'wrong-timestamp': 'Wrong timestamp',
+                },
+                icon: Symbols.theater_comedy_rounded,
+              ),
+              const TextPref(
+                'vless.sniSpoof.fakeSni',
+                'Fake SNI',
+                icon: Symbols.host_rounded,
+                hint: '01d.ir',
+                validator: validateHost,
+              ),
+              const TextPref(
+                'vless.sniSpoof.connect',
+                'Connect',
+                icon: Symbols.public_rounded,
+                hint: '104.17.148.22:443',
+                validator: validateEndpoint,
+              ),
+            ],
+          ),
+        );
+      } else if (showV2raySettings) {
         children.add(const _V2raySettingsPage());
       } else {
         for (final child in selectedConnectionSection.children) {
-          if (child is FirefoxVpnSettingsPage) {
+          if (child is _SpoofSniSettingsTile) {
+            children.add(
+              SettingsCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Symbols.theater_comedy_rounded),
+                    title: const Text('Spoof SNI'),
+                    subtitle: const Text('Configure spoof method, fake SNI and connect endpoint.'),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: _openSpoofSni,
+                  ),
+                ],
+              ),
+            );
+          } else if (child is FirefoxVpnSettingsPage) {
             children.add(
               FirefoxVpnSettingsPage(onSubpageChanged: _setFirefoxSubpage),
             );

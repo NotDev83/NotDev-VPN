@@ -150,7 +150,7 @@ void main() {
   ) async {
     final state = AppState()
       ..myIps = MyIps(
-        other: (
+        local: (
           ip: '203.0.113.24',
           country: 'BE',
           isp: 'Example Fiber',

@@ -36,6 +36,15 @@ void main() {
         (ip: '203.0.113.22', country: null, isp: 'Fallback ISP'),
       );
     });
+    test('parses the direct GeoJS ISP response used by BPB', () {
+      expect(
+        parseMyIspInfo(
+          '{"ip":"203.0.113.25","country_code":"de","organization_name":"Example Fiber"}',
+        ),
+        (ip: '203.0.113.25', country: 'DE', isp: 'Example Fiber'),
+      );
+      expect(parseMyIspInfo('{"ip":"not-an-ip"}'), isNull);
+    });
     test('parses IPWho.is nested connection ISP fields', () {
       expect(
         parseConnectionInfo(
@@ -99,7 +108,9 @@ void main() {
   test('fetches public IP and ISP directly while disconnected', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
+    var requestCount = 0;
     server.listen((request) async {
+      requestCount++;
       request.response.headers.contentType = ContentType.json;
       request.response.write(
         '{"ip":"203.0.113.24","country_code":"BE","connection":{"isp":"Example Fiber"}}',
@@ -110,13 +121,20 @@ void main() {
     final ips = await fetchMyIps(
       proxyPort: null,
       infoUrl: 'http://127.0.0.1:${server.port}/json',
+      localIspLookup: () async => (
+        ip: '203.0.113.24',
+        country: 'BE',
+        isp: 'Example Fiber',
+      ),
     );
 
     expect(ips.cloudflare, isNull);
+    expect(ips.other, isNull);
     expect(
-      ips.other,
+      ips.local,
       (ip: '203.0.113.24', country: 'BE', isp: 'Example Fiber'),
     );
+    expect(requestCount, 0);
   });
 
   group('IP country lookup parsing', () {
