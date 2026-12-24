@@ -1,18 +1,23 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'app_toast.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../state/app_state.dart';
+import 'app_toast.dart';
+import 'prefs.dart';
 import 'theme.dart';
 
 /// SSH endpoint and credentials used by the local SSH SOCKS proxy.
 class SshSettingsPage extends StatefulWidget {
   final bool embedded;
   final void Function(VoidCallback save, bool dirty)? onSaveStateChanged;
-  const SshSettingsPage({this.embedded = false, this.onSaveStateChanged, super.key});
+  const SshSettingsPage({
+    this.embedded = false,
+    this.onSaveStateChanged,
+    super.key,
+  });
 
   @override
   State<SshSettingsPage> createState() => _SshSettingsPageState();
@@ -352,20 +357,22 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: CompactDialogDropdown<String>(
                     key: ValueKey(_selectedProfileId),
-                    initialValue: _selectedProfileId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'SSH profile'),
-                    items: AppScope.read(context).device.sshProfiles
-                        .map((profile) => DropdownMenuItem<String>(
-                              value: profile.id,
-                              child: Text(profile.name, overflow: TextOverflow.ellipsis),
-                            ))
+                    value: _selectedProfileId,
+                    values: AppScope.read(context)
+                        .device
+                        .sshProfiles
+                        .map((profile) => profile.id)
                         .toList(),
-                    onChanged: (id) {
-                      if (id != null) _selectProfile(id);
+                    labelBuilder: (id) {
+                      final profiles = AppScope.read(context).device.sshProfiles;
+                      return profiles
+                          .firstWhere((profile) => profile.id == id)
+                          .name;
                     },
+                    onChanged: _selectProfile,
+                    decoration: const InputDecoration(labelText: 'SSH profile'),
                   ),
                 ),
                 const SizedBox(width: 12),
