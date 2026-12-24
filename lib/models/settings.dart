@@ -628,6 +628,43 @@ class CustomCdnSettings {
   };
 }
 
+/// Settings for the Worker-only BPB-style TCP SNI spoof forwarder.
+class SniSpoofSettings {
+  static const methods = [
+    'wrong-ack',
+    'wrong-md5',
+    'wrong-sequence',
+    'wrong-checksum',
+    'wrong-timestamp',
+  ];
+
+  final String method;
+  final String fakeSni;
+  final String connect;
+
+  const SniSpoofSettings({
+    this.method = 'wrong-ack',
+    this.fakeSni = 'www.speedtest.net',
+    this.connect = '104.17.148.22:443',
+  });
+
+  static SniSpoofSettings parse(Object? v) {
+    final j = _map(v);
+    const d = SniSpoofSettings();
+    return SniSpoofSettings(
+      method: _choice(j['method'], methods.toSet(), d.method),
+      fakeSni: _str(j['fakeSni'], d.fakeSni),
+      connect: _str(j['connect'], d.connect),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'method': method,
+    'fakeSni': fakeSni,
+    'connect': connect,
+  };
+}
+
 class VlessSettings {
   final DnsServer remoteDns;
   final List<int> ports;
@@ -639,6 +676,7 @@ class VlessSettings {
   final bool enableTcpFastOpen;
   final EchSettings ech;
   final CustomCdnSettings customCdn;
+  final SniSpoofSettings sniSpoof;
 
   /// "host:port" of a TLS TCP relay in front of Cloudflare; not used with fragment.
   final String? upstreamProxy;
@@ -660,6 +698,7 @@ class VlessSettings {
     this.enableTcpFastOpen = false,
     this.ech = const EchSettings(),
     this.customCdn = const CustomCdnSettings(),
+    this.sniSpoof = const SniSpoofSettings(),
     this.upstreamProxy,
     this.proxyIps = const [],
     this.fallbackUrl,
@@ -677,6 +716,7 @@ class VlessSettings {
       enableTcpFastOpen: _bool(j['enableTcpFastOpen'], d.enableTcpFastOpen),
       ech: EchSettings.parse(j['ech']),
       customCdn: CustomCdnSettings.parse(j['customCdn']),
+      sniSpoof: SniSpoofSettings.parse(j['sniSpoof']),
       upstreamProxy: _strOrNull(j['upstreamProxy']),
       proxyIps: _strList(j['proxyIps'], d.proxyIps),
       fallbackUrl: _strOrNull(j['fallbackUrl']),
@@ -692,6 +732,7 @@ class VlessSettings {
     'enableTcpFastOpen': enableTcpFastOpen,
     'ech': ech.toJson(),
     'customCdn': customCdn.toJson(),
+    'sniSpoof': sniSpoof.toJson(),
     'upstreamProxy': upstreamProxy,
     'proxyIps': proxyIps,
     'fallbackUrl': fallbackUrl,
