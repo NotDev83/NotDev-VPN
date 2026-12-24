@@ -149,7 +149,7 @@ void main() {
         (w) => w is ListPref && w.path == scenario.path,
       );
       final section = switch (scenario.path) {
-        'vless.cleanIps' => 'Worker VLESS',
+        'vless.cleanIps' => 'Worker Spoof',
         'warp.endpoints' => 'WARP',
         'masque.endpoints' => 'MASQUE',
         _ => 'Global',

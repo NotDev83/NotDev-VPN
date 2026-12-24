@@ -186,6 +186,7 @@ void main() {
 
     final hostField = find.byKey(const ValueKey('ssh-host'));
     await tester.enterText(hostField, 'work-updated.example.com');
+    await tester.pump();
     final saveButton = find.byKey(const ValueKey('ssh-save'));
     await tester.ensureVisible(saveButton);
     expect(tester.widget<FilledButton>(saveButton).onPressed, isNotNull);
