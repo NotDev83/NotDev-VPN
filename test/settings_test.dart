@@ -771,20 +771,20 @@ void main() {
     expect(canonical['masqueVariant'], 'obfuscated');
   });
 
-  test('SNI Spoof settings default to Patterniha Decoy222 and persist', () {
+  test('Worker SNI Spoof settings default to BPB method and persist', () {
     const defaults = Profile();
-    expect(defaults.vless.sniSpoof.address, '188.114.99.0');
-    expect(defaults.vless.sniSpoof.port, 443);
-    expect(defaults.vless.sniSpoof.dialMode, 'Decoy222.auto.chatgpt.com');
+    expect(defaults.vless.sniSpoof.method, 'wrong-ack');
+    expect(defaults.vless.sniSpoof.fakeSni, 'www.speedtest.net');
+    expect(defaults.vless.sniSpoof.connect, '104.17.148.22:443');
 
     final edited = defaults
-        .updated('vless.sniSpoof.address', '188.114.99.0')
-        .updated('vless.sniSpoof.port', 443)
-        .updated('vless.sniSpoof.dialMode', 'Decoy222.auto.chatgpt.com');
+        .updated('vless.sniSpoof.method', 'wrong-md5')
+        .updated('vless.sniSpoof.fakeSni', 'www.example.net')
+        .updated('vless.sniSpoof.connect', '104.17.148.22:8443');
     final restored = Profile.fromJson(edited.toSparseJson());
-    expect(restored.vless.sniSpoof.address, '188.114.99.0');
-    expect(restored.vless.sniSpoof.port, 443);
-    expect(restored.vless.sniSpoof.dialMode, 'Decoy222.auto.chatgpt.com');
+    expect(restored.vless.sniSpoof.method, 'wrong-md5');
+    expect(restored.vless.sniSpoof.fakeSni, 'www.example.net');
+    expect(restored.vless.sniSpoof.connect, '104.17.148.22:8443');
   });
 
   test('global ping and connection-info URLs default and persist', () {

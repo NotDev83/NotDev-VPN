@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notdev_vpn/services/my_ip.dart';
 
@@ -84,6 +86,29 @@ void main() {
         '/myip',
       );
     });
+  });
+
+  test('fetches public IP and ISP directly while disconnected', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        '{"query":"203.0.113.24","countryCode":"BE","isp":"Example Fiber"}',
+      );
+      await request.response.close();
+    });
+
+    final ips = await fetchMyIps(
+      proxyPort: null,
+      infoUrl: 'http://127.0.0.1:${server.port}/json',
+    );
+
+    expect(ips.cloudflare, isNull);
+    expect(
+      ips.other,
+      (ip: '203.0.113.24', country: 'BE', isp: 'Example Fiber'),
+    );
   });
 
   group('IP country lookup parsing', () {
