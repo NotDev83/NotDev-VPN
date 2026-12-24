@@ -392,6 +392,13 @@ jobs:
           go-version-file: xray/go.mod
           cache-dependency-path: xray/go.sum
 
+      - name: Tidy Xray Go module dependencies
+        shell: bash
+        run: |
+          (cd xray && go mod tidy)
+          git diff -- xray/go.mod xray/go.sum
+          git diff --check
+
       - name: Build optional VPN core (Windows only)
         if: matrix.platform == 'windows' && matrix.product == 'firefox'
         shell: pwsh

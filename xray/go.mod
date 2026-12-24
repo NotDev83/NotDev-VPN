@@ -2,6 +2,8 @@ module notdev/xray
 
 go 1.27
 
+// This module is tidied in desktop-smoke.yml before native helper tests/builds.
+
 require (
 	github.com/sagernet/sing-box v1.14.8
 	github.com/xtls/xray-core v1.260327.1-0.20261223234539-5a4fcbf0928d
