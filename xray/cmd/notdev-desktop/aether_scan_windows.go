@@ -165,7 +165,28 @@ func appendAetherScanHit(results *[]aetherScanHit, hit aetherScanHit, limit int,
 	*results = append(*results, hit)
 	sortAetherScanHits(*results)
 	if len(*results) > limit {
-		*results = (*results)[:limit]
+		if final {
+			// The core's final selected gateway is the endpoint Aether actually chose
+			// after its data-plane checks. Keep it even when its measured RTT is slower
+			// than the provisional candidates; discard the slowest non-final candidate.
+			finalIndex := -1
+			for i := range *results {
+				if (*results)[i].Endpoint == hit.Endpoint &&
+					(*results)[i].InnerEndpoint == hit.InnerEndpoint {
+					finalIndex = i
+					break
+				}
+			}
+			if finalIndex >= 0 {
+				*results = append((*results)[:finalIndex], (*results)[finalIndex+1:]...)
+				*results = append(*results, hit)
+				sortAetherScanHits(*results)
+			} else {
+				*results = (*results)[:limit]
+			}
+		} else {
+			*results = (*results)[:limit]
+		}
 	}
 	if onResult != nil {
 		for _, kept := range *results {
