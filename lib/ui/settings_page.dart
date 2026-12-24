@@ -4840,7 +4840,7 @@ class _VersionsPage extends StatelessWidget {
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
               ),
-              subtitle: const Text('2.5.0'),
+              subtitle: const Text('2.5.5'),
             ),
             ListTile(
               leading: _sectionIconWidget('Firefox VPN', 24),
