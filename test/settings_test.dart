@@ -152,7 +152,7 @@ void main() {
   });
 
   test(
-    'Aether scanner keeps every selected endpoint without a three-item cap',
+    'Aether endpoint import normalizer preserves every selected endpoint',
     () {
       final endpoints = List.generate(
         10,
@@ -177,6 +177,26 @@ void main() {
       );
     },
   );
+
+  test('AppState imports every selected Aether endpoint and scan metadata', () {
+    final state = AppState();
+    addTearDown(state.dispose);
+    const endpoints = [
+      '162.159.198.1:443',
+      '162.159.198.2:8443',
+      '162.159.198.3:8095',
+    ];
+
+    final imported = state.installAetherScannedEndpoints(
+      'masque',
+      endpoints,
+      masqueSni: 'nodejs.org',
+    );
+
+    expect(imported, 3);
+    expect(state.device.aetherMasqueEndpoints, endpoints);
+    expect(state.device.aetherMasqueSni, 'nodejs.org');
+  });
 
   test(
     'V2Ray ping batches remain available and replace the previous batch',
