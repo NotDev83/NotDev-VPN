@@ -2921,4 +2921,30 @@ void main() {
   });
 
 
+  test('Worker Spoof variant uses the native BPB-style SNI forwarder', () async {
+    expect(ConnectionVariant.of(ConnectionMode.worker), contains(ConnectionVariant.spoof));
+    final built = await builder({
+      'vless': {
+        'sniSpoof': {
+          'method': 'wrong-ack',
+          'fakeSni': 'www.speedtest.net',
+          'connect': '104.17.148.22:443',
+        },
+      },
+    }).build(ConnectionMode.worker, variant: ConnectionVariant.spoof);
+    expect(built.sniSpoof, {
+      'listen': '127.0.0.1:10443',
+      'connect': '104.17.148.22:443',
+      'sni': 'www.speedtest.net',
+      'method': 'wrong-ack',
+    });
+    final outbounds = (built.config['outbounds'] as List).cast<Map>();
+    final proxy = outbounds.singleWhere((item) => item['tag'] == 'proxy');
+    expect(proxy['settings']['address'], '127.0.0.1');
+    expect(proxy['settings']['port'], 10443);
+    expect(proxy['streamSettings']['wsSettings']['host'], 'vpn.example.com');
+    expect(proxy['streamSettings']['tlsSettings']['serverName'], 'vpn.example.com');
+    expect(proxy['streamSettings']['tlsSettings'].containsKey('echConfigList'), isFalse);
+  });
+
 }
