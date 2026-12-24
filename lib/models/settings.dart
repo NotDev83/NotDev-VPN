@@ -643,8 +643,8 @@ class SniSpoofSettings {
   final String connect;
 
   const SniSpoofSettings({
-    this.method = 'wrong-ack',
-    this.fakeSni = 'www.speedtest.net',
+    this.method = 'wrong-checksum',
+    this.fakeSni = '01d.ir',
     this.connect = '104.17.148.22:443',
   });
 
@@ -1425,8 +1425,7 @@ enum WorkerType {
 class DeviceSettings {
   static const schemaVersion = 2;
   static const defaultTestPingUrl = 'https://www.gstatic.com/generate_204';
-  static const defaultConnectionInfoUrl =
-      'http://ip-api.com/json/{ip}?fields=query,countryCode,isp';
+  static const defaultConnectionInfoUrl = 'https://ipwho.is/{ip}';
 
   final AppMode appMode;
   final String logLevel;

@@ -2922,11 +2922,12 @@ void main() {
   });
 
 
-  test('Worker Spoof variant uses the native BPB-style SNI forwarder', () async {
+  test('Worker Spoof SNI variant uses the native BPB-style SNI forwarder', () async {
     expect(
       ConnectionVariant.of(ConnectionMode.worker),
       contains(ConnectionVariant.spoof),
     );
+    expect(ConnectionVariant.spoof.label(ConnectionMode.worker), 'Spoof SNI');
     final built = await builder({
       'vless': {
         'sniSpoof': {

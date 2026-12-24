@@ -158,6 +158,34 @@ void main() {
     expect(find.text('GOOL'), findsNothing);
     await _tapText(tester, 'Worker VLESS');
     expect(find.byTooltip('Back'), findsOneWidget);
+    for (final title in [
+      'Spoof Method',
+      'Fake SNI',
+      'Connect',
+      'TLS ECH',
+      'Clean IPs or domains',
+      'Scan clean IPs',
+      'Cloudflare accounts',
+    ]) {
+      expect(find.text(title), findsOneWidget, reason: '$title must be in Worker VLESS');
+      final card = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(SettingsCard),
+      ).first;
+      expect(card, findsOneWidget);
+    }
+    expect(find.text('Worker Spoof'), findsNothing);
+    final spoofCard = find.ancestor(
+      of: find.text('Spoof Method'),
+      matching: find.byType(SettingsCard),
+    ).first;
+    for (final title in ['TLS ECH', 'Clean IPs or domains', 'Cloudflare accounts']) {
+      expect(
+        find.descendant(of: spoofCard, matching: find.text(title)),
+        findsOneWidget,
+        reason: '$title must share the Worker VLESS card',
+      );
+    }
 
     // Selecting the root Connection tab from a nested page resets to its home.
     await _tapText(tester, 'Connection');

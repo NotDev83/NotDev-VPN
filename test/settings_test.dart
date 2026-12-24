@@ -217,17 +217,23 @@ void main() {
     expect(state.device.aetherMasqueSni, 'nodejs.org');
   });
 
-  test(
-    'V2Ray ping batches remain available and replace the previous batch',
-    () {
-      final state = AppState();
-      state.replaceV2rayPings({'config-a': '42 ms'});
-      expect(state.v2rayPings, {'config-a': '42 ms'});
-      state.replaceV2rayPings({'config-a': '18 ms', 'config-b': 'Timeout'});
-      expect(state.v2rayPings, {'config-a': '18 ms', 'config-b': 'Timeout'});
-      state.dispose();
-    },
-  );
+  test('V2Ray ping results merge across subscriptions and update per config', () {
+    final state = AppState();
+    state.updateV2rayPings({'config-a': '42 ms'});
+    expect(state.v2rayPings, {'config-a': '42 ms'});
+    state.updateV2rayPings({'config-a': '18 ms', 'config-b': 'Timeout'});
+    expect(state.v2rayPings, {
+      'config-a': '18 ms',
+      'config-b': 'Timeout',
+    });
+    state.updateV2rayPings({'other-sub-config': '27 ms'});
+    expect(state.v2rayPings, {
+      'config-a': '18 ms',
+      'config-b': 'Timeout',
+      'other-sub-config': '27 ms',
+    });
+    state.dispose();
+  });
 
   test(
     'AppState selects the GOOL protocol only for Aether Core GOOL connections',
@@ -792,8 +798,8 @@ void main() {
 
   test('Worker SNI Spoof settings default to BPB method and persist', () {
     const defaults = Profile();
-    expect(defaults.vless.sniSpoof.method, 'wrong-ack');
-    expect(defaults.vless.sniSpoof.fakeSni, 'www.speedtest.net');
+    expect(defaults.vless.sniSpoof.method, 'wrong-checksum');
+    expect(defaults.vless.sniSpoof.fakeSni, '01d.ir');
     expect(defaults.vless.sniSpoof.connect, '104.17.148.22:443');
 
     final edited = defaults
@@ -810,7 +816,7 @@ void main() {
     const defaults = DeviceSettings();
     expect(defaults.testPingUrl, DeviceSettings.defaultTestPingUrl);
     expect(defaults.connectionInfoUrl, DeviceSettings.defaultConnectionInfoUrl);
-    expect(defaults.connectionInfoUrl, contains('isp'));
+    expect(defaults.connectionInfoUrl, 'https://ipwho.is/{ip}');
     const ping = 'https://connectivity.example.test/ping';
     const info = 'https://geo.example.test/lookup/{ip}';
     final edited = defaults

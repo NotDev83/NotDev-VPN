@@ -102,7 +102,7 @@ enum ConnectionVariant {
       return switch (this) {
         normal => 'Normal',
         fragment => 'Fragment',
-        spoof => 'Spoof',
+        spoof => 'Spoof SNI',
         browserDialer => 'Browser Dialer',
         obfuscated => 'Obfuscated',
       };

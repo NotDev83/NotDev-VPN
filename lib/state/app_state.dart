@@ -174,9 +174,9 @@ class AppState extends ChangeNotifier {
   Map<String, String> _v2rayPings = {};
   Map<String, String> get v2rayPings => Map.unmodifiable(_v2rayPings);
 
-  /// Replaces the last completed V2Ray ping batch; values survive page navigation.
-  void replaceV2rayPings(Map<String, String> values) {
-    _v2rayPings = Map<String, String>.from(values);
+  /// Merges a completed V2Ray ping batch so other subscriptions keep their last results.
+  void updateV2rayPings(Map<String, String> values) {
+    _v2rayPings.addAll(values);
     notifyListeners();
   }
 

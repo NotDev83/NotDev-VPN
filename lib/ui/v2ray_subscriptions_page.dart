@@ -30,6 +30,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   String? _selectedId;
   bool _refreshing = false;
   bool _pinging = false;
+  String? _pingingSubscriptionId;
   String? _hoveredConfigId;
   final ScrollController _subscriptionTabsController = ScrollController();
 
@@ -263,7 +264,10 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
     if (_pinging || subscription.configs.isEmpty) return;
     final state = AppScope.of(context);
     if (state.isBusy) return;
-    setState(() => _pinging = true);
+    setState(() {
+      _pinging = true;
+      _pingingSubscriptionId = subscription.id;
+    });
     final results = <String, String>{};
     try {
       final builder = XrayConfigBuilder(state.profile, state.device);
@@ -297,7 +301,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         }
       }
       if (mounted) {
-        state.replaceV2rayPings(results);
+        state.updateV2rayPings(results);
         AppToast.showSnackBar(
           context,
           const SnackBar(
@@ -313,7 +317,12 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _pinging = false);
+      if (mounted) {
+        setState(() {
+          _pinging = false;
+          _pingingSubscriptionId = null;
+        });
+      }
     }
   }
 
@@ -637,7 +646,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                               onPressed: _pinging
                                   ? null
                                   : () => _pingAll(selected),
-                              icon: _pinging
+                              icon: _pingingSubscriptionId == selected.id
                                   ? const SizedBox.square(
                                       dimension: 16,
                                       child: CircularProgressIndicator(
@@ -813,7 +822,8 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                                   onDelete: () =>
                                       _deleteConfig(context, selected, config),
                                   ping: state.v2rayPings[config.id],
-                                  pinging: _pinging,
+                                  pinging:
+                                      _pingingSubscriptionId == selected.id,
                                 ),
                               ],
                             ),

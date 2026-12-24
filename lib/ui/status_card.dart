@@ -246,7 +246,21 @@ class _StatusBorder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
-      shape: StadiumBorder(side: BorderSide(color: color, width: 1)),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: color == _green ? const Color(0xFF00FF5C) : color,
+          width: color == _green ? 1.45 : 1,
+        ),
+      ),
+      shadows: color == _green
+          ? [
+              BoxShadow(
+                color: _green.withValues(alpha: 0.34),
+                blurRadius: 8,
+                spreadRadius: 0.5,
+              ),
+            ]
+          : const [],
     ),
     child: child,
   );
@@ -382,7 +396,7 @@ class _Metrics extends StatelessWidget {
               iconColor: const Color(0xFF29B6FF),
               label: 'ISP',
               value: Text(
-                ips?.other?.isp ?? '—',
+                ips?.other?.isp ?? (state.loadingIps ? '…' : '—'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

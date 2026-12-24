@@ -519,6 +519,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'device.connectionInfoUrl',
                 'Connection Info URL',
                 {
+                  'https://ipwho.is/{ip}': 'IPWho.is (HTTPS)',
                   'http://ip-api.com/json/{ip}?fields=query,countryCode,isp':
                       'IP-API',
                   'https://api.ip.sb/geoip/{ip}': 'IP.SB',
@@ -595,6 +596,32 @@ class _SettingsPageState extends State<SettingsPage> {
                   validator: validateHost,
                 ),
               ],
+              const ChoicePref(
+                'vless.sniSpoof.method',
+                'Spoof Method',
+                {
+                  'wrong-ack': 'Wrong ACK',
+                  'wrong-md5': 'Wrong MD5',
+                  'wrong-sequence': 'Wrong sequence',
+                  'wrong-checksum': 'Checksum',
+                  'wrong-timestamp': 'Wrong timestamp',
+                },
+                icon: Symbols.theater_comedy_rounded,
+              ),
+              const TextPref(
+                'vless.sniSpoof.fakeSni',
+                'Fake SNI',
+                icon: Symbols.host_rounded,
+                hint: '01d.ir',
+                validator: validateHost,
+              ),
+              const TextPref(
+                'vless.sniSpoof.connect',
+                'Connect',
+                icon: Symbols.public_rounded,
+                hint: '104.17.148.22:443',
+                validator: validateEndpoint,
+              ),
               const SwitchPref(
                 'vless.ech.enabled',
                 'TLS ECH',
@@ -669,42 +696,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 max: 300,
                 suffix: ' s',
               ),
-            ],
-          ),
-          const SectionHeader('Worker Spoof'),
-          SettingsCard(
-            children: [
-              const ChoicePref(
-                'vless.sniSpoof.method',
-                'Spoof method',
-                {
-                  'wrong-ack': 'Wrong ACK',
-                  'wrong-md5': 'Wrong MD5',
-                  'wrong-sequence': 'Wrong sequence',
-                  'wrong-checksum': 'Wrong checksum',
-                  'wrong-timestamp': 'Wrong timestamp',
-                },
-                icon: Symbols.theater_comedy_rounded,
-              ),
-              const TextPref(
-                'vless.sniSpoof.fakeSni',
-                'Fake SNI',
-                icon: Symbols.host_rounded,
-                hint: 'www.speedtest.net',
-                validator: validateHost,
-              ),
-              const TextPref(
-                'vless.sniSpoof.connect',
-                'Connect IP:Port',
-                icon: Symbols.public_rounded,
-                hint: '104.17.148.22:443',
-                validator: validateEndpoint,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SettingsCard(
-            children: [
               const ListPref(
                 'vless.cleanIps',
                 'Clean IPs or domains',
@@ -731,10 +722,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              const _CloudflareAccountsTile(),
             ],
           ),
-          const SizedBox(height: 10),
-          SettingsCard(children: [const _CloudflareAccountsTile()]),
 
           const SectionHeader('MASQUE'),
           SettingsCard(
@@ -1941,12 +1931,10 @@ class _ConnectionNode {
 
 class _SettingsNavIcon extends StatefulWidget {
   final Widget child;
-  final bool active;
 
   const _SettingsNavIcon({
     super.key,
     required this.child,
-    required this.active,
   });
 
   @override
@@ -1994,22 +1982,6 @@ class _SettingsNavIconState extends State<_SettingsNavIcon>
     ),
   ]).animate(_controller);
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _play();
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _SettingsNavIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active) _play();
-  }
-
   void _play() => _controller.forward(from: 0);
 
   @override
@@ -2046,6 +2018,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
   String? _firefoxSubpageTitle;
   IconData? _firefoxSubpageIcon;
   VoidCallback? _firefoxSubpageBack;
+  final Map<String, GlobalKey<_SettingsNavIconState>> _navIconKeys = {};
 
   _SettingsNavigation _navigation() {
     final rootSections = <_SettingsSectionEntry>[];
@@ -2228,7 +2201,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     ThemeData theme,
     VoidCallback onTap,
   ) {
-    final iconKey = GlobalKey<_SettingsNavIconState>();
+    final iconKey = _navIconKeys.putIfAbsent(
+    id,
+    () => GlobalKey<_SettingsNavIconState>(),
+  );
     final device = AppScope.of(context).device;
     final dividerColor = cardGlowColor(
       device.sidePanelGlowColor,
@@ -2240,7 +2216,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         Padding(
           padding: const EdgeInsets.only(bottom: 2),
           child: MouseRegion(
-            onEnter: (_) => iconKey.currentState?._play(),
             child: Material(
               color: active
                   ? theme.colorScheme.secondaryContainer
@@ -2249,7 +2224,10 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               child: InkWell(
                 mouseCursor: WidgetStateMouseCursor.clickable,
                 borderRadius: BorderRadius.circular(10),
-                onTap: onTap,
+                onTap: () {
+                  iconKey.currentState?._play();
+                  onTap();
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,
@@ -2259,7 +2237,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                     children: [
                       _SettingsNavIcon(
                         key: iconKey,
-                        active: active,
                         child: _sectionIconWidget(title, 18),
                       ),
                       const SizedBox(width: 9),

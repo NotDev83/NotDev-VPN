@@ -36,6 +36,14 @@ void main() {
         (ip: '203.0.113.22', country: null, isp: 'Fallback ISP'),
       );
     });
+    test('parses IPWho.is nested connection ISP fields', () {
+      expect(
+        parseConnectionInfo(
+          '{"ip":"203.0.113.23","country_code":"IR","connection":{"isp":"Example ISP","org":"Example Org"}}',
+        ),
+        (ip: '203.0.113.23', country: 'IR', isp: 'Example ISP'),
+      );
+    });
     test('parses nested location country fields', () {
       expect(
         parseConnectionInfo(
@@ -94,7 +102,7 @@ void main() {
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
       request.response.write(
-        '{"query":"203.0.113.24","countryCode":"BE","isp":"Example Fiber"}',
+        '{"ip":"203.0.113.24","country_code":"BE","connection":{"isp":"Example Fiber"}}',
       );
       await request.response.close();
     });

@@ -59,6 +59,9 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
     final location = data['location'] is Map
         ? Map<String, dynamic>.from(data['location'] as Map)
         : const <String, dynamic>{};
+    final connection = data['connection'] is Map
+        ? Map<String, dynamic>.from(data['connection'] as Map)
+        : const <String, dynamic>{};
     String? countryCode(Object? value) {
       if (value is! String) return null;
       final code = value.trim().toUpperCase();
@@ -90,6 +93,10 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
       data['org'],
       data['organization'],
       data['as'],
+      connection['isp'],
+      connection['org'],
+      connection['organization'],
+      connection['domain'],
     ]) {
       if (value is String && value.trim().isNotEmpty) {
         isp = value.trim();
