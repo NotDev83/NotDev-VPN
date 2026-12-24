@@ -6,9 +6,9 @@ require (
 	github.com/sagernet/sing-box v1.14.8
 	github.com/xtls/xray-core v1.260327.1-0.20261223234539-5a4fcbf0928d
 	golang.org/x/crypto v0.61.0
+	golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e
 	notdev/networking v0.0.0
 	notdev/scanner v0.0.0
 )
@@ -38,6 +38,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/koron/go-ssdp v0.0.4 // indirect
 	github.com/kr/pretty v0.3.1 // indirect
+	github.com/kr/text v0.2.0 // indirect
 	github.com/libp2p/go-nat v1.0.1-0.20250821073202-01afc089f138 // indirect
 	github.com/libp2p/go-netroute v0.2.1 // indirect
 	github.com/mattn/go-colorable v0.1.13 // indirect
