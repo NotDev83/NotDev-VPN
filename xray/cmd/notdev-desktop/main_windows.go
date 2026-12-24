@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"notdev/xray"
+	"notdev/xray/snispoof"
 )
 
 type request struct {
@@ -47,6 +48,7 @@ type request struct {
 	FirefoxVPN               bool              `json:"firefoxVpn,omitempty"`
 	FirefoxAction            string            `json:"firefoxAction,omitempty"`
 	FirefoxData              string            `json:"firefoxData,omitempty"`
+	SniSpoof                 *snispoof.Config  `json:"sniSpoof,omitempty"`
 }
 
 type response struct {
@@ -107,6 +109,34 @@ func cancelAetherScanAndWait() {
 }
 
 var protocolMu sync.Mutex
+
+var (
+	sniSpoofMu     sync.Mutex
+	activeSniSpoof *snispoof.Server
+)
+
+func startSniSpoof(config snispoof.Config) error {
+	sniSpoofMu.Lock()
+	defer sniSpoofMu.Unlock()
+	if activeSniSpoof != nil {
+		return fmt.Errorf("Worker SNI Spoof is already running")
+	}
+	server, err := snispoof.Start(config)
+	if err != nil {
+		return err
+	}
+	activeSniSpoof = server
+	return nil
+}
+
+// Stop the forwarder only after Xray has closed its local outbound connections.
+func stopSniSpoof() {
+	sniSpoofMu.Lock()
+	server := activeSniSpoof
+	activeSniSpoof = nil
+	sniSpoofMu.Unlock()
+	server.Stop()
+}
 
 // Stop both optional exit helpers concurrently; their process waits are bounded.
 func stopExitProcesses() {
@@ -190,8 +220,10 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 		return response{Error: "Xray config is required"}
 	}
 	stopExitProcesses()
-	if err := controller.Stop(); err != nil {
-		return response{Error: "stop previous Xray session: " + err.Error()}
+	stopErr := controller.Stop()
+	stopSniSpoof()
+	if stopErr != nil {
+		return response{Error: "stop previous Xray session: " + stopErr.Error()}
 	}
 	if err := stopFirefoxProxy(); err != nil {
 		return response{Error: "stop previous Firefox VPN session: " + err.Error()}
@@ -210,8 +242,17 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 			return response{Error: "start Firefox VPN: " + err.Error()}
 		}
 	}
-	// Xray starts first to expose the selected base connection and Firefox's upstream SOCKS inbound.
+	if req.SniSpoof != nil {
+		if err := startSniSpoof(*req.SniSpoof); err != nil {
+			if req.FirefoxVPN && !firefoxAsExit {
+				_ = stopFirefoxProxy()
+			}
+			return response{Error: "start Worker SNI Spoof: " + err.Error()}
+		}
+	}
+	// The local spoof listener must be ready before Xray opens its Worker outbound.
 	if err := startController(controller, req); err != nil {
+		stopSniSpoof()
 		if req.FirefoxVPN && !firefoxAsExit {
 			_ = stopFirefoxProxy()
 		}
@@ -222,6 +263,7 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 		_ = stopFirefoxProxy()
 		stopFirefoxCore()
 		_ = controller.Stop()
+		stopSniSpoof()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
 	}
@@ -321,6 +363,7 @@ func main() {
 		stopExitProcesses()
 		_ = stopFirefoxProxy()
 		_ = controller.Stop()
+		stopSniSpoof()
 		xray.SetBrowserDialer("")
 		_ = restoreSystemProxy()
 	}()
@@ -370,6 +413,7 @@ func main() {
 			cancelAetherScanAndWait()
 			stopExitProcesses()
 			stopErr := controller.Stop()
+			stopSniSpoof()
 			firefoxErr := stopFirefoxProxy()
 			xray.SetBrowserDialer("")
 			proxyErr := restoreSystemProxy()
