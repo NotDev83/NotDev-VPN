@@ -754,6 +754,7 @@ void main() {
     const defaults = DeviceSettings();
     expect(defaults.testPingUrl, DeviceSettings.defaultTestPingUrl);
     expect(defaults.connectionInfoUrl, DeviceSettings.defaultConnectionInfoUrl);
+    expect(defaults.connectionInfoUrl, contains('isp'));
     const ping = 'https://connectivity.example.test/ping';
     const info = 'https://geo.example.test/lookup/{ip}';
     final edited = defaults

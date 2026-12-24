@@ -519,7 +519,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'device.connectionInfoUrl',
                 'Connection Info URL',
                 {
-                  'http://ip-api.com/json/{ip}?fields=query,countryCode':
+                  'http://ip-api.com/json/{ip}?fields=query,countryCode,isp':
                       'IP-API',
                   'https://api.ip.sb/geoip/{ip}': 'IP.SB',
                   'https://api-ipv4.ip.sb/geoip/{ip}': 'IP.SB IPv4',
