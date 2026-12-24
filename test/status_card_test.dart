@@ -119,6 +119,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('ping thresholds use green, orange, and red states', (
+    tester,
+  ) async {
+    const samples = [
+      (499, Color(0xFF39FF75)),
+      (500, Color(0xFFFFA726)),
+      (1500, Color(0xFFFFA726)),
+      (1501, Color(0xFFFF4D5A)),
+    ];
+    for (final (ping, expectedColor) in samples) {
+      final state = AppState()
+        ..status = VpnStatus.connected
+        ..pingMs = ping;
+      await tester.pumpWidget(
+        AppScope(
+          state: state,
+          child: const MaterialApp(home: Scaffold(body: StatusCard())),
+        ),
+      );
+      final value = tester.widget<Text>(find.text('$ping ms'));
+      expect(value.style?.color, expectedColor, reason: '$ping ms');
+      await tester.pumpWidget(const SizedBox.shrink());
+      state.dispose();
+    }
+  });
+
   testWidgets('disconnected status keeps public IP and ISP visible', (
     tester,
   ) async {
