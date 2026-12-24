@@ -103,6 +103,17 @@ void main() {
     for (final title in ['SSH', 'Tor', 'Serverless']) {
       await _tapText(tester, title);
       expect(find.byTooltip('Back'), findsOneWidget, reason: '$title did not open');
+      if (title == 'SSH') {
+        expect(find.text('SSH profile'), findsOneWidget);
+        expect(find.text('Add Profile'), findsOneWidget);
+        final back = tester.getRect(find.byTooltip('Back'));
+        final selector = tester.getRect(find.text('SSH profile'));
+        expect(
+          selector.top,
+          greaterThan(back.bottom),
+          reason: 'The SSH profile selector must sit below the Back/title row.',
+        );
+      }
       await _tapBack(tester);
       expect(find.text(title), findsOneWidget, reason: '$title did not return home');
     }

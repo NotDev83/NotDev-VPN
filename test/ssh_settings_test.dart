@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notdev_vpn/models/settings.dart';
+import 'package:notdev_vpn/ui/ssh_settings_page.dart';
 
 void main() {
   test('SSH settings round-trip through the profile model', () {
@@ -91,6 +93,82 @@ void main() {
     expect(restored.sshProfiles.map((p) => p.name), ['Home', 'Work']);
     expect(restored.sshProfiles[0].settings.password, 'home-secret');
     expect(restored.sshProfiles[1].settings.privateKey, 'work-private-key');
+  });
+
+  testWidgets('SSH profile picker adds profiles and switches independent settings', (
+    tester,
+  ) async {
+    final state = AppState();
+    const home = SshSettings(
+      host: 'home.example.com',
+      user: 'home-user',
+      password: 'home-secret',
+    );
+    const work = SshSettings(
+      host: 'work.example.com',
+      port: 2222,
+      user: 'work-user',
+      privateKey: 'work-key',
+    );
+    state.write('device.sshProfiles', [
+      const SshProfile(id: 'home', name: 'Home', settings: home).toJson(),
+      const SshProfile(id: 'work', name: 'Work', settings: work).toJson(),
+    ]);
+    state.write('device.sshSelectedProfileId', 'home');
+    state.write('ssh', home.toJson());
+    addTearDown(state.dispose);
+
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: const MaterialApp(
+          home: Scaffold(body: SshSettingsPage(embedded: true)),
+        ),
+      ),
+    );
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Add Profile'), findsOneWidget);
+
+    await tester.tap(find.text('Add Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add SSH profile'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Travel');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+
+    expect(state.device.sshProfiles.map((profile) => profile.name), [
+      'Home',
+      'Work',
+      'Travel',
+    ]);
+    expect(state.device.sshSelectedProfileId, startsWith('ssh-'));
+    expect(find.text('Travel'), findsOneWidget);
+
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Work').last);
+    await tester.pumpAndSettle();
+
+    expect(state.device.sshSelectedProfileId, 'work');
+    expect(state.profile.ssh.host, 'work.example.com');
+    expect(state.profile.ssh.port, 2222);
+
+    final hostField = find.byType(TextFormField).first;
+    await tester.enterText(hostField, 'work-updated.example.com');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final profiles = state.device.sshProfiles;
+    expect(
+      profiles.firstWhere((profile) => profile.id == 'home').settings.host,
+      'home.example.com',
+    );
+    expect(
+      profiles.firstWhere((profile) => profile.id == 'work').settings.host,
+      'work-updated.example.com',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('malformed SSH profiles are ignored without corrupting other profiles', () {
