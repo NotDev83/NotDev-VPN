@@ -564,6 +564,7 @@ func main() {
 			cancelAetherScanAndWait()
 			stopExitProcesses()
 			_ = controller.Stop()
+			stopSniSpoof()
 			stopFirefoxCore()
 			_ = restoreSystemProxy()
 			writeResponse(res)
