@@ -2269,6 +2269,7 @@ class AppState extends ChangeNotifier {
     _syncLocalProxyPort(force: true);
     await VpnChannel.start(
       config: build.config,
+      sniSpoof: build.sniSpoof,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
         mode.label,
