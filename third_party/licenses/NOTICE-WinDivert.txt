@@ -1,0 +1,12 @@
+WinDivert 2.2.2 — Third-party notice
+
+NotDev-Core.exe includes the x64 WinDivert kernel driver (WinDivert64.sys) embedded by github.com/sagernet/sing-box v1.14.8.
+
+Upstream project: WinDivert
+Author attribution: WinDivert was written by basil.
+Homepage: https://reqrypt.org/windivert.html
+Source repository: https://github.com/basil00/WinDivert/tree/v2.2.2
+
+The embedded WinDivert 2.2.2 driver is redistributed under the GNU Lesser General Public License (LGPL) version 3 option. The upstream license bundle also contains the GPLv3 and GPLv2 texts. See LICENSE-WinDivert.txt in this package for the complete license text supplied with Sing-box v1.14.8.
+
+Sing-box embeds WinDivert64.sys in the Windows amd64 executable and extracts/installs it when needed. Opening/installing the driver requires Administrator privileges.
