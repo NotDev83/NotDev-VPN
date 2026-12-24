@@ -45,6 +45,9 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     super.initState();
     final state = AppScope.read(context);
     var profiles = state.device.sshProfiles;
+    var selectedProfileId = state.device.sshSelectedProfileId;
+    final pendingWrites = <(String, Object?)>[];
+
     if (profiles.isEmpty) {
       final initialProfile = SshProfile(
         id: 'default',
@@ -52,34 +55,56 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         settings: state.profile.ssh,
       );
       profiles = [initialProfile];
-      state.write('device.sshProfiles', profiles.map((p) => p.toJson()).toList());
-      state.write('device.sshSelectedProfileId', initialProfile.id);
+      selectedProfileId = initialProfile.id;
+      pendingWrites.add((
+        'device.sshProfiles',
+        profiles.map((profile) => profile.toJson()).toList(),
+      ));
+      pendingWrites.add((
+        'device.sshSelectedProfileId',
+        initialProfile.id,
+      ));
     }
+
     final selected = profiles
-            .where((profile) => profile.id == state.device.sshSelectedProfileId)
+            .where((profile) => profile.id == selectedProfileId)
             .firstOrNull ??
         profiles.first;
     _selectedProfileId = selected.id;
-    if (state.device.sshSelectedProfileId != selected.id) {
-      state.write('device.sshSelectedProfileId', selected.id);
+    if (selectedProfileId != selected.id) {
+      pendingWrites.add(('device.sshSelectedProfileId', selected.id));
     }
     _initial = selected.settings;
     if (!_sameSettings(state.profile.ssh, _initial)) {
-      state.write('ssh', _initial.toJson());
+      pendingWrites.add(('ssh', _initial.toJson()));
     }
-    _host = TextEditingController(text: _initial.host)..addListener(_updateDirty);
-    _port = TextEditingController(text: '${_initial.port}')..addListener(_updateDirty);
-    _user = TextEditingController(text: _initial.user)..addListener(_updateDirty);
-    _password = TextEditingController(text: _initial.password)..addListener(_updateDirty);
-    _key = TextEditingController(text: _initial.privateKey)..addListener(_updateDirty);
-    _passphrase = TextEditingController(text: _initial.passphrase)..addListener(_updateDirty);
-    _hostKey = TextEditingController(text: _initial.hostKey)..addListener(_updateDirty);
-    _keepAlive = TextEditingController(text: '${_initial.keepAliveInterval}')..addListener(_updateDirty);
+
+    _host = TextEditingController(text: _initial.host)
+      ..addListener(_updateDirty);
+    _port = TextEditingController(text: '${_initial.port}')
+      ..addListener(_updateDirty);
+    _user = TextEditingController(text: _initial.user)
+      ..addListener(_updateDirty);
+    _password = TextEditingController(text: _initial.password)
+      ..addListener(_updateDirty);
+    _key = TextEditingController(text: _initial.privateKey)
+      ..addListener(_updateDirty);
+    _passphrase = TextEditingController(text: _initial.passphrase)
+      ..addListener(_updateDirty);
+    _hostKey = TextEditingController(text: _initial.hostKey)
+      ..addListener(_updateDirty);
+    _keepAlive = TextEditingController(text: '${_initial.keepAliveInterval}')
+      ..addListener(_updateDirty);
     _tcpKeepAlive = TextEditingController(
       text: '${_initial.tcpKeepAliveInterval}',
     )..addListener(_updateDirty);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onSaveStateChanged?.call(_save, _dirty);
+      if (!mounted) return;
+      for (final (path, value) in pendingWrites) {
+        state.write(path, value);
+      }
+      widget.onSaveStateChanged?.call(_save, _dirty);
     });
   }
 
@@ -220,31 +245,32 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
 
   Future<void> _addProfile() async {
     if (!await _confirmProfileChange() || !mounted) return;
-    final controller = TextEditingController();
+    var enteredName = '';
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Add SSH profile'),
         content: TextField(
-          controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(labelText: 'Profile name'),
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+          onChanged: (value) => enteredName = value,
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(enteredName.trim()),
             child: const Text('Save'),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (!mounted || name == null || name.trim().isEmpty) return;
     final state = AppScope.read(context);
     final profile = SshProfile(
