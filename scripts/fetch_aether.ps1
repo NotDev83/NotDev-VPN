@@ -51,7 +51,7 @@ Third-party license texts and notices are in the LICENSES directory.
 "@ | Set-Content -Path (Join-Path $dest "NOTICE.txt") -Encoding utf8
   Write-Host "Aether $Version accepted ($Source); checksum and required CLI options verified."
 }
-$aetherVersion = "v2.5.2"
+$aetherVersion = "v2.5.5"
 $primaryRepository = "NotDev83/Aether-Core"
 $primaryCommitSha = "49d1921eae9012661167b74960213e531cf5af6c"
 
@@ -68,10 +68,9 @@ if ($tagRef.object.type -ne "commit" -or $tagRef.object.sha -ne $primaryCommitSh
   throw "$primaryRepository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
 }
 $asset = @($releaseMetadata.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
-if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$hash = $Matches[1]
-Install-Aether $primaryRepository $aetherVersion $hash "reviewed v2.5.2 release"
+if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})
 ) {
   throw "$primaryRepository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
 }
 $hash = $Matches[1]
-Install-Aether $primaryRepository $aetherVersion $hash "reviewed v2.5.2 release"
+Install-Aether $primaryRepository $aetherVersion $hash "reviewed v2.5.5 release"
