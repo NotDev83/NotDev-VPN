@@ -633,7 +633,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 'Dial Mode',
                 icon: Symbols.tune_rounded,
                 hint: 'Decoy222.auto.chatgpt.com',
-                help: 'Patterniha Decoy222 preset. The Spoof variant omits ECH and TCP fragmentation automatically.',
+                help: 'Patterniha Decoy222 preset. Requires Windows 11 x64; run NotDev VPN as Administrator for WinDivert. The Spoof variant omits ECH and TCP fragmentation automatically.',
               ),
               ListTile(
                 leading: const Icon(Symbols.view_week_rounded),
