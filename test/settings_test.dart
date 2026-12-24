@@ -1044,4 +1044,26 @@ void main() {
       );
     });
   });
+  test('Worker SNI Spoof settings parse, serialize and reject unknown methods', () {
+    final settings = VlessSettings.parse({
+      'sniSpoof': {
+        'method': 'wrong-timestamp',
+        'fakeSni': 'www.example.net',
+        'connect': '104.17.148.22:443',
+      },
+    });
+    expect(settings.sniSpoof.method, 'wrong-timestamp');
+    expect(settings.sniSpoof.fakeSni, 'www.example.net');
+    expect(settings.sniSpoof.connect, '104.17.148.22:443');
+    expect(settings.toJson()['sniSpoof'], {
+      'method': 'wrong-timestamp',
+      'fakeSni': 'www.example.net',
+      'connect': '104.17.148.22:443',
+    });
+    expect(
+      VlessSettings.parse({'sniSpoof': {'method': 'decoy222'}}).sniSpoof.method,
+      'wrong-ack',
+    );
+  });
+
 }
