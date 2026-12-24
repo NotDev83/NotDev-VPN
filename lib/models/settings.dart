@@ -1759,7 +1759,7 @@ class DeviceSettings {
           connection['workerVariant'],
           legacyVariant('fragment', 'fragment'),
         ),
-        const {'normal', 'fragment', 'browserDialer'},
+        const {'normal', 'fragment', 'spoof', 'browserDialer'},
         d.workerVariant,
       ),
       warpVariant: _choice(
