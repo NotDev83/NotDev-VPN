@@ -64,7 +64,9 @@ if ($tagRef.object.type -ne "commit" -or $tagRef.object.sha -ne $primaryCommitSh
   throw "$primaryRepository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
 }
 $asset = @($releaseMetadata.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
-if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
+if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$hash = $Matches[1]
+Install-Aether $primaryRepository $aetherVersion $hash "reviewed v2.5.2 release"
+) {
   throw "$primaryRepository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
 }
 $hash = $Matches[1]
