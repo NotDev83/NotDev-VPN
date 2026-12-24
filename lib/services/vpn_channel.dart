@@ -446,6 +446,7 @@ class VpnChannel {
     required String appMode,
     required bool verifyConnection,
     required bool browserDialer,
+    Map<String, dynamic>? sniSpoof,
     String? exit,
     bool exitDirect = false,
     String exitRegion = '',
@@ -466,6 +467,7 @@ class VpnChannel {
           'mode': appMode,
           'config': jsonEncode(config),
           'browserDialer': browserDialer,
+          'sniSpoof': sniSpoof,
           'exit': exit,
           'exitDirect': exitDirect,
           'exitRegion': exitRegion,
@@ -623,9 +625,14 @@ class VpnChannel {
     Map<String, dynamic>? psiphonConfig,
     Map<String, dynamic>? sshConfig,
     bool browserDialer = false,
+    Map<String, dynamic>? sniSpoof,
     bool verifyConnection = false,
     bool firefoxVpn = false,
   }) async {
+    if (sniSpoof != null &&
+        (kIsWeb || defaultTargetPlatform != TargetPlatform.windows)) {
+      throw UnsupportedError('Worker SNI Spoof is available on Windows only.');
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       if (browserDialer && appMode == 'vpn') {
         throw UnsupportedError(
@@ -636,6 +643,9 @@ class VpnChannel {
         throw UnsupportedError(
           'Per-app routing is not available on Windows yet.',
         );
+      }
+      if (sniSpoof != null && appMode != 'vpn' && !await isWindowsElevated()) {
+        throw StateError('Worker SNI Spoof requires running NotDev VPN as Administrator.');
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
       if (appMode == 'vpn' && !await isWindowsElevated()) {
@@ -662,6 +672,7 @@ class VpnChannel {
         appMode: appMode,
         verifyConnection: verifyConnection,
         browserDialer: browserDialer,
+        sniSpoof: sniSpoof,
         exit: exit,
         exitDirect: exitDirect,
         exitRegion: exitRegion,
