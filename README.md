@@ -93,6 +93,12 @@ NotDev VPN takes that foundation in a different direction: a dedicated **Windows
 
 **Thank you to the BPB VPN author and contributors** for sharing your work with the open-source community. Your effort has helped make this project possible, and we deeply appreciate the time, knowledge, and engineering behind it.
 
+### 🧩 Patt-Xray-core — Patterniha
+
+NotDev VPN uses **[Patt-Xray-core](https://github.com/NotDev83/Patt-Xray-core)** as its Xray-core dependency. This fork carries the upstream Xray engine together with the additional networking work maintained by **[Patterniha](https://github.com/patterniha)** that we build upon and integrate into NotDev VPN.
+
+We sincerely thank Patterniha and the contributors to Patt-Xray-core for their engineering, testing, and for sharing this work with the open-source community. Their work is an important part of the networking foundation used by NotDev VPN.
+
 ### ⚡ Aether Core — CluvexStudio
 
 The Aether connection engine integrated into NotDev VPN is based on **[Aether](https://github.com/CluvexStudio/Aether)**, an open-source, Rust-based user-space core developed and maintained by **[CluvexStudio](https://github.com/CluvexStudio)**. 
