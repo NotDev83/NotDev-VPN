@@ -96,9 +96,6 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
         break;
       }
     }
-    final isp = rawIsp is String && rawIsp.trim().isNotEmpty
-        ? rawIsp.trim()
-        : null;
     return (ip: rawIp.trim(), country: country, isp: isp);
   } catch (_) {
     return null;

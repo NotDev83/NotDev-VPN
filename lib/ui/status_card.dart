@@ -9,7 +9,6 @@ import '../services/my_ip.dart';
 import '../services/xray_config.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
-import 'format.dart';
 import 'theme.dart';
 import 'flag_text.dart';
 
