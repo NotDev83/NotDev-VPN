@@ -2,7 +2,10 @@ import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/settings_page.dart';
 import 'package:notdev_vpn/ui/prefs.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _NavigationState extends AppState {
   @override
@@ -33,7 +36,23 @@ Future<void> _tapBack(WidgetTester tester) async {
 
 void main() {
   testWidgets('moved settings follow the new navigation map', (tester) async {
-    final state = _NavigationState();
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('bpb/state'),
+      (_) async => null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        const MethodChannel('bpb/state'),
+        null,
+      ),
+    );
+    final state = _NavigationState(
+      executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe',
+    );
+    await state.init(startLanTimer: false);
     addTearDown(state.dispose);
 
     await tester.pumpWidget(
@@ -198,7 +217,7 @@ void main() {
     await _tapText(tester, 'About');
     expect(find.text('Version'), findsOneWidget);
     await _tapText(tester, 'Version');
-    expect(find.text('2.5.0'), findsOneWidget);
+    expect(find.text('2.5.5'), findsOneWidget);
     final xrayAboutRow = find.ancestor(
       of: find.text('Xray Core'),
       matching: find.byType(ListTile),

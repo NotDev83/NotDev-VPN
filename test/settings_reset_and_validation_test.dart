@@ -175,10 +175,15 @@ void main() {
 
       // The VLESS clean-IP editor is farther down its settings list and may
       // not be built until the content ListView is scrolled to it.
+      final contentList = find.byType(ListView).last;
+      final contentScrollable = find.descendant(
+        of: contentList,
+        matching: find.byType(Scrollable),
+      ).first;
       await tester.scrollUntilVisible(
         pref,
         300,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: contentScrollable,
       );
       expect(pref, findsOneWidget);
       await tester.tap(pref);

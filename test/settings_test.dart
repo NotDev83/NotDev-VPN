@@ -3,7 +3,10 @@ import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/services/vpn_channel.dart';
 import 'package:notdev_vpn/services/xray_config.dart';
 import 'package:notdev_vpn/ui/prefs.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
@@ -178,8 +181,24 @@ void main() {
     },
   );
 
-  test('AppState imports every selected Aether endpoint and scan metadata', () {
-    final state = AppState();
+  test('AppState imports every selected Aether endpoint and scan metadata', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('bpb/state'),
+      (_) async => null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        const MethodChannel('bpb/state'),
+        null,
+      ),
+    );
+    final state = AppState(
+      executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe',
+    );
+    await state.init(startLanTimer: false);
     addTearDown(state.dispose);
     const endpoints = [
       '162.159.198.1:443',
