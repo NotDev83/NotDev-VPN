@@ -3,6 +3,7 @@ module notdev/xray
 go 1.27
 
 require (
+	github.com/sagernet/sing-box v1.14.8
 	github.com/xtls/xray-core v1.260327.1-0.20261223234539-5a4fcbf0928d
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
@@ -17,6 +18,8 @@ replace notdev/networking => ../networking
 
 require (
 	github.com/apernet/quic-go v0.65.1-0.20261109005002-2895f039137a // indirect
+	github.com/sagernet/sing v0.9.7-0.20261206004712-46da6330808e // indirect
+	github.com/sagernet/sing-tun v0.9.7-0.20261206003813-5ecc80f39d21 // indirect
 	github.com/ghodss/yaml v1.0.1-0.20220118164431-d8423dcdf344 // indirect
 	github.com/google/gopacket v1.1.19 // indirect
 	github.com/google/uuid v1.6.0 // indirect
