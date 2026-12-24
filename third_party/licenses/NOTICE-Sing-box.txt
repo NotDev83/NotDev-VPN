@@ -2,5 +2,5 @@ Sing-box v1.14.8 — Third-party notice
 
 NotDev-Core.exe uses github.com/sagernet/sing-box v1.14.8, specifically common/tlsspoof and its Windows WinDivert support, for the Worker SNI Spoof feature. Xray remains the primary VPN core.
 
-The Sing-box project is licensed under GNU GPL version 3 or (at your option) any later version, with an additional restriction that derivative works may not use the Sing-box application name or imply association with that application without prior consent. See SING-BOX-LICENSE.txt.
+The Sing-box project is licensed under GNU GPL version 3 or (at your option) any later version, with an additional restriction that derivative works may not use the Sing-box application name or imply association with that application without prior consent. See LICENSE-Sing-box.txt.
 Source: https://github.com/SagerNet/sing-box/tree/v1.14.8
