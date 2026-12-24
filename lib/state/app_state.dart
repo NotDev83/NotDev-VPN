@@ -171,7 +171,7 @@ class AppState extends ChangeNotifier {
 
   DeviceSettings device = const DeviceSettings();
 
-  Map<String, String> _v2rayPings = {};
+  final Map<String, String> _v2rayPings = {};
   Map<String, String> get v2rayPings => Map.unmodifiable(_v2rayPings);
 
   /// Merges a completed V2Ray ping batch so other subscriptions keep their last results.
