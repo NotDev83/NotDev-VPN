@@ -16,6 +16,7 @@ import '../services/scanner_channel.dart';
 import 'update_dialogs.dart';
 import '../services/cloudflare_api.dart';
 import '../services/vpn_channel.dart';
+import '../services/aether_scan_results.dart';
 import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
@@ -1494,19 +1495,23 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
         onResult: (result) {
           if (!mounted) return;
           setState(() {
-            if (!_results.any((item) => item.endpoint == result.endpoint)) {
-              _results = [..._results, result]..sort(_compareAetherResults);
-            }
-            _selectedEndpoints.add(result.endpoint);
+            _results = mergeAetherScanResults(
+              _results,
+              result,
+              limit: _outputCount,
+            );
+            _selectedEndpoints
+              ..removeWhere(
+                (endpoint) =>
+                    !_results.any((item) => item.endpoint == endpoint),
+              )
+              ..add(result.endpoint);
           });
         },
       );
       if (!mounted) return;
       setState(() {
-        final merged = <String, AetherScanResult>{
-          for (final result in _results) result.endpoint: result,
-          for (final result in results) result.endpoint: result,
-        }.values.toList()..sort(_compareAetherResults);
+        final merged = [...results]..sort(compareAetherScanResults);
         _results = merged;
         _selectedEndpoints
           ..clear()
@@ -1524,12 +1529,6 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
         _paused = false;
       });
     }
-  }
-
-  static int _compareAetherResults(AetherScanResult a, AetherScanResult b) {
-    final aPing = a.pingMs > 0 ? a.pingMs : double.infinity;
-    final bPing = b.pingMs > 0 ? b.pingMs : double.infinity;
-    return aPing.compareTo(bPing);
   }
 
   Future<void> _togglePause() async {

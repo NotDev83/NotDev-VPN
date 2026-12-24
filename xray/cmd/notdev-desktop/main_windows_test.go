@@ -427,6 +427,30 @@ func TestAppendAetherScanHitSortsAndDeduplicates(t *testing.T) {
 	}
 }
 
+func TestAppendAetherScanHitStreamsAndUpdatesCandidatesAtSmallLimits(t *testing.T) {
+	var results []aetherScanHit
+	var streamed []aetherScanHit
+	onResult := func(hit aetherScanHit) {
+		streamed = append(streamed, hit)
+	}
+	appendAetherScanHit(&results, aetherScanHit{
+		Endpoint: "162.159.1.1:443", PingMs: 42,
+	}, 1, false, onResult)
+	appendAetherScanHit(&results, aetherScanHit{
+		Endpoint: "162.159.1.1:443", PingMs: 19,
+	}, 1, false, onResult)
+
+	if len(streamed) != 2 {
+		t.Fatalf("live updates = %d, want 2", len(streamed))
+	}
+	if streamed[1].PingMs != 19 {
+		t.Fatalf("latest live RTT = %v, want 19ms", streamed[1].PingMs)
+	}
+	if len(results) != 1 || results[0].PingMs != 19 {
+		t.Fatalf("retained result = %#v, want the updated verified candidate", results)
+	}
+}
+
 func TestAppendAetherScanHitKeepsFinalSelectionWithinLimit(t *testing.T) {
 	var results []aetherScanHit
 	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 40}, 2, false, nil)

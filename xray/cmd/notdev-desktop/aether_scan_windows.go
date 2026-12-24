@@ -157,7 +157,7 @@ func appendAetherScanHit(results *[]aetherScanHit, hit aetherScanHit, limit int,
 		if updated {
 			sortAetherScanHits(*results)
 		}
-		if final && onResult != nil {
+		if onResult != nil && (final || updated) {
 			onResult(updatedHit)
 		}
 		return
@@ -433,13 +433,9 @@ func scanAetherWindows(root string, req request, parent context.Context, control
 		if endpoint, ping, ok := parseAetherCandidateRtt(line); ok {
 			candidateRtts[endpoint] = ping
 			if protocol != "gool" && !needsExitAcceptance {
-				candidateCallback := onResult
-				if outputLimit < 3 {
-					candidateCallback = nil
-				}
 				appendAetherScanHit(&results, aetherScanHit{
 					Endpoint: endpoint, PingMs: ping, MasqueSni: masqueSni,
-				}, outputLimit, false, candidateCallback)
+				}, outputLimit, false, onResult)
 			}
 			return
 		}
