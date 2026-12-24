@@ -1472,7 +1472,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
   bool _stopping = false;
   bool _paused = false;
   bool _hasScanned = false;
-  int _outputCount = 10;
+  int _outputCount = 3;
   String? _error;
   List<AetherScanResult> _results = const [];
   final Set<String> _selectedEndpoints = {};
@@ -1630,7 +1630,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                       child: CompactDialogDropdown<int>(
                         value: _outputCount,
                         values: [
-                          for (var count = 1; count <= 10; count++) count,
+                          for (var count = 1; count <= 3; count++) count,
                         ],
                         labelBuilder: (count) => '$count',
                         decoration: const InputDecoration(

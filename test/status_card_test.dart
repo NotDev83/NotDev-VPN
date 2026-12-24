@@ -119,11 +119,37 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('disconnected status keeps public IP and ISP visible', (
+    tester,
+  ) async {
+    final state = AppState()
+      ..myIps = MyIps(
+        other: (
+          ip: '203.0.113.24',
+          country: 'BE',
+          isp: 'Example Fiber',
+        ),
+      );
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: const MaterialApp(home: Scaffold(body: StatusCard())),
+      ),
+    );
+
+    expect(find.text('203.0.113.24'), findsOneWidget);
+    expect(find.text('Example Fiber'), findsOneWidget);
+    expect(find.text('ISP'), findsOneWidget);
+    expect(find.text('Duration'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
     const ip = '2606:4700:4700:0000:0000:0000:0000:1111';
     final state = AppState()
       ..status = VpnStatus.connected
-      ..myIps = MyIps(other: (ip: ip, country: 'US'));
+      ..myIps = MyIps(other: (ip: ip, country: 'US', isp: null));
     addTearDown(state.dispose);
     await tester.pumpWidget(
       AppScope(

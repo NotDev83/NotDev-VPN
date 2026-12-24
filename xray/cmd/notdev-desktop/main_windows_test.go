@@ -82,20 +82,20 @@ func TestNormalizeAetherScanModeMatchesPattN(t *testing.T) {
 
 func TestAetherScanArgumentsMirrorPattNProfileSettings(t *testing.T) {
 	args := aetherScanArguments("masque", "127.0.0.1:0", "socks5://127.0.0.1:10833", map[string]string{
-		"AETHER_SCAN": "stealth",
-		"AETHER_IP": "4",
-		"AETHER_DNS": "8.8.8.8",
-		"AETHER_NOIZE": "firewall",
-		"AETHER_MASQUE_HTTP2": "1",
-		"AETHER_MASQUE_SNI": "chatgpt.com",
-		"AETHER_MASQUE_H2_FRAGMENT": "1",
-		"AETHER_MASQUE_H2_FRAGMENT_SIZE": "8-16",
+		"AETHER_SCAN":                     "stealth",
+		"AETHER_IP":                       "4",
+		"AETHER_DNS":                      "8.8.8.8",
+		"AETHER_NOIZE":                    "firewall",
+		"AETHER_MASQUE_HTTP2":             "1",
+		"AETHER_MASQUE_SNI":               "chatgpt.com",
+		"AETHER_MASQUE_H2_FRAGMENT":       "1",
+		"AETHER_MASQUE_H2_FRAGMENT_SIZE":  "8-16",
 		"AETHER_MASQUE_H2_FRAGMENT_DELAY": "2-10",
-		"AETHER_ECH": "auto",
-		"AETHER_ECH_DNS": "udp://8.8.8.8",
-		"AETHER_ECH_DOMAIN": "cloudflare-ech.com",
-		"AETHER_EXIT_LOC": "DE",
-		"AETHER_HANDSHAKE_VIA": "NL",
+		"AETHER_ECH":                      "auto",
+		"AETHER_ECH_DNS":                  "udp://8.8.8.8",
+		"AETHER_ECH_DOMAIN":               "cloudflare-ech.com",
+		"AETHER_EXIT_LOC":                 "DE",
+		"AETHER_HANDSHAKE_VIA":            "NL",
 	})
 	for _, want := range []string{"--protocol", "masque", "--scan", "verified", "--ip", "4", "--dns", "8.8.8.8", "--h2", "--fragment", "--fragment-size", "8-16", "--fragment-delay", "2-10", "--masque-sni", "chatgpt.com", "--ech", "auto", "--ech-dns", "udp://8.8.8.8", "--ech-domain", "cloudflare-ech.com", "--exit-loc", "DE", "--handshake-via", "NL", "--upstream", "socks5://127.0.0.1:10833"} {
 		found := false
@@ -117,7 +117,6 @@ func TestAetherScanArgumentsMirrorPattNProfileSettings(t *testing.T) {
 		}
 	}
 }
-
 
 func TestAetherTlsFingerprintArgumentsMirrorPattNProfiles(t *testing.T) {
 	cases := []struct {
@@ -385,6 +384,85 @@ func TestParseAetherSelectedEndpointSupportsWireGuardAndGOOL(t *testing.T) {
 	gool, ok := parseAetherSelectedEndpoint("gool", "[+] gool ready: masque 162.159.197.3:443 carries wireguard 162.159.192.1:2408")
 	if !ok || gool.Endpoint != "162.159.197.3:443" || gool.InnerEndpoint != "162.159.192.1:2408" {
 		t.Fatalf("GOOL result = %#v, ok=%v", gool, ok)
+	}
+}
+
+func TestParseAetherSelectedEndpointRejectsUnverifiedGOOLEdge(t *testing.T) {
+	if hit, ok := parseAetherSelectedEndpoint("gool", "[+] using cloudflare edge 162.159.197.3:443 (outer) and 162.159.192.1:2408 (inner)"); ok {
+		t.Fatalf("GOOL edge line before ready must not be accepted: %#v", hit)
+	}
+}
+
+func TestAetherScanResultLimit(t *testing.T) {
+	for _, test := range []struct {
+		input int
+		want  int
+	}{
+		{input: 0, want: 3},
+		{input: 1, want: 1},
+		{input: 3, want: 3},
+		{input: 10, want: 3},
+		{input: 25, want: 3},
+	} {
+		if got := aetherScanResultLimit(test.input); got != test.want {
+			t.Errorf("aetherScanResultLimit(%d) = %d, want %d", test.input, got, test.want)
+		}
+	}
+}
+
+func TestAppendAetherScanHitSortsAndDeduplicates(t *testing.T) {
+	var results []aetherScanHit
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 42}, 10, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.2:443", PingMs: 18}, 10, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 25}, 10, false, nil)
+
+	if len(results) != 2 {
+		t.Fatalf("results = %d, want 2", len(results))
+	}
+	if results[0].Endpoint != "162.159.1.2:443" || results[0].PingMs != 18 {
+		t.Fatalf("fastest result = %#v", results[0])
+	}
+	if results[1].Endpoint != "162.159.1.1:443" || results[1].PingMs != 25 {
+		t.Fatalf("deduplicated result = %#v", results[1])
+	}
+}
+
+func TestAppendAetherScanHitKeepsFinalSelectionWithinLimit(t *testing.T) {
+	var results []aetherScanHit
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 40}, 2, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.2:443", PingMs: 50}, 2, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.3:443", PingMs: 60}, 2, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.4:443", PingMs: 10}, 2, true, nil)
+
+	if len(results) != 2 {
+		t.Fatalf("results = %d, want 2", len(results))
+	}
+	if results[0].Endpoint != "162.159.1.4:443" || results[1].Endpoint != "162.159.1.1:443" {
+		t.Fatalf("results not sorted to retain the fastest final selection: %#v", results)
+	}
+}
+
+func TestAppendAetherScanHitRetainsFastestWhenLimitReached(t *testing.T) {
+	var results []aetherScanHit
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 40}, 2, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.2:443", PingMs: 50}, 2, false, nil)
+	appendAetherScanHit(&results, aetherScanHit{Endpoint: "162.159.1.3:443", PingMs: 10}, 2, false, nil)
+
+	if len(results) != 2 || results[0].Endpoint != "162.159.1.3:443" || results[1].Endpoint != "162.159.1.1:443" {
+		t.Fatalf("results did not retain the fastest endpoints: %#v", results)
+	}
+}
+
+func TestAppendAetherScanHitNotifiesFinalDuplicate(t *testing.T) {
+	var results []aetherScanHit
+	hit := aetherScanHit{Endpoint: "162.159.1.1:443", PingMs: 20}
+	appendAetherScanHit(&results, hit, 10, false, nil)
+	var notified []aetherScanHit
+	appendAetherScanHit(&results, hit, 10, true, func(result aetherScanHit) {
+		notified = append(notified, result)
+	})
+	if len(notified) != 1 || notified[0].Endpoint != hit.Endpoint {
+		t.Fatalf("final duplicate notification = %#v", notified)
 	}
 }
 

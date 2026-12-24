@@ -859,6 +859,37 @@ class SshSettings {
       (password.isNotEmpty || privateKey.trim().isNotEmpty);
 }
 
+/// A named, device-local SSH connection profile with independent credentials.
+class SshProfile {
+  final String id;
+  final String name;
+  final SshSettings settings;
+
+  const SshProfile({
+    required this.id,
+    required this.name,
+    this.settings = const SshSettings(),
+  });
+
+  static SshProfile? parse(Object? value) {
+    final j = _map(value);
+    final id = _strOrNull(j['id']);
+    final name = _strOrNull(j['name']);
+    if (id == null || name == null) return null;
+    return SshProfile(
+      id: id,
+      name: name,
+      settings: SshSettings.parse(j['settings']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'settings': settings.toJson(),
+  };
+}
+
 class MasqueSettings {
   /// Transport used by MASQUE: HTTP/2 over TCP or HTTP/3 over QUIC.
   final String transport;
@@ -1354,7 +1385,7 @@ class DeviceSettings {
   static const schemaVersion = 2;
   static const defaultTestPingUrl = 'https://www.gstatic.com/generate_204';
   static const defaultConnectionInfoUrl =
-      'http://ip-api.com/json/{ip}?fields=query,countryCode';
+      'http://ip-api.com/json/{ip}?fields=query,countryCode,isp';
 
   final AppMode appMode;
   final String logLevel;
@@ -1367,6 +1398,10 @@ class DeviceSettings {
   final String? lanPassword;
   final String testPingUrl;
   final String connectionInfoUrl;
+
+  /// Named SSH configurations, stored locally on this installation.
+  final List<SshProfile> sshProfiles;
+  final String sshSelectedProfileId;
 
   /// Connection type name (see ConnectionMode) and its mode choices.
   final String connectionType;
@@ -1461,6 +1496,8 @@ class DeviceSettings {
     this.lanPassword,
     this.testPingUrl = defaultTestPingUrl,
     this.connectionInfoUrl = defaultConnectionInfoUrl,
+    this.sshProfiles = const [],
+    this.sshSelectedProfileId = '',
     this.connectionType = 'worker',
     this.v2raySubscriptionId = '',
     this.v2rayConfigId = '',
@@ -1550,6 +1587,16 @@ class DeviceSettings {
       appendHttpProxy: _bool(j['appendHttpProxy'], d.appendHttpProxy),
       testPingUrl: _str(j['testPingUrl'], d.testPingUrl),
       connectionInfoUrl: _str(j['connectionInfoUrl'], d.connectionInfoUrl),
+      sshProfiles: j['sshProfiles'] is List
+          ? (j['sshProfiles'] as List)
+                .map(SshProfile.parse)
+                .whereType<SshProfile>()
+                .toList()
+          : d.sshProfiles,
+      sshSelectedProfileId: _str(
+        j['sshSelectedProfileId'],
+        d.sshSelectedProfileId,
+      ),
       perAppMode: PerAppMode.values.asNameMap()[perApp['mode']] ?? d.perAppMode,
       perAppApps: _strList(perApp['apps'], d.perAppApps),
       lanSharing: _bool(lan['enabled'], d.lanSharing),
@@ -1755,6 +1802,8 @@ class DeviceSettings {
     'appendHttpProxy': appendHttpProxy,
     'testPingUrl': testPingUrl,
     'connectionInfoUrl': connectionInfoUrl,
+    'sshProfiles': sshProfiles.map((profile) => profile.toJson()).toList(),
+    'sshSelectedProfileId': sshSelectedProfileId,
     'perAppProxy': {'mode': perAppMode.name, 'apps': perAppApps},
     'lanSharing': {
       'enabled': lanSharing,

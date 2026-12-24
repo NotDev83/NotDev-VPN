@@ -67,6 +67,20 @@ The integration also supports configurable Remote DNS and dashboard settings, al
 
 Firefox VPN availability, account eligibility, regional access, and performance are subject to the upstream service and network conditions.
 
+## 🛠️ Building from Source
+
+The Xray dependency is pinned as the **Patt-Xray-core** Git submodule. Clone with submodules enabled:
+
+```bash
+git clone --recurse-submodules https://github.com/NotDev83/NotDev-VPN.git
+```
+
+If the repository was cloned without submodules, initialize them before building:
+
+```bash
+git submodule update --init --recursive
+```
+
 ## 🤝 Credits & Open-Source Acknowledgements
 
 NotDev VPN stands on the work of upstream projects and their contributors. We are grateful for the foundations they have provided.

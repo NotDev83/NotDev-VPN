@@ -1,11 +1,6 @@
-// Package xray runs Xray-core for the NotDev app, bound for Android with gomobile (see
-// scripts/build_xray.sh): one Xray instance at a time, started from the app's JSON config,
-// reading from the TUN device the app's VpnService opened. Only what the app uses: start and
-// stop, a delay test through the running instance, the outbound traffic counters, the browser
-// dialer address and the version.
-//
-// The app excludes itself from its VPN, so Xray's own sockets bypass the tunnel without
-// VpnService.protect.
+// Package xray provides the Windows desktop adapter for NotDev VPN.
+// It manages the Xray core instance, outbound probes, scanner bridge, networking helpers,
+// SSH proxy integration, traffic counters, and browser dialer.
 package xray
 
 import (
@@ -17,6 +12,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"notdev/networking"
+	"notdev/scanner"
 	"os"
 	"strconv"
 	"strings"
@@ -24,20 +21,18 @@ import (
 	"time"
 
 	applog "github.com/xtls/xray-core/app/log"
+	"github.com/xtls/xray-core/app/stats"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/stats"
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/main/distro/all"
 	"github.com/xtls/xray-core/transport/internet/browser_dialer"
-	"notdev/networking"
-	"notdev/scanner"
 	sshproxy "notdev/xray/sshproxy"
 )
 
-// ScannerBridge adapts the independent scanner API to gomobile's primitive Go types.
-// Its JSON methods are transport glue for the Android Flutter platform-channel adapter.
+// ScannerBridge adapts the independent scanner API to the desktop scanner bridge's primitive API types.
+// Its JSON methods are transport glue for the desktop application adapter.
 type ScannerBridge struct {
 	mu     sync.Mutex
 	scan   *scanner.Scanner
@@ -180,7 +175,7 @@ func StartEchGateway() string {
 	return ""
 }
 
-// CheckDNSJSON adapts networking.CheckDNS to gomobile's string-only API.
+// CheckDNSJSON adapts networking.CheckDNS to the desktop adapter's string-based API.
 func CheckDNSJSON(reqJSON string) string {
 	var req networking.DNSRequest
 	if err := json.Unmarshal([]byte(reqJSON), &req); err != nil {
@@ -214,7 +209,7 @@ type Controller struct {
 	probeMu   sync.Mutex
 	mu        sync.Mutex
 	instance  *core.Instance
-	stats     stats.Manager
+	stats     *stats.Instance
 	sshConfig string
 	sshServer *sshproxy.Server
 }
@@ -245,12 +240,8 @@ var registerConsole sync.Once
 // NewController sends Xray's console log (when the config names no log file) to stdout.
 func NewController() *Controller {
 	registerConsole.Do(func() {
-		err := applog.RegisterHandlerCreator(applog.LogType_Console,
-			func(applog.LogType, applog.HandlerCreatorOptions) (commlog.Handler, error) {
-				return commlog.NewLogger(func() commlog.Writer { return stdoutWriter{log.New(os.Stdout, "", 0)} }), nil
-			})
-		if err != nil {
-			log.Printf("console log: %v", err)
+		applog.HandlerCreators[applog.LogType_Console] = func(applog.LogType, applog.HandlerCreatorOptions) (commlog.Handler, error) {
+			return commlog.NewLogger(func() commlog.Writer { return stdoutWriter{log.New(os.Stdout, "", 0)} }), nil
 		}
 	})
 	return &Controller{}
@@ -325,7 +316,7 @@ func (c *Controller) Start(config string, tunFd int32) error {
 	}
 	c.instance = instance
 	c.sshServer = sshServer
-	c.stats, _ = instance.GetFeature(stats.ManagerType()).(stats.Manager)
+	c.stats = instance.Stats
 	started = true
 	return nil
 }
@@ -475,13 +466,13 @@ func (c *Controller) measureDelayURL(url string, timeout time.Duration) (int64, 
 	return best, nil
 }
 
-/// OutboundProbe is one V2Ray config to measure through a temporary Xray outbound.
+// / OutboundProbe is one V2Ray config to measure through a temporary Xray outbound.
 type OutboundProbe struct {
 	ID     string          `json:"id"`
 	Config json.RawMessage `json:"config"`
 }
 
-/// OutboundProbeResult reports real HTTP delay through the selected Xray outbound.
+// / OutboundProbeResult reports real HTTP delay through the selected Xray outbound.
 type OutboundProbeResult struct {
 	ID    string `json:"id"`
 	Delay int64  `json:"delay"`

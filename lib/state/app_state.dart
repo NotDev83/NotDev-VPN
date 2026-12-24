@@ -319,6 +319,7 @@ class AppState extends ChangeNotifier {
   /// Exit IPs seen by Cloudflare-hosted and other sites (while connected).
   MyIps? myIps;
   bool loadingIps = false;
+  bool _myIpsRefreshAgain = false;
 
   /// This phone's address on Wi-Fi / hotspot / USB tethering (null on mobile data only).
   String? lanIp;
@@ -1050,6 +1051,7 @@ class AppState extends ChangeNotifier {
     _stateSub = VpnChannel.states.listen(_onVpnState);
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
     notifyListeners();
+    unawaited(refreshMyIps());
     if (Platform.isWindows) unawaited(_restoreUserFonts());
     _redeployDue();
     _syncV2rayAutoUpdateTimer();
@@ -1122,6 +1124,8 @@ class AppState extends ChangeNotifier {
         // a VPN reconnect or create the main-window Apply banner.
         reconnect:
             !path.startsWith('device.theme.') &&
+            !path.startsWith('device.sshProfiles') &&
+            path != 'device.sshSelectedProfileId' &&
             path != 'device.fontScale' &&
             path != 'device.connectionInfoUrl',
         connectionSelection:
@@ -1130,7 +1134,7 @@ class AppState extends ChangeNotifier {
             path.startsWith('device.exit.') ||
             path == 'device.aether.masqueFragment',
       );
-      if (path == 'device.connectionInfoUrl' && isConnected) {
+      if (path == 'device.connectionInfoUrl') {
         unawaited(refreshMyIps());
       }
       return;
@@ -1420,6 +1424,7 @@ class AppState extends ChangeNotifier {
       }
     }
     notifyListeners();
+    if (status == VpnStatus.disconnected) unawaited(refreshMyIps());
   }
 
   Future<void> _verifyWindowsConnection(VpnStateEvent event, int token) async {
@@ -1435,6 +1440,7 @@ class AppState extends ChangeNotifier {
         _startTrafficTimer();
         _startHealthTimer();
         unawaited(refreshUsage());
+        unawaited(refreshMyIps());
         return;
       }
       if (mode == ConnectionMode.ssh) {
@@ -1503,6 +1509,12 @@ class AppState extends ChangeNotifier {
       if (token == _windowsVerificationToken) {
         loadingIps = false;
         notifyListeners();
+        if (_myIpsRefreshAgain &&
+            (status == VpnStatus.connected ||
+                status == VpnStatus.disconnected)) {
+          _myIpsRefreshAgain = false;
+          unawaited(refreshMyIps());
+        }
       }
     }
   }
@@ -1562,7 +1574,9 @@ class AppState extends ChangeNotifier {
         IpInfo? addCountry(IpInfo? info) {
           if (info == null || info.country?.isNotEmpty == true) return info;
           final country = countries[info.ip];
-          return country == null ? info : (ip: info.ip, country: country);
+          return country == null
+              ? info
+              : (ip: info.ip, country: country, isp: info.isp);
         }
 
         final updated = MyIps(
@@ -2091,7 +2105,7 @@ class AppState extends ChangeNotifier {
   /// Runs Aether's endpoint scan directly, using the active Aether settings.
   Future<List<AetherScanResult>> scanAetherEndpoints(
     String protocol, {
-    int outputCount = 10,
+    int outputCount = 3,
     int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
@@ -2111,7 +2125,7 @@ class AppState extends ChangeNotifier {
       protocol: protocol,
       configDir: _aetherConfigDir,
       environment: _aetherEnvironmentFor(protocol, includeSavedEndpoint: false),
-      outputCount: outputCount.clamp(1, 10).toInt(),
+      outputCount: outputCount.clamp(1, 3).toInt(),
       upstreamConfig: upstream.config,
       upstreamPort: XrayConfigBuilder.aetherUpstreamPort,
       timeoutSeconds: timeoutSeconds.clamp(10, 480).toInt(),
@@ -2807,20 +2821,47 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Looks up the exit IPs through the tunnel (panel's "My IP").
+  /// Looks up the public IP and ISP even while disconnected; when connected, also
+  /// resolves the worker's Cloudflare-facing exit IP through the active tunnel.
   Future<void> refreshMyIps() async {
-    if (!isConnected || loadingIps) return;
+    if (_disposed) return;
+    if (loadingIps) {
+      _myIpsRefreshAgain = true;
+      return;
+    }
+    if (!isConnected && status != VpnStatus.disconnected) return;
+    final connected = isConnected &&
+        !(mode == ConnectionMode.serverless &&
+            serverlessMode == ServerlessMode.dns);
+    final session = connectedAt;
+    final statusAtStart = status;
+    final infoUrl = device.connectionInfoUrl;
+    _myIpsRefreshAgain = false;
     loadingIps = true;
     notifyListeners();
     try {
-      myIps = await fetchMyIps(
-        proxyPort: LocalProxy.port,
-        infoUrl: device.connectionInfoUrl,
+      final result = await fetchMyIps(
+        proxyPort: connected ? LocalProxy.port : null,
+        infoUrl: infoUrl,
       );
+      if (!_disposed &&
+          status == statusAtStart &&
+          connectedAt == session &&
+          device.connectionInfoUrl == infoUrl) {
+        myIps = result;
+      } else if (!_disposed) {
+        _myIpsRefreshAgain = true;
+      }
     } finally {
       loadingIps = false;
-      if (!isConnected) myIps = null;
+      if (_disposed) return;
       notifyListeners();
+      final shouldRefresh = _myIpsRefreshAgain ||
+          (status != statusAtStart &&
+              (status == VpnStatus.connected ||
+                  status == VpnStatus.disconnected));
+      _myIpsRefreshAgain = false;
+      if (shouldRefresh) unawaited(refreshMyIps());
     }
   }
 

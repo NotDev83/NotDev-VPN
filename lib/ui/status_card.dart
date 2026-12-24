@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -104,32 +103,10 @@ const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 const _button = 116.0;
 
 
-/// Home status card: state, power button, duration, ping and exit IPs (the connection's
+/// Home status card: state, power button, ping, ISP and exit IPs (the connection's
 /// settings are on the ConnectionCard above it).
-class StatusCard extends StatefulWidget {
+class StatusCard extends StatelessWidget {
   const StatusCard({super.key});
-
-  @override
-  State<StatusCard> createState() => _StatusCardState();
-}
-
-class _StatusCardState extends State<StatusCard> {
-  /// Ticks the connection duration.
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && AppScope.read(context).isConnected) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -276,18 +253,14 @@ class _StatusBorder extends StatelessWidget {
   );
 }
 
-/// Connection metrics with compact download/upload cards aligned to My IP and Duration.
+/// Connection metrics with compact download/upload cards aligned to Public IP and ISP.
 class _Metrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final since = state.connectedAt;
-    final ips = state.myIps;
+      final ips = state.myIps;
     Widget ip(IpInfo? info, {bool cloudflare = false}) {
-      if (!state.isConnected) {
-        return const Text('—', textAlign: TextAlign.center);
-      }
-      if (ips == null) {
+            if (ips == null) {
         return Text(state.loadingIps ? '…' : '—', textAlign: TextAlign.center);
       }
       if (info == null && !cloudflare) {
@@ -384,8 +357,8 @@ class _Metrics extends StatelessWidget {
       );
     }
 
-    final refreshIps = state.isConnected ? state.refreshMyIps : null;
-    final twoIps = state.mode.needsWorker &&
+    final refreshIps = state.refreshMyIps;
+    final twoIps = state.isConnected && state.mode.needsWorker &&
         state.mode != ConnectionMode.worker &&
         state.exitNode == ExitNode.worker;
     final myIpValue = twoIps
@@ -404,9 +377,20 @@ class _Metrics extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: _Metric(icon: Symbols.speed_rounded, iconColor: _green, label: 'Ping', value: const _PingButton(), valueWeight: FontWeight.normal)),
           const SizedBox(width: 8),
-          Expanded(child: _Metric(icon: Symbols.timer_rounded, iconColor: const Color(0xFF29B6FF), label: 'Duration',
-            value: Text(state.isConnected && since != null
-              ? formatDuration(DateTime.now().difference(since)) : '—', textAlign: TextAlign.center))),
+          Expanded(
+            child: _Metric(
+              icon: Symbols.router_rounded,
+              iconColor: const Color(0xFF29B6FF),
+              label: 'ISP',
+              value: Text(
+                ips?.other?.isp ?? '—',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              valueWeight: FontWeight.normal,
+            ),
+          ),
         ]),
         const SizedBox(height: 8),
         Row(textDirection: TextDirection.ltr, children: [
@@ -718,7 +702,7 @@ class _Metric extends StatelessWidget {
         ],
       ),
     );
-    // Public IP, Ping and Duration stay on their original flat card borders.
+    // Public IP, Ping and ISP stay on their original flat card borders.
     final styledContent = CardBorderStyleOverlay(
       style: state.device.homeCardBorderStyle,
       glowColor: cardGlowColor(state.device.homeCardGlowColor, theme.colorScheme.primary),

@@ -8,15 +8,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"notdev/scanner"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"notdev/scanner"
+	"github.com/xtls/xray-core/app/outbound"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/infra/conf/serial"
 )
 
@@ -50,8 +50,8 @@ func newScannerProbe() (*scannerProbe, error) {
 	if err := instance.Start(); err != nil {
 		return nil, errors.Join(fmt.Errorf("start scanner instance: %w", err), instance.Close())
 	}
-	manager, ok := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
-	if !ok {
+	manager := instance.Outbound
+	if manager == nil {
 		return nil, errors.Join(errors.New("scanner outbound manager unavailable"), instance.Close())
 	}
 	started = true
@@ -62,8 +62,8 @@ func scannerProbeForInstance(instance *core.Instance) (*scannerProbe, error) {
 	if instance == nil {
 		return nil, errors.New("running Xray instance unavailable")
 	}
-	manager, ok := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
-	if !ok {
+	manager := instance.Outbound
+	if manager == nil {
 		return nil, errors.New("running Xray outbound manager unavailable")
 	}
 	return &scannerProbe{instance: instance, manager: manager}, nil
@@ -407,9 +407,6 @@ func (p *scannerProbe) openWithTemplate(ctx context.Context, address string, tem
 		return nil, fmt.Errorf("build scanner outbound: %w", err)
 	}
 	if err := core.AddOutboundHandler(p.instance, parsed.Outbound[0]); err != nil {
-		if handler := p.manager.GetHandler(tag); handler != nil {
-			return nil, errors.Join(fmt.Errorf("add scanner outbound: %w", err), p.manager.RemoveHandler(context.Background(), tag), handler.Close())
-		}
 		return nil, fmt.Errorf("add scanner outbound: %w", err)
 	}
 	handler := p.manager.GetHandler(tag)
@@ -420,7 +417,7 @@ func (p *scannerProbe) openWithTemplate(ctx context.Context, address string, tem
 }
 
 func (s *scannerSession) Close() error {
-	return errors.Join(s.probe.manager.RemoveHandler(context.Background(), s.tag), s.handler.Close())
+	return s.probe.manager.RemoveHandler(context.Background(), s.tag)
 }
 
 // Ping performs the same two GETs as Controller.MeasureDelay.

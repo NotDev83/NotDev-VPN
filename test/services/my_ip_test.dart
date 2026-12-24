@@ -6,19 +6,34 @@ void main() {
     test('parses IP-API and IP.SB response fields', () {
       expect(
         parseConnectionInfo('{"query":"203.0.113.8","countryCode":"de"}'),
-        (ip: '203.0.113.8', country: 'DE'),
+        (ip: '203.0.113.8', country: 'DE', isp: null),
       );
       expect(parseConnectionInfo('{"ip":"203.0.113.9","country_code":"ir"}'), (
         ip: '203.0.113.9',
         country: 'IR',
+        isp: null,
       ));
+    });
+    test('parses ISP name and falls back to organization fields', () {
+      expect(
+        parseConnectionInfo(
+          '{"query":"203.0.113.20","countryCode":"BE","isp":"Example Fiber"}',
+        ),
+        (ip: '203.0.113.20', country: 'BE', isp: 'Example Fiber'),
+      );
+      expect(
+        parseConnectionInfo(
+          '{"ip":"203.0.113.21","org":"Example Telecom"}',
+        ),
+        (ip: '203.0.113.21', country: null, isp: 'Example Telecom'),
+      );
     });
     test('parses nested location country fields', () {
       expect(
         parseConnectionInfo(
           '{"ip":"203.0.113.10","location":{"country":"NL"}}',
         ),
-        (ip: '203.0.113.10', country: 'NL'),
+        (ip: '203.0.113.10', country: 'NL', isp: null),
       );
     });
     test('uses requested IP when provider returns only country', () {
@@ -27,7 +42,7 @@ void main() {
           '{"country_code":"US"}',
           expectedIp: '203.0.113.11',
         ),
-        (ip: '203.0.113.11', country: 'US'),
+        (ip: '203.0.113.11', country: 'US', isp: null),
       );
     });
     test('builds current and specific IP URLs from templates', () {

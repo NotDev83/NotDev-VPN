@@ -6,8 +6,8 @@ import 'package:http/io_client.dart';
 
 import 'local_proxy.dart';
 
-/// An exit IP and its two-letter country code (if known).
-typedef IpInfo = ({String ip, String? country});
+/// A public/exit IP with its country code and ISP when the provider supplies them.
+typedef IpInfo = ({String ip, String? country, String? isp});
 
 /// The two exit IPs the BPB panel shows: one for sites behind Cloudflare
 /// (reached through the worker's proxy IP) and one for all other sites.
@@ -84,15 +84,20 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
     if (rawIp == null || InternetAddress.tryParse(rawIp.trim()) == null) {
       return null;
     }
-    return (ip: rawIp.trim(), country: country);
+    final rawIsp =
+        data['isp'] ?? data['org'] ?? data['organization'] ?? data['as'];
+    final isp = rawIsp is String && rawIsp.trim().isNotEmpty
+        ? rawIsp.trim()
+        : null;
+    return (ip: rawIp.trim(), country: country, isp: isp);
   } catch (_) {
     return null;
   }
 }
 
-/// Looks up both exit IPs through the selected provider over the active tunnel.
+/// Looks up the public IP directly when disconnected, or both exit IPs through the active tunnel.
 Future<MyIps> fetchMyIps({
-  required int proxyPort,
+  required int? proxyPort,
   required String infoUrl,
 }) async {
   final client = proxiedClient(proxyPort);
@@ -132,6 +137,9 @@ Future<MyIps> fetchMyIps({
   }
 
   try {
+    if (proxyPort == null) {
+      return MyIps(other: await lookup());
+    }
     final results = await Future.wait([cloudflareTarget(), lookup()]);
     return MyIps(cloudflare: results[0], other: results[1]);
   } finally {

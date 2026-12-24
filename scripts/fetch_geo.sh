@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 BASE="https://raw.githubusercontent.com/Chocolate4U/Iran-v2ray-rules/release"
-ASSETS="../android/app/src/main/assets"
+ASSETS="../assets/geo"
 MAX_BYTES=$((64 * 1024 * 1024))
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

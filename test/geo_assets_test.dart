@@ -41,7 +41,7 @@ void main() {
   test(
     'every geosite/geoip tag the configs use exists in the downloaded routing assets',
     () async {
-      const assets = 'android/app/src/main/assets';
+      const assets = 'assets/geo';
       final geositeFile = File('$assets/geosite.dat');
       final geoipFile = File('$assets/geoip.dat');
       final countryMarker = File('$assets/geo-country.txt');

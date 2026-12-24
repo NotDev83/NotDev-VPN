@@ -20,7 +20,6 @@ import (
 	"time"
 )
 
-
 func TestScannerPhysicalInterfaceIsScopedToCandidateOutbound(t *testing.T) {
 	config := map[string]json.RawMessage{
 		"streamSettings": json.RawMessage(`{"network":"ws","sockopt":{"mark":7,"tcpFastOpen":true}}`),
@@ -97,6 +96,7 @@ func TestScannerLoopbackSkipsPhysicalInterface(t *testing.T) {
 		}
 	}
 }
+
 func TestScannerProbePingAndCleanup(t *testing.T) {
 	probe, err := newScannerProbe()
 	if err != nil {

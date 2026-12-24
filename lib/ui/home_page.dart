@@ -96,24 +96,13 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              'images/icon/NotDev-Icon.png',
-              width: 24,
-              height: 24,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              appProductName,
-              style: const TextStyle(
-                color: Color(0xFFFFA726),
-                fontWeight: FontWeight.normal,
-              ),
-            ),
-          ],
+        centerTitle: false,
+        title: Text(
+          appProductName,
+          style: const TextStyle(
+            color: Color(0xFFFFA726),
+            fontWeight: FontWeight.normal,
+          ),
         ),
         actions: [
           IconButton(

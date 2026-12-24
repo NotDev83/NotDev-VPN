@@ -51,4 +51,68 @@ void main() {
       isFalse,
     );
   });
+  test('named SSH profiles preserve independent settings and selection', () {
+    final device = DeviceSettings.fromJson({
+      'sshProfiles': [
+        {
+          'id': 'home',
+          'name': 'Home',
+          'settings': {
+            'host': 'home.example.com',
+            'port': 22,
+            'user': 'home-user',
+            'password': 'home-secret',
+          },
+        },
+        {
+          'id': 'work',
+          'name': 'Work',
+          'settings': {
+            'host': 'work.example.com',
+            'port': 2222,
+            'user': 'work-user',
+            'privateKey': 'work-private-key',
+          },
+        },
+      ],
+      'sshSelectedProfileId': 'work',
+    });
+
+    expect(device.sshProfiles, hasLength(2));
+    expect(device.sshSelectedProfileId, 'work');
+    expect(device.sshProfiles[0].settings.host, 'home.example.com');
+    expect(device.sshProfiles[0].settings.password, 'home-secret');
+    expect(device.sshProfiles[1].settings.host, 'work.example.com');
+    expect(device.sshProfiles[1].settings.port, 2222);
+    expect(device.sshProfiles[1].settings.privateKey, 'work-private-key');
+
+    final restored = DeviceSettings.fromJson(device.toSparseJson());
+    expect(restored.sshSelectedProfileId, 'work');
+    expect(restored.sshProfiles.map((p) => p.name), ['Home', 'Work']);
+    expect(restored.sshProfiles[0].settings.password, 'home-secret');
+    expect(restored.sshProfiles[1].settings.privateKey, 'work-private-key');
+  });
+
+  test('malformed SSH profiles are ignored without corrupting other profiles', () {
+    final device = DeviceSettings.fromJson({
+      'sshProfiles': [
+        {'id': 'missing-name', 'settings': {'host': 'ignored.example.com'}},
+        {
+          'id': 'valid',
+          'name': 'Valid',
+          'settings': {'host': 'valid.example.com'},
+        },
+      ],
+      'sshSelectedProfileId': 'valid',
+    });
+
+    expect(device.sshProfiles, hasLength(1));
+    expect(device.sshProfiles.single.name, 'Valid');
+    expect(device.sshSelectedProfileId, 'valid');
+    expect(
+      DeviceSettings.fromJson({'sshProfiles': 'not-a-list'}).sshProfiles,
+      isEmpty,
+    );
+  });
+
 }

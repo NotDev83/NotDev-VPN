@@ -48,6 +48,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - name: Resolve upstream and NotDev development versions
         id: app_version
         shell: pwsh
@@ -154,7 +156,7 @@ jobs:
         run: bash scripts/fetch_geo.sh
 
       - name: Generate VLESS scanner CIDRs from geoip:cloudflare
-        run: dart run tool/generate_vless_cidrs.dart android/app/src/main/assets/geoip.dat assets/scanner/vless-cidrs.txt
+        run: dart run tool/generate_vless_cidrs.dart assets/geo/geoip.dat assets/scanner/vless-cidrs.txt
 
       - name: Prepare Tor bridge asset
         shell: bash
@@ -399,13 +401,18 @@ jobs:
         shell: bash
         run: |
           cd xray
+          if [ "${{ matrix.product }}" = "normal" ]; then
+            go test ./...
+            (cd ../scanner && go test ./...)
+            (cd ../networking && go test ./...)
+          fi
           if [ "${{ matrix.platform }}" = "windows" ]; then
             GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Scanner.exe ./cmd/bpb-scanner
             GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../build/windows/x64/runner/Release/NotDev-Core.exe ./cmd/notdev-desktop
             mkdir -p ../build/windows/x64/runner/Release/assets
-            cp ../android/app/src/main/assets/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
-            cp ../android/app/src/main/assets/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat
-            cp ../android/app/src/main/assets/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
+            cp ../assets/geo/geoip.dat ../build/windows/x64/runner/Release/assets/geoip.dat
+            cp ../assets/geo/geosite.dat ../build/windows/x64/runner/Release/assets/geosite.dat
+            cp ../assets/geo/geo-country.txt ../build/windows/x64/runner/Release/assets/geo-country.txt
             cp ../windows/runner/resources/NotDev-Tray.ico ../build/windows/x64/runner/Release/NotDev-Tray.ico
             cp ../windows/runner/resources/NotDev-Tray-Connected.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected.ico
             cp ../windows/runner/resources/NotDev-Tray-Connected-Firefox.ico ../build/windows/x64/runner/Release/NotDev-Tray-Connected-Firefox.ico

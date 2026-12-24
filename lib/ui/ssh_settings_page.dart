@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'app_toast.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -30,11 +32,36 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
   late final TextEditingController _tcpKeepAlive;
   bool _dirty = false;
   bool _showPassword = false;
+  bool _suppressDirty = false;
+  String _selectedProfileId = '';
 
   @override
   void initState() {
     super.initState();
-    _initial = AppScope.read(context).profile.ssh;
+    final state = AppScope.read(context);
+    var profiles = state.device.sshProfiles;
+    if (profiles.isEmpty) {
+      final initialProfile = SshProfile(
+        id: 'default',
+        name: 'Default',
+        settings: state.profile.ssh,
+      );
+      profiles = [initialProfile];
+      state.write('device.sshProfiles', profiles.map((p) => p.toJson()).toList());
+      state.write('device.sshSelectedProfileId', initialProfile.id);
+    }
+    final selected = profiles
+            .where((profile) => profile.id == state.device.sshSelectedProfileId)
+            .firstOrNull ??
+        profiles.first;
+    _selectedProfileId = selected.id;
+    if (state.device.sshSelectedProfileId != selected.id) {
+      state.write('device.sshSelectedProfileId', selected.id);
+    }
+    _initial = selected.settings;
+    if (!_sameSettings(state.profile.ssh, _initial)) {
+      state.write('ssh', _initial.toJson());
+    }
     _host = TextEditingController(text: _initial.host)..addListener(_updateDirty);
     _port = TextEditingController(text: '${_initial.port}')..addListener(_updateDirty);
     _user = TextEditingController(text: _initial.user)..addListener(_updateDirty);
@@ -65,35 +92,178 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     super.dispose();
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
+  SshSettings _currentSettings() => SshSettings(
+    host: _host.text.trim(),
+    port: int.parse(_port.text),
+    user: _user.text.trim(),
+    password: _password.text,
+    privateKey: _key.text.trim(),
+    passphrase: _passphrase.text,
+    hostKey: _hostKey.text.trim(),
+    keepAliveInterval: int.parse(_keepAlive.text),
+    tcpKeepAliveInterval: int.parse(_tcpKeepAlive.text),
+  );
+
+  bool _sameSettings(SshSettings a, SshSettings b) =>
+      jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
+  void _loadSettings(SshSettings settings) {
+    _suppressDirty = true;
+    _host.text = settings.host;
+    _port.text = '${settings.port}';
+    _user.text = settings.user;
+    _password.text = settings.password;
+    _key.text = settings.privateKey;
+    _passphrase.text = settings.passphrase;
+    _hostKey.text = settings.hostKey;
+    _keepAlive.text = '${settings.keepAliveInterval}';
+    _tcpKeepAlive.text = '${settings.tcpKeepAliveInterval}';
+    _suppressDirty = false;
+  }
+
+  bool _saveCurrent({bool showFeedback = false}) {
+    if (!_formKey.currentState!.validate()) return false;
+    final settings = _currentSettings();
     final state = AppScope.read(context);
-    state.write('ssh.host', _host.text.trim());
-    state.write('ssh.port', int.parse(_port.text));
-    state.write('ssh.user', _user.text.trim());
-    state.write('ssh.password', _password.text);
-    state.write('ssh.privateKey', _key.text.trim());
-    state.write('ssh.passphrase', _passphrase.text);
-    state.write('ssh.hostKey', _hostKey.text.trim());
-    state.write('ssh.keepAliveInterval', int.parse(_keepAlive.text));
-    state.write(
-      'ssh.tcpKeepAliveInterval',
-      int.parse(_tcpKeepAlive.text),
-    );
+    state.write('ssh', settings.toJson());
+    final updatedProfiles = state.device.sshProfiles
+        .map((profile) => profile.id == _selectedProfileId
+            ? SshProfile(
+                id: profile.id,
+                name: profile.name,
+                settings: settings,
+              ).toJson()
+            : profile.toJson())
+        .toList();
+    state.write('device.sshProfiles', updatedProfiles);
+    _initial = settings;
     if (mounted) {
-      _initial = state.profile.ssh;
       setState(() => _dirty = false);
       widget.onSaveStateChanged?.call(_save, false);
-      if (widget.embedded) {
-        AppToast.showSnackBar(context,
+      if (showFeedback && widget.embedded) {
+        AppToast.showSnackBar(
+          context,
           const SnackBar(content: Text('SSH settings saved')),
         );
       }
     }
+    return true;
+  }
+
+  void _save() {
+    if (!_saveCurrent(showFeedback: true)) return;
     if (!widget.embedded) Navigator.of(context).pop();
   }
 
+  Future<bool> _confirmProfileChange() async {
+    if (!_dirty) return true;
+    final choice = await showDialog<_LeaveChoice>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Save changes?'),
+        content: const Text('You have unsaved SSH settings.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_LeaveChoice.cancel),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_LeaveChoice.discard),
+            child: const Text('Discard'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_LeaveChoice.save),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return false;
+    switch (choice) {
+      case _LeaveChoice.save:
+        return _saveCurrent();
+      case _LeaveChoice.discard:
+        setState(() => _dirty = false);
+        widget.onSaveStateChanged?.call(_save, false);
+        return true;
+      case _LeaveChoice.cancel:
+      case null:
+        return false;
+    }
+  }
+
+  Future<void> _selectProfile(String id) async {
+    if (id == _selectedProfileId || !await _confirmProfileChange() || !mounted) {
+      return;
+    }
+    final state = AppScope.read(context);
+    final selected = state.device.sshProfiles
+        .where((profile) => profile.id == id)
+        .firstOrNull;
+    if (selected == null) return;
+    state.write('device.sshSelectedProfileId', id);
+    state.write('ssh', selected.settings.toJson());
+    _initial = selected.settings;
+    _selectedProfileId = id;
+    _loadSettings(_initial);
+    setState(() {
+      _dirty = false;
+      _showPassword = false;
+    });
+    widget.onSaveStateChanged?.call(_save, false);
+  }
+
+  Future<void> _addProfile() async {
+    if (!await _confirmProfileChange() || !mounted) return;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add SSH profile'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Profile name'),
+          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    final state = AppScope.read(context);
+    final profile = SshProfile(
+      id: 'ssh-${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+    );
+    state.write('device.sshProfiles', [
+      ...state.device.sshProfiles.map((item) => item.toJson()),
+      profile.toJson(),
+    ]);
+    state.write('device.sshSelectedProfileId', profile.id);
+    state.write('ssh', profile.settings.toJson());
+    _selectedProfileId = profile.id;
+    _initial = profile.settings;
+    _loadSettings(_initial);
+    setState(() {
+      _dirty = false;
+      _showPassword = false;
+    });
+    widget.onSaveStateChanged?.call(_save, false);
+  }
+
   void _updateDirty() {
+    if (_suppressDirty) return;
     final dirty = _host.text.trim() != _initial.host ||
         _port.text != '${_initial.port}' ||
         _user.text.trim() != _initial.user ||
@@ -177,6 +347,36 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
         padding: const EdgeInsets.only(bottom: 16),
         children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(_selectedProfileId),
+                    initialValue: _selectedProfileId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'SSH profile'),
+                    items: AppScope.read(context).device.sshProfiles
+                        .map((profile) => DropdownMenuItem<String>(
+                              value: profile.id,
+                              child: Text(profile.name, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (id) {
+                      if (id != null) _selectProfile(id);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: _addProfile,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Add Profile'),
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: CardBorderStyleOverlay(
