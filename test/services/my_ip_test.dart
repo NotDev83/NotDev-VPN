@@ -27,6 +27,12 @@ void main() {
         ),
         (ip: '203.0.113.21', country: null, isp: 'Example Telecom'),
       );
+      expect(
+        parseConnectionInfo(
+          '{"ip":"203.0.113.22","isp":"","org":"Fallback ISP"}',
+        ),
+        (ip: '203.0.113.22', country: null, isp: 'Fallback ISP'),
+      );
     });
     test('parses nested location country fields', () {
       expect(

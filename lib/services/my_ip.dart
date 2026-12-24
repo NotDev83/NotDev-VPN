@@ -84,8 +84,18 @@ IpInfo? parseConnectionInfo(String body, {String? expectedIp}) {
     if (rawIp == null || InternetAddress.tryParse(rawIp.trim()) == null) {
       return null;
     }
-    final rawIsp =
-        data['isp'] ?? data['org'] ?? data['organization'] ?? data['as'];
+    String? isp;
+    for (final value in [
+      data['isp'],
+      data['org'],
+      data['organization'],
+      data['as'],
+    ]) {
+      if (value is String && value.trim().isNotEmpty) {
+        isp = value.trim();
+        break;
+      }
+    }
     final isp = rawIsp is String && rawIsp.trim().isNotEmpty
         ? rawIsp.trim()
         : null;
