@@ -132,8 +132,19 @@ void main() {
     await tester.tap(find.text('Add Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Add SSH profile'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Travel');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Travel',
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(state.device.sshProfiles.map((profile) => profile.name), [
