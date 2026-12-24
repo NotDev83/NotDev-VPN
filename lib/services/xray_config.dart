@@ -87,13 +87,14 @@ enum ConnectionMode {
 enum ConnectionVariant {
   normal,
   fragment,
+  spoof,
   obfuscated,
   browserDialer;
 
   /// The variants [mode] offers.
   static List<ConnectionVariant> of(ConnectionMode mode) =>
       mode == ConnectionMode.worker
-      ? const [normal, fragment, browserDialer]
+      ? const [normal, fragment, spoof, browserDialer]
       : const [normal, obfuscated];
 
   String label(ConnectionMode mode) {
@@ -101,6 +102,7 @@ enum ConnectionVariant {
       return switch (this) {
         normal => 'Normal',
         fragment => 'Fragment',
+        spoof => 'Spoof',
         browserDialer => 'Browser Dialer',
         obfuscated => 'Obfuscated',
       };
@@ -109,6 +111,7 @@ enum ConnectionVariant {
       normal => 'Normal',
       obfuscated => 'Obfuscated',
       fragment => 'Fragment',
+      spoof => 'Spoof',
       browserDialer => 'Browser Dialer',
     };
   }
@@ -578,6 +581,9 @@ class XrayConfigBuilder {
     if (variant == ConnectionVariant.browserDialer) {
       return _buildBrowserDialer(p, chain);
     }
+    if (variant == ConnectionVariant.spoof) {
+      return _buildSniSpoof(p, chain);
+    }
     return _buildBestPing(p, isFragment, chain);
   }
 
@@ -762,6 +768,39 @@ class XrayConfigBuilder {
       'streamSettings': streamSettings,
       'tag': 'proxy',
     };
+  }
+
+  Future<XrayBuild> _buildSniSpoof(
+    ActiveWorker worker,
+    List<Map<String, dynamic>> chain,
+  ) async {
+    final spoof = _vless.sniSpoof;
+    final ip = InternetAddress.tryParse(spoof.address.trim());
+    if (ip?.type != InternetAddressType.IPv4) {
+      throw StateError('SNI Spoof Connect IP must be an IPv4 address.');
+    }
+    if (spoof.port < 1 || spoof.port > 65535) {
+      throw StateError('SNI Spoof Connect Port must be between 1 and 65535.');
+    }
+    if (!spoof.dialMode.startsWith('Decoy222.')) {
+      throw StateError('SNI Spoof requires a Patterniha Decoy222 dialMode.');
+    }
+
+    final domain = worker.customDomain ?? worker.host;
+    final proxy = _wsOutbound(
+      'proxy',
+      spoof.address.trim(),
+      spoof.port,
+      domain,
+      false,
+      dialMode: spoof.dialMode.trim(),
+    );
+    final config = await _buildConfig(
+      outbounds: [...chain, proxy],
+      isBalancer: false,
+      outboundAddrs: [spoof.address.trim()],
+    );
+    return XrayBuild(config);
   }
 
   Future<XrayBuild> _buildBestPing(
@@ -1931,13 +1970,14 @@ class XrayConfigBuilder {
     String address,
     int port,
     String domain,
-    bool isFragment,
-  ) {
+    bool isFragment, {
+    String? dialMode,
+  }) {
     final cdn = _vless.customCdn;
     final isCustomCdn = cdn.enabled && cdn.addresses.contains(address);
     final host = isCustomCdn ? (cdn.host ?? domain) : domain;
     final sni = isCustomCdn ? (cdn.sni ?? domain) : _randomUpperCase(domain);
-    final enableEch = _vless.ech.enabled && !isFragment;
+    final enableEch = _vless.ech.enabled && !isFragment && dialMode == null;
     final unsafeFingerprint = _vless.tlsFingerprint == 'unsafe';
 
     return {
@@ -1960,11 +2000,12 @@ class XrayConfigBuilder {
           if (enableEch) 'echConfigList': _echConfigList(_vless.ech),
           if (enableEch) 'echSockopt': {'dialerProxy': 'direct'},
         },
-        if (_isDomain(address))
+        if (_isDomain(address) || dialMode != null)
           'sockopt': _sockopt(
-            happyEyeballs: true,
+            happyEyeballs: _isDomain(address),
             tcpFastOpen: _vless.enableTcpFastOpen,
-            domainStrategy: 'UseIP',
+            domainStrategy: _isDomain(address) ? 'UseIP' : null,
+            dialMode: dialMode,
           ),
         if (isFragment) 'finalmask': _finalMask(fragment: true),
       },
@@ -2370,8 +2411,10 @@ class XrayConfigBuilder {
     bool tcpFastOpen = false,
     String? domainStrategy,
     String? dialerProxy,
+    String? dialMode,
   }) => {
     'domainStrategy': domainStrategy,
+    'dialMode': dialMode,
     'dialerProxy': dialerProxy,
     if (tcpFastOpen) 'tcpFastOpen': true,
     if (happyEyeballs)
