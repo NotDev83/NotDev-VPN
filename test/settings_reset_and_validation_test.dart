@@ -135,6 +135,14 @@ void main() {
     ),
   ]) {
     testWidgets('${scenario.path} validates before saving', (tester) async {
+      // Keep this form-validation test independent of the settings pane's
+      // desktop scrolling behavior. A tall viewport makes the target tile
+      // visible so the test focuses on opening, validating and saving it.
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final state = _EditingState();
       addTearDown(state.dispose);
       await tester.pumpWidget(
@@ -173,28 +181,8 @@ void main() {
       await tester.tap(sectionTile);
       await tester.pumpAndSettle();
 
-      // Resolve the ListView that actually owns this preference. On the
-      // Worker VLESS page the card can be far below the initial viewport;
-      // ensureVisible alone did not reliably move the nested settings pane.
       expect(pref, findsOneWidget);
-      final prefScrollable = find
-          .ancestor(of: pref, matching: find.byType(Scrollable))
-          .first;
-      expect(prefScrollable, findsOneWidget);
-      await tester.scrollUntilVisible(
-        pref,
-        320,
-        scrollable: prefScrollable,
-        maxScrolls: 20,
-      );
-      expect(pref, findsOneWidget);
-      expect(
-        tester.getRect(pref).overlaps(
-          Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio),
-        ),
-        isTrue,
-        reason: '${scenario.path} must be inside the test viewport before tapping.',
-      );
+      await tester.ensureVisible(pref);
       await tester.tap(pref);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '');
