@@ -1063,7 +1063,7 @@ void main() {
       'connect': '104.17.148.22:443',
     });
     expect(
-      VlessSettings.parse({'sniSpoof': {'method': 'decoy222'}}).sniSpoof.method,
+      VlessSettings.parse({'sniSpoof': {'method': 'unknown-method'}}).sniSpoof.method,
       'wrong-ack',
     );
   });
