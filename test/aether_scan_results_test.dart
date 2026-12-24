@@ -15,7 +15,10 @@ void main() {
         const AetherScanResult(endpoint: 'fast:443', pingMs: 20),
       );
 
-      expect(results.map((result) => result.endpoint), ['fast:443', 'slow:443']);
+      expect(
+        results.map((result) => result.endpoint),
+        ['fast:443', 'slow:443'],
+      );
     });
 
     test('limits live results and drops slower candidates beyond the limit', () {
@@ -36,7 +39,10 @@ void main() {
         limit: 2,
       );
 
-      expect(results.map((result) => result.endpoint), ['fast:443', 'middle:443']);
+      expect(
+        results.map((result) => result.endpoint),
+        ['fast:443', 'middle:443'],
+      );
     });
 
     test('updates a live endpoint when its verified RTT improves', () {

@@ -6,7 +6,8 @@ int compareAetherScanResults(AetherScanResult a, AetherScanResult b) {
   return aPing.compareTo(bPing);
 }
 
-/// Merges a live or final scan result, replacing stale RTT data for the same endpoint.
+/// Merges live or final scan results, replacing stale RTT data for the same
+/// endpoint.
 List<AetherScanResult> mergeAetherScanResults(
   List<AetherScanResult> current,
   AetherScanResult next, {

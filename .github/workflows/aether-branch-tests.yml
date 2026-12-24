@@ -107,7 +107,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add lib/models/settings.dart lib/ui/setup_wizard.dart test/setup_wizard_test.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart lib/ui/ssh_settings_page.dart lib/ui/status_card.dart lib/ui/home_page.dart test/ssh_settings_test.dart test/status_card_test.dart
+          git add lib/models/settings.dart lib/ui/setup_wizard.dart test/setup_wizard_test.dart lib/state/app_state.dart lib/ui/settings_page.dart lib/ui/v2ray_subscriptions_page.dart lib/services/xray_config.dart lib/services/my_ip.dart lib/services/vpn_channel.dart lib/ui/cloudflare_scanner_page.dart lib/ui/prefs.dart test/settings_test.dart test/xray_config_test.dart test/services/my_ip_test.dart lib/ui/ssh_settings_page.dart lib/ui/status_card.dart lib/ui/home_page.dart lib/services/aether_scan_results.dart test/aether_scan_results_test.dart test/ssh_settings_test.dart test/status_card_test.dart
           git add xray/xray.go xray/scanner_probe.go xray/scanner_probe_test.go xray/xray_probe_url_test.go xray/cmd/notdev-desktop/main_windows.go xray/cmd/notdev-desktop/aether_windows.go xray/cmd/notdev-desktop/aether_scan_windows.go xray/cmd/notdev-desktop/main_windows_test.go
           if ! git diff --cached --quiet; then
             git commit -m "Format Aether feature branch changes"

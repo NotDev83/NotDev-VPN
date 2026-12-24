@@ -2854,14 +2854,15 @@ class AppState extends ChangeNotifier {
       }
     } finally {
       loadingIps = false;
-      if (_disposed) return;
-      notifyListeners();
-      final shouldRefresh = _myIpsRefreshAgain ||
-          (status != statusAtStart &&
-              (status == VpnStatus.connected ||
-                  status == VpnStatus.disconnected));
-      _myIpsRefreshAgain = false;
-      if (shouldRefresh) unawaited(refreshMyIps());
+      if (!_disposed) {
+        notifyListeners();
+        final shouldRefresh = _myIpsRefreshAgain ||
+            (status != statusAtStart &&
+                (status == VpnStatus.connected ||
+                    status == VpnStatus.disconnected));
+        _myIpsRefreshAgain = false;
+        if (shouldRefresh) unawaited(refreshMyIps());
+      }
     }
   }
 
