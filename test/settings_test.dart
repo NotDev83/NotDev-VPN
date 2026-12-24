@@ -1044,7 +1044,9 @@ void main() {
       );
     });
   });
-  test('Worker SNI Spoof settings parse, serialize and reject unknown methods', () {
+  test(
+    'Worker SNI Spoof settings parse, serialize and reject unknown methods',
+    () {
     final settings = VlessSettings.parse({
       'sniSpoof': {
         'method': 'wrong-timestamp',
@@ -1065,5 +1067,4 @@ void main() {
       'wrong-ack',
     );
   });
-
 }
