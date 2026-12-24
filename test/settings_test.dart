@@ -1089,7 +1089,7 @@ void main() {
     });
     expect(
       VlessSettings.parse({'sniSpoof': {'method': 'unknown-method'}}).sniSpoof.method,
-      'wrong-ack',
+      'wrong-checksum',
     );
   });
 }
