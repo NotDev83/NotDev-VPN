@@ -221,17 +221,6 @@ class StatusCard extends StatelessWidget {
                           side: WidgetStateProperty.all(
                             BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.78), width: 1),
                           ),
-                          backgroundColor: WidgetStateProperty.resolveWith((states) =>
-                            states.contains(WidgetState.selected)
-                                ? scheme.secondaryContainer
-                                : Colors.transparent,
-                          ),
-                          foregroundColor: WidgetStateProperty.resolveWith((states) =>
-                            states.contains(WidgetState.selected)
-                                ? scheme.onSecondaryContainer
-                                : scheme.onSurfaceVariant,
-                          ),
-                          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
                         ),
                       ),
                     ),
