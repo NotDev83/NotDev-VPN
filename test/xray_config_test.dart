@@ -2317,7 +2317,7 @@ void main() {
         expect(
           ConnectionVariant.of(ConnectionMode.worker)
               .map((v) => v.label(ConnectionMode.worker)),
-          ['Normal', 'Fragment', 'Spoof', 'Browser Dialer'],
+          ['Normal', 'Fragment', 'Spoof SNI', 'Browser Dialer'],
         );
         expect(
           ConnectionVariant.of(ConnectionMode.warp)
