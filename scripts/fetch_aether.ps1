@@ -51,52 +51,21 @@ Third-party license texts and notices are in the LICENSES directory.
 "@ | Set-Content -Path (Join-Path $dest "NOTICE.txt") -Encoding utf8
   Write-Host "Aether $Version accepted ($Source); checksum and required CLI options verified."
 }
-$aetherVersion = "v2.5.0"
+$aetherVersion = "v2.5.2"
 $primaryRepository = "NotDev83/Aether-Core"
-$primaryCommitSha = "a6b0f04dc02e50efd81e36ed54e674a6fc7f3220"
-$primarySha256 = "2684792311bc3c83b9379ef5480a174dd6cc1f976060b801db0d31f8b6f8640e"
-$fallbackRepository = "CluvexStudio/Aether"
-$fallbackSha256 = "5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e"
-$aetherInstalled = $false
+$primaryCommitSha = "49d1921eae9012661167b74960213e531cf5af6c"
 
-foreach ($repository in @($primaryRepository, $fallbackRepository)) {
-  try {
-    $releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/tags/$aetherVersion"
-    if ($releaseMetadata.draft -or $releaseMetadata.prerelease -or $releaseMetadata.tag_name -ne $aetherVersion) {
-      throw "$repository does not publish a stable $aetherVersion release."
-    }
-    if ($repository -eq $primaryRepository) {
-      $tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/git/ref/tags/$aetherVersion"
-      if ($tagRef.object.type -ne "commit" -or $tagRef.object.sha -ne $primaryCommitSha) {
-        throw "$repository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
-      }
-    }
-    $asset = @($releaseMetadata.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
-    if ($repository -eq $primaryRepository) {
-      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
-        throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
-      }
-      $hash = $Matches[1]
-      if ($hash.ToLowerInvariant() -ne $primarySha256) {
-        throw "The reviewed Aether $aetherVersion archive digest changed; refusing an unreviewed primary release."
-      }
-    } else {
-      if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
-        throw "$repository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
-      }
-      $hash = $Matches[1]
-      if ($hash.ToLowerInvariant() -ne $fallbackSha256) {
-        throw "The official Aether $aetherVersion archive digest changed; refusing an unreviewed fallback."
-      }
-    }
-    Install-Aether $repository $aetherVersion $hash "release $repository"
-    $aetherInstalled = $true
-    break
-  } catch {
-    Write-Warning "Aether $aetherVersion from $repository unavailable or rejected: $($_.Exception.Message)"
-  }
+$releaseMetadata = Invoke-RestMethod -Uri "https://api.github.com/repos/$primaryRepository/releases/tags/$aetherVersion"
+if ($releaseMetadata.draft -or $releaseMetadata.prerelease -or $releaseMetadata.tag_name -ne $aetherVersion) {
+  throw "$primaryRepository does not publish a stable $aetherVersion release."
 }
-if (!$aetherInstalled) {
-  throw "No verified Aether $aetherVersion Windows x64 release is available from the configured repositories."
+$tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$primaryRepository/git/ref/tags/$aetherVersion"
+if ($tagRef.object.type -ne "commit" -or $tagRef.object.sha -ne $primaryCommitSha) {
+  throw "$primaryRepository $aetherVersion must point directly to reviewed commit $primaryCommitSha."
 }
-
+$asset = @($releaseMetadata.assets | Where-Object { $_.name -eq "aether-windows-x86_64.zip" }) | Select-Object -First 1
+if (!$asset -or $asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})' -or $asset.digest.Length -ne 71) {
+  throw "$primaryRepository $aetherVersion has no Windows x64 archive with a SHA-256 digest."
+}
+$hash = $Matches[1]
+Install-Aether $primaryRepository $aetherVersion $hash "reviewed v2.5.2 release"
