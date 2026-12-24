@@ -94,7 +94,7 @@ enum ConnectionVariant {
   /// The variants [mode] offers.
   static List<ConnectionVariant> of(ConnectionMode mode) =>
       mode == ConnectionMode.worker
-      ? const [normal, fragment, browserDialer]
+      ? const [normal, fragment, spoof, browserDialer]
       : const [normal, obfuscated];
 
   String label(ConnectionMode mode) {
@@ -102,6 +102,7 @@ enum ConnectionVariant {
       return switch (this) {
         normal => 'Normal',
         fragment => 'Fragment',
+        spoof => 'Spoof',
         browserDialer => 'Browser Dialer',
         obfuscated => 'Obfuscated',
       };
@@ -110,6 +111,7 @@ enum ConnectionVariant {
       normal => 'Normal',
       obfuscated => 'Obfuscated',
       fragment => 'Fragment',
+      spoof => 'Spoof',
       browserDialer => 'Browser Dialer',
     };
   }
@@ -140,7 +142,11 @@ enum ServerlessMode {
 
 class XrayBuild {
   final Map<String, dynamic> config;
-  const XrayBuild(this.config);
+
+  /// Native Worker SNI-spoof forwarder parameters; null for every other mode.
+  final Map<String, dynamic>? sniSpoof;
+
+  const XrayBuild(this.config, {this.sniSpoof});
 }
 
 typedef HostResolver = Future<List<String>> Function(
@@ -579,7 +585,59 @@ class XrayConfigBuilder {
     if (variant == ConnectionVariant.browserDialer) {
       return _buildBrowserDialer(p, chain);
     }
+    if (variant == ConnectionVariant.spoof) {
+      return _buildSniSpoof(p, chain);
+    }
     return _buildBestPing(p, isFragment, chain);
+  }
+
+  /// Worker-only BPB-style SNI spoofing: Xray connects to the local forwarder, which
+  /// dials the configured endpoint and injects a decoy ClientHello before the real one.
+  Future<XrayBuild> _buildSniSpoof(
+    ActiveWorker p,
+    List<Map<String, dynamic>> chain,
+  ) async {
+    final spoof = _vless.sniSpoof;
+    final host = p.customDomain ?? p.host;
+    if (spoof.fakeSni.trim().isEmpty || spoof.connect.trim().isEmpty) {
+      throw StateError('Complete Fake SNI and Connect IP:Port in Worker Spoof settings.');
+    }
+    final proxy = {
+      'protocol': 'vless',
+      'settings': {
+        'address': '127.0.0.1',
+        'port': 10443,
+        'id': uuid,
+        'encryption': 'none',
+      },
+      'streamSettings': {
+        'network': 'ws',
+        'wsSettings': {'host': host, 'path': '${_wsPath()}?ed=2560'},
+        'security': 'tls',
+        'tlsSettings': {
+          'serverName': host,
+          'fingerprint': _vless.tlsFingerprint,
+          'alpn': ['http/1.1'],
+          if (_vless.tlsFingerprint == 'unsafe')
+            'cipherSuites': _unsafeCipherSuites,
+        },
+      },
+      'tag': 'proxy',
+    };
+    final config = await _buildConfig(
+      outbounds: [...chain, proxy],
+      isBalancer: false,
+      outboundAddrs: const [],
+    );
+    return XrayBuild(
+      config,
+      sniSpoof: {
+        'listen': '127.0.0.1:10443',
+        'connect': spoof.connect.trim(),
+        'sni': spoof.fakeSni.trim(),
+        'method': spoof.method,
+      },
+    );
   }
 
   /// One outbound to the worker's custom domain, else its workers.dev / pages.dev host
