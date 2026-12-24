@@ -137,6 +137,22 @@ Copy-Item $dll (Join-Path $release "wintun.dll")
 Copy-Item $license (Join-Path $release "LICENSE-Wintun.txt")
 Write-Host "Wintun 0.14.1 accepted; official archive checksum and x64 runtime files verified."
 
+# Sing-box embeds the WinDivert 2.2.2 x64 kernel driver in NotDev-Core.exe.
+# Ship the upstream license texts and attribution notices beside the application.
+$licenseSources = @(
+  @{ Source = "third_party/licenses/LICENSE-WinDivert.txt"; Destination = "LICENSE-WinDivert.txt" },
+  @{ Source = "third_party/licenses/NOTICE-WinDivert.txt"; Destination = "NOTICE-WinDivert.txt" },
+  @{ Source = "third_party/licenses/LICENSE-Sing-box.txt"; Destination = "LICENSE-Sing-box.txt" },
+  @{ Source = "third_party/licenses/NOTICE-Sing-box.txt"; Destination = "NOTICE-Sing-box.txt" }
+)
+foreach ($item in $licenseSources) {
+  if (!(Test-Path -LiteralPath $item.Source -PathType Leaf)) {
+    throw "Required third-party license/notice file is missing: $($item.Source)"
+  }
+  Copy-Item -LiteralPath $item.Source -Destination (Join-Path $release $item.Destination) -Force
+}
+Write-Host "Verified and staged Sing-box v1.14.8 and WinDivert 2.2.2 license texts and notices."
+
 $configSource = "android/app/src/main/assets/psiphon_config.json"
 $configDest = Join-Path $release "psiphon_config.json"
 if (!(Test-Path -LiteralPath $configSource)) { throw "Psiphon configuration asset missing: $configSource" }
