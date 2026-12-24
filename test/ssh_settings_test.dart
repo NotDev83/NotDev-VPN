@@ -202,6 +202,11 @@ void main() {
       profiles.firstWhere((profile) => profile.id == 'work').settings.host,
       'work-updated.example.com',
     );
+
+    // Saving shows a toast with a 10-second hide timer; advance fake time
+    // so the test leaves no pending timer behind.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
