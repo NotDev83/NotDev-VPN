@@ -55,7 +55,7 @@ class InstalledApp {
   const InstalledApp(this.packageName, this.label, this.isSystem, this.icon);
 }
 
-/// Bridge to the Android VPN service and Xray core (see MainActivity.kt).
+/// Bridge to the native VPN host and connection-state event channel.
 class VpnChannel {
   static const _methods = MethodChannel('notdev/core');
   static const _events = EventChannel('notdev/state');
