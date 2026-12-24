@@ -175,6 +175,11 @@ void main() {
       expect(card, findsOneWidget);
     }
     expect(find.text('Worker Spoof'), findsNothing);
+    expect(
+      find.textContaining('Worker Spoof mode'),
+      findsNothing,
+      reason: 'Moved settings must not retain the old Worker Spoof wording.',
+    );
     final spoofCard = find.ancestor(
       of: find.text('Spoof Method'),
       matching: find.byType(SettingsCard),
