@@ -1,4 +1,4 @@
-## NotDev VPN 2.4.1-ND13
+## NotDev VPN 2.4.1-ND14
 
 - Windows x64
 - Normal and F (With Firefox VPN) Editions are included.
@@ -9,7 +9,8 @@
 ## Changelog
 
 ### Fixes
-- Fixed a regression from ND12 that prevented every connection from starting ("core init failed: this rule has no effective fields") when the geo files' country was unknown or did not match the selected country. Empty routing rules are now skipped.
-- Connection errors are now shown under the power button and written to the log page, instead of failing silently.
+- Fixed the connection mode selector (Proxy / System Proxy / TUN) showing a green fill on unselected segments while connected. Only the outline carries the status colour now, and the selected segment stays neutral grey.
+- Fixed the ISP card staying blank while connected when the exit-IP provider returns no ISP; it now falls back to a lookup through the tunnel.
+- Hovering a truncated ISP name shows the full name.
 
 </details>
