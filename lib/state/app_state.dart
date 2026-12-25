@@ -1886,6 +1886,8 @@ class AppState extends ChangeNotifier {
       status = VpnStatus.disconnected;
       _syncLocalProxyPort();
       error = e is StateError ? e.message : '$e';
+      // The error must be visible somewhere: log page and status subtitle.
+      VpnChannel.appendLog('[Connect] $error');
       _clearConnectionSelectionTracking();
       notifyListeners();
     }

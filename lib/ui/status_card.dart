@@ -163,10 +163,14 @@ class StatusCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  subtitle,
+                  state.error ?? subtitle,
                   textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                    color: state.error != null
+                        ? scheme.error
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 26),
