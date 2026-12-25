@@ -174,6 +174,8 @@ class StatusCard extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: TapRegion(
                     groupId: kConnectionMenuTapRegionGroup,
+                    child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: _StatusBorder(
                       color: statusBorderColor,
                       child: SegmentedButton<AppMode>(
@@ -227,6 +229,7 @@ class StatusCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
