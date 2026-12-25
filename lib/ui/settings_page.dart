@@ -1852,12 +1852,30 @@ class _VersionNavigation extends InheritedWidget {
       oldWidget.onOpen != onOpen;
 }
 
-/// Marker tile rendered as a nested settings page in the right content pane.
+class _SpoofSniNavigation extends InheritedWidget {
+  final VoidCallback onOpen;
+  const _SpoofSniNavigation({required this.onOpen, required super.child});
+
+  static VoidCallback? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_SpoofSniNavigation>()
+      ?.onOpen;
+
+  @override
+  bool updateShouldNotify(_SpoofSniNavigation oldWidget) =>
+      oldWidget.onOpen != onOpen;
+}
+
 class _SpoofSniSettingsTile extends StatelessWidget {
   const _SpoofSniSettingsTile();
 
   @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Symbols.theater_comedy_rounded),
+    title: const Text('Spoof SNI'),
+    subtitle: const Text('Configure spoof method, fake SNI and connect endpoint.'),
+    trailing: const Icon(Symbols.chevron_right_rounded),
+    onTap: () => _SpoofSniNavigation.maybeOf(context)?.call(),
+  );
 }
 
 class _SettingsSections extends StatefulWidget {
@@ -2851,11 +2869,14 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                 onOpen: _openRoutingPage,
                 child: _VersionNavigation(
                   onOpen: _openVersions,
-                  child: _V2raySettingsNavigation(
-                    onOpen: _openV2raySettings,
-                    child: ListView(
-                      padding: const EdgeInsets.only(bottom: 32, top: 4),
-                      children: children,
+                  child: _SpoofSniNavigation(
+                    onOpen: _openSpoofSni,
+                    child: _V2raySettingsNavigation(
+                      onOpen: _openV2raySettings,
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 32, top: 4),
+                        children: children,
+                      ),
                     ),
                   ),
                 ),
