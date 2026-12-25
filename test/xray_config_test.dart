@@ -79,6 +79,30 @@ PersistentKeepalive = 25
 ''';
 
 void main() {
+  test('unknown geo files produce no empty routing rules', () async {
+    // Regression: with geoFilesCountry != geoCountry and no custom bypass
+    // domains/IPs, bypass rules were emitted empty and Xray refused to
+    // start ("this rule has no effective fields").
+    final config = (await builder({
+      'routing': {'country': 'iran', 'geoFilesCountry': 'unknown'},
+    }).build(ConnectionMode.worker)).config;
+    final rules = ((config['routing'] as Map)['rules'] as List).cast<Map>();
+    for (final rule in rules) {
+      final hasMatcher = [
+        'inboundTag',
+        'domain',
+        'ip',
+        'port',
+        'network',
+        'protocol',
+      ].any((key) {
+        final value = rule[key];
+        return value != null && (value is! List || value.isNotEmpty);
+      });
+      expect(hasMatcher, isTrue, reason: 'empty rule: $rule');
+    }
+  });
+
   test('Worker, WARP, MASQUE, Aether, Firefox VPN and SSH use connection verification', () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,

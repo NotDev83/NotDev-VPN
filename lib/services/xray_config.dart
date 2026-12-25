@@ -1137,11 +1137,12 @@ class XrayConfigBuilder {
           }
 
         case 'bypass-domain':
-          if (!_chainedExit) {
-            rule['domain'] = [
-              if (geoFilesReady) 'geosite:private',
-              ...totalBypass,
-            ];
+          final domains = [
+            if (geoFilesReady) 'geosite:private',
+            ...totalBypass,
+          ];
+          if (!_chainedExit && domains.isNotEmpty) {
+            rule['domain'] = domains;
           } else {
             routingRules.remove(rule);
           }
@@ -1154,8 +1155,9 @@ class XrayConfigBuilder {
           ];
 
         case 'bypass-ip':
-          if (!_chainedExit) {
-            rule['ip'] = [if (geoFilesReady) 'geoip:private', ...bypassIp];
+          final ips = [if (geoFilesReady) 'geoip:private', ...bypassIp];
+          if (!_chainedExit && ips.isNotEmpty) {
+            rule['ip'] = ips;
           } else {
             routingRules.remove(rule);
           }
@@ -1765,6 +1767,17 @@ class XrayConfigBuilder {
       bool balancer = false,
       List<Map<String, dynamic>>? into,
     }) {
+      // Xray rejects a rule with no effective fields ("this rule has no
+      // effective fields"), which happens when geo files are not ready and
+      // the user has no custom bypass domains/IPs: skip empty rules.
+      final hasMatcher =
+          (inboundTag?.isNotEmpty ?? false) ||
+          (domain?.isNotEmpty ?? false) ||
+          (ip?.isNotEmpty ?? false) ||
+          port != null ||
+          network != null ||
+          (protocol?.isNotEmpty ?? false);
+      if (!hasMatcher) return;
       (into ?? rules).add({
         'inboundTag': inboundTag,
         'domain': domain,
