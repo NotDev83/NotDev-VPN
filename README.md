@@ -150,7 +150,7 @@ Found a bug or have an idea to improve NotDev VPN? Please open an issue in the *
   </tr>
   <tr>
     <td width="50%">
-      <img src="images/Screenshots/5.png" alt="V2ray Config Managment">
+      <img src="images/Screenshots/5.png" alt="V2ray Config Management">
     </td>
     <td width="50%">
       <img src="images/Screenshots/6.png" alt="Firefox VPN Region">
