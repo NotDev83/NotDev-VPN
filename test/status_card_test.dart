@@ -212,8 +212,13 @@ void main() {
       find.byType(SegmentedButton<AppMode>),
     );
     final scheme = Theme.of(tester.element(find.byType(SegmentedButton<AppMode>))).colorScheme;
-    expect(selector.style!.backgroundColor!.resolve({WidgetState.selected}), scheme.surfaceContainerHighest);
-    expect(selector.style!.backgroundColor!.resolve({}), Colors.transparent);
+    expect(
+      selector.style!.side!.resolve({}),
+      BorderSide(
+        color: scheme.outlineVariant.withValues(alpha: 0.78),
+        width: 1,
+      ),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

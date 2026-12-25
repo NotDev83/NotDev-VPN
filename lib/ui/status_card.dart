@@ -174,8 +174,6 @@ class StatusCard extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: TapRegion(
                     groupId: kConnectionMenuTapRegionGroup,
-                    child: FittedBox(
-                    fit: BoxFit.scaleDown,
                     child: _StatusBorder(
                       color: statusBorderColor,
                       child: SegmentedButton<AppMode>(
@@ -220,16 +218,14 @@ class StatusCard extends StatelessWidget {
                           shape: WidgetStateProperty.all(
                             const StadiumBorder(),
                           ),
-                          // Match the original selector: only the active segment has
-                          // a muted fill; inactive segments stay transparent.
-                          backgroundColor: WidgetStateProperty.resolveWith((states) =>
-                            states.contains(WidgetState.selected)
-                                ? scheme.surfaceContainerHighest
-                                : Colors.transparent,
+                          side: WidgetStateProperty.all(
+                            BorderSide(
+                              color: scheme.outlineVariant.withValues(alpha: 0.78),
+                              width: 1,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     ),
                   ),
                 ),
