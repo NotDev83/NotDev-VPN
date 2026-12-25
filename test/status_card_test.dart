@@ -2,6 +2,7 @@ import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/status_card.dart';
 import 'package:notdev_vpn/services/vpn_channel.dart';
 import 'package:notdev_vpn/services/my_ip.dart';
+import 'package:notdev_vpn/models/settings.dart';
 import 'package:notdev_vpn/ui/flag_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
