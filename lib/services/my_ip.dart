@@ -205,9 +205,24 @@ Future<MyIps> fetchMyIps({
 
   try {
     final results = await Future.wait([cloudflareTarget(), lookup(), localFuture]);
+    var other = results[1];
+    // Some providers/configurations return the exit IP without an ISP.
+    // Fall back to the GeoJS identity fetched through the tunnel, which
+    // describes the exit connection, so the ISP card is not left blank.
+    if (other != null && other.isp == null) {
+      final body = await get(
+        Uri.https('ipv4.geojs.io', '/v1/ip/geo.json', {
+          'nocache': DateTime.now().millisecondsSinceEpoch.toString(),
+        }),
+      );
+      final exit = body == null ? null : parseMyIspInfo(body);
+      if (exit?.isp != null) {
+        other = (ip: other.ip, country: other.country ?? exit!.country, isp: exit!.isp);
+      }
+    }
     return MyIps(
       cloudflare: results[0],
-      other: results[1],
+      other: other,
       local: results[2],
     );
   } finally {

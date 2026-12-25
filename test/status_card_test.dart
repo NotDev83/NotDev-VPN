@@ -220,14 +220,15 @@ void main() {
       ),
     );
     // Selected segment is neutral grey, never the theme/status colour;
-    // unselected segments stay transparent.
+    // unselected segments are opaque dark so the status glow behind the
+    // selector cannot show through as a coloured fill.
     expect(
       selector.style!.backgroundColor!.resolve({WidgetState.selected}),
       scheme.surfaceContainerHighest,
     );
     expect(
       selector.style!.backgroundColor!.resolve({}),
-      Colors.transparent,
+      scheme.surfaceContainerLowest.withValues(alpha: 0.85),
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });

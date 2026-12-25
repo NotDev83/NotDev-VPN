@@ -215,10 +215,15 @@ class StatusCard extends StatelessWidget {
                           // No theme-coloured fill: the selected segment is a
                           // neutral grey (as in the screenshots) and the status
                           // colour lives only on the outline (_StatusBorder).
+                          // Unselected segments must be opaque: transparent
+                          // ones let the green status glow behind the
+                          // selector show through as a green fill.
                           backgroundColor: WidgetStateProperty.resolveWith(
                             (states) => states.contains(WidgetState.selected)
                                 ? scheme.surfaceContainerHighest
-                                : Colors.transparent,
+                                : scheme.surfaceContainerLowest.withValues(
+                                    alpha: 0.85,
+                                  ),
                           ),
                           foregroundColor: WidgetStateProperty.all(
                             scheme.onSurface,
@@ -445,11 +450,8 @@ class _Metrics extends StatelessWidget {
               icon: Symbols.router_rounded,
               iconColor: const Color(0xFF29B6FF),
               label: 'ISP',
-              value: Text(
+              value: _IspValue(
                 displayedIsp ?? (state.loadingIps ? '…' : '—'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
               ),
               valueWeight: FontWeight.normal,
             ),
@@ -464,6 +466,35 @@ class _Metrics extends StatelessWidget {
           Expanded(child: _SpeedMetric(icon: Symbols.upload_rounded, value: state.upSpeed, color: _red)),
         ]),
       ],
+    );
+  }
+}
+
+/// ISP name, ellipsized to fit its card. Hovering shows the full name in a
+/// tooltip, but only when it actually had to be shortened.
+class _IspValue extends StatelessWidget {
+  final String text;
+  const _IspValue(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final style = DefaultTextStyle.of(context).style;
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        final truncated = painter.width > constraints.maxWidth;
+        final child = Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        );
+        return truncated ? Tooltip(message: text, child: child) : child;
+      },
     );
   }
 }
