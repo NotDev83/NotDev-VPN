@@ -72,7 +72,12 @@ class ProxyUri {
     if (uri.host.isEmpty || !uri.hasPort) throw const FormatException('Link is missing host or port');
 
     final params = Map<String, String>.of(uri.queryParameters);
-    final userInfo = Uri.decodeComponent(uri.userInfo);
+    final String userInfo;
+    try {
+      userInfo = Uri.decodeComponent(uri.userInfo);
+    } on ArgumentError {
+      throw const FormatException('Link has invalid percent-encoding');
+    }
     final protocol = switch (scheme) {
       'ss' => 'shadowsocks',
       'socks5' => 'socks',
@@ -108,7 +113,11 @@ class ProxyUri {
           var creds = userInfo;
           if (!creds.contains(':')) {
             try {
-              creds = decodeBase64Loose(creds);
+              // Some clients base64-encode "user:pass"; only accept the
+              // decoded form when it really contains a separator, otherwise
+              // a plain username would be mangled by decoding it.
+              final decoded = decodeBase64Loose(creds);
+              if (decoded.contains(':')) creds = decoded;
             } on FormatException {
               // Plain username without password.
             }
@@ -123,12 +132,20 @@ class ProxyUri {
   }
 
   static ProxyUri _parseVmess(String body, String remark) {
-    final json = jsonDecode(decodeBase64Loose(body)) as Map<String, dynamic>;
+    final decoded = jsonDecode(decodeBase64Loose(body));
+    if (decoded is! Map) {
+      throw const FormatException('Invalid vmess link');
+    }
+    final json = Map<String, dynamic>.from(decoded);
     String s(String k) => json[k]?.toString() ?? '';
+    final port = int.tryParse(s('port')) ?? 0;
+    if (s('add').isEmpty || port < 1 || port > 65535) {
+      throw const FormatException('vmess link is missing host or port');
+    }
     return ProxyUri(
       protocol: 'vmess',
       server: s('add'),
-      port: int.tryParse(s('port')) ?? 0,
+      port: port,
       remark: remark.isNotEmpty ? remark : s('ps'),
       params: {
         'uuid': s('id'),

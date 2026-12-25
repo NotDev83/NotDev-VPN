@@ -152,6 +152,10 @@ ChainProxy wireGuardConfToChain(String conf, {String? name}) {
     throw const FormatException('WireGuard Endpoint needs host:port');
   }
   final host = endpoint.substring(0, colon).replaceAll(RegExp(r'^\[|\]$'), '');
+  final port = int.tryParse(endpoint.substring(colon + 1).trim());
+  if (host.isEmpty || port == null || port < 1 || port > 65535) {
+    throw const FormatException('WireGuard Endpoint needs a valid host:port');
+  }
   final baseName = name?.replaceFirst(RegExp(r'\.[^.]*$'), '').trim() ?? '';
   final label = baseName.isEmpty ? host : baseName;
   final query = {
@@ -170,7 +174,7 @@ ChainProxy wireGuardConfToChain(String conf, {String? name}) {
     scheme: 'wireguard',
     userInfo: Uri.encodeComponent(privateKey),
     host: host,
-    port: int.tryParse(endpoint.substring(colon + 1)),
+    port: port,
     queryParameters: query,
     fragment: label,
   ).toString();

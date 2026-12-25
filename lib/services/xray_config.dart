@@ -834,8 +834,10 @@ class XrayConfigBuilder {
     var index = 1;
 
     final domain = p.customDomain ?? p.host;
-    final addresses = _addressesFor(domain, isFragment);
-    final ports = _vless.ports;
+    // Copy both lists: ports may be the const default and must never be
+    // mutated (upstream entries would accumulate in the live profile).
+    final addresses = [..._addressesFor(domain, isFragment)];
+    final ports = [..._vless.ports];
     final upstream = isFragment ? null : _upstream;
 
     if (upstream != null) {

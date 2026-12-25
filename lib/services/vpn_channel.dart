@@ -138,6 +138,9 @@ class VpnChannel {
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen((line) {
+          // Ignore output from a replaced core process: it must not complete
+          // the new process's pending command or emit state for it.
+          if (!identical(_windowsProcess, process)) return;
           if (!line.startsWith('NOTDEV:')) {
             _appendWindowsLog(line);
             return;
@@ -177,7 +180,8 @@ class VpnChannel {
         });
     unawaited(
       process.exitCode.then((code) {
-        if (identical(_windowsProcess, process)) _windowsProcess = null;
+        if (!identical(_windowsProcess, process)) return;
+        _windowsProcess = null;
         final pending = _windowsPending;
         if (pending != null && !pending.isCompleted) {
           pending.completeError(StateError('NotDev core exited (code $code).'));

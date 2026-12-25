@@ -71,8 +71,13 @@ class CloudflareApi {
     final bearer = text.toLowerCase().lastIndexOf('bearer');
     if (bearer >= 0) {
       text = text.substring(bearer + 6).trimLeft();
+      // A quoted token (Bearer "<token>" -H ...) starts with the quote;
+      // strip it, then cut at the closing quote.
+      if (text.startsWith('"') || text.startsWith("'")) {
+        text = text.substring(1);
+      }
       final quote = text.indexOf(RegExp('["\']'));
-      if (quote > 0) text = text.substring(0, quote);
+      if (quote >= 0) text = text.substring(0, quote);
     }
     final token = text.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
     if (token.isEmpty) throw const CloudflareException('Enter your API token');
@@ -105,13 +110,13 @@ class CloudflareApi {
       request.headers['Content-Type'] = contentType ?? 'text/plain';
       request.body = body;
     }
-    return _decode(await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 30))));
+    return _decode(await http.Response.fromStream(await _client.send(request)).timeout(const Duration(seconds: 30)));
   }
 
   Future<dynamic> _sendMultipart(String method, String path, void Function(http.MultipartRequest) build) async {
     final request = http.MultipartRequest(method, Uri.parse('$_base$path'))..headers.addAll(_auth);
     build(request);
-    return _decode(await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 90))));
+    return _decode(await http.Response.fromStream(await _client.send(request)).timeout(const Duration(seconds: 90)));
   }
 
   dynamic _decode(http.Response response) {
@@ -337,7 +342,7 @@ class CloudflareApi {
           'end': end.toIso8601String(),
         },
       });
-    final response = await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 30)));
+    final response = await http.Response.fromStream(await _client.send(request)).timeout(const Duration(seconds: 30));
     final Map<String, dynamic> data;
     try {
       data = jsonDecode(response.body) as Map<String, dynamic>;

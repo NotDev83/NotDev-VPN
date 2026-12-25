@@ -172,7 +172,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('connected status keeps the local ISP while showing the exit IP', (tester) async {
+  testWidgets('connected status shows the exit ISP with the exit IP', (tester) async {
     const localIp = '192.0.2.10';
     const exitIp = '198.51.100.20';
     final state = AppState()
@@ -190,8 +190,8 @@ void main() {
     );
 
     expect(find.text(exitIp), findsOneWidget);
-    expect(find.text('Local Fiber ISP'), findsOneWidget);
-    expect(find.text('Exit Hosting ISP'), findsNothing);
+    expect(find.text('Exit Hosting ISP'), findsOneWidget);
+    expect(find.text('Local Fiber ISP'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -218,6 +218,16 @@ void main() {
         color: scheme.outlineVariant.withValues(alpha: 0.78),
         width: 1,
       ),
+    );
+    // Selected segment is neutral grey, never the theme/status colour;
+    // unselected segments stay transparent.
+    expect(
+      selector.style!.backgroundColor!.resolve({WidgetState.selected}),
+      scheme.surfaceContainerHighest,
+    );
+    expect(
+      selector.style!.backgroundColor!.resolve({}),
+      Colors.transparent,
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -943,6 +943,8 @@ class AppState extends ChangeNotifier {
     VpnChannel.configureAetherLogPath(_aetherConfigDir);
     SharedPreferences.setPrefix('bpb_$_portableNamespace.');
     _prefs = await SharedPreferences.getInstance();
+    _prefsReady = true;
+    _profile = null; // rebuild with the stored geo-assets country
     allTimeUp = _prefs.getInt('traffic.allTimeUp') ?? 0;
     allTimeDown = _prefs.getInt('traffic.allTimeDown') ?? 0;
     trafficDays.clear();
@@ -1363,6 +1365,21 @@ class AppState extends ChangeNotifier {
   // region VPN
 
   void _onVpnState(VpnStateEvent event) {
+    // A repeated connected event for the session already being verified (or
+    // already connected) is a detail update only. Falling through would bump
+    // the verification token, cancel the in-flight verification and wedge
+    // loadingIps=true for the whole session, so IP/ISP would never refresh.
+    if (event.status == VpnStatus.connected &&
+        connectedAt != null &&
+        event.connectedAt == connectedAt &&
+        (status == VpnStatus.connecting || status == VpnStatus.connected)) {
+      exitDetail = event.detail;
+      if (status == VpnStatus.connected && myIps == null && !loadingIps) {
+        unawaited(refreshMyIps());
+      }
+      notifyListeners();
+      return;
+    }
     if (defaultTargetPlatform == TargetPlatform.windows &&
         event.status == VpnStatus.connected &&
         event.connectedAt != connectedAt) {
@@ -1386,7 +1403,6 @@ class AppState extends ChangeNotifier {
 
     _windowsVerificationToken++;
     if (event.status != VpnStatus.connected) _ipCountryRetryToken++;
-    final wasConnected = status == VpnStatus.connected;
     final sameSession = connectedAt != null && connectedAt == event.connectedAt;
     status = event.status;
     error = event.error;
@@ -1395,7 +1411,7 @@ class AppState extends ChangeNotifier {
     if (status == VpnStatus.connected) {
       _startTrafficTimer();
       _startHealthTimer();
-      if (!wasConnected && !sameSession) {
+      if (!sameSession) {
         _captureConnectedSelection();
         totalUp = totalDown = 0;
         // Fetch exit IPs first, then automatically measure latency through the tunnel.
@@ -3015,17 +3031,23 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       // Pages Functions are reported under the project name, like Workers scripts.
-      usage = await _withApi(
+      final result = await _withApi(
         s.account.token,
         (api) => api.workerUsage(w.accountId, w.name),
       );
+      // Discard if the selection changed while loading; the finally block
+      // re-runs for the newly selected account.
+      if (selected?.account.id == s.account.id) usage = result;
     } catch (e) {
-      usageError = e is CloudflareException
-          ? e.message
-          : 'Could not load usage';
+      if (selected?.account.id == s.account.id) {
+        usageError = e is CloudflareException
+            ? e.message
+            : 'Could not load usage';
+      }
     } finally {
       loadingUsage = false;
       notifyListeners();
+      if (selected?.account.id != s.account.id) unawaited(refreshUsage());
     }
   }
 

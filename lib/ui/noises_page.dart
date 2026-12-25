@@ -648,9 +648,10 @@ String? validateNoisePacket(String mode, String packet) {
     case 'rand':
       final match = RegExp(r'^(\d+)-(\d+)$').firstMatch(packet);
       if (match == null) return 'Use a range like 10-30';
-      return int.parse(match.group(1)!) > int.parse(match.group(2)!)
-          ? 'Min cannot be bigger than max'
-          : null;
+      final lo = int.tryParse(match.group(1)!);
+      final hi = int.tryParse(match.group(2)!);
+      if (lo == null || hi == null) return 'Use a range like 10-30';
+      return lo > hi ? 'Min cannot be bigger than max' : null;
     case 'hex':
       return RegExp(r'^(?:[0-9a-fA-F]{2})+$').hasMatch(packet)
           ? null
@@ -695,9 +696,9 @@ String? validateNoiseExp(String exp) {
         if (range == null) {
           return '<$key> needs a size, like <$key 16> or <$key 8-32>';
         }
-        final lo = int.parse(range.group(1)!);
-        final hi = int.parse(range.group(2) ?? range.group(1)!);
-        if (hi < lo || hi > 65535) {
+        final lo = int.tryParse(range.group(1)!);
+        final hi = int.tryParse(range.group(2) ?? range.group(1)!);
+        if (lo == null || hi == null || hi < lo || hi > 65535) {
           return 'Size in <$key> must be 0-65535, low to high';
         }
       case 't' || 'c' || 'n':

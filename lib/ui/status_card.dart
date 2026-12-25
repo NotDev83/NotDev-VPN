@@ -208,6 +208,17 @@ class StatusCard extends StatelessWidget {
                             : (selection) => state.setAppMode(selection.first),
                         showSelectedIcon: false,
                         style: ButtonStyle(
+                          // No theme-coloured fill: the selected segment is a
+                          // neutral grey (as in the screenshots) and the status
+                          // colour lives only on the outline (_StatusBorder).
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? scheme.surfaceContainerHighest
+                                : Colors.transparent,
+                          ),
+                          foregroundColor: WidgetStateProperty.all(
+                            scheme.onSurface,
+                          ),
                           visualDensity: VisualDensity.compact,
                           padding: WidgetStateProperty.all(
                             const EdgeInsets.symmetric(
@@ -404,8 +415,11 @@ class _Metrics extends StatelessWidget {
         state.mode != ConnectionMode.worker &&
         state.exitNode == ExitNode.worker;
     final primaryIp = state.isConnected ? ips?.other : ips?.local;
-    // ISP describes the physical network, so it remains local in both states.
-    final displayedIsp = ips?.local?.isp;
+    // ISP matches the displayed public IP: the local provider while
+    // disconnected, the exit IP's provider once connected.
+    final displayedIsp = state.isConnected
+        ? (ips?.other?.isp ?? ips?.cloudflare?.isp)
+        : ips?.local?.isp;
     final myIpValue = twoIps
         ? Column(mainAxisSize: MainAxisSize.min, children: [
             ip(ips?.other),
