@@ -7,7 +7,13 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      # Documentation and image-only changes do not need Windows build minutes.
       - '.github/workflows/**'
+      - 'README*'
+      - '**/README*'
+      - 'docs/**'
+      - 'images/**'
+      - 'Screenshots/**'
 
 # Keep only the newest matrix build for a product branch; older duplicate push/PR runs are obsolete.
 concurrency:
