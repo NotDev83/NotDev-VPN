@@ -45,7 +45,7 @@ Future<void> showUpdateAvailableDialog(
               ),
               child: Row(
                 children: [
-                  Image.asset('images/icon/NotDev-Icon.png', width: 26, height: 26),
+                  Image.asset('images/icon/NotDev-Icon-all.png', width: 26, height: 26),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -326,7 +326,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                             border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7))),
                           ),
                           child: Row(children: [
-                            Image.asset('images/icon/NotDev-Icon.png', width: 25, height: 25),
+                            Image.asset('images/icon/NotDev-Icon-all.png', width: 25, height: 25),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text('NotDev VPN · Update Manager',

@@ -826,6 +826,14 @@ class _PingButton extends StatelessWidget {
                 width: 18,
                 height: 18,
                 fit: BoxFit.contain,
+                // Without this, a failed decode renders Flutter's error
+                // text at full width and overflows the ping row (this is
+                // what kept failing the status card tests in CI).
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: pingColor,
+                ),
               ),
               const SizedBox(width: 5),
             ],
@@ -948,7 +956,7 @@ class _PowerButton extends StatelessWidget {
                   child: Center(
                     child: busy
                         ? _SpinningArtwork(
-                            asset: 'images/icon/NotDev-connecting.png',
+                            asset: 'images/icon/NotDev-Connecting.png',
                             size: size,
                           )
                         : ColorFiltered(
@@ -957,7 +965,7 @@ class _PowerButton extends StatelessWidget {
                               state.status == VpnStatus.connected
                                   ? (state.mode == ConnectionMode.firefox
                                       ? 'images/icon/NotDev-Connected-Firefox.png'
-                                      : 'images/icon/NotDev-connected.png')
+                                      : 'images/icon/NotDev-Connected.png')
                                   : 'images/icon/NotDev-Disconnected.png',
                               width: size,
                               height: size,
