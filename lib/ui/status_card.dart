@@ -303,54 +303,80 @@ class _Metrics extends StatelessWidget {
                 .clamp(0.0, constraints.maxWidth)
                 .toDouble();
             final textStyle = DefaultTextStyle.of(context).style;
-            final painter = TextPainter(
-              text: TextSpan(text: ipText, style: textStyle),
+
+            // Reserve room for the flag and its gap first. Shorten only when
+            // needed, keeping the start of the IP and adding a visible "...".
+            String fitIp(String value, double maxWidth) {
+              final full = TextPainter(
+                text: TextSpan(text: value, style: textStyle),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              if (full.width <= maxWidth) return value;
+
+              const suffix = '...';
+              final suffixPainter = TextPainter(
+                text: TextSpan(text: suffix, style: textStyle),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+              )..layout();
+              if (suffixPainter.width > maxWidth) return '';
+
+              var low = 0;
+              var high = value.length;
+              while (low < high) {
+                final middle = (low + high + 1) ~/ 2;
+                final candidatePainter = TextPainter(
+                  text: TextSpan(
+                    text: '${value.substring(0, middle)}$suffix',
+                    style: textStyle,
+                  ),
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                )..layout();
+                if (candidatePainter.width <= maxWidth) {
+                  low = middle;
+                } else {
+                  high = middle - 1;
+                }
+              }
+              return '${value.substring(0, low)}$suffix';
+            }
+
+            final displayedIp = fitIp(ipText, availableTextWidth);
+            final ipPainter = TextPainter(
+              text: TextSpan(text: displayedIp, style: textStyle),
               textDirection: TextDirection.ltr,
               maxLines: 1,
-              ellipsis: '…',
-            )..layout(maxWidth: availableTextWidth);
-            final measuredWidth = painter.maxIntrinsicWidth
-                .clamp(0.0, availableTextWidth)
-                .toDouble();
-            final centerX = constraints.maxWidth / 2;
-            // Keep the flag visible by centering IP + flag together only when their combined width would clip.
-            final needsGroupCentering = flag != null &&
-                centerX + measuredWidth / 2 + flagGap + flagWidth >
-                    constraints.maxWidth;
-            final groupWidth = measuredWidth + flagGap + flagWidth;
+            )..layout();
+            final textWidth = ipPainter.width;
+            final groupWidth =
+                textWidth + (flag == null ? 0 : flagGap + flagWidth);
             final groupLeft = ((constraints.maxWidth - groupWidth) / 2)
                 .clamp(0.0, constraints.maxWidth)
                 .toDouble();
-            final textWidth = needsGroupCentering ? measuredWidth : availableTextWidth;
-            final textLeft = needsGroupCentering
-                ? groupLeft
-                : centerX - availableTextWidth / 2;
-            final flagLeft = needsGroupCentering
-                ? groupLeft + measuredWidth + flagGap
-                : centerX + measuredWidth / 2 + flagGap;
+
             return Stack(
               clipBehavior: Clip.hardEdge,
               children: [
                 Positioned(
-                  left: textLeft,
+                  left: groupLeft,
                   top: 0,
                   bottom: 0,
                   width: textWidth,
-                  child: Center(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
                     child: Text(
-                      ipText,
+                      displayedIp,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.center,
+                      textAlign: TextAlign.left,
                     ),
                   ),
                 ),
                 if (flag != null)
                   Positioned(
-                    left: flagLeft
-                        .clamp(0.0, constraints.maxWidth - flagWidth)
-                        .toDouble(),
+                    left: groupLeft + textWidth + flagGap,
                     top: (24 - flagHeight) / 2,
                     child: CountryFlagImage(
                       countryCode: flag,

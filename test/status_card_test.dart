@@ -229,11 +229,18 @@ void main() {
         child: const MaterialApp(home: Scaffold(body: StatusCard())),
       ),
     );
-    expect(find.text(ip), findsOneWidget);
+    expect(find.text(ip), findsNothing);
+    final shortenedIp = find.byWidgetPredicate(
+      (widget) => widget is Text &&
+          widget.data != null &&
+          widget.data!.startsWith('2606:4700') &&
+          widget.data!.endsWith('...'),
+    );
+    expect(shortenedIp, findsOneWidget);
     expect(find.byType(CountryFlagImage), findsOneWidget);
-    final ipRect = tester.getRect(find.text(ip));
+    final ipRect = tester.getRect(shortenedIp);
     final flagRect = tester.getRect(find.byType(CountryFlagImage));
-    expect(flagRect.left, greaterThan(ipRect.right));
+    expect(flagRect.left - ipRect.right, closeTo(8, 0.1));
     final cardRect = tester.getRect(find.byType(Card).first);
     expect(flagRect.right, lessThanOrEqualTo(cardRect.right));
     await tester.pumpWidget(const SizedBox.shrink());
