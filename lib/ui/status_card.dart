@@ -218,8 +218,12 @@ class StatusCard extends StatelessWidget {
                           shape: WidgetStateProperty.all(
                             const StadiumBorder(),
                           ),
-                          side: WidgetStateProperty.all(
-                            BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.78), width: 1),
+                          // Match the original selector: only the active segment has
+                          // a muted fill; inactive segments stay transparent.
+                          backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                            states.contains(WidgetState.selected)
+                                ? scheme.surfaceContainerHighest
+                                : Colors.transparent,
                           ),
                         ),
                       ),
@@ -375,7 +379,8 @@ class _Metrics extends StatelessWidget {
         state.mode != ConnectionMode.worker &&
         state.exitNode == ExitNode.worker;
     final primaryIp = state.isConnected ? ips?.other : ips?.local;
-    final displayedIsp = state.isConnected ? ips?.other?.isp : ips?.local?.isp;
+    // ISP describes the physical network, so it remains local in both states.
+    final displayedIsp = ips?.local?.isp;
     final myIpValue = twoIps
         ? Column(mainAxisSize: MainAxisSize.min, children: [
             ip(ips?.other),

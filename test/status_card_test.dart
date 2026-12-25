@@ -171,6 +171,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('connected status keeps the local ISP while showing the exit IP', (tester) async {
+    const localIp = '192.0.2.10';
+    const exitIp = '198.51.100.20';
+    final state = AppState()
+      ..status = VpnStatus.connected
+      ..myIps = MyIps(
+        local: (ip: localIp, country: 'DE', isp: 'Local Fiber ISP'),
+        other: (ip: exitIp, country: 'US', isp: 'Exit Hosting ISP'),
+      );
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: const MaterialApp(home: Scaffold(body: StatusCard())),
+      ),
+    );
+
+    expect(find.text(exitIp), findsOneWidget);
+    expect(find.text('Local Fiber ISP'), findsOneWidget);
+    expect(find.text('Exit Hosting ISP'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('connection mode selector fills only the selected segment', (tester) async {
+    final state = AppState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(
+          theme: ThemeData(useMaterial3: true),
+          home: const Scaffold(body: StatusCard()),
+        ),
+      ),
+    );
+
+    final selector = tester.widget<SegmentedButton<AppMode>>(
+      find.byType(SegmentedButton<AppMode>),
+    );
+    final scheme = Theme.of(tester.element(find.byType(SegmentedButton<AppMode>))).colorScheme;
+    expect(selector.style!.backgroundColor!.resolve({WidgetState.selected}), scheme.surfaceContainerHighest);
+    expect(selector.style!.backgroundColor!.resolve({}), Colors.transparent);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('long public IP keeps its country flag visible beside the IP', (tester) async {
     const ip = '2606:4700:4700:0000:0000:0000:0000:1111';
     final state = AppState()
