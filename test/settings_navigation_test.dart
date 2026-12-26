@@ -14,6 +14,15 @@ class _NavigationState extends AppState {
   List<String> readList(String path) => [];
 }
 
+
+/// Bounded settle: some settings pages contain forever-animating previews,
+/// so pumpAndSettle can hang until the test timeout on Windows CI.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async {
   final target = find.text(value).at(index);
   final inkWellFinder = find.ancestor(
@@ -23,7 +32,7 @@ Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async 
   final inkWell = tester.widget<InkWell>(inkWellFinder);
   expect(inkWell.onTap, isNotNull, reason: '$value is not an interactive card or tab');
   inkWell.onTap!();
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 Future<void> _tapBack(WidgetTester tester) async {
@@ -33,7 +42,7 @@ Future<void> _tapBack(WidgetTester tester) async {
   final button = tester.widget<IconButton>(buttonFinder);
   expect(button.onPressed, isNotNull);
   button.onPressed!();
-  await tester.pumpAndSettle();
+  await _settle(tester);
 }
 
 void main() {
@@ -175,7 +184,7 @@ void main() {
       expect(find.text(title), findsOneWidget, reason: '$title must be in the Spoof SNI subpage');
     }
     await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     for (final title in ['TLS ECH', 'Clean IPs or domains', 'Scan clean IPs', 'Cloudflare accounts']) {
       expect(find.text(title), findsOneWidget, reason: '$title must remain in Worker VLESS');
       expect(find.ancestor(of: find.text(title), matching: find.byType(SettingsCard)), findsWidgets);
@@ -224,7 +233,7 @@ void main() {
       final target = find.text(title);
       expect(target, findsOneWidget);
       await tester.ensureVisible(target);
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(target, findsOneWidget);
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
@@ -303,5 +312,6 @@ void main() {
     await _tapText(tester, 'Appearance');
     expect(find.text('Theme Options'), findsOneWidget);
     expect(find.text('Card Border Style'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

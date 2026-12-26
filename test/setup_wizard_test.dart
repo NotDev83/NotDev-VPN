@@ -39,6 +39,7 @@ void main() {
     );
     final start = tester.getCenter(find.text("LET'S GET STARTED"));
     expect(start.dy, greaterThan(newHere.dy));
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('sign-up path remains reachable and Back returns to welcome', (
@@ -51,6 +52,7 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to NotDev VPN'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('token step displays the privacy notice and validation', (
@@ -68,5 +70,6 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }
