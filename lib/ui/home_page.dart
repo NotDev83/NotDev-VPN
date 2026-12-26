@@ -105,6 +105,8 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         actions: [
+          // V2Ray is Windows-only; no entry point on Android.
+          if (defaultTargetPlatform != TargetPlatform.android)
           IconButton(
             tooltip: 'V2Ray Configs Management',
             icon: HoverAnimatedIcon(

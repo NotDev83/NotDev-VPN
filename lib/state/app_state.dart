@@ -384,7 +384,9 @@ class AppState extends ChangeNotifier {
     ])
       if (switch (m) {
         ConnectionMode.worker => deployments.isNotEmpty,
-        ConnectionMode.v2ray => profile.v2raySubscriptions.isNotEmpty,
+        ConnectionMode.v2ray =>
+          defaultTargetPlatform != TargetPlatform.android &&
+              profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp =>
           profile.warp.account != null ||
               defaultTargetPlatform == TargetPlatform.windows,

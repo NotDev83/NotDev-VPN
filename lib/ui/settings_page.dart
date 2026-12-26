@@ -1138,54 +1138,57 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const CoreGroupEnd(),
 
-          const SectionHeader('V2ray'),
-          SettingsCard(
-            children: [
-              ListTile(
-                leading: Image.asset(
-                  'images/icon/V2ray-Icon.png',
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                ),
-                title: const Text('Configs Management'),
-                subtitle: Text(switch (p.v2raySubscriptions.length) {
-                  0 => 'No subscriptions added',
-                  1 =>
-                    '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
-                  final n => '$n subscriptions',
-                }),
-                trailing: const Icon(Symbols.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => _CompactSettingsTheme(
-                      child: const V2raySubscriptionsPage(),
+          // V2Ray is Windows-only; hidden entirely on Android.
+          if (defaultTargetPlatform != TargetPlatform.android) ...[
+            const SectionHeader('V2ray'),
+            SettingsCard(
+              children: [
+                ListTile(
+                  leading: Image.asset(
+                    'images/icon/V2ray-Icon.png',
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.contain,
+                  ),
+                  title: const Text('Configs Management'),
+                  subtitle: Text(switch (p.v2raySubscriptions.length) {
+                    0 => 'No subscriptions added',
+                    1 =>
+                      '1 subscription · ${p.v2raySubscriptions.first.configs.length} configs',
+                    final n => '$n subscriptions',
+                  }),
+                  trailing: const Icon(Symbols.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => _CompactSettingsTheme(
+                        child: const V2raySubscriptionsPage(),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SettingsCard(
-            children: [
-              Builder(
-                builder: (tileContext) => ListTile(
-                  leading: const Icon(
-                    Symbols.settings_rounded,
-                    color: Color(0xFF3B82F6),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SettingsCard(
+              children: [
+                Builder(
+                  builder: (tileContext) => ListTile(
+                    leading: const Icon(
+                      Symbols.settings_rounded,
+                      color: Color(0xFF3B82F6),
+                    ),
+                    title: const Text('V2ray Settings'),
+                    subtitle: const Text(
+                      'DNS, local proxy port, and TCP fragmentation options',
+                    ),
+                    trailing: const Icon(Symbols.chevron_right_rounded),
+                    onTap: () =>
+                        _V2raySettingsNavigation.maybeOf(tileContext)?.call(),
                   ),
-                  title: const Text('V2ray Settings'),
-                  subtitle: const Text(
-                    'DNS, local proxy port, and TCP fragmentation options',
-                  ),
-                  trailing: const Icon(Symbols.chevron_right_rounded),
-                  onTap: () =>
-                      _V2raySettingsNavigation.maybeOf(tileContext)?.call(),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
 
           if (isFirefoxProduct &&
               !kIsWeb &&
