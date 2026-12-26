@@ -1,10 +1,15 @@
 import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/setup_wizard.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   Future<void> pumpWizard(WidgetTester tester) async {
+    // Widget tests default to Android; the wizard has Android-only layout
+    // changes, so pin Windows to test the desktop wizard behavior.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
