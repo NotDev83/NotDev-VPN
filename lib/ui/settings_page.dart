@@ -4927,7 +4927,7 @@ class _VersionsPage extends StatelessWidget {
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
               ),
-              subtitle: const Text('2.0.22'),
+              subtitle: const Text('2.0.24'),
             ),
             ListTile(
               leading: const Icon(
