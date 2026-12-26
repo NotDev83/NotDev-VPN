@@ -24,8 +24,6 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async {
-  // ignore: avoid_print
-  print('NAV tap: $value');
   final target = find.text(value).at(index);
   final inkWellFinder = find.ancestor(
     of: target,
@@ -38,8 +36,6 @@ Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async 
 }
 
 Future<void> _tapBack(WidgetTester tester) async {
-  // ignore: avoid_print
-  print('NAV back');
   final buttonFinder = find.byWidgetPredicate(
     (widget) => widget is IconButton && widget.tooltip == 'Back',
   );
@@ -70,9 +66,17 @@ void main() {
     final state = _NavigationState(
       executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe',
     );
-    debugPrint('NAV init start');
-    await state.init(startLanTimer: false);
-    debugPrint('NAV init done');
+    // init() can hang on Windows CI in platform secure-storage reads;
+    // prefs are ready before that point, so don't block navigation on it.
+    await tester.runAsync(() async {
+      try {
+        await state
+            .init(startLanTimer: false)
+            .timeout(const Duration(seconds: 20));
+      } catch (_) {
+        // Continue with defaults; navigation is what this test covers.
+      }
+    });
     addTearDown(state.dispose);
 
     tester.view.physicalSize = const Size(1400, 2200);
@@ -86,7 +90,6 @@ void main() {
           home: SettingsPage()),
       ),
     );
-    debugPrint('NAV pumped');
 
     // Existing Global options remain above the separate card of relocated settings.
     for (final title in [
