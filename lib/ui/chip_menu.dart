@@ -109,9 +109,14 @@ class ChipMenu<T> extends StatelessWidget {
         children: [
           // Tap anywhere outside closes the menu (and only the menu).
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: close,
+            // Same TapRegion group as the Connections panel: tapping outside
+            // the menu closes only the menu, not the whole panel.
+            child: TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: close,
+              ),
             ),
           ),
           Positioned(
