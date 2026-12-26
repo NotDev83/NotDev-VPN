@@ -1,0 +1,85 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build Android APK (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: xray/go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          gomobile init
+
+      - name: Build Xray AAR
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: bash scripts/build_xray_android.sh
+
+      - name: Build Firefox core (Android arm64)
+        run: |
+          git clone --depth 1 --branch notdev-core20 https://github.com/NotDev83/Firefox-VPN-Core.git /tmp/firefox-core
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cd /tmp/firefox-core
+          CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
+            CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
+            go build -trimpath -ldflags="-s -w" \
+            -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so" \
+            ./cmd/arman-vpn-core
+
+      - name: Fetch Aether (Android arm64)
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          curl -sL -o /tmp/aether.tar.gz \
+            https://github.com/NotDev83/Aether-Core/releases/download/v2.5.5/aether-android-arm64.tar.gz || true
+          if [ -s /tmp/aether.tar.gz ] && tar -tzf /tmp/aether.tar.gz >/dev/null 2>&1; then
+            tar -xzf /tmp/aether.tar.gz -C /tmp
+            find /tmp -maxdepth 3 -name aether -type f -exec cp {} android/app/src/main/jniLibs/arm64-v8a/libaether.so \;
+          else
+            echo "No published Aether Android archive yet; building from source"
+            git clone --depth 1 https://github.com/NotDev83/Aether-Core.git /tmp/aether-core
+            rustup target add aarch64-linux-android
+            cargo install cargo-ndk --locked
+            cd /tmp/aether-core/aether
+            ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a --platform 29 build --release
+            cp target/aarch64-linux-android/release/aether \
+              "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libaether.so"
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Prepare assets
+        run: |
+          mkdir -p assets/tor assets/scanner
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+          touch assets/scanner/.keep
+          cp worker/vless/worker.js worker/vless/worker.min.js
+
+      - name: Build APK
+        run: flutter build apk --debug --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notdev-vpn-android-arm64-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
