@@ -187,6 +187,8 @@ object CoreManager {
             "xray" to Xray.version(),
             "psiphon" to output(File(libDir, "libpsiphon.so"), "-version"),
             "tor" to output(File(libDir, "libtor.so"), "--version"),
+            "aether" to output(File(libDir, "libaether.so"), "--version"),
+            "firefox" to output(File(libDir, "libfirefoxcore.so"), "-version"),
         )
     }
 
@@ -232,6 +234,14 @@ object ConfigStore {
         val browserDialer: Boolean = false,
         /** Verify internet reachability before reporting this connection as connected. */
         val verifyConnection: Boolean = false,
+        /** Aether protocol ("masque"/"wg"/"gool") to run libaether.so; null for none. */
+        val aetherProtocol: String? = null,
+        /** AETHER_* settings environment for the Aether subprocess (JSON object). */
+        val aetherEnvironment: String? = null,
+        /** Run the Firefox VPN core (libfirefoxcore.so) as proxy/exit. */
+        val firefoxVpn: Boolean = false,
+        /** SSH config JSON for the Go core's SSH SOCKS server; null for none. */
+        val sshConfig: String? = null,
     )
 
     fun save(context: Context, config: String, options: Options) {
@@ -251,6 +261,10 @@ object ConfigStore {
             .putString("psiphonConfig", options.psiphonConfig)
             .putBoolean("browserDialer", options.browserDialer)
             .putBoolean("verifyConnection", options.verifyConnection)
+            .putString("aetherProtocol", options.aetherProtocol)
+            .putString("aetherEnvironment", options.aetherEnvironment)
+            .putBoolean("firefoxVpn", options.firefoxVpn)
+            .putString("sshConfig", options.sshConfig)
             .apply()
     }
 
@@ -284,6 +298,10 @@ object ConfigStore {
             psiphonConfig = prefs.getString("psiphonConfig", null),
             browserDialer = prefs.getBoolean("browserDialer", false),
             verifyConnection = prefs.getBoolean("verifyConnection", false),
+            aetherProtocol = prefs.getString("aetherProtocol", null),
+            aetherEnvironment = prefs.getString("aetherEnvironment", null),
+            firefoxVpn = prefs.getBoolean("firefoxVpn", false),
+            sshConfig = prefs.getString("sshConfig", null),
         )
     }
 }

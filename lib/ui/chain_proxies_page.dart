@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'app_toast.dart';
 import 'package:flutter/services.dart';
@@ -51,11 +52,12 @@ class ChainProxiesPage extends StatelessWidget {
               subtitle: const Text('v2ray links or WireGuard configs'),
               onTap: () => Navigator.of(context).pop('clipboard'),
             ),
-            ListTile(
-              leading: const Icon(Symbols.qr_code_rounded),
-              title: const Text('Scan QR code'),
-              onTap: () => Navigator.of(context).pop('qr'),
-            ),
+            if (defaultTargetPlatform != TargetPlatform.android)
+              ListTile(
+                leading: const Icon(Symbols.qr_code_rounded),
+                title: const Text('Scan QR code'),
+                onTap: () => Navigator.of(context).pop('qr'),
+              ),
             ListTile(
               leading: const Icon(Symbols.folder_rounded),
               title: const Text('Import WireGuard config file'),
@@ -108,25 +110,45 @@ class ChainProxiesPage extends StatelessWidget {
         padding: const EdgeInsets.only(top: 8, bottom: 96),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            padding: EdgeInsets.fromLTRB(
+              isNarrowSettings(context) ? 16 : 24,
+              8,
+              isNarrowSettings(context) ? 16 : 24,
+              16,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Chain proxy',
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
-                      ),
-                    ),
-                    FilledButton.icon(
+                if (isNarrowSettings(context)) ...[
+                  Text(
+                    'Chain proxy',
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
                       onPressed: () => _add(context),
                       icon: const Icon(Symbols.add_rounded, size: 18),
                       label: const Text('Add config'),
                     ),
-                  ],
-                ),
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Chain proxy',
+                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.normal),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => _add(context),
+                        icon: const Icon(Symbols.add_rounded, size: 18),
+                        label: const Text('Add config'),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 10),
                 Text(
                   'Traffic exits through the chain proxy when Chain proxy is selected as the exit node.\n'
@@ -258,8 +280,16 @@ class _ChainTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final info = ChainInfo.of(chain.link);
+    final narrow = isNarrowSettings(context);
+    final iconStyle = narrow
+        ? IconButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            minimumSize: const Size(36, 36),
+          )
+        : null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+      padding: EdgeInsets.fromLTRB(narrow ? 8 : 16, 12, 4, 12),
       child: Row(
         children: [
           Expanded(
@@ -287,16 +317,19 @@ class _ChainTile extends StatelessWidget {
             ),
           ),
           IconButton(
+            style: iconStyle,
             tooltip: 'Copy link',
             icon: const Icon(Symbols.content_copy_rounded),
             onPressed: () => _copy(context),
           ),
           IconButton(
+            style: iconStyle,
             tooltip: 'QR code',
             icon: const Icon(Symbols.qr_code_rounded),
             onPressed: () => _showQr(context),
           ),
           IconButton(
+            style: iconStyle,
             tooltip: 'Delete',
             icon: const Icon(Symbols.delete_rounded),
             onPressed: () => _delete(context),

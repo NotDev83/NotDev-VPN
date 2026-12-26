@@ -450,7 +450,12 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
               padding: const EdgeInsets.all(16),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final fieldWidth = (constraints.maxWidth - 24) / 3;
+                  // Phones: one full-width field per row (labels like
+                  // 'Probes interval (ms)' break apart in a 3-column grid).
+                  final narrow = constraints.maxWidth < 600;
+                  final fieldWidth = narrow
+                      ? constraints.maxWidth
+                      : (constraints.maxWidth - 24) / 3;
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
@@ -532,7 +537,7 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                           enabled: !_running,
                         ),
                       ),
-                      SizedBox(width: fieldWidth),
+                      if (!narrow) SizedBox(width: fieldWidth),
                       SizedBox(
                         width: fieldWidth,
                         child: Column(
@@ -542,18 +547,20 @@ class _CloudflareScannerPageState extends State<CloudflareScannerPage> {
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               title: const Text('Custom CIDRs'),
-                              trailing: Transform.scale(
-                                scale: 0.5,
-                                alignment: Alignment.centerRight,
-                                child: Switch(
-                                  value: _customCidrs,
-                                  activeTrackColor: const Color(0xFF16A34A),
-                                  activeThumbColor: Colors.white,
-                                  onChanged: _running
-                                      ? null
-                                      : (value) => setState(
-                                          () => _customCidrs = value,
-                                        ),
+                              trailing: CompactSwitchSlot(
+                                child: Transform.scale(
+                                  scale: 0.5,
+                                  alignment: Alignment.centerRight,
+                                  child: Switch(
+                                    value: _customCidrs,
+                                    activeTrackColor: const Color(0xFF16A34A),
+                                    activeThumbColor: Colors.white,
+                                    onChanged: _running
+                                        ? null
+                                        : (value) => setState(
+                                            () => _customCidrs = value,
+                                          ),
+                                  ),
                                 ),
                               ),
                               onTap: _running

@@ -279,7 +279,12 @@ class _FragmentCardState extends State<_FragmentCard> {
               ),
             ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
+        padding: EdgeInsets.fromLTRB(
+          isNarrowSettings(context) ? 16 : _pad,
+          8,
+          isNarrowSettings(context) ? 16 : _pad,
+          isNarrowSettings(context) ? 16 : _pad,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
@@ -295,9 +300,11 @@ class _FragmentCardState extends State<_FragmentCard> {
                         size: 20,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      Text(
-                        'Fragment ${widget.index + 1}',
-                        style: theme.textTheme.titleMedium,
+                      Expanded(
+                        child: Text(
+                          'Fragment ${widget.index + 1}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ],
                   ),
@@ -479,40 +486,30 @@ class _RangeRow extends StatelessWidget {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     InputDecoration deco(String text) =>
         InputDecoration(labelText: text, hintText: optional ? 'None' : null);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: TextFormField(
-            controller: range.min,
-            decoration: deco('$label min'),
-            keyboardType: TextInputType.number,
-            inputFormatters: digits,
-            onChanged: (_) => onChanged(),
-            validator: _validateMin,
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(kRangeDashGap, 16, kRangeDashGap, 0),
-          child: Text('–'),
-        ),
-        Expanded(
-          child: TextFormField(
-            controller: range.max,
-            decoration: deco('$label max'),
-            keyboardType: TextInputType.number,
-            inputFormatters: digits,
-            onChanged: (_) => onChanged(),
-            validator: _validateMax,
-          ),
-        ),
-        if (onRemove != null)
-          IconButton(
-            tooltip: 'Remove',
-            icon: const Icon(Symbols.remove_circle_outline_rounded),
-            onPressed: onRemove,
-          ),
-      ],
+    return StackedFieldPair(
+      first: TextFormField(
+        controller: range.min,
+        decoration: deco('$label min'),
+        keyboardType: TextInputType.number,
+        inputFormatters: digits,
+        onChanged: (_) => onChanged(),
+        validator: _validateMin,
+      ),
+      second: TextFormField(
+        controller: range.max,
+        decoration: deco('$label max'),
+        keyboardType: TextInputType.number,
+        inputFormatters: digits,
+        onChanged: (_) => onChanged(),
+        validator: _validateMax,
+      ),
+      trailing: onRemove == null
+          ? null
+          : IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Symbols.remove_circle_outline_rounded),
+              onPressed: onRemove,
+            ),
     );
   }
 }

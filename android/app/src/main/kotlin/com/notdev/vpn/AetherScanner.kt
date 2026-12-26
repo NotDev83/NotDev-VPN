@@ -130,7 +130,7 @@ object AetherScanner {
             put("AETHER_MASQUE_CONFIG", File(workDir, "aether-masque.toml").absolutePath)
             put("AETHER_WG_CONFIG", File(workDir, "aether-wg.toml").absolutePath)
             put("AETHER_PROTOCOL", if (protocol == "gool") "masque" else protocol)
-            put("AETHER_SCAN", "ironclad")
+            put("AETHER_SCAN", settings["AETHER_SCAN"]?.trim().orEmpty().ifEmpty { "ironclad" })
             put("NO_COLOR", "1")
         }
         val proc = builder.start()
@@ -289,7 +289,7 @@ object AetherScanner {
     }
 
     /** Pre-register WARP identities like the Windows host (AETHER_REGISTER). */
-    private fun ensureIdentities(binary: File, workDir: File, settings: Map<String, String>, protocol: String) {
+    internal fun ensureIdentities(binary: File, workDir: File, settings: Map<String, String>, protocol: String) {
         val identities = when (protocol) {
             "wg" -> listOf("wg" to "aether-wg.toml")
             "gool" -> listOf("masque" to "aether-masque.toml", "wg" to "aether-wg.toml")
@@ -321,11 +321,38 @@ object AetherScanner {
         }
     }
 
+    /** Identity file presence in filesDir/aether (masque/wg). */
+    fun identityExists(context: Context, name: String): Boolean {
+        val file = File(File(context.filesDir, "aether"), "aether-$name.toml")
+        return file.exists() && file.length() > 0
+    }
+
+    /** Register identity if missing. Blocking. */
+    fun provisionIdentity(context: Context, name: String) {
+        val binary = File(context.applicationInfo.nativeLibraryDir, "libaether.so")
+        if (!binary.canExecute()) {
+            throw IllegalStateException("Aether binary is not available for this device (arm64 only).")
+        }
+        val workDir = File(context.filesDir, "aether").apply { mkdirs() }
+        ensureIdentities(binary, workDir, emptyMap(), if (name == "wg") "wg" else "masque")
+    }
+
+    /** Force re-register one identity (delete + ensureIdentities). Blocking. */
+    fun renewIdentity(context: Context, name: String) {
+        val binary = File(context.applicationInfo.nativeLibraryDir, "libaether.so")
+        if (!binary.canExecute()) {
+            throw IllegalStateException("Aether binary is not available for this device (arm64 only).")
+        }
+        val workDir = File(context.filesDir, "aether").apply { mkdirs() }
+        File(workDir, "aether-$name.toml").delete()
+        ensureIdentities(binary, workDir, emptyMap(), if (name == "wg") "wg" else "masque")
+    }
+
     /** Mirrors PattNG AetherArguments.Build(scan=true) / Windows aetherScanArguments. */
     private fun buildArguments(protocol: String, settings: Map<String, String>): List<String> {
         val args = mutableListOf(
             "--protocol", protocol,
-            "--scan", "ironclad",
+            "--scan", settings["AETHER_SCAN"]?.trim().orEmpty().ifEmpty { "ironclad" },
             "--bind", "127.0.0.1:0",
             "--log-level", "info",
             "--no-quick-reconnect",
@@ -372,7 +399,7 @@ object AetherScanner {
     }
 
     /** PattNG AetherFingerprint.arguments (same table as the Windows host). */
-    private fun tlsFingerprintArguments(profile: String?): List<String> =
+    internal fun tlsFingerprintArguments(profile: String?): List<String> =
         when (profile?.trim()?.lowercase()) {
             "chrome-120" -> listOf(
                 "--tls-ciphers", "ALL:!aPSK:!ECDSA+SHA1:!3DES",

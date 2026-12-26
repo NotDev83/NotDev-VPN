@@ -10,6 +10,7 @@ import '../product.dart';
 import 'format.dart';
 import 'theme.dart';
 import 'chip_menu.dart';
+import 'prefs.dart' show isNarrowSettings;
 
 const _worker = Color(0xFF8B7CFF);
 const _total = Color(0xFF46B8FF);
@@ -40,7 +41,9 @@ class StatisticsPanel extends StatelessWidget {
         ? state.device.settingsCardBorderStyle
         : state.device.homeCardBorderStyle;
     Widget styledCard(Widget child) => Padding(
-      padding: EdgeInsets.symmetric(horizontal: settingsContext ? 12 : 0),
+      padding: EdgeInsets.symmetric(
+        horizontal: settingsContext ? (isNarrowSettings(context) ? 8 : 12) : 0,
+      ),
       child: CardBorderStyleOverlay(
         style: borderStyle,
         radius: kHeroRadius,
@@ -160,10 +163,10 @@ class _TrafficCardState extends State<_TrafficCard> {
     required int up,
     required Color color,
     required IconData icon,
+    bool expanded = true,
   }) {
     final theme = Theme.of(context);
-    return Expanded(
-      child: Container(
+    final card = Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.42),
@@ -190,8 +193,8 @@ class _TrafficCardState extends State<_TrafficCard> {
               style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
           ]),
         ]),
-      ),
     );
+    return expanded ? Expanded(child: card) : card;
   }
 
   @override
@@ -251,6 +254,7 @@ class _TrafficCardState extends State<_TrafficCard> {
           ]),
           const SizedBox(height: 17),
           SegmentedButton<int>(
+            expandedInsets: isNarrowSettings(context) ? EdgeInsets.zero : null,
             segments: const [
               ButtonSegment(value: 0, label: Text('All')),
               ButtonSegment(value: 7, label: Text('7 days')),
@@ -304,23 +308,42 @@ class _TrafficCardState extends State<_TrafficCard> {
           ),
           if (_showBreakdown) ...[
           const SizedBox(height: 9),
-          Row(children: [
+          if (isNarrowSettings(context)) ...[
             _trafficSplit(
               title: 'VPN Traffic',
               subtitle: 'Through the active connection',
               down: vpnDown, up: vpnUp,
               color: const Color(0xFF8B7CFF),
               icon: Symbols.shield_rounded,
+              expanded: false,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(height: 10),
             _trafficSplit(
               title: 'Direct Traffic',
               subtitle: 'Outside the VPN tunnel',
               down: directDown, up: directUp,
               color: const Color(0xFF16B887),
               icon: Symbols.route_rounded,
+              expanded: false,
             ),
-          ]),
+          ] else
+            Row(children: [
+              _trafficSplit(
+                title: 'VPN Traffic',
+                subtitle: 'Through the active connection',
+                down: vpnDown, up: vpnUp,
+                color: const Color(0xFF8B7CFF),
+                icon: Symbols.shield_rounded,
+              ),
+              const SizedBox(width: 10),
+              _trafficSplit(
+                title: 'Direct Traffic',
+                subtitle: 'Outside the VPN tunnel',
+                down: directDown, up: directUp,
+                color: const Color(0xFF16B887),
+                icon: Symbols.route_rounded,
+              ),
+            ]),
           if (olderDown > 0 || olderUp > 0) ...[
             const SizedBox(height: 9),
             Container(
@@ -382,14 +405,24 @@ class _TrafficCardState extends State<_TrafficCard> {
                           tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
                           dense: true,
-                          title: Row(children: [
-                            Expanded(child: Text(_dateLabel(entry.key), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
-                            Text('↓ ${formatBytes(day.download)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFF22B8C7))),
-                            const SizedBox(width: 12),
-                            Text('↑ ${formatBytes(day.upload)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFFB7C94B))),
-                            const SizedBox(width: 12),
-                            Text(formatBytes(day.total), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-                          ]),
+                          title: isNarrowSettings(context)
+                              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(_dateLabel(entry.key), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 2),
+                                  Wrap(spacing: 12, runSpacing: 2, children: [
+                                    Text('↓ ${formatBytes(day.download)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFF22B8C7))),
+                                    Text('↑ ${formatBytes(day.upload)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFFB7C94B))),
+                                    Text(formatBytes(day.total), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                                  ]),
+                                ])
+                              : Row(children: [
+                                  Expanded(child: Text(_dateLabel(entry.key), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+                                  Text('↓ ${formatBytes(day.download)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFF22B8C7))),
+                                  const SizedBox(width: 12),
+                                  Text('↑ ${formatBytes(day.upload)}', style: theme.textTheme.labelMedium?.copyWith(color: const Color(0xFFB7C94B))),
+                                  const SizedBox(width: 12),
+                                  Text(formatBytes(day.total), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                                ]),
                           children: [
                             _dailyBreakdownRow('VPN traffic', day.vpnDown, day.vpnUp, const Color(0xFF8B7CFF)),
                             const SizedBox(height: 5),
@@ -460,12 +493,12 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Builder(builder: (context) {
+            final accountColumn = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Symbols.data_usage_rounded, size: 21, color: _worker),
                 const SizedBox(width: 9),
-                Text('Worker Request', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+                Expanded(child: Text('Worker Request', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
                 const SizedBox(width: 16),
                 IconButton(
                   tooltip: 'Refresh Worker requests',
@@ -486,6 +519,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                   selected: account.id,
                   label: (id) => accounts.firstWhere((item) => item.id == id).label,
                   width: 220,
+                  expand: isNarrowSettings(context),
                   onSelected: (id) {
                     final next = accounts.firstWhere((item) => item.id == id);
                     setState(() => _selectedAccountId = id);
@@ -504,19 +538,30 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                 Text(loading ? 'Loading usage…' : 'Usage data unavailable',
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ],
-            ])),
-            const SizedBox(width: 12),
-            if (usage != null)
-              _UsageGauge(
+            ]);
+            final gauge = usage != null ? _UsageGauge(
                 ratio: (percent / 100).clamp(0.0, 1.0).toDouble(),
                 percentLabel: '${percent.toStringAsFixed(1)}%',
                 usedLabel: formatCount(usage.total),
                 totalLabel: formatCount(_limit),
                 color: color,
               )
-            else
-              const SizedBox(width: 124, height: 108),
-          ]),
+            : isNarrowSettings(context)
+                ? const SizedBox.shrink()
+                : const SizedBox(width: 124, height: 108);
+            if (isNarrowSettings(context)) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                accountColumn,
+                const SizedBox(height: 12),
+                Center(child: gauge),
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: accountColumn),
+              const SizedBox(width: 12),
+              gauge,
+            ]);
+          }),
         ]),
       ),
     );
@@ -583,12 +628,12 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Builder(builder: (context) {
+            final accountColumn = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Icon(Symbols.data_usage_rounded, size: 21, color: Color(0xFF4285D4)),
                 const SizedBox(width: 9),
-                Text('Firefox VPN Usage', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
+                Expanded(child: Text('Firefox VPN Usage', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal))),
                 const SizedBox(width: 16),
                 IconButton(
                   tooltip: 'Refresh Firefox account usage',
@@ -606,6 +651,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                   selected: _selectedId,
                   label: (id) => _accounts.firstWhere((item) => item['id']?.toString() == id)['email']?.toString() ?? 'Mozilla account',
                   width: 240,
+                  expand: isNarrowSettings(context),
                   onSelected: (id) => setState(() => _selectedId = id),
                   enabled: !_loading,
                 )
@@ -624,19 +670,30 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                 const SizedBox(height: 8),
                 Text('Usage data is not available.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ],
-            ])),
-            const SizedBox(width: 12),
-            if (account != null && (unlimited || limit > 0))
-              _UsageGauge(
+            ]);
+            final gauge = (account != null && (unlimited || limit > 0)) ? _UsageGauge(
                 ratio: unlimited ? 0 : (percent / 100).clamp(0.0, 1.0).toDouble(),
                 percentLabel: unlimited ? '∞' : '${percent.toStringAsFixed(1)}%',
                 usedLabel: _bytes(used),
                 totalLabel: unlimited ? 'Unlimited' : _bytes(limit),
                 color: color,
               )
-            else
-              const SizedBox(width: 124, height: 108),
-          ]),
+            : isNarrowSettings(context)
+                ? const SizedBox.shrink()
+                : const SizedBox(width: 124, height: 108);
+            if (isNarrowSettings(context)) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                accountColumn,
+                const SizedBox(height: 12),
+                Center(child: gauge),
+              ]);
+            }
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: accountColumn),
+              const SizedBox(width: 12),
+              gauge,
+            ]);
+          }),
         ]),
       ),
     );
@@ -650,7 +707,10 @@ class _AccountNamePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: const BoxConstraints(maxWidth: 260),
+      width: isNarrowSettings(context) ? double.infinity : null,
+      constraints: BoxConstraints(
+        maxWidth: isNarrowSettings(context) ? double.infinity : 260,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),

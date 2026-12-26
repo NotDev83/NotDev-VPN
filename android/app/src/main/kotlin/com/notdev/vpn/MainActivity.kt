@@ -181,6 +181,10 @@ class MainActivity : FlutterActivity() {
                         psiphonConfig = call.argument<String>("psiphonConfig"),
                         browserDialer = call.argument<Boolean>("browserDialer") ?: false,
                         verifyConnection = call.argument<Boolean>("verifyConnection") ?: false,
+                        aetherProtocol = call.argument<String>("aetherProtocol"),
+                        aetherEnvironment = call.argument<String>("aetherEnvironment"),
+                        firefoxVpn = call.argument<Boolean>("firefoxVpn") ?: false,
+                        sshConfig = call.argument<String>("sshConfig"),
                     )
                 )
                 NotDevVpnService.start(this)
@@ -197,12 +201,17 @@ class MainActivity : FlutterActivity() {
                 content = call.argument<String>("content") ?: "",
                 title = call.argument<String>("title") ?: "Share",
             )
+            "installApk" -> installApk(result, call.argument<String>("path") ?: "")
             "pickFile" -> pickFile(result)
             "saveFile" -> saveFile(
                 result,
                 name = call.argument<String>("name") ?: "file.json",
                 content = call.argument<String>("content") ?: "",
             )
+            "appendLog" -> {
+                CoreLog.append(this, CoreLog.XRAY, call.argument<String>("message") ?: "")
+                result.success(null)
+            }
             "readLog" -> runInBackground(result) { CoreLog.tail(this, call.argument<String>("log") ?: CoreLog.XRAY) }
             "logSizes" -> runInBackground(result) { CoreLog.sizes(this) }
             "clearLog" -> runInBackground(result) {
@@ -313,6 +322,26 @@ class MainActivity : FlutterActivity() {
                     CoreManager.controller.probeOutboundsJSON(probes, url)
                 }
             }
+            "aetherIdentity" -> runInBackground(result) {
+                val name = call.argument<String>("name") ?: "masque"
+                when {
+                    call.argument<Boolean>("renew") == true ->
+                        AetherScanner.renewIdentity(this, name)
+                    call.argument<Boolean>("provision") == true ->
+                        AetherScanner.provisionIdentity(this, name)
+                }
+                AetherScanner.identityExists(this, name)
+            }
+            "sshHostKey" -> runInBackground(result) {
+                xray.Xray.fetchSSHHostKeyFingerprint(call.argument<String>("sshConfig") ?: "")
+            }
+            "firefox" -> runInBackground(result) {
+                FirefoxManager.command(
+                    this,
+                    call.argument<String>("action") ?: "",
+                    call.argument<String>("data"),
+                )
+            }
             "aetherScanPause" -> { AetherScanner.pause(); result.success(null) }
             "aetherScanResume" -> { AetherScanner.resume(); result.success(null) }
             "aetherScanCancel" -> { AetherScanner.cancel(); result.success(null) }
@@ -332,6 +361,8 @@ class MainActivity : FlutterActivity() {
                         "directDown" to rate.directDown,
                         "proxyUpTotal" to total.proxyUp,
                         "proxyDownTotal" to total.proxyDown,
+                        "directUpTotal" to total.directUp,
+                        "directDownTotal" to total.directDown,
                     ),
                 )
             }
@@ -466,6 +497,42 @@ class MainActivity : FlutterActivity() {
     // region files
 
     /** Writes [content] to a cache file and opens the share sheet for it. */
+    /** BPB-style in-app update: hand the downloaded APK to the system installer. */
+    private fun installApk(result: MethodChannel.Result, path: String) {
+        try {
+            val file = java.io.File(path)
+            if (!file.exists()) {
+                result.error("UPDATE", "Downloaded APK not found", null)
+                return
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                !packageManager.canRequestPackageInstalls()
+            ) {
+                // Ask for the install permission first; user retries the update.
+                startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:$packageName"),
+                    )
+                )
+                result.error("UPDATE", "Allow installing apps from NotDev VPN, then tap Update again.", null)
+                return
+            }
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                )
+            }
+            startActivity(intent)
+            result.success(null)
+        } catch (e: Exception) {
+            result.error("UPDATE", e.message, null)
+        }
+    }
+
     private fun shareFile(result: MethodChannel.Result, name: String, content: String, title: String) {
         try {
             val dir = File(cacheDir, "shared").apply { mkdirs() }

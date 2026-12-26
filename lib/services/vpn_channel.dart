@@ -89,6 +89,8 @@ class VpnChannel {
   static void appendLog(String line) {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       _appendWindowsLog(line);
+    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _methods.invokeMethod('appendLog', {'message': line}).catchError((_) {});
     }
   }
 
@@ -244,6 +246,18 @@ class VpnChannel {
 
   /// Reads the SSH host key before first use; no user authentication is attempted.
   static Future<String> fetchSshHostKey(Map<String, dynamic> config) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final fingerprint = await _methods.invokeMethod<String>('sshHostKey', {
+        'sshConfig': jsonEncode(config),
+      });
+      if (fingerprint == null ||
+          !RegExp(r'^SHA256:[A-Za-z0-9+/]{43}$').hasMatch(fingerprint)) {
+        throw StateError(
+          'The SSH server returned an invalid host key fingerprint.',
+        );
+      }
+      return fingerprint;
+    }
     if (!Platform.isWindows) {
       throw UnsupportedError(
         'SSH host key discovery is available on Windows only.',
@@ -284,10 +298,30 @@ class VpnChannel {
     }
   }
 
+  static Future<bool> aetherIdentityExists(String name) async {
+    if (!Platform.isAndroid) return false;
+    return await _methods.invokeMethod<bool>('aetherIdentity', {
+          'name': name,
+          'renew': false,
+        }) ??
+        false;
+  }
+
   static Future<void> provisionAetherIdentities(
     String configDir, {
     String? upstream,
   }) async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherIdentity', {
+        'name': 'masque',
+        'provision': true,
+      });
+      await _methods.invokeMethod('aetherIdentity', {
+        'name': 'wg',
+        'provision': true,
+      });
+      return;
+    }
     if (!Platform.isWindows) return;
     final result = await _sendWindowsCommand({
       'command': 'provisionAether',
@@ -305,6 +339,13 @@ class VpnChannel {
     String configDir, {
     String? upstream,
   }) async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherIdentity', {
+        'name': 'masque',
+        'renew': true,
+      });
+      return;
+    }
     if (!Platform.isWindows) {
       throw UnsupportedError(
         'Aether MASQUE identity renewal is available on Windows only.',
@@ -365,6 +406,13 @@ class VpnChannel {
     String configDir, {
     String? upstream,
   }) async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherIdentity', {
+        'name': 'wg',
+        'renew': true,
+      });
+      return;
+    }
     if (!Platform.isWindows) {
       throw UnsupportedError(
         'Aether WARP identity renewal is available on Windows only.',
@@ -571,6 +619,14 @@ class VpnChannel {
     String action, {
     Map<String, dynamic>? data,
   }) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final raw = await _methods.invokeMethod<String>('firefox', {
+        'action': action,
+        'data': data == null ? null : jsonEncode(data),
+      });
+      if (raw == null || raw.isEmpty) return <String, dynamic>{};
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    }
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
       throw UnsupportedError(
         'Firefox VPN is available only in the Windows desktop app.',
@@ -768,6 +824,14 @@ class VpnChannel {
       // Worker's Browser Dialer: Xray's WebSockets are opened by a WebView (see BrowserDialer.kt).
       'browserDialer': browserDialer,
       'verifyConnection': verifyConnection,
+      // Aether connection: Kotlin spawns libaether.so (AetherManager).
+      'aetherProtocol': aetherProtocol,
+      'aetherEnvironment':
+          aetherEnvironment == null ? null : jsonEncode(aetherEnvironment),
+      // Firefox VPN core: Kotlin spawns libfirefoxcore.so (FirefoxManager).
+      'firefoxVpn': firefoxVpn,
+      // SSH SOCKS server runs inside the Go core (Controller.configureSSH).
+      'sshConfig': sshConfig == null ? null : jsonEncode(sshConfig),
     });
   }
 
@@ -1395,13 +1459,15 @@ if (\$match) { 'true' } else { 'false' }
 
   /// The cores' versions, from their own reports: Xray (e.g. 26.10.21) and
   /// the Psiphon (its core's module version) and Tor ("Tor version …") binaries; empty if unknown.
-  static Future<({String xray, String psiphon, String tor})> versions() async {
+  static Future<({String xray, String psiphon, String tor, String aether, String firefox})> versions() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       final result = await _sendWindowsCommand({'command': 'versions'});
       return (
         xray: result['xray'] as String? ?? '',
         psiphon: result['psiphon'] as String? ?? '',
         tor: result['tor'] as String? ?? '',
+        aether: result['aether'] as String? ?? '2.5.5',
+        firefox: result['firefox'] as String? ?? '2.0.24',
       );
     }
     final m =
@@ -1410,10 +1476,17 @@ if (\$match) { 'true' } else { 'false' }
       xray: m['xray'] ?? '',
       psiphon: m['psiphon'] ?? '',
       tor: m['tor'] ?? '',
+      aether: m['aether'] ?? '',
+      firefox: m['firefox'] ?? '',
     );
   }
 
   /// The installed app's version and, on Android, supported ABIs.
+  /// Android: open the system installer for a downloaded update APK.
+  static Future<void> installApk(String path) async {
+    await _methods.invokeMethod('installApk', {'path': path});
+  }
+
   static Future<({String version, List<String> abis})> appInfo() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       // Keep this in sync with the version field in pubspec.yaml until a desktop

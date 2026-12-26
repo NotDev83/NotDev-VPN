@@ -37,7 +37,7 @@ class NotDevVpnService : VpnService() {
         private const val TUN_IPV4 = "10.10.14.1"
         private const val TUN_IPV6 = "fd66:b9b:10:14::1"
         private const val TUN_DNS = "10.10.14.2"
-        private const val LOCAL_HTTP_PROXY_PORT = 10808
+        private const val LOCAL_HTTP_PROXY_PORT = 10880
 
         fun start(context: Context) {
             val intent = Intent(context, NotDevVpnService::class.java).setAction(ACTION_START)
@@ -114,6 +114,7 @@ class NotDevVpnService : VpnService() {
             stopRequested = true
             // Don't wait behind a start that is waiting for the exit (Psiphon / Tor).
             ExitProcess.stop()
+            AetherManager.stop()
             worker.execute { stopVpn() }
             return START_NOT_STICKY
         }
@@ -167,6 +168,8 @@ class NotDevVpnService : VpnService() {
             // Before the exit, which may connect through it.
             if (options.browserDialer) BrowserDialer.start(this)
 
+            val sshError = CoreManager.controller.configureSSH(options.sshConfig ?: "")
+            if (sshError.isNotEmpty()) throw IllegalStateException(sshError)
             if (options.proxyOnly) {
                 // Proxy mode: no TUN device; fd 0 tells the library not to use one.
                 CoreManager.controller.start(config, 0)
@@ -218,7 +221,28 @@ class NotDevVpnService : VpnService() {
      * until it's ready (the state stays Connecting).
      */
     private fun startExit(options: ConfigStore.Options) {
+        // Aether / Firefox run after Xray: Aether dials its control plane through
+        // Xray's upstream inbound (10833); Firefox as exit dials through exit-in.
+        if (options.aetherProtocol != null) {
+            AetherManager.onExit = { message ->
+                Log.w(TAG, "Aether stopped: $message")
+                worker.execute { if (CoreManager.state != CoreManager.State.DISCONNECTED) fail(message) }
+            }
+            val env = mutableMapOf<String, String>()
+            options.aetherEnvironment?.let { raw ->
+                val json = org.json.JSONObject(raw)
+                json.keys().forEach { key -> env[key] = json.optString(key) }
+            }
+            AetherManager.start(this, options.aetherProtocol, env) { stopRequested }
+        }
+        if (options.firefoxVpn) {
+            // As an exit, Firefox reaches Mozilla through Xray's exit-in inbound
+            // (10828); as the connection type it dials direct (app bypasses TUN).
+            val upstream = if (options.exit == "firefox") "127.0.0.1:10828" else ""
+            FirefoxManager.startProxy(this, upstream)
+        }
         val exit = options.exit ?: return
+        if (exit == "firefox") return
         ExitProcess.onExit = { message ->
             Log.w(TAG, "Exit ($exit) stopped: $message")
             worker.execute { if (CoreManager.state != CoreManager.State.DISCONNECTED) fail(message) }
@@ -477,6 +501,8 @@ class NotDevVpnService : VpnService() {
         tick = null
         TrafficMeter.reset()
         ExitProcess.stop()
+        AetherManager.stop()
+        FirefoxManager.stopProxy()
         BrowserDialer.stop()
         try {
             if (CoreManager.controller.isRunning) CoreManager.controller.stop()

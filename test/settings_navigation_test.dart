@@ -1,6 +1,7 @@
 import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/settings_page.dart';
 import 'package:notdev_vpn/ui/prefs.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -37,6 +38,9 @@ Future<void> _tapBack(WidgetTester tester) async {
 
 void main() {
   testWidgets('moved settings follow the new navigation map', (tester) async {
+    // Desktop navigation map (Spoof SNI etc. are hidden on Android).
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -56,6 +60,9 @@ void main() {
     await state.init(startLanTimer: false);
     addTearDown(state.dispose);
 
+    tester.view.physicalSize = const Size(1400, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       AppScope(
         state: state,

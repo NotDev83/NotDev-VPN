@@ -113,7 +113,7 @@ class StatusCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final compact = defaultTargetPlatform == TargetPlatform.windows;
-    final buttonSize = compact ? 104.0 : 116.0;
+    final buttonSize = compact ? 104.0 : 132.0; // Android: slightly bigger
     final (title, subtitle) = switch (state.status) {
       VpnStatus.connected => ('CONNECTED', 'Tap to disconnect'),
       VpnStatus.connecting => ('CONNECTING', 'Establishing secure connection…'),
@@ -146,7 +146,12 @@ class StatusCard extends StatelessWidget {
             ),
             child: Column(
               children: [
-                const SizedBox(height: 4),
+                // Android: connect button sits a bit lower.
+                SizedBox(
+                  height: defaultTargetPlatform == TargetPlatform.android
+                      ? 28
+                      : 4,
+                ),
                 TapRegion(
                   groupId: kConnectionMenuTapRegionGroup,
                   child: _PowerButton(size: buttonSize),
@@ -470,24 +475,38 @@ class _Metrics extends StatelessWidget {
         : ip(primaryIp);
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
     if (isAndroid) {
-      // Android: only Public IP and ISP in one row. Ping lives above the
-      // mode selector; download/upload speed cards are removed (speed is
-      // shown in the notification instead).
-      return Row(textDirection: TextDirection.ltr, children: [
-        Expanded(child: _Metric(icon: Symbols.location_on_rounded, iconColor: const Color(0xFFFFA34D), label: 'Public IP', value: myIpValue, onTap: refreshIps)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Metric(
-            icon: Symbols.router_rounded,
-            iconColor: const Color(0xFF29B6FF),
-            label: 'ISP',
-            value: _IspValue(
-              displayedIsp ?? (state.loadingIps ? '…' : '—'),
-            ),
-            valueWeight: FontWeight.normal,
+      // Android: Public IP + ISP row, connection status card under it, then
+      // one tidy card with download + upload speed side by side.
+      // Two columns: Public IP / connection status, ISP / speed.
+      return Row(
+        textDirection: TextDirection.ltr,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(children: [
+              _Metric(icon: Symbols.location_on_rounded, iconColor: const Color(0xFFFFA34D), label: 'Public IP', value: myIpValue, onTap: refreshIps),
+              const SizedBox(height: 8),
+              _ConnectionTypeMetric(),
+            ]),
           ),
-        ),
-      ]);
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(children: [
+              _Metric(
+                icon: Symbols.router_rounded,
+                iconColor: const Color(0xFF29B6FF),
+                label: 'ISP',
+                value: _IspValue(
+                  displayedIsp ?? (state.loadingIps ? '…' : '—'),
+                ),
+                valueWeight: FontWeight.normal,
+              ),
+              const SizedBox(height: 8),
+              const _CombinedSpeedMetric(),
+            ]),
+          ),
+        ],
+      );
     }
     return Column(
       children: [
@@ -668,6 +687,99 @@ class _SpeedMetric extends StatelessWidget {
     return CardBorderStyleOverlay(
       style: state.device.homeCardBorderStyle,
       glowColor: cardGlowColor(state.device.homeCardGlowColor, Theme.of(context).colorScheme.primary),
+      radius: 14,
+      strokeWidth: 0.7,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: BackdropFilter(
+          enabled: state.device.homeCardsGlass,
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: card,
+        ),
+      ),
+    );
+  }
+}
+
+/// Android: download + upload speed side by side in one tidy card.
+class _CombinedSpeedMetric extends StatelessWidget {
+  const _CombinedSpeedMetric();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    String fmt(int value) {
+      final kbps = value / 1024.0;
+      if (kbps >= 1024) return '${(kbps / 1024).toStringAsFixed(1)} MB/s';
+      return '${kbps.toStringAsFixed(1)} KB/s';
+    }
+
+    Widget side(IconData icon, int value, Color color, String label) =>
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 6),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    fmt(value),
+                    textDirection: TextDirection.ltr,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+    final card = Container(
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(
+          alpha: state.device.homeCardsGlass ? 0.54 : 1,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.48),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          side(Symbols.download_rounded, state.downSpeed, _green, 'Down'),
+          VerticalDivider(
+            width: 24,
+            indent: 12,
+            endIndent: 12,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          side(Symbols.upload_rounded, state.upSpeed, _red, 'Up'),
+        ],
+      ),
+    );
+    return CardBorderStyleOverlay(
+      style: state.device.homeCardBorderStyle,
+      glowColor: cardGlowColor(
+        state.device.homeCardGlowColor,
+        theme.colorScheme.primary,
+      ),
       radius: 14,
       strokeWidth: 0.7,
       child: ClipRRect(

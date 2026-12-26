@@ -516,7 +516,7 @@ class _DnsPageState extends State<DnsPage> {
             elevation: 0,
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(isNarrowSettings(context) ? 16 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
@@ -674,11 +674,20 @@ class _DnsServerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = isNarrowSettings(context);
+    final iconStyle = narrow
+        ? IconButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            minimumSize: const Size(36, 36),
+          )
+        : null;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 10),
       minLeadingWidth: 32,
-      horizontalTitleGap: 8,
+      horizontalTitleGap: narrow ? 4 : 8,
       leading: Checkbox(
+        visualDensity: narrow ? VisualDensity.compact : null,
         value: isSelected,
         onChanged: (value) {
           if (value != null) onToggle(value);
@@ -698,11 +707,13 @@ class _DnsServerTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
+            style: iconStyle,
             icon: const Icon(Symbols.info_rounded),
             onPressed: onInfo,
             tooltip: 'Show address',
           ),
           IconButton(
+            style: iconStyle,
             icon: const Icon(Symbols.bolt_rounded),
             onPressed: onTest,
             tooltip: 'Test DNS server',
@@ -736,11 +747,20 @@ class _CustomDnsServerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = isNarrowSettings(context);
+    final iconStyle = narrow
+        ? IconButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            minimumSize: const Size(36, 36),
+          )
+        : null;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 10),
       minLeadingWidth: 32,
-      // horizontalTitleGap: 8,
+      horizontalTitleGap: narrow ? 4 : null,
       leading: Checkbox(
+        visualDensity: narrow ? VisualDensity.compact : null,
         value: isSelected,
         onChanged: (value) {
           if (value != null) onToggle(value);
@@ -754,11 +774,13 @@ class _CustomDnsServerTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
+            style: iconStyle,
             tooltip: 'Delete',
             icon: const Icon(Symbols.delete_rounded),
             onPressed: onDelete,
           ),
           IconButton(
+            style: iconStyle,
             tooltip: 'Show address',
             icon: const Icon(Symbols.info_rounded),
             onPressed: () => showDialog<void>(
@@ -776,6 +798,7 @@ class _CustomDnsServerTile extends StatelessWidget {
             ),
           ),
           IconButton(
+            style: iconStyle,
             tooltip: testResult == null
                 ? 'Test DNS server'
                 : 'Test DNS server · $testResult',

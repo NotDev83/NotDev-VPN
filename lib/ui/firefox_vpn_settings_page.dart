@@ -292,11 +292,18 @@ class _FirefoxSubPage extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 620),
             child: wrapChildInCard
                 ? _FirefoxSettingsCard(
-                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    margin: EdgeInsets.fromLTRB(
+                      isNarrowSettings(context) ? 8 : 12,
+                      0,
+                      isNarrowSettings(context) ? 8 : 12,
+                      12,
+                    ),
                     color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.80),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(
+                        isNarrowSettings(context) ? 12 : 16,
+                      ),
                       child: themedChild,
                     ),
                   )
@@ -463,7 +470,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
           const SizedBox(height: 8),
           Center(
             child: SizedBox(
-              width: 220,
+              width: isNarrowSettings(context) ? double.infinity : 220,
               child: FilledButton.icon(
                 onPressed: _busy ? null : _addAccount,
                 icon: _busy
@@ -495,7 +502,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
                   const SizedBox(height: 10),
                   Center(
                     child: SizedBox(
-                      width: 220,
+                      width: isNarrowSettings(context) ? double.infinity : 220,
                       child: FilledButton.icon(
                         onPressed: () => VpnChannel.openUrl('https://accounts.firefox.com'),
                         icon: const Icon(Icons.open_in_browser_rounded),
@@ -627,15 +634,18 @@ class _FirefoxAccountCard extends StatelessWidget {
                 children: [
                   Tooltip(
                     message: enabled ? 'Disable account' : 'Enable account',
-                    child: Transform.scale(
-                      scale: 0.5,
+                    child: CompactSwitchSlot(
                       alignment: Alignment.centerLeft,
-                      child: Switch(
-                        mouseCursor: WidgetStateMouseCursor.clickable,
-                        value: enabled,
-                        activeTrackColor: const Color(0xFF16A34A),
-                        activeThumbColor: Colors.white,
-                        onChanged: busy ? null : onToggleEnabled,
+                      child: Transform.scale(
+                        scale: 0.5,
+                        alignment: Alignment.centerLeft,
+                        child: Switch(
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          value: enabled,
+                          activeTrackColor: const Color(0xFF16A34A),
+                          activeThumbColor: Colors.white,
+                          onChanged: busy ? null : onToggleEnabled,
+                        ),
                       ),
                     ),
                   ),
@@ -1055,7 +1065,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
           const SizedBox(height: 12),
           Center(
             child: SizedBox(
-              width: 200,
+              width: isNarrowSettings(context) ? double.infinity : 200,
               child: OutlinedButton.icon(
                 onPressed: _loading || _saving ? null : _load,
                 icon: const Icon(Icons.refresh_rounded),
@@ -1530,7 +1540,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       margin: const EdgeInsets.only(bottom: 14),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(isNarrowSettings(context) ? 12 : 16),
         child: child,
       ),
     );
@@ -1547,15 +1557,17 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
                 Row(
                   children: [
                     const Expanded(child: Text('Cloudflare Relay', style: TextStyle(fontWeight: FontWeight.normal))),
-                    Transform.scale(
-                      scale: 0.5,
-                      alignment: Alignment.centerRight,
-                      child: Switch(
-                        mouseCursor: WidgetStateMouseCursor.clickable,
-                        value: _relayEnabled,
-                        activeTrackColor: const Color(0xFF16A34A),
-                        activeThumbColor: Colors.white,
-                        onChanged: !_deployed || _loading ? null : _saveRelayEnabled,
+                    CompactSwitchSlot(
+                      child: Transform.scale(
+                        scale: 0.5,
+                        alignment: Alignment.centerRight,
+                        child: Switch(
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          value: _relayEnabled,
+                          activeTrackColor: const Color(0xFF16A34A),
+                          activeThumbColor: Colors.white,
+                          onChanged: !_deployed || _loading ? null : _saveRelayEnabled,
+                        ),
                       ),
                     ),
                   ],
@@ -1783,9 +1795,14 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        insetPadding: isNarrowSettings(dialogContext)
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+            : null,
         title: Text(title),
         content: SizedBox(
-          width: 400,
+          width: isNarrowSettings(dialogContext)
+              ? MediaQuery.sizeOf(dialogContext).width - 64
+              : 400,
           child: TextField(
             controller: editController,
           autofocus: true,

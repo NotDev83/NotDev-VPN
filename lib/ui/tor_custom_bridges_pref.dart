@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'app_toast.dart';
 import 'package:flutter/services.dart';
@@ -92,6 +93,7 @@ class _TorBridgeRowState extends State<_TorBridgeRow> {
               else if (_passed == false)
                 Icon(Icons.cancel, color: theme.colorScheme.error, size: 19),
               const Spacer(),
+              if (defaultTargetPlatform != TargetPlatform.android)
               TextButton.icon(
                 onPressed: _testing ? null : _test,
                 icon: const Icon(Symbols.network_check_rounded),

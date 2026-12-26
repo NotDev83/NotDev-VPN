@@ -17,14 +17,16 @@ class _RoutingSwitchPref extends StatelessWidget {
     return ListTile(
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Transform.scale(
-        scale: 0.5,
-        alignment: Alignment.centerRight,
-        child: Switch(
-          value: enabled,
-          activeTrackColor: const Color(0xFF16A34A),
-          activeThumbColor: Colors.white,
-          onChanged: (value) => state.write(path, value),
+      trailing: CompactSwitchSlot(
+        child: Transform.scale(
+          scale: 0.5,
+          alignment: Alignment.centerRight,
+          child: Switch(
+            value: enabled,
+            activeTrackColor: const Color(0xFF16A34A),
+            activeThumbColor: Colors.white,
+            onChanged: (value) => state.write(path, value),
+          ),
         ),
       ),
       onTap: () => state.write(path, !enabled),

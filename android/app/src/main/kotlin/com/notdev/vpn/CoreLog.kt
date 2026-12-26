@@ -22,9 +22,17 @@ object CoreLog {
     const val XRAY = "xray"
     const val TOR = "tor"
     const val PSIPHON = "psiphon"
-    val ALL = listOf(XRAY, TOR, PSIPHON)
+    const val AETHER = "aether"
+    const val AETHER_SCAN = "aetherScan"
+    const val FIREFOX = "firefox"
+    val ALL = listOf(XRAY, TOR, PSIPHON, AETHER, AETHER_SCAN, FIREFOX)
 
-    fun file(context: Context, log: String = XRAY) = File(context.filesDir, "$log.log")
+    fun file(context: Context, log: String = XRAY): File = when (log) {
+        AETHER -> File(context.filesDir, "aether/aether.log")
+        AETHER_SCAN -> File(context.filesDir, "aether/aether-scan.log")
+        FIREFOX -> File(context.filesDir, "firefox/firefox.log")
+        else -> File(context.filesDir, "$log.log")
+    }
 
     /**
      * [config] with its logs pointed at the Xray log: the error log ([Warning] etc., set by
@@ -44,7 +52,7 @@ object CoreLog {
 
     /** Empties every log. */
     fun clear(context: Context) {
-        for (log in ALL) {
+        for (log in listOf(XRAY, TOR, PSIPHON)) {
             try {
                 file(context, log).writeText("")
             } catch (e: Exception) {

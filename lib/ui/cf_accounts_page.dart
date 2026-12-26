@@ -153,6 +153,12 @@ class _AccountTileState extends State<_AccountTile> {
             )
           else if (outdated.isNotEmpty)
             TextButton(
+              style: isNarrowSettings(context)
+                  ? TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    )
+                  : null,
               onPressed: () {
                 for (final d in outdated) {
                   state.redeploy(account, d.type);

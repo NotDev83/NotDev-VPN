@@ -333,7 +333,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                         children: [
                           Text('Connections',
                             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal)),
-                          Text('Configure How to Connect and Routing Options',
+                          Text(defaultTargetPlatform == TargetPlatform.android ? 'Configure How to Connect' : 'Configure How to Connect and Routing Options',
                             maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                         ],
@@ -484,7 +484,13 @@ class _ModeSelector extends StatelessWidget {
     return ChipMenu(
       // Browser Dialer is supported on Windows for Proxy and System Proxy.
       // TUN remains intentionally unsupported for Browser Dialer.
-      values: ConnectionVariant.of(state.mode),
+      values: ConnectionVariant.of(state.mode)
+          .where(
+            (v) =>
+                defaultTargetPlatform != TargetPlatform.android ||
+                v != ConnectionVariant.spoof,
+          )
+          .toList(),
       selected: state.variant,
       label: (v) => v.label(state.mode),
       onSelected: state.setVariant,

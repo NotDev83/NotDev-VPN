@@ -389,13 +389,19 @@ class AppState extends ChangeNotifier {
               profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp =>
           profile.warp.account != null ||
-              defaultTargetPlatform == TargetPlatform.windows,
+              defaultTargetPlatform == TargetPlatform.windows ||
+              defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.masque =>
           profile.masque.account != null ||
-              defaultTargetPlatform == TargetPlatform.windows,
-        ConnectionMode.gool => defaultTargetPlatform == TargetPlatform.windows,
+              defaultTargetPlatform == TargetPlatform.windows ||
+              defaultTargetPlatform == TargetPlatform.android,
+        ConnectionMode.gool =>
+          defaultTargetPlatform == TargetPlatform.windows ||
+              defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.firefox =>
-          isFirefoxProduct && defaultTargetPlatform == TargetPlatform.windows,
+          isFirefoxProduct &&
+              (defaultTargetPlatform == TargetPlatform.windows ||
+                  defaultTargetPlatform == TargetPlatform.android),
         _ => true,
       })
         m,
@@ -404,14 +410,16 @@ class AppState extends ChangeNotifier {
   /// The chosen type, or the first available one when it can't be used (yet).
   CoreType get core {
     if (mode == ConnectionMode.gool) return CoreType.aether;
-    return defaultTargetPlatform == TargetPlatform.windows &&
+    return (defaultTargetPlatform == TargetPlatform.windows ||
+                defaultTargetPlatform == TargetPlatform.android) &&
             (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
         ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
         : CoreType.bpb;
   }
 
   bool get showCoreSelector =>
-      defaultTargetPlatform == TargetPlatform.windows &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.android) &&
       (mode == ConnectionMode.masque || mode == ConnectionMode.warp);
 
   void setCore(CoreType value) => write('device.connection.core', value.name);
@@ -447,6 +455,11 @@ class AppState extends ChangeNotifier {
     };
     final selected =
         ConnectionVariant.values.asNameMap()[name] ?? ConnectionVariant.normal;
+    // Spoof SNI forwarder is Windows-only; never select it on Android.
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        selected == ConnectionVariant.spoof) {
+      return ConnectionVariant.normal;
+    }
     return selected;
   }
 
@@ -1067,7 +1080,7 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
-    if (Platform.isWindows && !kDebugMode) {
+    if ((Platform.isWindows || Platform.isAndroid) && !kDebugMode) {
       unawaited(_checkForUpdateIfDue());
       _updateCheckTimer = Timer.periodic(
         const Duration(hours: 24),
@@ -1624,8 +1637,9 @@ class AppState extends ChangeNotifier {
         if (!isConnected) return;
         upSpeed = t.up;
         downSpeed = t.down;
-        if (defaultTargetPlatform == TargetPlatform.windows) {
-          // The Windows host reads and resets Xray's counters each second, so
+        if (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.android) {
+          // Both hosts read and reset Xray's counters each second, so
           // these values are deltas; accumulate them for the session and history.
           totalUp += t.up;
           totalDown += t.down;
@@ -1659,9 +1673,6 @@ class AppState extends ChangeNotifier {
               }),
             ),
           );
-        } else {
-          totalUp = t.totalUp;
-          totalDown = t.totalDown;
         }
         notifyListeners();
       } catch (_) {
@@ -1857,6 +1868,14 @@ class AppState extends ChangeNotifier {
       if (!await VpnChannel.prepare(vpn: tunMode)) {
         throw StateError('VPN permission denied');
       }
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          tunMode &&
+          device.perAppMode == PerAppMode.include &&
+          device.perAppApps.isEmpty) {
+        throw StateError(
+          'Select at least one app in Settings → Global → Per-app proxy, or choose Proxy all apps.',
+        );
+      }
       // Android builds don't bundle geoip.dat/geosite.dat; download the pair
       // once before the first connection so Xray routing rules can load.
       if (defaultTargetPlatform == TargetPlatform.android &&
@@ -1958,6 +1977,13 @@ class AppState extends ChangeNotifier {
 
   /// Ensures both Aether identities exist and reuses the WARP / MASQUE endpoints registered for Xray.
   Future<void> ensureAetherIdentitiesRegistered() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await VpnChannel.provisionAetherIdentities(_aetherConfigDir);
+      _aetherMasqueIdentityCheck = null;
+      _aetherWgIdentityCheck = null;
+      _syncAetherEndpointsFromXray();
+      return;
+    }
     if (defaultTargetPlatform != TargetPlatform.windows) return;
     var identitiesReady = false;
     final pending = _aetherProvisioning;
@@ -2015,6 +2041,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> get hasAetherMasqueIdentity {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return _aetherMasqueIdentityCheck ??=
+          VpnChannel.aetherIdentityExists('masque');
+    }
     if (defaultTargetPlatform != TargetPlatform.windows) {
       return Future.value(false);
     }
@@ -2058,6 +2088,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> get hasAetherWgIdentity {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return _aetherWgIdentityCheck ??= VpnChannel.aetherIdentityExists('wg');
+    }
     if (defaultTargetPlatform != TargetPlatform.windows) {
       return Future.value(false);
     }
@@ -2277,7 +2310,8 @@ class AppState extends ChangeNotifier {
     Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh
         ? profile.ssh.toJson()
         : null;
-    if (defaultTargetPlatform == TargetPlatform.windows &&
+    if ((defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.android) &&
         mode == ConnectionMode.ssh &&
         profile.ssh.hostKey.trim().isEmpty) {
       if (onSshHostKey == null) {
@@ -2387,7 +2421,7 @@ class AppState extends ChangeNotifier {
       final update = Platform.isWindows
           ? await checker.checkDesktop(installed: info.version)
           : await checker.check(installed: info.version, abis: info.abis);
-      if (Platform.isWindows) {
+      if (Platform.isWindows || Platform.isAndroid) {
         availableUpdate = update;
         if (manual && update != null) {
           // A manually opened update dialog also suppresses automatic prompts for 24 hours.
@@ -2408,7 +2442,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _checkForUpdateIfDue({bool force = false}) async {
-    if (!Platform.isWindows || _checkingForUpdate || _disposed) return;
+    if ((!Platform.isWindows && !Platform.isAndroid) || _checkingForUpdate || _disposed) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final last = _prefs.getInt(_kLastUpdateCheck) ?? 0;
     if (!force &&
@@ -2492,9 +2526,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
-    if (!Platform.isWindows) {
+    if (!Platform.isWindows && !Platform.isAndroid) {
       throw const UpdateException(
-        'Automatic installer downloads are supported on Windows only.',
+        'Automatic installer downloads are not supported on this platform.',
       );
     }
     if (updateDownloading) {
@@ -2591,6 +2625,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> installDownloadedUpdate() async {
+    if (Platform.isAndroid) {
+      final packagePath = downloadedUpdatePath;
+      if (packagePath == null || !await File(packagePath).exists()) {
+        throw const UpdateException('The downloaded APK is not available.');
+      }
+      await VpnChannel.installApk(packagePath);
+      return;
+    }
     if (!Platform.isWindows) {
       throw const UpdateException(
         'The standalone updater is supported on Windows only.',

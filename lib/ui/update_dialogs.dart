@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -108,6 +109,24 @@ Future<void> showUpdateAvailableDialog(
                     ),
                   ],
                   const SizedBox(height: 24),
+                  if (Platform.isAndroid)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A36A),
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: update.fullAvailable
+                            ? () => Navigator.of(dialogContext).pop('full')
+                            : null,
+                        child: Text(
+                          'Update · ${_formatUpdateSize(update.fullSize)}',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  else
                   Row(
                     children: [
                       Expanded(
@@ -289,7 +308,9 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                   : _formatBytes(progress!.totalBytes!);
               final speed = _formatBytes((progress?.bytesPerSecond ?? 0).round());
               final error = state.updateDownloadError;
-              final title = widget.useDelta
+              final title = Platform.isAndroid
+                  ? 'Downloading Update'
+                  : widget.useDelta
                   ? 'Downloading Delta Update'
                   : 'Downloading Full Update';
 

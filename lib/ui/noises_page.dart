@@ -225,7 +225,12 @@ class _ResetCard extends StatelessWidget {
               ),
             ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
+        padding: EdgeInsets.fromLTRB(
+          isNarrowSettings(context) ? 16 : _pad,
+          8,
+          isNarrowSettings(context) ? 16 : _pad,
+          isNarrowSettings(context) ? 16 : _pad,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
@@ -242,54 +247,41 @@ class _ResetCard extends StatelessWidget {
                       size: 20,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    Text(
-                      'Reset noise interval (s)',
-                      style: Theme.of(context).textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        'Reset noise interval (s)',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: min,
-                    decoration: const InputDecoration(labelText: 'Min'),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    onChanged: (_) => onChanged(),
-                    validator: (v) {
-                      final lo = int.tryParse(v?.trim() ?? '');
-                      if (lo == null || lo < 1) return 'At least 1';
-                      final hi = int.tryParse(max.text.trim()) ?? 0;
-                      return lo > hi ? 'Min > max' : null;
-                    },
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    kRangeDashGap,
-                    16,
-                    kRangeDashGap,
-                    0,
-                  ),
-                  child: Text('–'),
-                ),
-                Expanded(
-                  child: TextFormField(
-                    controller: max,
-                    decoration: const InputDecoration(labelText: 'Max'),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: digits,
-                    onChanged: (_) => onChanged(),
-                    validator: (v) => (int.tryParse(v?.trim() ?? '') ?? 0) < 1
-                        ? 'At least 1'
-                        : null,
-                  ),
-                ),
-              ],
+            StackedFieldPair(
+              first: TextFormField(
+                controller: min,
+                decoration: const InputDecoration(labelText: 'Min'),
+                keyboardType: TextInputType.number,
+                inputFormatters: digits,
+                onChanged: (_) => onChanged(),
+                validator: (v) {
+                  final lo = int.tryParse(v?.trim() ?? '');
+                  if (lo == null || lo < 1) return 'At least 1';
+                  final hi = int.tryParse(max.text.trim()) ?? 0;
+                  return lo > hi ? 'Min > max' : null;
+                },
+              ),
+              second: TextFormField(
+                controller: max,
+                decoration: const InputDecoration(labelText: 'Max'),
+                keyboardType: TextInputType.number,
+                inputFormatters: digits,
+                onChanged: (_) => onChanged(),
+                validator: (v) =>
+                    (int.tryParse(v?.trim() ?? '') ?? 0) < 1
+                    ? 'At least 1'
+                    : null,
+              ),
             ),
           ],
         ),
@@ -412,7 +404,12 @@ class _NoiseCard extends StatelessWidget {
               ),
             ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_pad, 8, _pad, _pad),
+        padding: EdgeInsets.fromLTRB(
+          isNarrowSettings(context) ? 16 : _pad,
+          8,
+          isNarrowSettings(context) ? 16 : _pad,
+          isNarrowSettings(context) ? 16 : _pad,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
@@ -428,9 +425,11 @@ class _NoiseCard extends StatelessWidget {
                         size: 20,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      Text(
-                        'Noise ${index + 1}',
-                        style: theme.textTheme.titleMedium,
+                      Expanded(
+                        child: Text(
+                          'Noise ${index + 1}',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
                     ],
                   ),
@@ -487,7 +486,7 @@ class _NoiseCard extends StatelessWidget {
                         ? '<b 0x…> bytes · <r N> random · <rc N> ASCII · <rd N> digits\n'
                               '<t> timestamp · <c> counter · <n> nonce · N can be a range like 8-16'
                         : null,
-                    helperMaxLines: 2,
+                    helperMaxLines: isNarrowSettings(context) ? 4 : 2,
                     suffixIcon: noise.type != 'exp'
                         ? IconButton(
                             tooltip: 'Generate',
@@ -528,53 +527,33 @@ class _NoiseCard extends StatelessWidget {
                       : null,
                 ),
                 const SizedBox(height: kFieldGap),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: noise.delayMin,
-                        decoration: const InputDecoration(
-                          labelText: 'Delay min',
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: digits,
-                        onChanged: (_) => onChanged(),
-                        validator: (v) {
-                          final min = int.tryParse(v?.trim() ?? '');
-                          if (min == null || min < 0) return 'Enter 0 or more';
-                          final max = int.tryParse(noise.delayMax.text.trim());
-                          return max != null && min > max ? 'Min > max' : null;
-                        },
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        kRangeDashGap,
-                        16,
-                        kRangeDashGap,
-                        0,
-                      ),
-                      child: Text('–'),
-                    ),
-                    Expanded(
-                      child: TextFormField(
-                        controller: noise.delayMax,
-                        decoration: const InputDecoration(
-                          labelText: 'Delay max',
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: digits,
-                        onChanged: (_) => onChanged(),
-                        validator: (v) {
-                          final max = int.tryParse(v?.trim() ?? '');
-                          return max == null || max < 0
-                              ? 'Enter 0 or more'
-                              : null;
-                        },
-                      ),
-                    ),
-                  ],
+                StackedFieldPair(
+                  first: TextFormField(
+                    controller: noise.delayMin,
+                    decoration: const InputDecoration(labelText: 'Delay min'),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: digits,
+                    onChanged: (_) => onChanged(),
+                    validator: (v) {
+                      final min = int.tryParse(v?.trim() ?? '');
+                      if (min == null || min < 0) return 'Enter 0 or more';
+                      final max = int.tryParse(noise.delayMax.text.trim());
+                      return max != null && min > max ? 'Min > max' : null;
+                    },
+                  ),
+                  second: TextFormField(
+                    controller: noise.delayMax,
+                    decoration: const InputDecoration(labelText: 'Delay max'),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: digits,
+                    onChanged: (_) => onChanged(),
+                    validator: (v) {
+                      final max = int.tryParse(v?.trim() ?? '');
+                      return max == null || max < 0
+                          ? 'Enter 0 or more'
+                          : null;
+                    },
+                  ),
                 ),
               ],
             ),

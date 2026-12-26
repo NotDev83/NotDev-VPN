@@ -135,14 +135,16 @@ class _AetherEchTile extends StatelessWidget {
     return ListTile(
       leading: const Icon(Symbols.lock_rounded),
       title: const Text('Encrypted Client Hello'),
-      trailing: Transform.scale(
-        scale: 0.42,
-        alignment: Alignment.centerRight,
-        child: Switch(
-          value: enabled,
-          activeTrackColor: const Color(0xFF16A34A),
-          activeThumbColor: Colors.white,
-          onChanged: (value) => _setEnabled(context, state, value),
+      trailing: CompactSwitchSlot(
+        child: Transform.scale(
+          scale: 0.42,
+          alignment: Alignment.centerRight,
+          child: Switch(
+            value: enabled,
+            activeTrackColor: const Color(0xFF16A34A),
+            activeThumbColor: Colors.white,
+            onChanged: (value) => _setEnabled(context, state, value),
+          ),
         ),
       ),
       onTap: () =>
@@ -248,14 +250,15 @@ class _WebRtcProtectionPref extends StatelessWidget {
       subtitle: const Text(
         'Chrome and Edge · Restart the browser to apply policy changes',
       ),
-      trailing: Transform.scale(
-        scale: 0.5,
-        alignment: Alignment.centerRight,
-        child: Switch(
-          value: enabled,
-          activeTrackColor: const Color(0xFF16A34A),
-          activeThumbColor: Colors.white,
-          onChanged: (value) async {
+      trailing: CompactSwitchSlot(
+        child: Transform.scale(
+          scale: 0.5,
+          alignment: Alignment.centerRight,
+          child: Switch(
+            value: enabled,
+            activeTrackColor: const Color(0xFF16A34A),
+            activeThumbColor: Colors.white,
+            onChanged: (value) async {
             final verified = await state.setWebRtcLeakProtection(value);
             if (!context.mounted) return;
             AppToast.showSnackBar(
@@ -270,8 +273,9 @@ class _WebRtcProtectionPref extends StatelessWidget {
                 ),
                 duration: const Duration(seconds: 4),
               ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -595,7 +599,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   validator: validateHost,
                 ),
               ],
-              const _SpoofSniSettingsTile(),
+              if (defaultTargetPlatform != TargetPlatform.android)
+                const _SpoofSniSettingsTile(),
               const SwitchPref(
                 'vless.ech.enabled',
                 'TLS ECH',
@@ -1192,7 +1197,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
           if (isFirefoxProduct &&
               !kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.windows) ...const [
+              (defaultTargetPlatform == TargetPlatform.windows ||
+                  defaultTargetPlatform == TargetPlatform.android)) ...const [
             SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
@@ -1304,7 +1310,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const ConnectionGroupEnd(),
           const SectionHeader('Browser Security'),
-          const SettingsCard(children: [_WebRtcProtectionPref()]),
+          if (defaultTargetPlatform != TargetPlatform.android)
+            const SettingsCard(children: [_WebRtcProtectionPref()]),
           const SizedBox(height: 16),
           const SettingsCard(children: [_BrowserPrivacyTile()]),
           const SizedBox(height: 16),
@@ -1356,6 +1363,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SettingsCard(children: [_ImportSettingsTile()]),
           const SizedBox(height: 8),
           const SettingsCard(children: [_ExportSettingsTile(download: true)]),
+          const SizedBox(height: 8),
+          const SettingsCard(children: [_ExportSettingsTile(download: false)]),
 
           const SectionHeader('Appearance'),
 
@@ -1583,7 +1592,7 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
     return Scaffold(
       appBar: AppBar(title: Text('Aether $protocolName Scanner')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(isNarrowSettings(context) ? 12 : 20),
         children: [
           Text(
             'Choose how Aether scans the network. These are Aether-native options, not bpb-scanner settings.',
@@ -1593,12 +1602,14 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
           SettingsCard(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isNarrowSettings(context) ? 0 : 12,
                   vertical: 8,
                 ),
-                child: Row(
-                  children: [
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked = constraints.maxWidth < 560;
+                    final fields = <Widget>[
                     Expanded(
                       child: const ChoicePref(
                         'device.aether.scanMode',
@@ -1613,7 +1624,6 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                         icon: Symbols.speed_rounded,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: const ChoicePref(
                         'device.aether.ipVersion',
@@ -1622,7 +1632,6 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                         icon: Symbols.language_rounded,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: CompactDialogDropdown<int>(
                         value: _outputCount,
@@ -1640,7 +1649,19 @@ class _AetherScannerPageState extends State<AetherScannerPage> {
                             setState(() => _outputCount = value),
                       ),
                     ),
-                  ],
+                    ];
+                    if (!stacked) return Row(spacing: 8, children: fields);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < fields.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          // Expanded is invalid in a Column here; unwrap it.
+                          (fields[i] as Expanded).child,
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -2426,12 +2447,24 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               ? _sectionIconWidget(title, 19)
               : Icon(headerIcon, size: 19, color: _sectionColor(title)),
           const SizedBox(width: 9),
-          Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.normal,
+          if (isNarrowSettings(context))
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            )
+          else
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.normal,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -3133,6 +3166,12 @@ class _UserFontTileState extends State<_UserFontTile>
     'Arial': 'Arial',
   };
 
+  // Only ClashGrotesk is bundled; the rest are Windows system fonts.
+  Map<String, String> get _availableBuiltInFonts =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? const {'ClashGrotesk': 'Clash Grotesk'}
+      : _builtInFonts;
+
   @override
   void initState() {
     super.initState();
@@ -3166,7 +3205,7 @@ class _UserFontTileState extends State<_UserFontTile>
         context,
         SnackBar(
           content: Text(
-            'Font applied: ${_builtInFonts[family] ?? state.userFonts.where((font) => font.family == family).firstOrNull?.name ?? family}',
+            'Font applied: ${_availableBuiltInFonts[family] ?? state.userFonts.where((font) => font.family == family).firstOrNull?.name ?? family}',
           ),
         ),
       );
@@ -3212,7 +3251,7 @@ class _UserFontTileState extends State<_UserFontTile>
             padding: const EdgeInsets.only(right: 8),
             child: Row(
               children: [
-                for (final entry in _builtInFonts.entries) ...[
+                for (final entry in _availableBuiltInFonts.entries) ...[
                   MouseRegion(
                     onEnter: (_) =>
                         setState(() => _hoveredBuiltInFont = entry.key),
@@ -3246,6 +3285,7 @@ class _UserFontTileState extends State<_UserFontTile>
               ],
             ),
           ),
+          if (defaultTargetPlatform != TargetPlatform.android) ...[
           const SizedBox(height: 20),
           Row(
             children: [
@@ -3294,6 +3334,7 @@ class _UserFontTileState extends State<_UserFontTile>
             ),
           ),
           const SizedBox(height: 4),
+          ],
         ],
       ),
     );
@@ -3436,10 +3477,9 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final activeColor = cardGlowColor(selectedColor, theme.colorScheme.primary);
-    Widget option(String label, String value) {
+    Widget option(String label, String value, {bool expand = true}) {
       final active = selected == value;
-      return Expanded(
-        child: Padding(
+      final tile = Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Material(
             color: active
@@ -3518,8 +3558,8 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
               ),
             ),
           ),
-        ),
-      );
+        );
+      return expand ? Expanded(child: tile) : tile;
     }
 
     return SettingsCard(
@@ -3543,13 +3583,25 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  option('Classic', 'classic'),
-                  option('Glow', 'glow'),
-                  option('Gradient', 'gradient'),
-                ],
-              ),
+              if (isNarrowSettings(context))
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    option('Classic', 'classic', expand: false),
+                    const SizedBox(height: 8),
+                    option('Glow', 'glow', expand: false),
+                    const SizedBox(height: 8),
+                    option('Gradient', 'gradient', expand: false),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    option('Classic', 'classic'),
+                    option('Glow', 'glow'),
+                    option('Gradient', 'gradient'),
+                  ],
+                ),
               if (selected == 'glow' && _expandedGlowSection == title) ...[
                 const SizedBox(height: 14),
                 Text(
@@ -3658,17 +3710,25 @@ class _ThemeModeTile extends StatelessWidget {
             title: Text('Theme mode'),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: EdgeInsets.fromLTRB(
+              isNarrowSettings(context) ? 12 : 0,
+              0,
+              isNarrowSettings(context) ? 12 : 0,
+              16,
+            ),
             child: Center(
-              child: SegmentedButton<ThemeMode>(
+              child: SizedBox(
+                width: isNarrowSettings(context) ? double.infinity : null,
+                child: SegmentedButton<ThemeMode>(
                 showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: ThemeMode.system, label: Text('System')),
                   ButtonSegment(value: ThemeMode.light, label: Text('Light')),
                   ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
                 ],
-                selected: {mode},
-                onSelectionChanged: (v) => state.setThemeMode(v.first),
+                  selected: {mode},
+                  onSelectionChanged: (v) => state.setThemeMode(v.first),
+                ),
               ),
             ),
           ),
@@ -3689,7 +3749,12 @@ class _GlassCardSettings extends StatelessWidget {
     return SettingsCard(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+          padding: EdgeInsets.fromLTRB(
+            isNarrowSettings(context) ? 12 : 16,
+            18,
+            isNarrowSettings(context) ? 12 : 16,
+            10,
+          ),
           child: Row(
             children: [
               Icon(
@@ -3766,7 +3831,10 @@ class _GlassThemeToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrowSettings(context) ? 12 : 16,
+        vertical: 12,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -3792,7 +3860,8 @@ class _GlassThemeToggle extends StatelessWidget {
             toggled: value,
             button: true,
             label: title,
-            child: Transform.scale(
+            child: CompactSwitchSlot(
+              child: Transform.scale(
               scale: 0.42,
               alignment: Alignment.centerRight,
               child: Switch(
@@ -3805,6 +3874,7 @@ class _GlassThemeToggle extends StatelessWidget {
                   value ? const Color(0xFF39C98C) : scheme.outlineVariant,
                 ),
                 onChanged: onChanged,
+                ),
               ),
             ),
           ),
@@ -4872,7 +4942,7 @@ class _VersionTile extends StatelessWidget {
       builder: (context, snapshot) => ListTile(
         leading: const Icon(Symbols.info_rounded, color: Color(0xFF3B82F6)),
         title: const Text('Version'),
-        subtitle: Text(productVersionLabel(appVersion)),
+        subtitle: Text(productVersionLabel((snapshot.data?.isNotEmpty ?? false) ? snapshot.data! : appVersion)),
         trailing: Builder(
           builder: (context) {
             final state = AppScope.of(context);
@@ -4955,7 +5025,7 @@ class _VersionsPage extends StatelessWidget {
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
               ),
-              subtitle: const Text('2.5.5'),
+              subtitle: Text(shown((s) => s.split('\n').first, (v?.aether.isEmpty ?? true) ? '2.5.5' : v!.aether)),
             ),
             ListTile(
               leading: _sectionIconWidget('Firefox VPN', 24),
@@ -4972,7 +5042,7 @@ class _VersionsPage extends StatelessWidget {
                   const Text('NotDev Mod', style: TextStyle(color: modOrange)),
                 ],
               ),
-              subtitle: const Text('2.0.24'),
+              subtitle: Text(shown((s) => s.split('\n').first, (v?.firefox.isEmpty ?? true) ? '2.0.24' : v!.firefox)),
             ),
             ListTile(
               leading: const Icon(
@@ -5029,7 +5099,10 @@ class _UpdateAvailableButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
     ),
     onPressed: onPressed,
-    child: const Text('Update Available', style: TextStyle(fontSize: 11)),
+    child: Text(
+      isNarrowSettings(context) ? 'Update' : 'Update Available',
+      style: const TextStyle(fontSize: 11),
+    ),
   );
 }
 

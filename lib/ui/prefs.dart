@@ -14,6 +14,35 @@ typedef ListValidator = String? Function(List<String> values);
 
 const _customChoicePref = '__notdev_custom_choice__';
 
+/// Phone-width layout gate. Windows (>= 600 logical px) keeps its layout
+/// byte-for-byte; only narrower widths get the stacked/tighter variants.
+bool isNarrowSettings(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600;
+
+/// A scaled-down [Switch] still reserves its full unscaled width in layout,
+/// squeezing the tile title on phones. On narrow widths reserve only the
+/// painted width; the tile's own onTap still toggles it.
+class CompactSwitchSlot extends StatelessWidget {
+  final Widget child;
+
+  /// Which edge the painted switch hugs; match the Transform.scale alignment.
+  final Alignment alignment;
+  const CompactSwitchSlot({
+    required this.child,
+    this.alignment = Alignment.centerRight,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isNarrowSettings(context)) return child;
+    return SizedBox(
+      width: 32,
+      child: OverflowBox(maxWidth: 64, alignment: alignment, child: child),
+    );
+  }
+}
+
 // Setting widgets take a path into the settings: "vless.enableTcpFastOpen" (profile)
 // or "device.mtu" (this device), read and written through AppState.read/write.
 
@@ -314,6 +343,57 @@ String? validateHttpUrlTemplate(String v) {
 
 // endregion
 
+/// A min–max style field pair: side by side with a dash on wide layouts,
+/// stacked full-width on phones so labels never squeeze or break mid-word.
+class StackedFieldPair extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+
+  /// Optional trailing action (e.g. remove), kept beside [second] when stacked.
+  final Widget? trailing;
+  const StackedFieldPair({
+    required this.first,
+    required this.second,
+    this.trailing,
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isNarrowSettings(context)) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: first),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(kRangeDashGap, 16, kRangeDashGap, 0),
+            child: Text('–'),
+          ),
+          Expanded(child: second),
+          ?trailing,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        first,
+        const SizedBox(height: 12),
+        if (trailing == null)
+          second
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: second),
+              trailing!,
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 class SectionHeader extends StatelessWidget {
   final String title;
   final Widget? leading;
@@ -322,22 +402,35 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final narrow = isNarrowSettings(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 20, 20, 8),
+      padding: EdgeInsets.fromLTRB(narrow ? 20 : 28, 20, 20, 8),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: narrow ? MainAxisSize.max : MainAxisSize.min,
         children: [
           if (leading != null) ...[
             SizedBox(width: 24, height: 24, child: leading),
             const SizedBox(width: 8),
           ],
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.normal,
+          // Flexible on phones so a long header wraps instead of overflowing.
+          if (narrow)
+            Flexible(
+              child: Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            )
+          else
+            Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.normal,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -370,8 +463,9 @@ class SettingsCard extends StatelessWidget {
       device.settingsCardGlowColor,
       scheme.primary,
     );
+    final narrow = isNarrowSettings(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12),
       child: CardBorderStyleOverlay(
         style: borderStyle,
         glowColor: borderColor,
@@ -394,10 +488,14 @@ class SettingsCard extends StatelessWidget {
               ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 16),
             child: ListTileTheme.merge(
               contentPadding: EdgeInsets.symmetric(
-                horizontal: firefoxMetrics ? 0 : (Platform.isWindows ? 8 : 10),
+                horizontal: firefoxMetrics
+                    ? 0
+                    : narrow
+                    ? 4
+                    : (Platform.isWindows ? 8 : 10),
                 vertical: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
               ),
               minTileHeight: firefoxMetrics
@@ -459,14 +557,16 @@ class SwitchPref extends StatelessWidget {
       leading: _leading(icon),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Transform.scale(
-        scale: 0.42,
-        alignment: Alignment.centerRight,
-        child: Switch(
-          value: enabled,
-          activeTrackColor: const Color(0xFF16A34A),
-          activeThumbColor: Colors.white,
-          onChanged: (value) => state.write(path, value),
+      trailing: CompactSwitchSlot(
+        child: Transform.scale(
+          scale: 0.42,
+          alignment: Alignment.centerRight,
+          child: Switch(
+            value: enabled,
+            activeTrackColor: const Color(0xFF16A34A),
+            activeThumbColor: Colors.white,
+            onChanged: (value) => state.write(path, value),
+          ),
         ),
       ),
       onTap: () => state.write(path, !enabled),
@@ -625,7 +725,10 @@ class HoverableDialogOptionState extends State<HoverableDialogOption> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 100),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+            padding: EdgeInsets.symmetric(
+              horizontal: isNarrowSettings(context) ? 16 : 20,
+              vertical: 7,
+            ),
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(8),
@@ -667,6 +770,9 @@ class CompactDialogDropdown<T> extends StatelessWidget {
     final selected = await showDialog<T>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
+        insetPadding: isNarrowSettings(dialogContext)
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+            : null,
         title: Text(decoration.labelText ?? 'Select'),
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
         children: [
@@ -770,6 +876,22 @@ class ChoicePref extends StatelessWidget {
   Widget _labelled(BuildContext context, String value, Widget label) {
     final tags = badges?.call(value) ?? const <String>[];
     if (tags.isEmpty) return label;
+    if (isNarrowSettings(context)) {
+      // Badges under the label instead of squeezing it into broken words.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          label,
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [for (final tag in tags) ChipMenu.badge(context, tag)],
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: label),
@@ -814,6 +936,9 @@ class ChoicePref extends StatelessWidget {
         final result = await showDialog<String>(
           context: context,
           builder: (dialogContext) => SimpleDialog(
+            insetPadding: isNarrowSettings(dialogContext)
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+                : null,
             title: Text(title),
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             children: [
@@ -965,6 +1090,9 @@ class _MultiSelectDialogState extends State<_MultiSelectDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: isNarrowSettings(context)
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : null,
       title: Text(widget.title),
       contentPadding: const EdgeInsets.symmetric(vertical: 20),
       content: SingleChildScrollView(
@@ -1154,12 +1282,16 @@ class _TextInputDialogState extends State<_TextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = isNarrowSettings(context);
     return AlertDialog(
       // Long help text and a tall multi-line field must scroll above the keyboard.
       scrollable: true,
+      insetPadding: narrow
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : null,
       title: Text(widget.title),
       content: SizedBox(
-        width: 400,
+        width: narrow ? MediaQuery.sizeOf(context).width - 64 : 400,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

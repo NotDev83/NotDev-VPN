@@ -178,6 +178,7 @@ class _LogPageState extends State<LogPage> {
             title: const Text('Log level'),
             subtitle: Text(state.isConnected ? 'Reconnect after changes.' : 'Applies to the next connection.'),
             trailing: ChipMenu(
+              width: MediaQuery.sizeOf(context).width < 600 ? 118 : 170,
               values: _levels.keys.toList(),
               selected: level,
               label: (v) => _levels[v] ?? v,
@@ -187,12 +188,25 @@ class _LogPageState extends State<LogPage> {
           if (_available.length > 1)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: SegmentedButton<String>(
-                segments: [for (final l in _available) ButtonSegment(value: l, label: Text(_logs[l]!))],
-                selected: {_log},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => _show(s.first),
-              ),
+              // Up to six log tabs (incl. 'Scan Aether Endpoint') cannot fit
+              // a phone side by side: scroll them horizontally there.
+              child: MediaQuery.sizeOf(context).width < 600
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: SegmentedButton<String>(
+                        segments: [for (final l in _available) ButtonSegment(value: l, label: Text(_logs[l]!))],
+                        selected: {_log},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (s) => _show(s.first),
+                      ),
+                    )
+                  : SegmentedButton<String>(
+                      segments: [for (final l in _available) ButtonSegment(value: l, label: Text(_logs[l]!))],
+                      selected: {_log},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (s) => _show(s.first),
+                    ),
             ),
           if (_searching)
             Padding(

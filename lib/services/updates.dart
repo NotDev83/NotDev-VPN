@@ -101,19 +101,37 @@ class UpdateChecker {
     final version = '${json['tag_name'] ?? ''}'.replaceFirst(RegExp('^v'), '');
     if (compareVersions(version, installed) <= 0) return null;
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    String? apkUrl;
+    // BPB-style Android update: one APK asset per ABI in the same release,
+    // named notdev-vpn-android-<abi>.apk (arm64-v8a -> arm64 alias accepted).
+    Map? apkAsset;
     for (final abi in abis) {
-      apkUrl = assets
-          .where((asset) => '${asset['name']}'.endsWith('-$abi.apk'))
-          .map((asset) => '${asset['browser_download_url']}')
+      final names = {
+        'notdev-vpn-android-$abi.apk',
+        if (abi == 'arm64-v8a') 'notdev-vpn-android-arm64.apk',
+      };
+      apkAsset = assets
+          .where(
+            (asset) =>
+                names.contains('${asset['name']}') ||
+                '${asset['name']}'.endsWith('-$abi.apk'),
+          )
           .firstOrNull;
-      if (apkUrl != null) break;
+      if (apkAsset != null) break;
     }
+    final digest = '${apkAsset?['digest'] ?? ''}'.trim();
     return AppUpdate(
       version: version,
-      notes: '${json['body'] ?? ''}'.trim(),
+      notes: () {
+        final short = _shortReleaseNotes('${json['body'] ?? ''}');
+        return short.isEmpty ? '${json['body'] ?? ''}'.trim() : short;
+      }(),
       pageUrl: '${json['html_url'] ?? 'https://github.com/$repository/releases'}',
-      apkUrl: apkUrl,
+      apkUrl: apkAsset == null ? null : '${apkAsset['browser_download_url']}',
+      assetName: apkAsset == null ? null : '${apkAsset['name']}',
+      size: (apkAsset?['size'] as num?)?.toInt(),
+      fullSize: (apkAsset?['size'] as num?)?.toInt(),
+      fullAvailable: apkAsset != null,
+      sha256: digest.startsWith('sha256:') ? digest.substring(7) : null,
     );
   }
 
@@ -179,7 +197,10 @@ class UpdateChecker {
 
     return AppUpdate(
       version: latestVersion,
-      notes: _shortReleaseNotes('${json['body'] ?? ''}'),
+      notes: () {
+        final short = _shortReleaseNotes('${json['body'] ?? ''}');
+        return short.isEmpty ? '${json['body'] ?? ''}'.trim() : short;
+      }(),
       pageUrl: '${json['html_url'] ?? 'https://github.com/$desktopRepository/releases'}',
       apkUrl: installerUrl,
       sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
@@ -390,12 +411,19 @@ class UpdateDownloader {
     if (expectedDigest == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
       throw const UpdateException('GitHub did not provide a valid SHA-256 digest for this installer.');
     }
-    final home = Platform.environment['USERPROFILE'];
-    if (home == null || home.isEmpty) {
-      throw const UpdateException('Could not resolve the current Windows user profile.');
+    final Directory downloads;
+    if (Platform.isAndroid) {
+      // App cache: handed to the installer through FileProvider (shared_files.xml).
+      downloads = Directory(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}shared',
+      );
+    } else {
+      final home = Platform.environment['USERPROFILE'];
+      if (home == null || home.isEmpty) {
+        throw const UpdateException('Could not resolve the current Windows user profile.');
+      }
+      downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
     }
-
-    final downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
     await downloads.create(recursive: true);
     final target = File(downloads.path + Platform.pathSeparator +
         (update.assetName ?? desktopInstallerAssetName(update.version)));

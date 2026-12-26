@@ -125,6 +125,9 @@ class _PerAppPageState extends State<PerAppPage> {
                     itemBuilder: (context, i) {
                       final app = apps[i];
                       return CheckboxListTile(
+                        contentPadding: MediaQuery.sizeOf(context).width < 600
+                            ? const EdgeInsets.symmetric(horizontal: 12)
+                            : null,
                         secondary: app.icon == null
                             ? const Icon(Symbols.android_rounded, size: 40)
                             : Image.memory(
@@ -133,7 +136,11 @@ class _PerAppPageState extends State<PerAppPage> {
                                 height: 40,
                                 gaplessPlayback: true,
                               ),
-                        title: Text(app.label),
+                        title: Text(
+                          app.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
                           app.packageName,
                           maxLines: 1,

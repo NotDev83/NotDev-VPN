@@ -64,7 +64,12 @@ class _TorBridgesPageState extends State<TorBridgesPage> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            padding: EdgeInsets.fromLTRB(
+              isNarrowSettings(context) ? 16 : 24,
+              8,
+              isNarrowSettings(context) ? 16 : 24,
+              0,
+            ),
             child: Text(
               'Fresh bridges from Tor Project specifically for Iran, handed out by its official bridge distributor.',
               style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -107,7 +112,9 @@ class _TorBridgesPageState extends State<TorBridgesPage> {
                     title: Text(line.split(' ').first),
                     subtitle: SelectableText(
                       line,
-                      maxLines: 3,
+                      // Bridge lines are long; let them wrap fully on phones
+                      // instead of truncating after 3 squeezed lines.
+                      maxLines: isNarrowSettings(context) ? null : 3,
                       style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
                     ),
                   ),

@@ -192,7 +192,7 @@ class _HomePageState extends State<HomePage> {
                       );
                     },
                   ),
-                  SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 16),
+                  SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 28),
                   const StatusCard(),
                 ],
           ),

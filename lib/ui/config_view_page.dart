@@ -95,10 +95,12 @@ class _ConfigViewPageState extends State<ConfigViewPage> {
                 snapshot.data!,
                 language: 'json',
                 theme: tomorrowNightBrightTheme,
-                padding: const EdgeInsets.all(16),
-                textStyle: const TextStyle(
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).width < 600 ? 12 : 16,
+                ),
+                textStyle: TextStyle(
                   fontFamily: 'monospace',
-                  fontSize: 12,
+                  fontSize: MediaQuery.sizeOf(context).width < 600 ? 11 : 12,
                   height: 1.5,
                 ),
               ),

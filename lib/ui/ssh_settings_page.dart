@@ -390,26 +390,41 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: CompactDialogDropdown<String>(
-                    key: ValueKey(_selectedProfileId),
-                    value: _selectedProfileId,
-                    values: profiles.map((profile) => profile.id).toList(),
-                    labelBuilder: (id) =>
-                        profiles.firstWhere((profile) => profile.id == id).name,
-                    onChanged: _selectProfile,
-                    decoration: const InputDecoration(labelText: 'SSH profile'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final dropdown = CompactDialogDropdown<String>(
+                  key: ValueKey(_selectedProfileId),
+                  value: _selectedProfileId,
+                  values: profiles.map((profile) => profile.id).toList(),
+                  labelBuilder: (id) =>
+                      profiles.firstWhere((profile) => profile.id == id).name,
+                  onChanged: _selectProfile,
+                  decoration: const InputDecoration(labelText: 'SSH profile'),
+                );
+                final addButton = FilledButton.icon(
                   onPressed: _addProfile,
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Add Profile'),
-                ),
-              ],
+                );
+                // Phones: full-width dropdown, button stacked below it.
+                if (constraints.maxWidth < 600) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      dropdown,
+                      const SizedBox(height: 12),
+                      addButton,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: dropdown),
+                    const SizedBox(width: 12),
+                    addButton,
+                  ],
+                );
+              },
             ),
           ),
           Padding(
@@ -432,7 +447,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
             color: scheme.surfaceContainer.withValues(alpha: AppScope.of(context).device.settingsCardsGlass ? 0.58 : 0.80),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(isNarrowSettings(context) ? 16 : 18),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
