@@ -70,7 +70,9 @@ void main() {
     final state = _NavigationState(
       executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe',
     );
+    debugPrint('NAV init start');
     await state.init(startLanTimer: false);
+    debugPrint('NAV init done');
     addTearDown(state.dispose);
 
     tester.view.physicalSize = const Size(1400, 2200);
@@ -84,6 +86,7 @@ void main() {
           home: SettingsPage()),
       ),
     );
+    debugPrint('NAV pumped');
 
     // Existing Global options remain above the separate card of relocated settings.
     for (final title in [
