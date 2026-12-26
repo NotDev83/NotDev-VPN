@@ -24,6 +24,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
       - name: Install gomobile
         run: |
           go install golang.org/x/mobile/cmd/gomobile@latest
@@ -32,7 +38,7 @@ jobs:
 
       - name: Build Xray AAR
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: bash scripts/build_xray_android.sh
 
       - name: Build Firefox core (Android arm64)
@@ -41,7 +47,7 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cd /tmp/firefox-core
           CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
-            CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
+            CC="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
             go build -trimpath -ldflags="-s -w" \
             -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so" \
             ./cmd/arman-vpn-core
@@ -60,7 +66,7 @@ jobs:
             rustup target add aarch64-linux-android
             cargo install cargo-ndk --locked
             cd /tmp/aether-core/aether
-            ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a --platform 29 build --release
+            ANDROID_NDK_HOME="${{ steps.ndk.outputs.ndk-path }}" cargo ndk -t arm64-v8a --platform 29 build --release
             cp target/aarch64-linux-android/release/aether \
               "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libaether.so"
           fi
