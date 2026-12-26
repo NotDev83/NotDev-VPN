@@ -55,12 +55,13 @@ object AetherScanner {
     private fun signal(sig: Int) {
         val p = process ?: return
         try {
-            val pid = if (Build.VERSION.SDK_INT >= 26) {
-                p.pid()
-            } else {
+            // Process.pid() is not in the Android stub jar; use reflection.
+            val pid = try {
+                p.javaClass.getMethod("pid").invoke(p) as Long
+            } catch (_: Exception) {
                 val field = p.javaClass.getDeclaredField("pid")
                 field.isAccessible = true
-                field.getInt(p)
+                field.getInt(p).toLong()
             }
             Os.kill(pid.toInt(), sig)
         } catch (_: Exception) {
