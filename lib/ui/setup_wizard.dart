@@ -1282,7 +1282,7 @@ class _InstallStepState extends State<_InstallStep> {
                   ),
                 ),
                 const SizedBox(height: 8),
-              ] else if (!failed.contains(_Item.aether)) ...[
+              ] else if (!failed.contains(_Item.aether) || _isAndroid) ...[
                 Center(
                   child: TextButton(
                     onPressed: _skip,
