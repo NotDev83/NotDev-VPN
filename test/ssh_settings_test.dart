@@ -146,7 +146,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Home'), findsOneWidget);
+    // Dropdown label plus the editable profile-name field.
+    expect(find.text('Home'), findsNWidgets(2));
     expect(find.text('Add Profile'), findsOneWidget);
 
     await tester.tap(find.text('Add Profile'));
@@ -173,9 +174,9 @@ void main() {
       'Travel',
     ]);
     expect(state.device.sshSelectedProfileId, startsWith('ssh-'));
-    expect(find.text('Travel'), findsOneWidget);
+    expect(find.text('Travel'), findsNWidgets(2));
 
-    await tester.tap(find.text('Travel'));
+    await tester.tap(find.text('Travel').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Work').last);
     await tester.pumpAndSettle();
@@ -186,6 +187,11 @@ void main() {
 
     final hostField = find.byKey(const ValueKey('ssh-host'));
     await tester.enterText(hostField, 'work-updated.example.com');
+    // Renaming in the profile-name field persists on Save.
+    await tester.enterText(
+      find.byKey(const ValueKey('ssh-profile-name')),
+      'Office',
+    );
     await tester.pump();
     final saveButton = find.byKey(const ValueKey('ssh-save'));
     await tester.ensureVisible(saveButton);
@@ -201,6 +207,10 @@ void main() {
     expect(
       profiles.firstWhere((profile) => profile.id == 'work').settings.host,
       'work-updated.example.com',
+    );
+    expect(
+      profiles.firstWhere((profile) => profile.id == 'work').name,
+      'Office',
     );
 
     // Saving shows a toast with a 10-second hide timer; advance fake time

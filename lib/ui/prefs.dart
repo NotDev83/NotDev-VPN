@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -18,6 +19,8 @@ const _customChoicePref = '__notdev_custom_choice__';
 /// byte-for-byte; only narrower widths get the stacked/tighter variants.
 bool isNarrowSettings(BuildContext context) =>
     MediaQuery.sizeOf(context).width < 600;
+
+bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
 
 /// A scaled-down [Switch] still reserves its full unscaled width in layout,
 /// squeezing the tile title on phones. On narrow widths reserve only the
@@ -556,7 +559,13 @@ class SwitchPref extends StatelessWidget {
     return ListTile(
       leading: _leading(icon),
       title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              maxLines: _isAndroid ? 1 : null,
+              overflow: _isAndroid ? TextOverflow.ellipsis : null,
+            ),
       trailing: CompactSwitchSlot(
         child: Transform.scale(
           scale: 0.42,
@@ -612,7 +621,7 @@ class TextPref extends StatelessWidget {
       title: Text(title),
       subtitle: Text(
         value.isEmpty ? 'Not set' : shown,
-        maxLines: 2,
+        maxLines: _isAndroid ? 1 : 2,
         overflow: TextOverflow.ellipsis,
       ),
       onTap: () async {
@@ -663,7 +672,7 @@ class IntPref extends StatelessWidget {
     return ListTile(
       leading: _leading(icon),
       title: Text(title),
-      subtitle: Text('$value$suffix'),
+      subtitle: Text('$value$suffix', maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () async {
         final result = await showTextInputDialog(
           context,
@@ -926,7 +935,7 @@ class ChoicePref extends StatelessWidget {
                 Text(
                   value,
                   style: Theme.of(context).textTheme.bodySmall,
-                  maxLines: 2,
+                  maxLines: _isAndroid ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -1054,7 +1063,11 @@ class MultiIntPref extends StatelessWidget {
     return ListTile(
       leading: _leading(icon),
       title: Text(title),
-      subtitle: Text(selected.isEmpty ? 'Not set' : selected.join(', ')),
+      subtitle: Text(
+        selected.isEmpty ? 'Not set' : selected.join(', '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       onTap: () async {
         final result = await showDialog<List<int>>(
           context: context,

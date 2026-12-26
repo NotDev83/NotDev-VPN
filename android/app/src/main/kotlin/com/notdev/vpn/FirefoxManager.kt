@@ -55,6 +55,7 @@ object FirefoxManager {
                 put("HOME", dir.absolutePath)
                 put("TMPDIR", context.cacheDir.absolutePath)
                 put("NOTDEV_FIREFOX_DASHBOARD_LISTEN", "127.0.0.1:$DASHBOARD_PORT")
+                put("LD_LIBRARY_PATH", context.applicationInfo.nativeLibraryDir)
             }
             val proc = builder.start()
             process = proc

@@ -84,6 +84,7 @@ object AetherManager {
             put("AETHER_LOG_LEVEL", "info")
             put("AETHER_PROTOCOL", protocol)
             put("NO_COLOR", "1")
+            put("LD_LIBRARY_PATH", context.applicationInfo.nativeLibraryDir)
         }
         val proc = builder.start()
         process = proc

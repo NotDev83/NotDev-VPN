@@ -1517,6 +1517,7 @@ class DeviceSettings {
   final String sidePanelGlowColor;
   final bool homeCardsGlass;
   final bool settingsCardsGlass;
+  final bool showSettingsBackground;
 
   /// The selected deployment: `<account id>/<workers or pages>`; empty for the first one.
   final String deployment;
@@ -1592,6 +1593,7 @@ class DeviceSettings {
     this.sidePanelGlowColor = '#8EDCFF',
     this.homeCardsGlass = true,
     this.settingsCardsGlass = true,
+    this.showSettingsBackground = true,
     this.deployment = '',
     this.setupDone = false,
   });
@@ -1829,6 +1831,10 @@ class DeviceSettings {
         theme['settingsCardsGlass'],
         d.settingsCardsGlass,
       ),
+      showSettingsBackground: _bool(
+        theme['showSettingsBackground'],
+        d.showSettingsBackground,
+      ),
       deployment: _str(j['deployment'], d.deployment),
       setupDone: _bool(j['setupDone'], d.setupDone),
     );
@@ -1910,6 +1916,7 @@ class DeviceSettings {
       'sidePanelGlowColor': sidePanelGlowColor,
       'homeCardsGlass': homeCardsGlass,
       'settingsCardsGlass': settingsCardsGlass,
+      'showSettingsBackground': showSettingsBackground,
     },
     'fontScale': fontScale,
     'deployment': deployment,

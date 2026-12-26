@@ -68,7 +68,9 @@ object ExitProcess {
         onStarted: (() -> Unit)? = null,
     ) {
         stop()
-        val p = ProcessBuilder(command).directory(workDir).redirectErrorStream(false).start()
+        val builder = ProcessBuilder(command).directory(workDir).redirectErrorStream(false)
+        builder.environment()["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+        val p = builder.start()
         val latch = CountDownLatch(1)
         this.log = log
         appContext = context.applicationContext

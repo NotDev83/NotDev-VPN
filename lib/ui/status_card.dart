@@ -141,7 +141,12 @@ class StatusCard extends StatelessWidget {
           shape: roundedShape(kHeroRadius, side: BorderSide.none),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 16 : 24,
+              // Android: slim side padding so the four metric cards run wider.
+              horizontal: compact
+                  ? 16
+                  : defaultTargetPlatform == TargetPlatform.android
+                  ? 8
+                  : 24,
               vertical: compact ? 16 : 24,
             ),
             child: Column(
@@ -715,41 +720,40 @@ class _CombinedSpeedMetric extends StatelessWidget {
       return '${kbps.toStringAsFixed(1)} KB/s';
     }
 
-    Widget side(IconData icon, int value, Color color, String label) =>
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    fmt(value),
-                    textDirection: TextDirection.ltr,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ],
+    // No icons inside the speed card; the value shrinks to fit one line
+    // instead of overflowing its half of the card.
+    Widget side(int value, Color color, String label) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        );
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              fmt(value),
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              softWrap: false,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     final card = Container(
       height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(
           alpha: state.device.homeCardsGlass ? 0.54 : 1,
@@ -763,14 +767,14 @@ class _CombinedSpeedMetric extends StatelessWidget {
       child: Row(
         textDirection: TextDirection.ltr,
         children: [
-          side(Symbols.download_rounded, state.downSpeed, _green, 'Down'),
+          side(state.downSpeed, _green, 'Down'),
           VerticalDivider(
-            width: 24,
+            width: 12,
             indent: 12,
             endIndent: 12,
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
-          side(Symbols.upload_rounded, state.upSpeed, _red, 'Up'),
+          side(state.upSpeed, _red, 'Up'),
         ],
       ),
     );

@@ -1510,7 +1510,7 @@ class _DoneStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
           ),
-          SizedBox(height: _isAndroid ? 66 : 18),
+          SizedBox(height: _isAndroid ? 20 : 18),
           Center(
             child: SizedBox(
               width: 320,

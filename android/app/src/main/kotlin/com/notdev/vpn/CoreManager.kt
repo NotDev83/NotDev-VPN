@@ -193,7 +193,9 @@ object CoreManager {
     }
 
     private fun output(binary: File, vararg args: String): String = try {
-        val process = ProcessBuilder(binary.absolutePath, *args).redirectErrorStream(true).start()
+        val builder = ProcessBuilder(binary.absolutePath, *args).redirectErrorStream(true)
+        builder.environment()["LD_LIBRARY_PATH"] = binary.parentFile?.absolutePath ?: ""
+        val process = builder.start()
         process.outputStream.close()
         val text = process.inputStream.bufferedReader().use { it.readText() }
         process.waitFor()

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -26,6 +27,12 @@ class SshSettingsPage extends StatefulWidget {
 class _SshSettingsPageState extends State<SshSettingsPage> {
   final _formKey = GlobalKey<FormState>();
   late SshSettings _initial;
+
+  /// Stored name of the selected profile, and its editable field. The
+  /// built-in 'Default' name is shown as an empty field with a placeholder,
+  /// not as hardcoded text; typing a name and pressing Save renames it.
+  String _initialProfileName = '';
+  late final TextEditingController _profileName;
   late final TextEditingController _host;
   late final TextEditingController _port;
   late final TextEditingController _user;
@@ -75,6 +82,10 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
       pendingWrites.add(('device.sshSelectedProfileId', selected.id));
     }
     _initial = selected.settings;
+    _initialProfileName = selected.name;
+    _profileName = TextEditingController(
+      text: selected.name == 'Default' ? '' : selected.name,
+    )..addListener(_updateDirty);
     if (!_sameSettings(state.profile.ssh, _initial)) {
       pendingWrites.add(('ssh', _initial.toJson()));
     }
@@ -110,6 +121,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
 
   @override
   void dispose() {
+    _profileName.dispose();
     _host.dispose();
     _port.dispose();
     _user.dispose();
@@ -156,17 +168,30 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     final settings = _currentSettings();
     final state = AppScope.read(context);
     state.write('ssh', settings.toJson());
-    final updatedProfiles = state.device.sshProfiles
-        .map((profile) => profile.id == _selectedProfileId
-            ? SshProfile(
-                id: profile.id,
-                name: profile.name,
-                settings: settings,
-              ).toJson()
-            : profile.toJson())
-        .toList();
+    final enteredName = _profileName.text.trim();
+    final savedName = enteredName.isEmpty ? _initialProfileName : enteredName;
+    var found = false;
+    final updatedProfiles = state.device.sshProfiles.map((profile) {
+      if (profile.id != _selectedProfileId) return profile.toJson();
+      found = true;
+      return SshProfile(
+        id: profile.id,
+        name: savedName,
+        settings: settings,
+      ).toJson();
+    }).toList();
+    if (!found) {
+      updatedProfiles.add(
+        SshProfile(
+          id: _selectedProfileId.isEmpty ? 'default' : _selectedProfileId,
+          name: savedName.isEmpty ? 'Default' : savedName,
+          settings: settings,
+        ).toJson(),
+      );
+    }
     state.write('device.sshProfiles', updatedProfiles);
     _initial = settings;
+    _initialProfileName = savedName;
     if (mounted) {
       setState(() => _dirty = false);
       widget.onSaveStateChanged?.call(_save, false);
@@ -234,8 +259,12 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     state.write('device.sshSelectedProfileId', id);
     state.write('ssh', selected.settings.toJson());
     _initial = selected.settings;
+    _initialProfileName = selected.name;
     _selectedProfileId = id;
     _loadSettings(_initial);
+    _suppressDirty = true;
+    _profileName.text = selected.name == 'Default' ? '' : selected.name;
+    _suppressDirty = false;
     setState(() {
       _dirty = false;
       _showPassword = false;
@@ -285,7 +314,11 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     state.write('ssh', profile.settings.toJson());
     _selectedProfileId = profile.id;
     _initial = profile.settings;
+    _initialProfileName = profile.name;
     _loadSettings(_initial);
+    _suppressDirty = true;
+    _profileName.text = profile.name;
+    _suppressDirty = false;
     setState(() {
       _dirty = false;
       _showPassword = false;
@@ -295,7 +328,10 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
 
   void _updateDirty() {
     if (_suppressDirty) return;
-    final dirty = _host.text.trim() != _initial.host ||
+    final dirty =
+        (_profileName.text.trim().isNotEmpty &&
+            _profileName.text.trim() != _initialProfileName) ||
+        _host.text.trim() != _initial.host ||
         _port.text != '${_initial.port}' ||
         _user.text.trim() != _initial.user ||
         _password.text != _initial.password ||
@@ -357,21 +393,41 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
         ? [
             SshProfile(
               id: _selectedProfileId,
-              name: 'Default',
+              name: _profileName.text.trim().isEmpty
+                  ? 'Profile name'
+                  : _profileName.text.trim(),
               settings: _initial,
             ),
           ]
         : state.device.sshProfiles;
+    final fontFactor =
+        defaultTargetPlatform == TargetPlatform.android ? 1.1 : 1.0;
     final compactTheme = baseTheme.copyWith(
       textTheme: baseTheme.textTheme.copyWith(
-        titleLarge: baseTheme.textTheme.titleLarge?.copyWith(fontSize: 18),
-        titleMedium: baseTheme.textTheme.titleMedium?.copyWith(fontSize: 14),
-        titleSmall: baseTheme.textTheme.titleSmall?.copyWith(fontSize: 13),
-        bodyLarge: baseTheme.textTheme.bodyLarge?.copyWith(fontSize: 13),
-        bodyMedium: baseTheme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-        bodySmall: baseTheme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-        labelLarge: baseTheme.textTheme.labelLarge?.copyWith(fontSize: 12.5),
-        labelMedium: baseTheme.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+        titleLarge: baseTheme.textTheme.titleLarge?.copyWith(
+          fontSize: 18 * fontFactor,
+        ),
+        titleMedium: baseTheme.textTheme.titleMedium?.copyWith(
+          fontSize: 14 * fontFactor,
+        ),
+        titleSmall: baseTheme.textTheme.titleSmall?.copyWith(
+          fontSize: 13 * fontFactor,
+        ),
+        bodyLarge: baseTheme.textTheme.bodyLarge?.copyWith(
+          fontSize: 13 * fontFactor,
+        ),
+        bodyMedium: baseTheme.textTheme.bodyMedium?.copyWith(
+          fontSize: 12.5 * fontFactor,
+        ),
+        bodySmall: baseTheme.textTheme.bodySmall?.copyWith(
+          fontSize: 11.5 * fontFactor,
+        ),
+        labelLarge: baseTheme.textTheme.labelLarge?.copyWith(
+          fontSize: 12.5 * fontFactor,
+        ),
+        labelMedium: baseTheme.textTheme.labelMedium?.copyWith(
+          fontSize: 11.5 * fontFactor,
+        ),
       ),
       visualDensity: VisualDensity.compact,
       inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
@@ -425,6 +481,18 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   ],
                 );
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: TextFormField(
+              key: const ValueKey('ssh-profile-name'),
+              controller: _profileName,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Profile name',
+                hintText: 'Enter a profile name',
+              ),
             ),
           ),
           Padding(

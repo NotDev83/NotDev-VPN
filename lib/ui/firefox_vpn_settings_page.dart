@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -231,17 +232,18 @@ class _FirefoxSubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final f = defaultTargetPlatform == TargetPlatform.android ? 1.1 : 1.0;
     final themedChild = Theme(
       data: theme.copyWith(
         textTheme: theme.textTheme.copyWith(
-          titleLarge: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
-          titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14),
-          titleSmall: theme.textTheme.titleSmall?.copyWith(fontSize: 13),
-          bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontSize: 13),
-          bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-          bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-          labelLarge: theme.textTheme.labelLarge?.copyWith(fontSize: 12.5),
-          labelMedium: theme.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+          titleLarge: theme.textTheme.titleLarge?.copyWith(fontSize: 18 * f),
+          titleMedium: theme.textTheme.titleMedium?.copyWith(fontSize: 14 * f),
+          titleSmall: theme.textTheme.titleSmall?.copyWith(fontSize: 13 * f),
+          bodyLarge: theme.textTheme.bodyLarge?.copyWith(fontSize: 13 * f),
+          bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5 * f),
+          bodySmall: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5 * f),
+          labelLarge: theme.textTheme.labelLarge?.copyWith(fontSize: 12.5 * f),
+          labelMedium: theme.textTheme.labelMedium?.copyWith(fontSize: 11.5 * f),
         ),
         listTileTheme: theme.listTileTheme.copyWith(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),

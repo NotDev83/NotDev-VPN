@@ -133,6 +133,7 @@ object AetherScanner {
             put("AETHER_PROTOCOL", if (protocol == "gool") "masque" else protocol)
             put("AETHER_SCAN", settings["AETHER_SCAN"]?.trim().orEmpty().ifEmpty { "ironclad" })
             put("NO_COLOR", "1")
+            put("LD_LIBRARY_PATH", context.applicationInfo.nativeLibraryDir)
         }
         val proc = builder.start()
         process = proc
@@ -309,6 +310,7 @@ object AetherScanner {
                 put("AETHER_MASQUE_CONFIG", File(workDir, "aether-masque.toml").absolutePath)
                 put("AETHER_WG_CONFIG", File(workDir, "aether-wg.toml").absolutePath)
                 put("AETHER_REGISTER", name)
+                put("LD_LIBRARY_PATH", binary.parentFile?.absolutePath ?: "")
             }
             val proc = builder.start()
             val output = proc.inputStream.bufferedReader().readText()

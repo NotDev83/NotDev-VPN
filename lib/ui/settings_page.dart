@@ -393,11 +393,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     'It can be UDP DNS, TCP DNS, DoQ or DoH.',
                 validator: validateSanctionDns,
               ),
-              const SwitchPref(
+              SwitchPref(
                 'general.enableFakeDns',
                 'Fake DNS',
                 icon: Symbols.dns_rounded,
-                subtitle: 'Faster but may not work with some apps',
+                subtitle: defaultTargetPlatform == TargetPlatform.android
+                    ? 'Faster; may break some apps'
+                    : 'Faster but may not work with some apps',
               ),
             ],
           ),
@@ -416,11 +418,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 icon: Symbols.counter_6_rounded,
                 subtitle: 'Enable it based on your ISP',
               ),
-              const SwitchPref(
+              SwitchPref(
                 'device.lanSharing.enabled',
                 'Share over LAN',
                 icon: Symbols.lan_rounded,
-                subtitle: 'Share a Socks, HTTP proxy on port 10880',
+                subtitle: defaultTargetPlatform == TargetPlatform.android
+                    ? 'Socks/HTTP proxy · port 10880'
+                    : 'Share a Socks, HTTP proxy on port 10880',
               ),
               if (d.lanSharing) ...[
                 const TextPref(
@@ -455,12 +459,13 @@ class _SettingsPageState extends State<SettingsPage> {
               FutureBuilder<bool>(
                 future: VpnChannel.supportsAppendHttpProxy,
                 builder: (context, snapshot) => snapshot.data == true
-                    ? const SwitchPref(
+                    ? SwitchPref(
                         'device.appendHttpProxy',
                         'Add HTTP proxy to VPN',
                         icon: Symbols.http_rounded,
-                        subtitle:
-                            'Use proxy directly for supported apps, browsers',
+                        subtitle: defaultTargetPlatform == TargetPlatform.android
+                            ? 'For supported apps/browsers'
+                            : 'Use proxy directly for supported apps, browsers',
                       )
                     : const SizedBox.shrink(),
               ),
@@ -1046,11 +1051,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   'Not exposed by Aether’s WireGuard implementation',
                 ),
               ),
-              const SwitchPref(
+              SwitchPref(
                 'device.aether.wgNoProfileRetry',
                 'Disable profile retry',
                 icon: Symbols.repeat_rounded,
-                subtitle: 'Do not retry other obfuscation profiles during scan',
+                subtitle: defaultTargetPlatform == TargetPlatform.android
+                    ? 'No retry of other profiles'
+                    : 'Do not retry other obfuscation profiles during scan',
               ),
             ],
           ),
@@ -1195,10 +1202,12 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
 
-          if (isFirefoxProduct &&
-              !kIsWeb &&
-              (defaultTargetPlatform == TargetPlatform.windows ||
-                  defaultTargetPlatform == TargetPlatform.android)) ...const [
+          // Android shows Firefox settings in both products; on Windows
+          // they remain exclusive to the Firefox (F) product.
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  (isFirefoxProduct &&
+                      defaultTargetPlatform == TargetPlatform.windows))) ...const [
             SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
@@ -1787,17 +1796,19 @@ class _CompactSettingsTheme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
+    // Android: settings text +10% (Routing sizes as the baseline).
+    final f = defaultTargetPlatform == TargetPlatform.android ? 1.1 : 1.0;
     return Theme(
       data: base.copyWith(
         textTheme: base.textTheme.copyWith(
-          titleLarge: base.textTheme.titleLarge?.copyWith(fontSize: 18),
-          titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 14),
-          titleSmall: base.textTheme.titleSmall?.copyWith(fontSize: 13),
-          bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 13),
-          bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
-          bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-          labelLarge: base.textTheme.labelLarge?.copyWith(fontSize: 12.5),
-          labelMedium: base.textTheme.labelMedium?.copyWith(fontSize: 11.5),
+          titleLarge: base.textTheme.titleLarge?.copyWith(fontSize: 18 * f),
+          titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 14 * f),
+          titleSmall: base.textTheme.titleSmall?.copyWith(fontSize: 13 * f),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 13 * f),
+          bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 12.5 * f),
+          bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 11.5 * f),
+          labelLarge: base.textTheme.labelLarge?.copyWith(fontSize: 12.5 * f),
+          labelMedium: base.textTheme.labelMedium?.copyWith(fontSize: 11.5 * f),
         ),
         iconTheme: base.iconTheme.copyWith(
           size: 18,
@@ -2287,7 +2298,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
-                            fontSize: narrow ? 20 : null,
+                            fontSize: narrow
+                                ? (defaultTargetPlatform ==
+                                          TargetPlatform.android
+                                      ? 16
+                                      : 20)
+                                : null,
                             color: active
                                 ? theme.colorScheme.onSecondaryContainer
                                 : theme.colorScheme.onSurfaceVariant,
@@ -2320,18 +2336,34 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     );
   }
 
-  String _description(String title) => switch (title) {
-    'Xray Core' => 'VLESS, MASQUE and WARP connection settings',
-    'Aether Core' => 'Alternative core and tunnel configurations',
-    'SSH' => 'Configure SSH servers and exit-node tunneling',
-    'Tor' => 'Tor routing and custom bridge settings',
-    'Serverless' => 'DNS-based and serverless connection options',
-    'Browser Security' => 'Browser leak protection and location privacy',
-    'Worker VLESS' => 'Configure servers, TLS, routing and VLESS transport',
-    'MASQUE' => 'Configure MASQUE endpoints and transport options',
-    'WARP' => 'Configure WireGuard endpoints and WARP behavior',
+  String _description(String title) =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? switch (title) {
+    'Xray Core' => 'VLESS, MASQUE and WARP settings',
+    'Aether Core' => 'Alternative core and tunnels',
+    'SSH' => 'SSH servers and exit-node tunnel',
+    'Tor' => 'Tor routing and custom bridges',
+    'Serverless' => 'DNS-based connection options',
+    'Browser Security' => 'Leak protection and privacy',
+    'Worker VLESS' => 'Servers, TLS, routing, transport',
+    'MASQUE' => 'Endpoints and transport options',
+    'WARP' => 'WireGuard endpoints and behavior',
     _ => 'Open $title configuration',
-  };
+  }
+      : switch (title) {
+          'Xray Core' => 'VLESS, MASQUE and WARP connection settings',
+          'Aether Core' => 'Alternative core and tunnel configurations',
+          'SSH' => 'Configure SSH servers and exit-node tunneling',
+          'Tor' => 'Tor routing and custom bridge settings',
+          'Serverless' => 'DNS-based and serverless connection options',
+          'Browser Security' =>
+            'Browser leak protection and location privacy',
+          'Worker VLESS' =>
+            'Configure servers, TLS, routing and VLESS transport',
+          'MASQUE' => 'Configure MASQUE endpoints and transport options',
+          'WARP' => 'Configure WireGuard endpoints and WARP behavior',
+          _ => 'Open $title configuration',
+        };
 
   Widget _choiceCard(
     BuildContext context,
@@ -2389,15 +2421,27 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                         Text(
                           title,
                           style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: narrow ? 19 : null,
+                            fontSize: narrow
+                                ? (defaultTargetPlatform ==
+                                          TargetPlatform.android
+                                      ? 15.2
+                                      : 19)
+                                : null,
                             fontWeight: FontWeight.normal,
                           ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: narrow ? 15 : null,
+                            fontSize: narrow
+                                ? (defaultTargetPlatform ==
+                                          TargetPlatform.android
+                                      ? 12
+                                      : 15)
+                                : null,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -2543,7 +2587,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           _choiceCard(
             context,
             'Theme Options',
-            'Choose the appearance mode and accent color',
+            defaultTargetPlatform == TargetPlatform.android
+                ? 'Appearance mode and accent color'
+                : 'Choose the appearance mode and accent color',
             () {
               setState(() => _appearanceSubsection = 'theme');
             },
@@ -2554,7 +2600,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           _choiceCard(
             context,
             'Font & Typography',
-            'Select a built-in or custom typeface and adjust text size',
+            defaultTargetPlatform == TargetPlatform.android
+                ? 'Typeface and text size'
+                : 'Select a built-in or custom typeface and adjust text size',
             () {
               setState(() => _appearanceSubsection = 'font');
             },
@@ -2562,10 +2610,16 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           ),
         );
         children.add(
-          _choiceCard(context, 'Card Border Style', 'Choose the border appearance of home, settings and side-panel cards', () {
+          _choiceCard(context, 'Card Border Style', defaultTargetPlatform == TargetPlatform.android ? 'Borders for home/settings cards' : 'Choose the border appearance of home, settings and side-panel cards', () {
             setState(() => _appearanceSubsection = 'cardBorders');
           }, theme),
         );
+        // Android: Glass Theme is visible right in Appearance, not only
+        // inside Theme Options.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          children.add(const SizedBox(height: 4));
+          children.add(const _GlassCardSettings());
+        }
       } else if (_appearanceSubsection == 'theme') {
         children.add(
           _pageHeader(
@@ -2844,45 +2898,80 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         if (!narrow || !_showList)
         Expanded(
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('images/icon/bgs.jpg'),
-                fit: BoxFit.cover,
-                opacity: 0.24,
-              ),
-            ),
+            decoration: state.device.showSettingsBackground
+                ? const BoxDecoration(
+                    image: DecorationImage(
+                      image: AssetImage('images/icon/bgs.jpg'),
+                      fit: BoxFit.cover,
+                      opacity: 0.24,
+                    ),
+                  )
+                : BoxDecoration(color: theme.colorScheme.surface),
             child: Theme(
               data: theme.copyWith(
+                // Android: +10% over the Routing baseline, all sections.
                 textTheme: theme.textTheme.copyWith(
                   titleLarge: theme.textTheme.titleLarge?.copyWith(
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 24.2
+                        : null,
                     fontWeight: FontWeight.normal,
                   ),
                   titleMedium: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 14,
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 15.4
+                        : 14,
                     fontWeight: FontWeight.normal,
                   ),
                   titleSmall: theme.textTheme.titleSmall?.copyWith(
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 15.4
+                        : null,
                     fontWeight: FontWeight.normal,
                   ),
                   bodyLarge: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 17.6
+                        : null,
                     fontWeight: FontWeight.normal,
                   ),
                   bodyMedium: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 12.5,
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 13.75
+                        : 12.5,
                     fontWeight: FontWeight.normal,
                   ),
                   bodySmall: theme.textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 12.65
+                        : 11.5,
                     fontWeight: FontWeight.normal,
                   ),
                   labelLarge: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 12.5,
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 13.75
+                        : 12.5,
                     fontWeight: FontWeight.normal,
                   ),
                   labelMedium: theme.textTheme.labelMedium?.copyWith(
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 13.2
+                        : null,
                     fontWeight: FontWeight.normal,
                   ),
                   labelSmall: theme.textTheme.labelSmall?.copyWith(
+                    fontSize:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 12.1
+                        : null,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -3788,8 +3877,9 @@ class _GlassCardSettings extends StatelessWidget {
         ),
         _GlassThemeToggle(
           title: 'Home Cards',
-          subtitle:
-              'Use a subtle transparent glass surface on dashboard cards.',
+          subtitle: defaultTargetPlatform == TargetPlatform.android
+              ? 'Glass surface on dashboard cards.'
+              : 'Use a subtle transparent glass surface on dashboard cards.',
           value: state.device.homeCardsGlass,
           onChanged: (next) => state.write('device.theme.homeCardsGlass', next),
         ),
@@ -3803,10 +3893,27 @@ class _GlassCardSettings extends StatelessWidget {
         ),
         _GlassThemeToggle(
           title: 'Settings Cards + Side Panel',
-          subtitle: 'Apply the glass surface to settings cards and the Connections side panel.',
+          subtitle: defaultTargetPlatform == TargetPlatform.android
+              ? 'Glass on settings cards and side panel.'
+              : 'Apply the glass surface to settings cards and the Connections side panel.',
           value: state.device.settingsCardsGlass,
           onChanged: (next) =>
               state.write('device.theme.settingsCardsGlass', next),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Divider(
+            height: 1,
+            thickness: 0.7,
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+        _GlassThemeToggle(
+          title: 'Settings Background',
+          subtitle: 'Show the background image in Settings.',
+          value: state.device.showSettingsBackground,
+          onChanged: (next) =>
+              state.write('device.theme.showSettingsBackground', next),
         ),
         const SizedBox(height: 8),
       ],
@@ -3849,6 +3956,8 @@ class _GlassThemeToggle extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
@@ -3998,7 +4107,7 @@ class _RulesTile extends StatelessWidget {
           presetSummary.isEmpty ? 'No presets' : presetSummary.join(', '),
           if (custom > 0) '$custom custom',
         ].join(' · '),
-        maxLines: 2,
+        maxLines: defaultTargetPlatform == TargetPlatform.android ? 1 : 2,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: const Icon(Symbols.chevron_right_rounded),
