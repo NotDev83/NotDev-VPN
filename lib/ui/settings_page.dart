@@ -2221,6 +2221,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     () => GlobalKey<_SettingsNavIconState>(),
   );
     final device = AppScope.of(context).device;
+    // Android phone list: noticeably larger rows, icons and text.
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     final dividerColor = cardGlowColor(
       device.sidePanelGlowColor,
       theme.colorScheme.primary,
@@ -2247,23 +2249,24 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                   onTap();
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 11,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: narrow ? 18 : 11,
+                    vertical: narrow ? 20 : 11,
                   ),
                   child: Row(
                     children: [
                       _SettingsNavIcon(
                         key: iconKey,
-                        child: _sectionIconWidget(title, 18),
+                        child: _sectionIconWidget(title, narrow ? 28 : 18),
                       ),
-                      const SizedBox(width: 9),
+                      SizedBox(width: narrow ? 16 : 9),
                       Expanded(
                         child: Text(
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelLarge?.copyWith(
+                            fontSize: narrow ? 20 : null,
                             color: active
                                 ? theme.colorScheme.onSecondaryContainer
                                 : theme.colorScheme.onSurfaceVariant,
@@ -2271,6 +2274,12 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                           ),
                         ),
                       ),
+                      if (narrow)
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 28,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                     ],
                   ),
                 ),
@@ -2311,8 +2320,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     ThemeData theme,
   ) {
     final color = _iconColor(title);
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 10),
+      padding: EdgeInsets.only(left: 12, right: 12, bottom: narrow ? 14 : 10),
       child: CardBorderStyleOverlay(
         style: AppScope.of(context).device.settingsCardBorderStyle,
         glowColor: cardGlowColor(
@@ -2330,7 +2340,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             onTap: onTap,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: narrow ? 20 : 14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(
@@ -2342,13 +2352,13 @@ class _SettingsSectionsState extends State<_SettingsSections> {
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: narrow ? 52 : 40,
+                    height: narrow ? 52 : 40,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Center(child: _sectionIconWidget(title, 22)),
+                    child: Center(child: _sectionIconWidget(title, narrow ? 28 : 22)),
                   ),
                   const SizedBox(width: 13),
                   Expanded(
@@ -2358,6 +2368,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                         Text(
                           title,
                           style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: narrow ? 19 : null,
                             fontWeight: FontWeight.normal,
                           ),
                         ),
@@ -2365,6 +2376,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                         Text(
                           subtitle,
                           style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: narrow ? 15 : null,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
