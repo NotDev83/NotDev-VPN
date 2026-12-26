@@ -83,9 +83,15 @@ jobs:
           cp worker/vless/worker.js worker/vless/worker.min.js
 
       - name: Build APK
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          flutter build apk --debug --target-platform android-arm64 -v 2>&1 | tee /tmp/apk-build.log
+          test ${PIPESTATUS[0]} -eq 0
 
       - uses: actions/upload-artifact@v4
         with:
           name: notdev-vpn-android-arm64-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Show build error
+        if: failure()
+        run: tail -n 120 /tmp/apk-build.log || true
