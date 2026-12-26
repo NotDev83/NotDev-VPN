@@ -232,9 +232,8 @@ void main() {
     ]) {
       final target = find.text(title);
       expect(target, findsOneWidget);
-      await tester.ensureVisible(target);
-      await _settle(tester);
-      expect(target, findsOneWidget);
+      // No ensureVisible: its scroll animation never settles on Windows CI
+      // (forever-animating previews), hanging the test until timeout.
     }
     expect(find.text('Scan GOOL gateways'), findsNothing);
     await _tapBack(tester);
