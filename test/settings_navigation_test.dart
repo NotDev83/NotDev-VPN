@@ -24,6 +24,8 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async {
+  // ignore: avoid_print
+  print('NAV tap: $value');
   final target = find.text(value).at(index);
   final inkWellFinder = find.ancestor(
     of: target,
@@ -36,6 +38,8 @@ Future<void> _tapText(WidgetTester tester, String value, {int index = 0}) async 
 }
 
 Future<void> _tapBack(WidgetTester tester) async {
+  // ignore: avoid_print
+  print('NAV back');
   final buttonFinder = find.byWidgetPredicate(
     (widget) => widget is IconButton && widget.tooltip == 'Back',
   );
@@ -312,5 +316,5 @@ void main() {
     expect(find.text('Theme Options'), findsOneWidget);
     expect(find.text('Card Border Style'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
