@@ -126,7 +126,15 @@ object CoreManager {
         for (name in GEO_FILES) {
             val target = File(context.filesDir, name)
             val tmp = File(context.filesDir, "$name.tmp")
-            context.assets.open(name).use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            // Geo files may not be bundled in the APK; the app downloads them
+            // before connecting (see ensureGeoAssets). Never fail init for that.
+            val input = try {
+                context.assets.open(name)
+            } catch (e: Exception) {
+                Log.w(TAG, "Geo asset $name not bundled: $e")
+                continue
+            }
+            input.use { stream -> tmp.outputStream().use { stream.copyTo(it) } }
             if (!tmp.renameTo(target)) {
                 target.delete()
                 tmp.renameTo(target)
@@ -145,6 +153,10 @@ object CoreManager {
      * connection keeps the old ones until it reconnects. The bundled ones come back with the
      * next app update (copyGeoAssets).
      */
+    /** Whether both Xray geo files are on disk and non-empty. */
+    fun geoAssetsPresent(context: Context): Boolean =
+        XRAY_GEO_FILES.all { File(context.filesDir, it).length() > 0 }
+
     fun saveGeoAssets(context: Context, files: Map<String, Pair<ByteArray, String>>) {
         require(files.isNotEmpty() && files.keys.all { it in XRAY_GEO_FILES }) { "Unknown geo files" }
         val digest = MessageDigest.getInstance("SHA-256")

@@ -383,7 +383,7 @@ class VpnChannel {
   }) async {
     if (!Platform.isWindows) {
       throw UnsupportedError(
-        'Aether endpoint scanning is available on Windows only.',
+        'Aether endpoint scanning is not available on Android yet.',
       );
     }
     final subscription = onResult == null
@@ -1288,6 +1288,12 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Replaces Xray's geo files (geoip.dat, geosite.dat) with [files], each checked against its
   /// SHA-256 (hex) first: none is replaced unless all match. Xray uses them from its next start.
+  /// Android: whether geoip.dat/geosite.dat are already on disk.
+  static Future<bool> geoAssetsPresent() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+    return await _methods.invokeMethod<bool>('geoAssetsPresent') ?? false;
+  }
+
   static Future<void> saveGeoAssets(
     Map<String, ({Uint8List data, String sha256})> files,
   ) async {
@@ -1411,7 +1417,7 @@ if (\$match) { 'true' } else { 'false' }
       }, timeout: const Duration(seconds: 10));
     }
     throw UnsupportedError(
-      'Real V2Ray subscription delay testing is available on Windows only.',
+      'Real V2Ray subscription delay testing is not available on Android yet.',
     );
   }
 

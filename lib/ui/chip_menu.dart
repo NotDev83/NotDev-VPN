@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -64,6 +65,34 @@ class ChipMenu<T> extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Android: menus inside the Connections overlay don't respond reliably to
+  /// touch, so pick from a bottom sheet instead.
+  Future<void> _openAndroidSheet(BuildContext context) async {
+    final picked = await showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final v in values)
+              ListTile(
+                title: FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (badges?.call(v) case final tags?)
+                    for (final tag in tags) ...[badge(sheetContext, tag), const SizedBox(width: 4)],
+                  if (v == selected) const Icon(Icons.check_rounded),
+                ]),
+                selected: v == selected,
+                onTap: () => Navigator.of(sheetContext).pop(v),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onSelected(picked);
   }
 
   @override
@@ -141,7 +170,13 @@ class ChipMenu<T> extends StatelessWidget {
         child: InkWell(
           mouseCursor: WidgetStateMouseCursor.clickable,
           customBorder: const StadiumBorder(),
-          onTap: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
+          onTap: enabled
+              ? () => defaultTargetPlatform == TargetPlatform.android
+                    ? _openAndroidSheet(context)
+                    : controller.isOpen
+                    ? controller.close()
+                    : controller.open()
+              : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
             child: SizedBox(

@@ -1855,6 +1855,12 @@ class AppState extends ChangeNotifier {
       if (!await VpnChannel.prepare(vpn: tunMode)) {
         throw StateError('VPN permission denied');
       }
+      // Android builds don't bundle geoip.dat/geosite.dat; download the pair
+      // once before the first connection so Xray routing rules can load.
+      if (defaultTargetPlatform == TargetPlatform.android &&
+          !await VpnChannel.geoAssetsPresent()) {
+        await updateGeoAssets();
+      }
       // First WARP / MASQUE connection: register the account, which also gives its endpoints.
       final warp = profile.warp, masque = profile.masque;
       if (core == CoreType.bpb &&
@@ -2130,7 +2136,7 @@ class AppState extends ChangeNotifier {
   }) async {
     if (defaultTargetPlatform != TargetPlatform.windows) {
       throw UnsupportedError(
-        'Aether endpoint scanning is available on Windows only.',
+        'Aether endpoint scanning is not available on Android yet.',
       );
     }
     if (isBusy || isConnected) {
@@ -2749,10 +2755,9 @@ class AppState extends ChangeNotifier {
       await VpnChannel.saveGeoAssets(files);
       // Persist the country marker and fingerprint only after the verified Geo pair is saved.
       // This prevents init() from mistaking our own download for an external asset replacement.
-      final fingerprint = await VpnChannel.geoAssetsFingerprint();
-      if (fingerprint == null) {
-        throw StateError("Couldn't verify the saved geo assets.");
-      }
+      // Fingerprint is a Windows-only marker; Android verifies by SHA-256 in
+      // saveGeoAssets, so a null fingerprint there is fine.
+      final fingerprint = await VpnChannel.geoAssetsFingerprint() ?? '';
       await VpnChannel.saveGeoAssetsCountryMarker(country);
       await _prefs.setString(_kGeoAssetsCountry, country);
       await _prefs.setString(_kGeoAssetsFingerprint, fingerprint);
@@ -2850,7 +2855,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (!isConnected && status != VpnStatus.disconnected) return;
-    final connected = isConnected &&
+    final connected =
+        isConnected &&
         !(mode == ConnectionMode.serverless &&
             serverlessMode == ServerlessMode.dns);
     final session = connectedAt;
@@ -2876,7 +2882,8 @@ class AppState extends ChangeNotifier {
       loadingIps = false;
       if (!_disposed) {
         notifyListeners();
-        final shouldRefresh = _myIpsRefreshAgain ||
+        final shouldRefresh =
+            _myIpsRefreshAgain ||
             (status != statusAtStart &&
                 (status == VpnStatus.connected ||
                     status == VpnStatus.disconnected));

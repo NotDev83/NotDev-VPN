@@ -2009,6 +2009,10 @@ class _SettingsNavigation {
 
 class _SettingsSectionsState extends State<_SettingsSections> {
   String _selectedId = 'root::Global';
+
+  /// Narrow (phone) layout: full-screen section list first, tap opens the
+  /// section; back (top button or phone back) returns to the list.
+  bool _showList = true;
   bool _v2raySettingsOpen = false;
   bool _versionsOpen = false;
   bool _spoofSniOpen = false;
@@ -2234,6 +2238,9 @@ class _SettingsSectionsState extends State<_SettingsSections> {
                 borderRadius: BorderRadius.circular(10),
                 onTap: () {
                   iconKey.currentState?._play();
+                  if (MediaQuery.sizeOf(context).width < 600) {
+                    setState(() => _showList = false);
+                  }
                   onTap();
                 },
                 child: Padding(
@@ -2638,11 +2645,32 @@ class _SettingsSectionsState extends State<_SettingsSections> {
     final contentIconColor = contentSectionTitle == null
         ? theme.colorScheme.primary
         : _sectionColor(contentSectionTitle);
-    return Row(
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return PopScope(
+      canPop: !(narrow && !_showList),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        // Nested pages step back first; at a section root, back to the list.
+        final nested = _spoofSniOpen ||
+            _versionsOpen ||
+            _v2raySettingsOpen ||
+            _routingPage != null ||
+            _appearanceSubsection != null ||
+            _connectionSection != null ||
+            _connectionGroup != null ||
+            _firefoxSubpageBack != null;
+        if (nested) {
+          _back();
+        } else {
+          setState(() => _showList = true);
+        }
+      },
+      child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!narrow || _showList)
         SizedBox(
-          width: 204,
+          width: narrow ? MediaQuery.sizeOf(context).width : 204,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 5),
             child: CardBorderStyleOverlay(
@@ -2765,6 +2793,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             ),
           ),
         ),
+        if (!narrow || !_showList)
         Expanded(
           child: DecoratedBox(
             decoration: const BoxDecoration(
@@ -2885,6 +2914,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           ),
         ),
       ],
+      ),
     );
   }
 }

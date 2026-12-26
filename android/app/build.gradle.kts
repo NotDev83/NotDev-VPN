@@ -31,8 +31,10 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // Match the Windows release name (e.g. 2.4.1-ND14). Bump the ND
+        // revision together with NOTDEV_DEV_REVISION in desktop-smoke.yml.
+        versionCode = 214
+        versionName = "2.4.1-ND14"
         manifestPlaceholders["applicationLabel"] = "NotDev VPN"
     }
 

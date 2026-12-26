@@ -197,6 +197,7 @@ class MainActivity : FlutterActivity() {
                 null
             }
             "versions" -> runInBackground(result) { CoreManager.versions(this) }
+            "geoAssetsPresent" -> result.success(CoreManager.geoAssetsPresent(this))
             "saveGeoAssets" -> {
                 val files = call.argument<Map<String, Map<String, Any>>>("files").orEmpty().mapValues { (_, f) ->
                     (f["data"] as ByteArray) to (f["sha256"] as String)

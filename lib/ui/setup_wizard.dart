@@ -19,6 +19,8 @@ import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
 
+bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+
 const _signUpUrl = 'https://dash.cloudflare.com/sign-up';
 
 /// A checked API token: the token, its user's email and the accounts it can access.
@@ -103,8 +105,8 @@ class _SetupWizardState extends State<SetupWizard> {
                     child: Column(
                       children: [
                         const SizedBox(height: 4),
-                        const Text(
-                          'N O T D E V   V P N   ·   S E T U P   W I Z A R D',
+                        Text(
+                          _isAndroid ? 'S E T U P   W I Z A R D' : 'N O T D E V   V P N   ·   S E T U P   W I Z A R D',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Color(0xFF21DCC2),
@@ -291,7 +293,9 @@ class _WizardHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (first, accent) = switch (title) {
-      'Welcome to NotDev VPN' => ('Welcome to ', 'NotDev VPN'),
+      'Welcome to NotDev VPN' =>
+        _isAndroid ? ('', 'NotDev VPN') : ('Welcome to ', 'NotDev VPN'),
+      'Building your Server' => ('Building your ', 'Server'),
       'Link your Cloudflare' => ('Link your ', 'Cloudflare'),
       'Building your private server' => ('Building your ', 'private server'),
       "You're all set" => ("You're ", 'all set'),
@@ -602,8 +606,10 @@ class _AccountStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Your own private gateway to a freer internet.',
+        Text(
+          _isAndroid
+              ? 'Your private gateway to free internet'
+              : 'Your own private gateway to a freer internet.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 16),
         ),
@@ -632,9 +638,11 @@ class _AccountStep extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 26),
-        const Text(
-          'Already have a Cloudflare account? Just tap the button below.',
+        SizedBox(height: _isAndroid ? 48 : 26),
+        Text(
+          _isAndroid
+              ? 'Already have a Cloudflare account?\nJust tap the button below.'
+              : 'Already have a Cloudflare account? Just tap the button below.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 13),
         ),
@@ -1311,7 +1319,9 @@ class _InstallStepState extends State<_InstallStep> {
       buttons = const [];
     }
     return _StepLayout(
-      title: 'Building your private server',
+      title: _isAndroid
+          ? 'Building your Server'
+          : 'Building your private server',
       buttons: buttons,
       children: [
         Text(
@@ -1321,7 +1331,19 @@ class _InstallStepState extends State<_InstallStep> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
         ),
-        const SizedBox(height: 24),
+        if (_isAndroid && !widget.addingAccount) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'You might need a VPN to register WARP',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Color(0xFFFF5252),
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+        SizedBox(height: _isAndroid ? 64 : 24),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
@@ -1488,7 +1510,7 @@ class _DoneStep extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: _isAndroid ? 66 : 18),
           Center(
             child: SizedBox(
               width: 320,
