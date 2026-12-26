@@ -1331,7 +1331,7 @@ class _InstallStepState extends State<_InstallStep> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFA8BBCD), fontSize: 15),
         ),
-        if (_isAndroid && !widget.addingAccount) ...[
+        if (!widget.addingAccount) ...[
           const SizedBox(height: 10),
           const Text(
             'You might need a VPN to register WARP',

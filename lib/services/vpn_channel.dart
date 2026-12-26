@@ -333,13 +333,27 @@ class VpnChannel {
     await process.stdin.flush();
   }
 
-  static Future<void> pauseAetherEndpointScan() =>
-      _sendAetherScanControl('pauseAetherScan');
+  static Future<void> pauseAetherEndpointScan() async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherScanPause');
+      return;
+    }
+    await _sendAetherScanControl('pauseAetherScan');
+  }
 
-  static Future<void> resumeAetherEndpointScan() =>
-      _sendAetherScanControl('resumeAetherScan');
+  static Future<void> resumeAetherEndpointScan() async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherScanResume');
+      return;
+    }
+    await _sendAetherScanControl('resumeAetherScan');
+  }
 
   static Future<void> cancelAetherEndpointScan() async {
+    if (Platform.isAndroid) {
+      await _methods.invokeMethod('aetherScanCancel');
+      return;
+    }
     if (!Platform.isWindows) return;
     final process = _windowsProcess;
     if (process == null) return;
@@ -381,9 +395,46 @@ class VpnChannel {
     int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
+    if (Platform.isAndroid) {
+      // PattNG-style scan: Kotlin spawns libaether.so and streams hits.
+      const events = EventChannel('notdev/aether-scanner');
+      final subscription = onResult == null
+          ? null
+          : events.receiveBroadcastStream().listen((event) {
+              if (event is Map) {
+                onResult(
+                  AetherScanResult.fromJson(
+                    Map<String, dynamic>.from(event),
+                  ),
+                );
+              }
+            });
+      try {
+        final raw = await _methods.invokeListMethod<dynamic>(
+          'aetherScanStart',
+          {
+            'protocol': protocol,
+            'environment': environment,
+            'outputCount': outputCount,
+            'timeoutSeconds': timeoutSeconds,
+          },
+        );
+        return (raw ?? const [])
+            .whereType<Map>()
+            .map(
+              (item) =>
+                  AetherScanResult.fromJson(Map<String, dynamic>.from(item)),
+            )
+            .toList();
+      } on PlatformException catch (e) {
+        throw StateError(e.message ?? 'Aether endpoint scan failed.');
+      } finally {
+        await subscription?.cancel();
+      }
+    }
     if (!Platform.isWindows) {
       throw UnsupportedError(
-        'Aether endpoint scanning is not available on Android yet.',
+        'Aether endpoint scanning is not available on this platform yet.',
       );
     }
     final subscription = onResult == null
@@ -1416,8 +1467,19 @@ if (\$match) { 'true' } else { 'false' }
         'url': probeUrl,
       }, timeout: const Duration(seconds: 10));
     }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final raw = await _methods.invokeMethod<String>('probeV2ray', {
+        'probes': jsonEncode(outbounds),
+        'url': probeUrl ?? '',
+      });
+      final decoded = jsonDecode(raw ?? '[]');
+      if (decoded is Map && decoded['error'] != null) {
+        throw StateError('${decoded['error']}');
+      }
+      return {'pings': decoded};
+    }
     throw UnsupportedError(
-      'Real V2Ray subscription delay testing is not available on Android yet.',
+      'Real V2Ray subscription delay testing is not available on this platform yet.',
     );
   }
 

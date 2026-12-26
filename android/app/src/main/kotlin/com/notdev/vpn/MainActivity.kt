@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_CHANNEL = "notdev/core"
         private const val EVENT_CHANNEL = "notdev/state"
         private const val SCANNER_EVENT_CHANNEL = "notdev/scanner"
+        private const val AETHER_SCAN_EVENT_CHANNEL = "notdev/aether-scanner"
         private const val REQUEST_VPN = 0x0B9B
         private const val REQUEST_NOTIFICATIONS = 0x0B9C
         private const val REQUEST_PICK_FILE = 0x0B9D
@@ -49,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private val scannerPolling = AtomicBoolean(false)
     private val activityDestroyed = AtomicBoolean(false)
     @Volatile private var scannerEventSink: EventChannel.EventSink? = null
+    @Volatile private var aetherScanEventSink: EventChannel.EventSink? = null
     private val scannerBridge by lazy { Xray.newScannerBridge() }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingPrepare: MethodChannel.Result? = null
@@ -75,6 +77,16 @@ class MainActivity : FlutterActivity() {
             override fun onCancel(arguments: Any?) {
                 stateListener?.let { CoreManager.removeListener(it) }
                 stateListener = null
+            }
+        })
+
+        EventChannel(messenger, AETHER_SCAN_EVENT_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                aetherScanEventSink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                aetherScanEventSink = null
             }
         })
 
@@ -129,6 +141,7 @@ class MainActivity : FlutterActivity() {
         stateListener?.let { CoreManager.removeListener(it) }
         scannerPolling.set(false)
         scannerBridge.closeScan()
+        AetherScanner.cancel()
         scannerPoller.shutdown()
         background.shutdown()
         super.onDestroy()
@@ -247,6 +260,7 @@ class MainActivity : FlutterActivity() {
                                 CoreManager.releaseScanner()
                             } else {
                                 if (activityDestroyed.get()) scannerBridge.closeScan()
+        AetherScanner.cancel()
                                 Thread {
                                     try {
                                         while (scannerBridge.isRunning) Thread.sleep(100)
@@ -263,6 +277,45 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            "aetherScanStart" -> {
+                val protocol = call.argument<String>("protocol") ?: "masque"
+                @Suppress("UNCHECKED_CAST")
+                val environment = (call.argument<Map<String, Any?>>("environment") ?: emptyMap())
+                    .mapValues { it.value?.toString() ?: "" }
+                val outputCount = call.argument<Int>("outputCount") ?: 3
+                val timeoutSeconds = call.argument<Int>("timeoutSeconds") ?: 480
+                if (!CoreManager.reserveScanner()) {
+                    result.error("AETHER_SCAN", "Disconnect before scanning Aether endpoints.", null)
+                } else {
+                    AetherScanner.scan(
+                        this, protocol, environment, outputCount, timeoutSeconds,
+                        onResult = { hit ->
+                            mainHandler.post { aetherScanEventSink?.success(hit.toMap()) }
+                        },
+                        onDone = { hits, error ->
+                            CoreManager.releaseScanner()
+                            mainHandler.post {
+                                if (error != null) {
+                                    result.error("AETHER_SCAN", error, null)
+                                } else {
+                                    result.success(hits?.map { it.toMap() } ?: emptyList<Map<String, Any?>>())
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            "probeV2ray" -> {
+                val probes = call.argument<String>("probes") ?: "[]"
+                val url = call.argument<String>("url") ?: ""
+                runInBackground(result) {
+                    CoreManager.initEnv(this)
+                    CoreManager.controller.probeOutboundsJSON(probes, url)
+                }
+            }
+            "aetherScanPause" -> { AetherScanner.pause(); result.success(null) }
+            "aetherScanResume" -> { AetherScanner.resume(); result.success(null) }
+            "aetherScanCancel" -> { AetherScanner.cancel(); result.success(null) }
             "scannerPause" -> result.success(scannerBridge.pauseScan())
             "scannerResume" -> result.success(scannerBridge.resumeScan())
             "scannerStop" -> result.success(scannerBridge.stopScan())

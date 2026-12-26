@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -67,116 +66,159 @@ class ChipMenu<T> extends StatelessWidget {
     );
   }
 
-  /// Android: menus inside the Connections overlay don't respond reliably to
-  /// touch, so pick from a bottom sheet instead.
-  Future<void> _openAndroidSheet(BuildContext context) async {
-    final picked = await showModalBottomSheet<T>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final v in values)
-              ListTile(
-                title: FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (badges?.call(v) case final tags?)
-                    for (final tag in tags) ...[badge(sheetContext, tag), const SizedBox(width: 4)],
-                  if (v == selected) const Icon(Icons.check_rounded),
-                ]),
-                selected: v == selected,
-                onTap: () => Navigator.of(sheetContext).pop(v),
+  /// Opens the same dropdown menu as on Windows, anchored under the chip.
+  /// Implemented with an explicit OverlayEntry (instead of MenuAnchor, whose
+  /// menu did not respond to touch inside the Connections overlay panel on
+  /// Android) so tapping works identically with mouse and touch.
+  void _openDropdown(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null) return;
+    final chipTopLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final chipSize = box.size;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final device = context
+            .dependOnInheritedWidgetOfExactType<AppScope>()
+            ?.notifier
+            ?.device ??
+        const DeviceSettings();
+    final menuBorderColor = cardGlowColor(device.homeCardGlowColor, scheme.primary);
+    final screen = overlayBox.size;
+    final menuWidth = math.min(
+      math.max(chipSize.width, width + 24),
+      screen.width - 16,
+    );
+    final left = (chipTopLeft.dx + chipSize.width - menuWidth)
+        .clamp(8.0, math.max(8.0, screen.width - menuWidth - 8)).toDouble();
+    final bottomInset = math.max(MediaQuery.viewPaddingOf(context).bottom, 48.0);
+    final maxMenuHeight = math.max(
+      120.0,
+      screen.height - (chipTopLeft.dy + chipSize.height + 6) - bottomInset - 8,
+    );
+
+    late OverlayEntry entry;
+    void close() {
+      if (entry.mounted) entry.remove();
+    }
+
+    entry = OverlayEntry(
+      builder: (overlayContext) => Stack(
+        children: [
+          // Tap anywhere outside closes the menu (and only the menu).
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: close,
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: chipTopLeft.dy + chipSize.height + 6,
+            width: menuWidth,
+            child: TapRegion(
+              groupId: kConnectionMenuTapRegionGroup,
+              child: Material(
+                elevation: 12,
+                color: scheme.surfaceContainer,
+                shape: roundedShape(kMenuRadius,
+                    side: BorderSide(
+                      color: device.homeCardBorderStyle == 'classic'
+                          ? scheme.outlineVariant.withValues(alpha: 0.72)
+                          : menuBorderColor.withValues(alpha: 0.72),
+                      width: 0.8,
+                    )),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxMenuHeight),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    children: [
+                      for (final (index, v) in values.indexed) ...[
+                        if (index > 0)
+                          Divider(
+                              height: 1,
+                              thickness: 0.65,
+                              indent: 10,
+                              endIndent: 10,
+                              color: device.homeCardBorderStyle == 'classic'
+                                  ? scheme.outlineVariant.withValues(alpha: 0.55)
+                                  : menuBorderColor.withValues(alpha: 0.28)),
+                        InkWell(
+                          mouseCursor: WidgetStateMouseCursor.clickable,
+                          onTap: () {
+                            close();
+                            onSelected(v);
+                          },
+                          child: Container(
+                            color: v == selected
+                                ? Color.lerp(
+                                    scheme.surfaceContainer,
+                                    scheme.primary,
+                                    scheme.brightness == Brightness.dark
+                                        ? 0.38
+                                        : 0.22,
+                                  )
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            child: Row(children: [
+                              Expanded(
+                                  child: switch (subtitleBadges?.call(v)) {
+                                final tags? when tags.isNotEmpty => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      FlagText(label(v),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis),
+                                      const SizedBox(height: 4),
+                                      Wrap(spacing: 4, runSpacing: 4, children: [
+                                        for (final tag in tags)
+                                          badge(overlayContext, tag)
+                                      ]),
+                                    ],
+                                  ),
+                                _ => FlagText(label(v),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                              }),
+                              if (badges?.call(v) case final tags?)
+                                for (final (i, tag) in tags.indexed) ...[
+                                  SizedBox(width: i == 0 ? 12 : 4),
+                                  badge(overlayContext, tag)
+                                ],
+                            ]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
-    if (picked != null) onSelected(picked);
+    overlay.insert(entry);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final device = context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier?.device ?? const DeviceSettings();
-    final menuBorderColor = cardGlowColor(device.homeCardGlowColor, scheme.primary);
-    // A few Android builds report a smaller (or zero) bottom view padding for
-    // the menu overlay than the navigation bar actually occupies.
-    final bottomSystemInset = math.max(
-      MediaQuery.viewPaddingOf(context).bottom,
-      48.0,
-    ).toDouble();
-    return MenuAnchor(
-      alignmentOffset: const Offset(0, 6),
-      // The app-level SafeArea consumes the body padding, but menu overlays can
-      // still span to the window edge. Reserve the nav bar inset, with a 48 dp
-      // floor for Android builds that under-report it.
-      reservedPadding: EdgeInsets.fromLTRB(8, 8, 8, bottomSystemInset + 8),
-      style: MenuStyle(
-        shape: WidgetStatePropertyAll(roundedShape(kMenuRadius, side: BorderSide(
-          color: device.homeCardBorderStyle == 'classic' ? scheme.outlineVariant.withValues(alpha: 0.72) : menuBorderColor.withValues(alpha: 0.72),
-          width: 0.8,
-        ))),
-      ),
-      menuChildren: [
-        for (final (index, v) in values.indexed) ...[
-          if (index > 0) Divider(height: 1, thickness: 0.65, indent: 10, endIndent: 10, color: device.homeCardBorderStyle == 'classic' ? scheme.outlineVariant.withValues(alpha: 0.55) : menuBorderColor.withValues(alpha: 0.28)),
-          TapRegion(
-            groupId: kConnectionMenuTapRegionGroup,
-            child: MenuItemButton(
-              style: ButtonStyle(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                shape: WidgetStatePropertyAll(roundedShape(11)),
-                backgroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (v == selected) {
-                    return Color.lerp(
-                      scheme.surfaceContainer,
-                      scheme.primary,
-                      scheme.brightness == Brightness.dark ? 0.38 : 0.22,
-                    );
-                  }
-                  return states.contains(WidgetState.hovered)
-                      ? scheme.primary.withValues(alpha: 0.10)
-                      : null;
-                }),
-                foregroundColor: WidgetStatePropertyAll(scheme.onSurface),
-                textStyle: WidgetStatePropertyAll(theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.normal)),
-              ),
-              onPressed: () => onSelected(v),
-              child: SizedBox(width: width, child: Row(children: [
-                Expanded(child: switch (subtitleBadges?.call(v)) {
-                  final tags? when tags.isNotEmpty => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 4),
-                      Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in tags) badge(context, tag)]),
-                    ]),
-                  ),
-                  _ => FlagText(label(v), maxLines: 1, overflow: TextOverflow.ellipsis),
-                }),
-                if (badges?.call(v) case final tags?)
-                  for (final (i, tag) in tags.indexed) ...[SizedBox(width: i == 0 ? 12 : 4), badge(context, tag)],
-
-              ])),
-            ),
-          ),
-        ],
-      ],
-      builder: (context, controller, _) => Material(
+    return Builder(
+      builder: (chipContext) => Material(
         color: scheme.surfaceContainerHighest,
         shape: const StadiumBorder(),
         child: InkWell(
           mouseCursor: WidgetStateMouseCursor.clickable,
           customBorder: const StadiumBorder(),
-          onTap: enabled
-              ? () => defaultTargetPlatform == TargetPlatform.android
-                    ? _openAndroidSheet(context)
-                    : controller.isOpen
-                    ? controller.close()
-                    : controller.open()
-              : null,
+          onTap: enabled ? () => _openDropdown(chipContext) : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
             child: SizedBox(

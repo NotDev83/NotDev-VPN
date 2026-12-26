@@ -2134,9 +2134,10 @@ class AppState extends ChangeNotifier {
     int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
-    if (defaultTargetPlatform != TargetPlatform.windows) {
+    if (defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError(
-        'Aether endpoint scanning is not available on Android yet.',
+        'Aether endpoint scanning is not available on this platform yet.',
       );
     }
     if (isBusy || isConnected) {

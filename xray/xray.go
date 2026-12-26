@@ -566,3 +566,22 @@ func probeOutboundsWithProbe(probe *scannerProbe, probes []OutboundProbe, probeU
 	wg.Wait()
 	return results, nil
 }
+
+// ProbeOutboundsJSON is the gomobile-friendly form of ProbeOutbounds for
+// Android: probes is a JSON array of {"id","config"} and the result is a JSON
+// array of {"id","delay","error"}. Returns "" plus error text on failure via
+// a JSON object {"error": "..."}.
+func (c *Controller) ProbeOutboundsJSON(probesJSON string, probeURL string) string {
+	var probes []OutboundProbe
+	if err := json.Unmarshal([]byte(probesJSON), &probes); err != nil {
+		out, _ := json.Marshal(map[string]string{"error": err.Error()})
+		return string(out)
+	}
+	results, err := c.ProbeOutbounds(probes, probeURL)
+	if err != nil {
+		out, _ := json.Marshal(map[string]string{"error": err.Error()})
+		return string(out)
+	}
+	out, _ := json.Marshal(results)
+	return string(out)
+}

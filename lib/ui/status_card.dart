@@ -173,14 +173,34 @@ class StatusCard extends StatelessWidget {
                         : scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 26),
+                if (defaultTargetPlatform == TargetPlatform.android) ...[
+                  const SizedBox(height: 12),
+                  // Reserved ping slot above the mode selector (Android):
+                  // ping value / Timeout, centered, only while connected.
+                  SizedBox(
+                    height: 28,
+                    child: Center(
+                      child: state.isConnected
+                          ? const _PingButton()
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ] else
+                  const SizedBox(height: 26),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: TapRegion(
                     groupId: kConnectionMenuTapRegionGroup,
                     child: _StatusBorder(
                       color: statusBorderColor,
-                      child: SegmentedButton<AppMode>(
+                      // Clip segment backgrounds/hover to the stadium frame
+                      // so they never paint outside the selector outline.
+                      child: ClipPath(
+                        clipper: const ShapeBorderClipper(
+                          shape: StadiumBorder(),
+                        ),
+                        child: SegmentedButton<AppMode>(
                         segments: [
                           ButtonSegment<AppMode>(
                             value: AppMode.proxy,
@@ -244,6 +264,16 @@ class StatusCard extends StatelessWidget {
                               width: 1,
                             ),
                           ),
+                          // Hover/pressed wash stays inside the segment.
+                          overlayColor: WidgetStateProperty.resolveWith(
+                            (states) =>
+                                states.contains(WidgetState.hovered) ||
+                                        states.contains(WidgetState.pressed)
+                                    ? scheme.onSurface.withValues(alpha: 0.08)
+                                    : Colors.transparent,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         ),
                       ),
                     ),
@@ -438,6 +468,27 @@ class _Metrics extends StatelessWidget {
             ],
           ])
         : ip(primaryIp);
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    if (isAndroid) {
+      // Android: only Public IP and ISP in one row. Ping lives above the
+      // mode selector; download/upload speed cards are removed (speed is
+      // shown in the notification instead).
+      return Row(textDirection: TextDirection.ltr, children: [
+        Expanded(child: _Metric(icon: Symbols.location_on_rounded, iconColor: const Color(0xFFFFA34D), label: 'Public IP', value: myIpValue, onTap: refreshIps)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Metric(
+            icon: Symbols.router_rounded,
+            iconColor: const Color(0xFF29B6FF),
+            label: 'ISP',
+            value: _IspValue(
+              displayedIsp ?? (state.loadingIps ? '…' : '—'),
+            ),
+            valueWeight: FontWeight.normal,
+          ),
+        ),
+      ]);
+    }
     return Column(
       children: [
         Row(textDirection: TextDirection.ltr, children: [

@@ -29,6 +29,7 @@ class NotDevVpnService : VpnService() {
         private const val TAG = "NotDevVpnService"
         private const val ACTION_START = "com.notdev.vpn.START"
         private const val ACTION_STOP = "com.notdev.vpn.STOP"
+        private const val ACTION_EXIT = "com.notdev.vpn.EXIT"
         private const val ACTION_REFRESH_NOTIFICATION = "com.notdev.vpn.REFRESH_NOTIFICATION"
         private const val CHANNEL_ID = "notdev"
         private const val NOTIFICATION_ID = 1
@@ -99,6 +100,16 @@ class NotDevVpnService : VpnService() {
     private var stopRequested = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_EXIT) {
+            // Notification Exit: disconnect, then close the app process.
+            stopRequested = true
+            ExitProcess.stop()
+            worker.execute {
+                stopVpn()
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopRequested = true
             // Don't wait behind a start that is waiting for the exit (Psiphon / Tor).
@@ -523,6 +534,11 @@ class NotDevVpnService : VpnService() {
             Intent(this, NotDevVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val exitIntent = PendingIntent.getService(
+            this, 2,
+            Intent(this, NotDevVpnService::class.java).setAction(ACTION_EXIT),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         if (connected) {
             // Proxy line when collapsed; proxy and direct when expanded.
@@ -550,6 +566,7 @@ class NotDevVpnService : VpnService() {
             .setShowWhen(connected)
             .setContentIntent(openAppIntent())
             .addAction(Notification.Action.Builder(null, "Disconnect", stopIntent).build())
+            .addAction(Notification.Action.Builder(null, "Exit", exitIntent).build())
             .build()
     }
 
