@@ -224,12 +224,28 @@ class _ReconnectBanner extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainer,
       elevation: 0,
       child: ListTile(
+        dense: defaultTargetPlatform == TargetPlatform.android,
         leading: Icon(
           Symbols.sync_rounded,
+          size: defaultTargetPlatform == TargetPlatform.android ? 20 : 24,
           color: Theme.of(context).colorScheme.primary,
         ),
-        title: const Text('Settings changed'),
-        subtitle: const Text('Reconnect to apply them.'),
+        title: Text(
+          defaultTargetPlatform == TargetPlatform.android
+              ? 'Settings Changed'
+              : 'Settings changed',
+          style: defaultTargetPlatform == TargetPlatform.android
+              ? const TextStyle(fontSize: 14)
+              : null,
+        ),
+        subtitle: Text(
+          defaultTargetPlatform == TargetPlatform.android
+              ? 'Reconnect to apply'
+              : 'Reconnect to apply them.',
+          style: defaultTargetPlatform == TargetPlatform.android
+              ? const TextStyle(fontSize: 12)
+              : null,
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -239,7 +255,18 @@ class _ReconnectBanner extends StatelessWidget {
                   backgroundColor: const Color(0xFF87464C),
                   foregroundColor: Colors.white,
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding: EdgeInsets.symmetric(
+                    horizontal:
+                        defaultTargetPlatform == TargetPlatform.android
+                        ? 10
+                        : 14,
+                    vertical: defaultTargetPlatform == TargetPlatform.android
+                        ? 4
+                        : 0,
+                  ),
+                  textStyle: defaultTargetPlatform == TargetPlatform.android
+                      ? const TextStyle(fontSize: 12)
+                      : null,
                 ),
                 onPressed: onCancel,
                 child: const Text('Cancel'),
@@ -247,6 +274,16 @@ class _ReconnectBanner extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             FilledButton.tonal(
+              style: defaultTargetPlatform == TargetPlatform.android
+                  ? FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      textStyle: const TextStyle(fontSize: 12),
+                    )
+                  : null,
               onPressed: onApply,
               child: const Text('Apply'),
             ),

@@ -11,6 +11,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 
 import '../services/vpn_channel.dart';
+import '../services/cloudflare_client.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
 import 'app_toast.dart';
@@ -1204,11 +1205,15 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   Future<void> _createToken() async {
     try {
-      await Process.start(
-        'rundll32.exe',
-        ['url.dll,FileProtocolHandler', _tokenTemplate().toString()],
-        mode: ProcessStartMode.detached,
-      );
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        await Process.start(
+          'rundll32.exe',
+          ['url.dll,FileProtocolHandler', _tokenTemplate().toString()],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await VpnChannel.openUrl(_tokenTemplate().toString());
+      }
       if (!mounted) return;
       setState(() {
         _message = null;
@@ -1320,7 +1325,12 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
       _deployed = false;
     });
 
-    final client = http.Client();
+    // Android: direct api.cloudflare.com times out; use the same
+    // tunnel/ECH fallback routes as the Worker deploy. Windows unchanged.
+    final http.Client client =
+        defaultTargetPlatform == TargetPlatform.android
+        ? CloudflareClient(preferTunnel: true)
+        : http.Client();
     String? accountId;
     String? scriptName;
     var uploaded = false;
@@ -1748,7 +1758,7 @@ class _FirefoxDnsPage extends StatefulWidget {
 }
 
 class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
-  final _remoteDns = TextEditingController(text: '1.1.1.1');
+  final _remoteDns = TextEditingController(text: 'https://8.8.8.8/dns-query');
   final _port = TextEditingController(text: '11820');
   bool _loading = true;
   bool _saving = false;
@@ -1780,7 +1790,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
       setState(() {
         _remoteDns.text = servers is List && servers.isNotEmpty
             ? servers.first.toString()
-            : '1.1.1.1';
+            : 'https://8.8.8.8/dns-query';
         _helloSplit = network['hello_split']?.toString() ?? 'auto';
         _port.text = results[1]['port']?.toString() ?? '11820';
         _loading = false;
@@ -1863,9 +1873,17 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
         ],
       ),
     );
-    editController.dispose();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Disposing now crashes ('_dependents.isEmpty'): the dialog's
+      // TextField is still in the tree during the pop animation.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => editController.dispose(),
+      );
+    } else {
+      editController.dispose();
+    }
     if (value == null || !mounted) return;
-    controller.text = value.trim();
+    setState(() => controller.text = value.trim());
     await _save();
   }
 
@@ -1923,7 +1941,7 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
                   onTap: _saving ? null : () => _editTextValue(
                     _remoteDns,
                     'Remote DNS',
-                    hint: '1.1.1.1',
+                    hint: 'https://8.8.8.8/dns-query',
                   ),
                 ),
                 ListTile(

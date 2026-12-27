@@ -954,14 +954,10 @@ class MasqueSettings {
   /// Registered on first MASQUE connect (free); shared by every owner device.
   final MasqueAccount? account;
 
-  static const defaultSni = 'openai.com';
+  static const defaultSni = 'nodejs.org';
   static const sniOptions = {
-    'openai.com': 'openai.com',
-    'chatgpt.com': 'chatgpt.com',
-    'grok.com': 'grok.com',
     'nodejs.org': 'nodejs.org',
     'hubspot.com': 'hubspot.com',
-    'android.chat.openai.com': 'android.chat.openai.com',
   };
 
   const MasqueSettings({
@@ -984,7 +980,13 @@ class MasqueSettings {
     return MasqueSettings(
       transport: j['transport'] == 'h3' ? 'h3' : d.transport,
       remoteDns: _str(j['remoteDns'], d.remoteDns),
-      sni: _str(j['sni'], d.sni) == 'chatgpt.com'
+      sni:
+          const {
+            'chatgpt.com',
+            'openai.com',
+            'grok.com',
+            'android.chat.openai.com',
+          }.contains(_str(j['sni'], d.sni))
           ? d.sni
           : _str(j['sni'], d.sni),
       tlsFingerprint: _str(j['tlsFingerprint'], d.tlsFingerprint),
@@ -1559,20 +1561,20 @@ class DeviceSettings {
     this.aetherMasqueDns = '8.8.8.8',
     this.aetherWgDns = '8.8.8.8',
     this.aetherMasqueTransport = 'h3',
-    this.aetherOpener = 'auto',
+    this.aetherOpener = 'stun',
     this.aetherExitDialMode = 'default',
     this.aetherEchEnabled = false,
     this.aetherEchDns = 'udp://1.1.1.1',
     this.aetherEchDomain = 'cloudflare-ech.com',
     this.aetherMasqueNoize = 'auto',
-    this.aetherMasqueSni = 'chatgpt.com',
+    this.aetherMasqueSni = 'nodejs.org',
     this.aetherMasqueFragment = false,
     this.aetherMasqueFragmentSize = '8-16',
     this.aetherMasqueFragmentDelay = '2-10',
     this.aetherWgNoize = 'auto',
     this.aetherWgKeepalive = 5,
     this.aetherWgNoProfileRetry = false,
-    this.aetherMasqueEndpoints = const [],
+    this.aetherMasqueEndpoints = const ['162.159.199.1:8443'],
     this.aetherWgEndpoints = const [],
     this.aetherGoolEnabled = false,
     this.aetherGoolNat64 = 'auto',
@@ -1739,7 +1741,12 @@ class DeviceSettings {
         'gfw',
       }, d.aetherMasqueNoize),
       aetherMasqueSni:
-          _str(aether['masqueSni'], d.aetherMasqueSni) == 'chatgpt.com'
+          const {
+            'chatgpt.com',
+            'openai.com',
+            'grok.com',
+            'android.chat.openai.com',
+          }.contains(_str(aether['masqueSni'], d.aetherMasqueSni))
           ? d.aetherMasqueSni
           : _str(aether['masqueSni'], d.aetherMasqueSni),
       aetherMasqueFragment: _bool(
@@ -1769,15 +1776,10 @@ class DeviceSettings {
         aether['wgNoProfileRetry'],
         d.aetherWgNoProfileRetry,
       ),
-      // A list holding only the old built-in default means the user never
-      // chose an endpoint: treat as empty so connect scans instead of
-      // forcing the default and ignoring a manual endpoint below it.
-      aetherMasqueEndpoints: () {
-        final list = _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints);
-        return list.length == 1 && list.first == '162.159.199.1:8443'
-            ? const <String>[]
-            : list;
-      }(),
+      aetherMasqueEndpoints: _strList(
+        aether['masqueEndpoints'],
+        d.aetherMasqueEndpoints,
+      ),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
       aetherGoolNat64: _nat64Setting(aether['goolNat64'], d.aetherGoolNat64),

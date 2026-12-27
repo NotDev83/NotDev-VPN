@@ -82,6 +82,15 @@ class ConnectionCardState extends State<ConnectionCard> {
       final chain = state.exitChain;
       return Stack(
         children: [
+          // Android: tap anywhere outside the panel closes it
+          // (translucent: the tap still reaches the control underneath).
+          if (defaultTargetPlatform == TargetPlatform.android)
+            Positioned.fill(
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (_) => collapse(),
+              ),
+            ),
           if (widget.overlayHeaderBuilder != null)
             CompositedTransformFollower(
               link: _link,
