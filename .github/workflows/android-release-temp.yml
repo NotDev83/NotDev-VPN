@@ -106,12 +106,38 @@ jobs:
           flutter build apk --debug --target-platform android-arm64 \
             --dart-define=NOTDEV_PRODUCT=firefox -v 2>&1 | tee /tmp/apk-build.log
           test ${PIPESTATUS[0]} -eq 0
+          cp build/app/outputs/flutter-apk/app-debug.apk dist/notdev-vpn-f-android-arm64.apk
+          # Normal edition: drop the Firefox core, then rebuild.
+          rm android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so
+          flutter build apk --debug --target-platform android-arm64 \
+            --dart-define=NOTDEV_PRODUCT=normal -v 2>&1 | tee -a /tmp/apk-build.log
+          test ${PIPESTATUS[0]} -eq 0
+          cp build/app/outputs/flutter-apk/app-debug.apk dist/notdev-vpn-android-arm64.apk
+          ls -lh dist/
+
+      - name: Verify APK contents
+        run: |
+          for apk in dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk; do
+            echo "== $apk"
+            unzip -l "$apk" | grep -E 'lib/arm64-v8a/(libaether|libfirefoxcore)\.so' || true
+            unzip -l "$apk" | grep -q 'lib/arm64-v8a/libc++_shared.so' || { echo "libc++_shared.so missing from $apk"; exit 1; }
+          done
+          unzip -l dist/notdev-vpn-f-android-arm64.apk | grep -q 'lib/arm64-v8a/libfirefoxcore.so' || { echo 'libfirefoxcore.so missing from F APK'; exit 1; }
+          if unzip -l dist/notdev-vpn-android-arm64.apk | grep -q 'libfirefoxcore'; then
+            echo 'libfirefoxcore.so must not be in Normal APK'; exit 1
+          fi
+
+      - name: Publish APKs to prerelease (direct download, no zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           ls -lh dist/
           if gh release view android-test >/dev/null 2>&1; then
             gh release upload android-test dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk --clobber
           else
             gh release create android-test dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk --prerelease --title "Android test APK" --notes "Temporary Android test builds. Normal (without Firefox) and F (with Firefox). Direct APK download."
           fi
+
       - name: Show build error
         if: failure()
         run: tail -n 120 /tmp/apk-build.log || true
