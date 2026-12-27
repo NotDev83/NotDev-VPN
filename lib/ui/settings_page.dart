@@ -1213,12 +1213,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
 
-          // Android shows Firefox settings in both products; on Windows
-          // they remain exclusive to the Firefox (F) product.
-          if (!kIsWeb &&
-              (defaultTargetPlatform == TargetPlatform.android ||
-                  (isFirefoxProduct &&
-                      defaultTargetPlatform == TargetPlatform.windows))) ...const [
+          // Firefox settings are exclusive to the Firefox (F) product.
+          if (!kIsWeb && isFirefoxProduct) ...const [
             SectionHeader('Firefox VPN'),
             FirefoxVpnSettingsPage(),
           ],
@@ -5169,7 +5165,8 @@ class _VersionsPageState extends State<_VersionsPage> {
               ),
               subtitle: Text(shown((s) => s.split('\n').first, (v?.aether.isEmpty ?? true) ? '2.5.5' : v!.aether)),
             ),
-            ListTile(
+            if (isFirefoxProduct)
+              ListTile(
               leading: _sectionIconWidget('Firefox VPN', 24),
               title: Row(
                 children: [
