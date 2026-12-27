@@ -1151,7 +1151,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const CoreGroupEnd(),
 
           // V2Ray is Windows-only; hidden entirely on Android.
-          if (defaultTargetPlatform != TargetPlatform.android) ...[
+          ...[
             const SectionHeader('V2ray'),
             SettingsCard(
               children: [
@@ -3255,10 +3255,15 @@ class _UserFontTileState extends State<_UserFontTile>
     'Arial': 'Arial',
   };
 
-  // Only ClashGrotesk is bundled; the rest are Windows system fonts.
+  // ClashGrotesk is bundled. Tahoma/Arial are offered on Android too and
+  // mapped to Android system sans fonts in buildTheme (see theme.dart).
   Map<String, String> get _availableBuiltInFonts =>
       defaultTargetPlatform == TargetPlatform.android
-      ? const {'ClashGrotesk': 'Clash Grotesk'}
+      ? const {
+          'Tahoma': 'Tahoma',
+          'Arial': 'Arial',
+          'ClashGrotesk': 'Clash Grotesk',
+        }
       : _builtInFonts;
 
   @override
@@ -3374,7 +3379,7 @@ class _UserFontTileState extends State<_UserFontTile>
               ],
             ),
           ),
-          if (defaultTargetPlatform != TargetPlatform.android) ...[
+          ...[
           const SizedBox(height: 20),
           Row(
             children: [
@@ -3384,7 +3389,7 @@ class _UserFontTileState extends State<_UserFontTile>
                   selected: customSelected ? _selectedFamily : null,
                   label: (family) =>
                       fonts.firstWhere((font) => font.family == family).name,
-                  placeholder: 'Select from Fonts folder',
+                  placeholder: defaultTargetPlatform == TargetPlatform.android ? 'Select custom font' : 'Select from Fonts folder',
                   width: 280,
                   expand: true,
                   onSelected: (value) {
@@ -3396,7 +3401,7 @@ class _UserFontTileState extends State<_UserFontTile>
               ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
-                tooltip: 'Open Fonts folder',
+                tooltip: defaultTargetPlatform == TargetPlatform.android ? 'Add custom font' : 'Open Fonts folder',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Symbols.folder_open_rounded),
                 onPressed: () async {
@@ -3417,7 +3422,7 @@ class _UserFontTileState extends State<_UserFontTile>
           ),
           const SizedBox(height: 9),
           Text(
-            'Place .ttf or .otf files in the Fonts folder inside the app directory.',
+            defaultTargetPlatform == TargetPlatform.android ? 'Custom fonts: place .ttf or .otf files in the app Fonts folder.' : 'Place .ttf or .otf files in the Fonts folder inside the app directory.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -3672,25 +3677,15 @@ class _CardBorderStyleSettingsState extends State<_CardBorderStyleSettings> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (isNarrowSettings(context))
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    option('Classic', 'classic', expand: false),
-                    const SizedBox(height: 8),
-                    option('Glow', 'glow', expand: false),
-                    const SizedBox(height: 8),
-                    option('Gradient', 'gradient', expand: false),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    option('Classic', 'classic'),
-                    option('Glow', 'glow'),
-                    option('Gradient', 'gradient'),
-                  ],
-                ),
+              // Classic / Glow / Gradient side by side horizontally,
+              // including on phones.
+              Row(
+                children: [
+                  option('Classic', 'classic'),
+                  option('Glow', 'glow'),
+                  option('Gradient', 'gradient'),
+                ],
+              ),
               if (selected == 'glow' && _expandedGlowSection == title) ...[
                 const SizedBox(height: 14),
                 Text(
@@ -3909,7 +3904,7 @@ class _GlassCardSettings extends StatelessWidget {
           ),
         ),
         _GlassThemeToggle(
-          title: 'Settings Background',
+          title: 'Settings Background Image',
           subtitle: 'Show the background image in Settings.',
           value: state.device.showSettingsBackground,
           onChanged: (next) =>

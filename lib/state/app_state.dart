@@ -399,7 +399,7 @@ class AppState extends ChangeNotifier {
           defaultTargetPlatform == TargetPlatform.windows ||
               defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.firefox =>
-          isFirefoxProduct &&
+          firefoxAvailableOn(defaultTargetPlatform) &&
               (defaultTargetPlatform == TargetPlatform.windows ||
                   defaultTargetPlatform == TargetPlatform.android),
         _ => true,
@@ -883,9 +883,21 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshUserFonts({bool notify = true}) async {
-    if (!Platform.isWindows) return;
+    if (!Platform.isWindows && !Platform.isAndroid) return;
     try {
-      userFonts = await UserFontService.discover();
+      userFonts = Platform.isAndroid
+          ? [
+              for (final font in await VpnChannel.listFonts())
+                UserFont(
+                  name: font.name.replaceFirst(
+                    RegExp(r'\.(ttf|otf)$', caseSensitive: false),
+                    '',
+                  ),
+                  path: font.path,
+                  family: UserFontService.familyForPath(font.path),
+                ),
+            ]
+          : await UserFontService.discover();
     } catch (_) {
       // A read-only portable install can still use the built-in fonts.
       userFonts = [];
@@ -893,7 +905,14 @@ class AppState extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
-  Future<void> openUserFontsFolder() => UserFontService.openFolder();
+  Future<void> openUserFontsFolder() async {
+    if (Platform.isAndroid) {
+      final picked = await VpnChannel.pickFont();
+      if (picked != null) await refreshUserFonts();
+      return;
+    }
+    await UserFontService.openFolder();
+  }
 
   // endregion
 
@@ -1069,7 +1088,7 @@ class AppState extends ChangeNotifier {
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
     notifyListeners();
     unawaited(refreshMyIps());
-    if (Platform.isWindows) unawaited(_restoreUserFonts());
+    if (Platform.isWindows || Platform.isAndroid) unawaited(_restoreUserFonts());
     _redeployDue();
     _syncV2rayAutoUpdateTimer();
     unawaited(refreshUsage());

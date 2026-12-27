@@ -68,10 +68,12 @@ object SetupTor {
         progress = 0
         error = null
 
-        val p = ProcessBuilder(File(libDir, "libtor.so").absolutePath, "-f", torrc.absolutePath)
+        val builder = ProcessBuilder(File(libDir, "libtor.so").absolutePath, "-f", torrc.absolutePath)
             .directory(dir)
             .redirectErrorStream(true)
-            .start()
+        // Same as other cores: sibling .so deps are not found automatically.
+        builder.environment()["LD_LIBRARY_PATH"] = libDir
+        val p = builder.start()
         process = p
         // Its output: only what Tor prints before its log opens, e.g. a bad torrc ("[err]").
         Thread({

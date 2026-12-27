@@ -171,7 +171,8 @@ class _HomePageState extends State<HomePage> {
           ),
           SafeArea(
             bottom: false,
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (state.needsReconnect)
@@ -181,21 +182,15 @@ class _HomePageState extends State<HomePage> {
                       onCancel: state.cancelConnectionSelectionChanges,
                     ),
                   SizedBox(height: gap),
-                  ConnectionCard(
-                    key: _connectionCardKey,
-                    overlayHeaderBuilder: (overlayContext) {
-                      if (!state.needsReconnect) return const SizedBox.shrink();
-                      return _ReconnectBanner(
-                        onApply: applyPendingChanges,
-                        showCancel: state.hasPendingConnectionSelectionChanges,
-                        onCancel: state.cancelConnectionSelectionChanges,
-                      );
-                    },
-                  ),
+                  // No overlayHeaderBuilder: the banner above is the single
+                  // copy (the overlay copy stacked a duplicate on Android).
+                  ConnectionCard(key: _connectionCardKey),
                   SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 28),
                   const StatusCard(),
+                  const SizedBox(height: 12),
                 ],
-          ),
+              ),
+            ),
           ),
         ],
       ),

@@ -39,9 +39,17 @@ class CompactSwitchSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isNarrowSettings(context)) return child;
+    // Finite height too: an unbounded-height OverflowBox inside a ListView
+    // throws 'infinite size' and red-screens the whole settings page.
     return SizedBox(
       width: 32,
-      child: OverflowBox(maxWidth: 64, alignment: alignment, child: child),
+      height: 32,
+      child: OverflowBox(
+        maxWidth: 64,
+        maxHeight: 64,
+        alignment: alignment,
+        child: child,
+      ),
     );
   }
 }

@@ -463,7 +463,7 @@ class _Metrics extends StatelessWidget {
     final twoIps = state.isConnected && state.mode.needsWorker &&
         state.mode != ConnectionMode.worker &&
         state.exitNode == ExitNode.worker;
-    final primaryIp = state.isConnected ? ips?.other : ips?.local;
+    final primaryIp = state.isConnected ? (ips?.other ?? ips?.cloudflare) : ips?.local;
     // ISP matches the displayed public IP: the local provider while
     // disconnected, the exit IP's provider once connected.
     final displayedIsp = state.isConnected
@@ -667,7 +667,7 @@ class _SpeedMetric extends StatelessWidget {
                       speedUnit,
                       maxLines: 1,
                       softWrap: false,
-                      style: valueStyle,
+                      style: valueStyle?.copyWith(fontSize: (valueStyle.fontSize ?? 13) / 2),
                     ),
                   ),
                 ),
@@ -714,10 +714,10 @@ class _CombinedSpeedMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    String fmt(int value) {
+    (String, String) fmt(int value) {
       final kbps = value / 1024.0;
-      if (kbps >= 1024) return '${(kbps / 1024).toStringAsFixed(1)} MB/s';
-      return '${kbps.toStringAsFixed(1)} KB/s';
+      if (kbps >= 1024) return ((kbps / 1024).toStringAsFixed(1), 'MB/s');
+      return (kbps.toStringAsFixed(1), 'KB/s');
     }
 
     // No icons inside the speed card; the value shrinks to fit one line
@@ -735,17 +735,30 @@ class _CombinedSpeedMetric extends StatelessWidget {
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              fmt(value),
-              textDirection: TextDirection.ltr,
-              maxLines: 1,
-              softWrap: false,
-              style: theme.textTheme.titleSmall?.copyWith(
+            child: Builder(builder: (context) {
+              final (number, unit) = fmt(value);
+              final base = theme.textTheme.titleSmall?.copyWith(
                 color: color,
                 fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+              );
+              return Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: number),
+                  TextSpan(
+                    text: ' $unit',
+                    // Unit at half the number's font size.
+                    style: base?.copyWith(
+                      fontSize: (base.fontSize ?? 14) / 2,
+                    ),
+                  ),
+                ]),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                softWrap: false,
+                style: base,
+              );
+            }),
           ),
         ],
       ),
@@ -1053,6 +1066,8 @@ class _PingButton extends StatelessWidget {
               ),
               const SizedBox(width: 5),
             ],
+            const Text('⚡', style: TextStyle(fontSize: 14)),
+            const SizedBox(width: 6),
             Text(
               noPing ? 'Timeout' : '$ping ms',
               textDirection: TextDirection.ltr,

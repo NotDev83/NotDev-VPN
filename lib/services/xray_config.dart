@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform;
+
 import '../models/settings.dart';
 import '../product.dart';
 import 'chain_proxy.dart';
@@ -361,8 +364,11 @@ class XrayConfigBuilder {
       return ExitNode.worker;
     }
     final node = device.exitNodeFor(mode.name);
-    // The normal product does not bundle the Firefox VPN core.
-    if (!isFirefoxProduct && node == ExitNode.firefox) return ExitNode.worker;
+    // Windows Normal does not bundle Firefox; Android always does.
+    if (!firefoxAvailableOn(defaultTargetPlatform) &&
+        node == ExitNode.firefox) {
+      return ExitNode.worker;
+    }
     // Firefox is not offered as a VLESS exit; also migrate any old saved selection.
     if (mode == ConnectionMode.worker && node == ExitNode.firefox) {
       return ExitNode.worker;

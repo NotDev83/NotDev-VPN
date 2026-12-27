@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -11,6 +13,32 @@ import 'format.dart';
 import 'theme.dart';
 import 'chip_menu.dart';
 import 'prefs.dart' show isNarrowSettings;
+
+/// Core versions differ in field names; normalize so account details
+/// (email/status/usage) always display instead of strange blanks.
+Map<String, dynamic> _normalizeFirefoxAccount(Map<String, dynamic> a) {
+  final out = Map<String, dynamic>.from(a);
+  out['email'] ??= a['username'] ?? a['name'] ?? a['account_email'] ??
+      a['user_email'] ?? a['display_name'];
+  if (out['status'] == null || out['status'].toString().isEmpty) {
+    out['status'] = (a['active'] == true || a['enabled'] != false)
+        ? 'ready'
+        : 'disabled';
+  }
+  out['enabled'] ??= a['is_enabled'] ?? true;
+  out['active'] ??= a['is_active'] ?? a['selected'] ?? false;
+  final usage = a['usage'] is Map
+      ? Map<String, dynamic>.from(a['usage'] as Map)
+      : <String, dynamic>{};
+  usage['limit_bytes'] ??= a['limit_bytes'] ?? a['quota_bytes'] ?? a['limit'];
+  usage['remaining_bytes'] ??=
+      a['remaining_bytes'] ?? a['quota_remaining_bytes'] ?? a['remaining'];
+  usage['used_bytes'] ??= a['used_bytes'] ?? a['quota_used_bytes'];
+  usage['unlimited'] ??= a['unlimited'] ?? a['is_unlimited'];
+  usage['reset_at'] ??= a['reset_at'] ?? a['quota_reset_at'];
+  if (usage.isNotEmpty) out['usage'] = usage;
+  return out;
+}
 
 const _worker = Color(0xFF8B7CFF);
 const _total = Color(0xFF46B8FF);
@@ -58,7 +86,8 @@ class StatisticsPanel extends StatelessWidget {
         const SizedBox(height: 12),
         styledCard(_WorkerRequestCard()),
         const SizedBox(height: 12),
-        if (isFirefoxProduct) styledCard(const _FirefoxUsageCard()),
+        if (firefoxAvailableOn(defaultTargetPlatform))
+          styledCard(const _FirefoxUsageCard()),
       ],
     );
   }
@@ -519,7 +548,7 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
                   selected: account.id,
                   label: (id) => accounts.firstWhere((item) => item.id == id).label,
                   width: 220,
-                  expand: isNarrowSettings(context),
+                  expand: false,
                   onSelected: (id) {
                     final next = accounts.firstWhere((item) => item.id == id);
                     setState(() => _selectedAccountId = id);
@@ -549,16 +578,11 @@ class _WorkerRequestCardState extends State<_WorkerRequestCard> {
             : isNarrowSettings(context)
                 ? const SizedBox.shrink()
                 : const SizedBox(width: 124, height: 108);
-            if (isNarrowSettings(context)) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                accountColumn,
-                const SizedBox(height: 12),
-                Center(child: gauge),
-              ]);
-            }
+            // Like Windows: account selector left (not full width),
+            // usage circle on the right — also on phones.
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: accountColumn),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               gauge,
             ]);
           }),
@@ -585,7 +609,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
     try {
       final result = await VpnChannel.firefoxCommand('accounts');
       final raw = result['accounts'];
-      final accounts = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+      final accounts = raw is List ? raw.whereType<Map>().map((e) => _normalizeFirefoxAccount(Map<String, dynamic>.from(e))).toList() : <Map<String, dynamic>>[];
       accounts.sort((a,b) => ((a['position'] as num?)?.toInt() ?? 999999).compareTo((b['position'] as num?)?.toInt() ?? 999999));
       if (!mounted) return;
       final exists = accounts.any((a) => a['id']?.toString() == _selectedId);
@@ -651,7 +675,7 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
                   selected: _selectedId,
                   label: (id) => _accounts.firstWhere((item) => item['id']?.toString() == id)['email']?.toString() ?? 'Mozilla account',
                   width: 240,
-                  expand: isNarrowSettings(context),
+                  expand: false,
                   onSelected: (id) => setState(() => _selectedId = id),
                   enabled: !_loading,
                 )
@@ -681,16 +705,11 @@ class _FirefoxUsageCardState extends State<_FirefoxUsageCard> {
             : isNarrowSettings(context)
                 ? const SizedBox.shrink()
                 : const SizedBox(width: 124, height: 108);
-            if (isNarrowSettings(context)) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                accountColumn,
-                const SizedBox(height: 12),
-                Center(child: gauge),
-              ]);
-            }
+            // Like Windows: account selector left (not full width),
+            // usage circle on the right — also on phones.
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: accountColumn),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               gauge,
             ]);
           }),
@@ -707,10 +726,7 @@ class _AccountNamePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      width: isNarrowSettings(context) ? double.infinity : null,
-      constraints: BoxConstraints(
-        maxWidth: isNarrowSettings(context) ? double.infinity : 260,
-      ),
+      constraints: const BoxConstraints(maxWidth: 260),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),

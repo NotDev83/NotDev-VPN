@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_NOTIFICATIONS = 0x0B9C
         private const val REQUEST_PICK_FILE = 0x0B9D
         private const val REQUEST_SAVE_FILE = 0x0B9E
+        private const val REQUEST_PICK_FONT = 0x0B9F
 
         /** Larger "settings files" are rejected rather than read into memory. */
         private const val MAX_PICKED_BYTES = 1 shl 20
@@ -55,6 +56,7 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingPrepare: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingPickFont: MethodChannel.Result? = null
 
     /** Android 7-9: waiting for the Save-as screen, with the content to write. */
     private var pendingSave: Pair<MethodChannel.Result, String>? = null
@@ -203,6 +205,8 @@ class MainActivity : FlutterActivity() {
             )
             "installApk" -> installApk(result, call.argument<String>("path") ?: "")
             "pickFile" -> pickFile(result)
+            "pickFont" -> pickFont(result)
+            "listFonts" -> result.success(listFonts())
             "saveFile" -> saveFile(
                 result,
                 name = call.argument<String>("name") ?: "file.json",
@@ -458,6 +462,17 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
+        if (requestCode == REQUEST_PICK_FONT) {
+            val pending = pendingPickFont ?: return
+            pendingPickFont = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                pending.success(null)
+                return
+            }
+            runInBackground(pending) { copyPickedFont(uri) }
+            return
+        }
         if (requestCode == REQUEST_PICK_FILE) {
             val pending = pendingPick ?: return
             pendingPick = null
@@ -605,6 +620,42 @@ class MainActivity : FlutterActivity() {
             .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
         @Suppress("DEPRECATION")
         startActivityForResult(intent, REQUEST_PICK_FILE)
+    }
+
+    private fun fontsDir() = java.io.File(filesDir, "Fonts").apply { mkdirs() }
+
+    private fun listFonts(): List<Map<String, String>> =
+        fontsDir().listFiles()
+            ?.filter { it.isFile && (it.extension.equals("ttf", true) || it.extension.equals("otf", true)) }
+            ?.sortedBy { it.name.lowercase() }
+            ?.map { mapOf("name" to it.name, "path" to it.absolutePath) }
+            ?: emptyList()
+
+    private fun pickFont(result: MethodChannel.Result) {
+        pendingPickFont?.success(null)
+        pendingPickFont = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_PICK_FONT)
+    }
+
+    private fun copyPickedFont(uri: Uri): Map<String, String> {
+        val rawName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: "font.ttf"
+        val name = rawName.substringAfterLast('/').ifBlank { "font.ttf" }
+        require(name.endsWith(".ttf", true) || name.endsWith(".otf", true)) {
+            "Choose a .ttf or .otf font file"
+        }
+        val dest = java.io.File(fontsDir(), name)
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Can't open the font file")
+        input.use { stream ->
+            dest.outputStream().use { out -> stream.copyTo(out) }
+        }
+        return mapOf("name" to name, "path" to dest.absolutePath)
     }
 
     private fun readPickedFile(uri: Uri): Map<String, String> {

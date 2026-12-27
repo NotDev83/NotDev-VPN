@@ -1,9 +1,16 @@
+import 'package:flutter/foundation.dart' show TargetPlatform;
+
 /// Compile-time product selection shared by UI, storage and update handling.
 ///
 /// Build with --dart-define=NOTDEV_PRODUCT=normal or NOTDEV_PRODUCT=firefox.
 const String appProduct = String.fromEnvironment('NOTDEV_PRODUCT', defaultValue: 'normal');
 
 const bool isFirefoxProduct = appProduct == 'firefox';
+
+/// Firefox VPN is included in every Android build; on Windows it remains
+/// exclusive to the Firefox (F) product.
+bool firefoxAvailableOn(TargetPlatform platform) =>
+    isFirefoxProduct || platform == TargetPlatform.android;
 
 const String appProductName = 'NotDev VPN';
 

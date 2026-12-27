@@ -209,6 +209,16 @@ Future<MyIps> fetchMyIps({
     // Some providers/configurations return the exit IP without an ISP.
     // Fall back to the GeoJS identity fetched through the tunnel, which
     // describes the exit connection, so the ISP card is not left blank.
+    if (other == null) {
+      // Provider lookup failed (seen with MASQUE/Aether + chain exit):
+      // fall back to the GeoJS identity through the tunnel as the exit IP.
+      final body = await get(
+        Uri.https('ipv4.geojs.io', '/v1/ip/geo.json', {
+          'nocache': DateTime.now().millisecondsSinceEpoch.toString(),
+        }),
+      );
+      other = body == null ? null : parseMyIspInfo(body);
+    }
     if (other != null && other.isp == null) {
       final body = await get(
         Uri.https('ipv4.geojs.io', '/v1/ip/geo.json', {

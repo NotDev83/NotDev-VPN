@@ -1068,6 +1068,26 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     return (name: file['name'] ?? '', content: file['content'] ?? '');
   }
 
+  /// Android custom-font picker: copies the chosen .ttf/.otf into the app
+  /// Fonts folder and returns its name/path, or null if cancelled.
+  static Future<({String name, String path})?> pickFont() async {
+    final file = await _methods.invokeMapMethod<String, String>('pickFont');
+    if (file == null) return null;
+    return (name: file['name'] ?? '', path: file['path'] ?? '');
+  }
+
+  static Future<List<({String name, String path})>> listFonts() async {
+    final raw = await _methods.invokeListMethod<dynamic>('listFonts');
+    return [
+      for (final item in raw ?? const [])
+        if (item is Map)
+          (
+            name: item['name']?.toString() ?? '',
+            path: item['path']?.toString() ?? '',
+          ),
+    ];
+  }
+
   /// Gracefully asks the Windows Go host to stop Xray and restore system proxy,
   /// then force-terminates the child if it does not exit promptly.
   static Future<void> shutdownWindows() async {

@@ -49,6 +49,8 @@ class UserFontService {
     ];
   }
 
+  static String familyForPath(String path) => _familyFor(File(path));
+
   static String _familyFor(File file) {
     final base = file.uri.pathSegments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
     final safe = base.replaceAll(RegExp(r'[^A-Za-z0-9_]+'), '_');

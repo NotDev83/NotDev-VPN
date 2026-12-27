@@ -60,18 +60,18 @@ class ConnectionCardState extends State<ConnectionCard> {
             ? [
                 ExitNode.worker,
                 ExitNode.psiphon,
-                if (isFirefoxProduct) ExitNode.firefox,
+                if (firefoxAvailableOn(defaultTargetPlatform)) ExitNode.firefox,
               ]
             : [
                 ExitNode.worker,
                 ExitNode.psiphon,
                 ExitNode.tor,
-                if (isFirefoxProduct) ExitNode.firefox,
+                if (firefoxAvailableOn(defaultTargetPlatform)) ExitNode.firefox,
               ],
         _ => [
             ExitNode.worker,
             if (state.usableChains.isNotEmpty) ExitNode.chain,
-            if (isFirefoxProduct &&
+            if (firefoxAvailableOn(defaultTargetPlatform) &&
                 state.mode != ConnectionMode.firefox &&
                 state.mode != ConnectionMode.worker)
               ExitNode.firefox,

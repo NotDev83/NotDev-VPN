@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../models/theme_color.dart';
@@ -227,6 +229,17 @@ ThemeData buildTheme(Brightness brightness, ThemeColor color, {String fontFamily
 }
 
 ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
+  // Android has no Tahoma/Arial/Segoe UI system fonts: map the built-in
+  // choices to Android system sans families so selecting them works.
+  final effectiveFontFamily =
+      defaultTargetPlatform == TargetPlatform.android
+      ? switch (fontFamily) {
+          'Tahoma' => 'sans-serif',
+          'Arial' => 'sans-serif',
+          'Segoe UI' => 'sans-serif',
+          _ => fontFamily,
+        }
+      : fontFamily;
   final inputDecoration = InputDecorationTheme(
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(kInputRadius),
@@ -243,7 +256,7 @@ ThemeData _buildTheme(ColorScheme scheme, String fontFamily) {
       scheme.brightness == Brightness.dark ? 0.065 : 0.025,
     ),
     useMaterial3: true,
-    fontFamily: fontFamily,
+    fontFamily: effectiveFontFamily,
     hoverColor: Colors.transparent,
     splashColor: Colors.transparent,
     listTileTheme: ListTileThemeData(

@@ -19,6 +19,32 @@ import 'flag_text.dart';
 import 'prefs.dart';
 import 'theme.dart';
 
+/// Core versions differ in field names; normalize so account details
+/// (email/status/usage) always display instead of strange blanks.
+Map<String, dynamic> _normalizeFirefoxAccount(Map<String, dynamic> a) {
+  final out = Map<String, dynamic>.from(a);
+  out['email'] ??= a['username'] ?? a['name'] ?? a['account_email'] ??
+      a['user_email'] ?? a['display_name'];
+  if (out['status'] == null || out['status'].toString().isEmpty) {
+    out['status'] = (a['active'] == true || a['enabled'] != false)
+        ? 'ready'
+        : 'disabled';
+  }
+  out['enabled'] ??= a['is_enabled'] ?? true;
+  out['active'] ??= a['is_active'] ?? a['selected'] ?? false;
+  final usage = a['usage'] is Map
+      ? Map<String, dynamic>.from(a['usage'] as Map)
+      : <String, dynamic>{};
+  usage['limit_bytes'] ??= a['limit_bytes'] ?? a['quota_bytes'] ?? a['limit'];
+  usage['remaining_bytes'] ??=
+      a['remaining_bytes'] ?? a['quota_remaining_bytes'] ?? a['remaining'];
+  usage['used_bytes'] ??= a['used_bytes'] ?? a['quota_used_bytes'];
+  usage['unlimited'] ??= a['unlimited'] ?? a['is_unlimited'];
+  usage['reset_at'] ??= a['reset_at'] ?? a['quota_reset_at'];
+  if (usage.isNotEmpty) out['usage'] = usage;
+  return out;
+}
+
 class FirefoxVpnSettingsPage extends StatefulWidget {
   final void Function(String? title, IconData? icon, VoidCallback? back)? onSubpageChanged;
   const FirefoxVpnSettingsPage({super.key, this.onSubpageChanged});
@@ -350,7 +376,7 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
       final result = await VpnChannel.firefoxCommand('accounts');
       final list = result['accounts'];
       final accounts = list is List
-          ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          ? list.whereType<Map>().map((e) => _normalizeFirefoxAccount(Map<String, dynamic>.from(e))).toList()
           : <Map<String, dynamic>>[];
       accounts.sort((a, b) {
         final ap = a['position'] is num ? (a['position'] as num).toInt() : 999999;
@@ -429,6 +455,13 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
       final added = await showFirefoxDirectSignInDialog(context);
       if (!mounted) return;
       await _loadAccounts();
+      // The core may persist the new account a moment after sign-in
+      // completes; retry briefly so its details actually appear.
+      for (var i = 0; added == true && _accounts.isEmpty && i < 5; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!mounted) return;
+        await _loadAccounts(showLoading: false);
+      }
       if (added == true && mounted) AppToast.show(context, 'Mozilla Account Successfully Added.');
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -764,7 +797,7 @@ class _FirefoxLocationPageState extends State<_FirefoxLocationPage> {
       final locations = rawLocations is List
           ? rawLocations
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map((e) => _normalizeFirefoxAccount(Map<String, dynamic>.from(e)))
               .where((e) {
                 final code = e['code']?.toString().toUpperCase() ?? '';
                 return code.length == 2 && code != 'REC';
