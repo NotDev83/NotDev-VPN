@@ -30,7 +30,7 @@ void main() {
         null,
       ),
     );
-    final state = _S(executablePathForTesting: '/tmp/x');
+    final state = _S(executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe');
     await tester.runAsync(() async {
       try {
         await state
