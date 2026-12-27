@@ -12,11 +12,13 @@ http.Response androidRelease(String tag) => http.Response(
     'body': 'Fixes',
     'html_url': 'https://github.com/NotDev83/NotDev-VPN/releases/tag/$tag',
     'assets': [
-      for (final abi in ['arm64-v8a', 'armeabi-v7a', 'x86_64'])
-        {
-          'name': 'notdev-${tag.substring(1)}-$abi.apk',
-          'browser_download_url': 'https://github.com/x/releases/download/$tag/notdev-${tag.substring(1)}-$abi.apk',
-        },
+      // Both products publish in one release; each must pick its own APK.
+      for (final prefix in ['notdev-vpn-android', 'notdev-vpn-f-android'])
+        for (final abi in ['arm64-v8a', 'armeabi-v7a', 'x86_64'])
+          {
+            'name': '$prefix-$abi.apk',
+            'browser_download_url': 'https://github.com/x/releases/download/$tag/$prefix-$abi.apk',
+          },
       {'name': 'SHA256SUMS', 'browser_download_url': 'https://github.com/x/SHA256SUMS'},
     ],
   }),
@@ -47,7 +49,7 @@ void main() {
     final update = await UpdateChecker(client).check(installed: '1.0.0', abis: ['riscv64', 'armeabi-v7a']);
     expect(update!.version, '1.1.0');
     expect(update.notes, 'Fixes');
-    expect(update.apkUrl, endsWith('/notdev-1.1.0-armeabi-v7a.apk'));
+    expect(update.apkUrl, endsWith(isFirefoxProduct ? '/notdev-vpn-f-android-armeabi-v7a.apk' : '/notdev-vpn-android-armeabi-v7a.apk'));
   });
 
   test('no Android update when the latest is this version or older', () async {
