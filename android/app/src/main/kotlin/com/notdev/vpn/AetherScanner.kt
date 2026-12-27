@@ -140,7 +140,7 @@ object AetherScanner {
 
         val results = mutableListOf<Hit>()
         val resultsLock = Any()
-        @Volatile var readerError: Exception? = null
+        var readerError: Exception? = null
         val candidateRtts = mutableMapOf<String, Double>()
         var masqueSni = settings["AETHER_MASQUE_SNI"]?.trim().orEmpty()
         var selected: Hit? = null

@@ -15,7 +15,8 @@ class PerAppPage extends StatefulWidget {
 class _PerAppPageState extends State<PerAppPage> {
   late final Future<List<InstalledApp>> _apps = VpnChannel.installedApps();
   String _query = '';
-  bool _showSystem = true;
+  // Default view: normal (user) apps only; system apps via the toggle.
+  bool _showSystem = false;
 
   @override
   Widget build(BuildContext context) {
