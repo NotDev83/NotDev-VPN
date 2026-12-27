@@ -290,6 +290,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  final _sectionsKey = GlobalKey<_SettingsSectionsState>();
   void _onSshSaveStateChanged(VoidCallback save, bool dirty) {}
   static const fingerprints = {
     'chrome': 'Chrome',
@@ -315,6 +316,15 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            // Top back goes to the main Settings list, not one branch back.
+            if (_sectionsKey.currentState?.goToRoot() != true) {
+              Navigator.of(context).maybePop();
+            }
+          },
+        ),
         title: const Text('Settings'),
         actions: [
           IconButton(
@@ -347,6 +357,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
       body: _SettingsSections(
+        key: _sectionsKey,
         onSectionChanged: (_) {},
         children: [
           const SectionHeader('Global'),
@@ -1151,7 +1162,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const CoreGroupEnd(),
 
           // V2Ray is Windows-only; hidden entirely on Android.
-          ...[
+          if (defaultTargetPlatform != TargetPlatform.android) ...[
             const SectionHeader('V2ray'),
             SettingsCard(
               children: [
@@ -1916,7 +1927,7 @@ class _SpoofSniSettingsTile extends StatelessWidget {
 class _SettingsSections extends StatefulWidget {
   final List<Widget> children;
   final ValueChanged<bool>? onSectionChanged;
-  const _SettingsSections({required this.children, this.onSectionChanged});
+  const _SettingsSections({super.key, required this.children, this.onSectionChanged});
 
   @override
   State<_SettingsSections> createState() => _SettingsSectionsState();
@@ -2236,6 +2247,26 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         widget.onSectionChanged?.call(false);
       }
     });
+  }
+
+  /// Top AppBar back: jump straight to the main Settings list (narrow).
+  bool goToRoot() {
+    if (MediaQuery.sizeOf(context).width >= 600 || _showList) return false;
+    setState(() {
+      _showList = true;
+      _spoofSniOpen = false;
+      _versionsOpen = false;
+      _v2raySettingsOpen = false;
+      _routingPage = null;
+      _appearanceSubsection = null;
+      _connectionGroup = null;
+      _connectionSection = null;
+      _firefoxSubpageTitle = null;
+      _firefoxSubpageIcon = null;
+      _firefoxSubpageBack = null;
+    });
+    widget.onSectionChanged?.call(false);
+    return true;
   }
 
   Color _iconColor(String title) => _sectionColor(title);
@@ -2614,12 +2645,6 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             setState(() => _appearanceSubsection = 'cardBorders');
           }, theme),
         );
-        // Android: Glass Theme is visible right in Appearance, not only
-        // inside Theme Options.
-        if (defaultTargetPlatform == TargetPlatform.android) {
-          children.add(const SizedBox(height: 4));
-          children.add(const _GlassCardSettings());
-        }
       } else if (_appearanceSubsection == 'theme') {
         children.add(
           _pageHeader(
@@ -2634,6 +2659,8 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         children.add(const SettingsCard(children: [_ThemeColorTile()]));
         children.add(const SizedBox(height: 12));
         children.add(const _GlassCardSettings());
+        children.add(const SizedBox(height: 12));
+        children.add(const _SettingsBackgroundCard());
       } else if (_appearanceSubsection == 'cardBorders') {
         children.add(
           _pageHeader(
@@ -3895,24 +3922,27 @@ class _GlassCardSettings extends StatelessWidget {
           onChanged: (next) =>
               state.write('device.theme.settingsCardsGlass', next),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Divider(
-            height: 1,
-            thickness: 0.7,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
-          ),
-        ),
-        _GlassThemeToggle(
-          title: 'Settings Background Image',
-          subtitle: 'Show the background image in Settings.',
-          value: state.device.showSettingsBackground,
-          onChanged: (next) =>
-              state.write('device.theme.showSettingsBackground', next),
-        ),
         const SizedBox(height: 8),
       ],
     );
+  }
+}
+
+
+class _SettingsBackgroundCard extends StatelessWidget {
+  const _SettingsBackgroundCard();
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return SettingsCard(children: [
+      _GlassThemeToggle(
+        title: 'Settings Background Image',
+        subtitle: 'Show the background image in Settings.',
+        value: state.device.showSettingsBackground,
+        onChanged: (next) =>
+            state.write('device.theme.showSettingsBackground', next),
+      ),
+    ]);
   }
 }
 
@@ -5074,8 +5104,16 @@ class _VersionTile extends StatelessWidget {
 }
 
 /// The core versions, in the order shown in About.
-class _VersionsPage extends StatelessWidget {
+class _VersionsPage extends StatefulWidget {
   const _VersionsPage();
+  @override
+  State<_VersionsPage> createState() => _VersionsPageState();
+}
+
+class _VersionsPageState extends State<_VersionsPage> {
+  // Created once: probing versions spawns core subprocesses, so it must
+  // not re-run on every rebuild.
+  late final _versions = VpnChannel.versions();
 
   static String _psiphon(String s) => s.replaceFirst(RegExp('^v'), '');
   static String _tor(String s) =>
@@ -5085,7 +5123,7 @@ class _VersionsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
-      future: VpnChannel.versions(),
+      future: _versions,
       builder: (context, snapshot) {
         final v = snapshot.data;
         String shown(String Function(String) format, String? raw) =>

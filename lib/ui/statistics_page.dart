@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform;
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../state/app_state.dart';
 import '../models/traffic_usage.dart';
+import '../models/settings.dart' show ExitNode;
+import '../services/xray_config.dart' show ConnectionMode;
 import '../services/vpn_channel.dart';
 import '../product.dart';
 import 'format.dart';
@@ -86,7 +88,12 @@ class StatisticsPanel extends StatelessWidget {
         const SizedBox(height: 12),
         styledCard(_WorkerRequestCard()),
         const SizedBox(height: 12),
-        if (firefoxAvailableOn(defaultTargetPlatform))
+        // Android: don't start the Firefox core just to show statistics;
+        // only when Firefox is the selected connection/exit.
+        if (firefoxAvailableOn(defaultTargetPlatform) &&
+            (defaultTargetPlatform != TargetPlatform.android ||
+                state.mode == ConnectionMode.firefox ||
+                state.exitNode == ExitNode.firefox))
           styledCard(const _FirefoxUsageCard()),
       ],
     );

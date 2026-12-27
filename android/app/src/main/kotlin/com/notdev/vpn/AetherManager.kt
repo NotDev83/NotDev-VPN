@@ -60,10 +60,20 @@ object AetherManager {
             "gool" -> "--gool"
             else -> "--masque"
         }
-        val args = mutableListOf(
-            binary.absolutePath,
-            protocolFlag,
-            "--scan", scanMode,
+        val peer = (if (protocol == "wg") settings["AETHER_WG_PEER"] else settings["AETHER_PEER"])
+            ?.trim().orEmpty()
+        val args = mutableListOf(binary.absolutePath, protocolFlag)
+        if (peer.isNotEmpty()) {
+            // Manual/scanned endpoint: force it and skip scanning, otherwise
+            // --scan reselects its own gateway and ignores the endpoint.
+            args += listOf(if (protocol == "wg") "--wg-peer" else "--peer", peer)
+            if (protocol != "wg" && settings["AETHER_MASQUE_HTTP2"] == "1") {
+                args += listOf("--h2-peer", peer)
+            }
+        } else {
+            args += listOf("--scan", scanMode)
+        }
+        args += listOf(
             "--bind", "127.0.0.1:$SOCKS_PORT",
             "--upstream", "socks5://127.0.0.1:$UPSTREAM_PORT",
             "--stats",
@@ -71,7 +81,7 @@ object AetherManager {
         args += AetherScanner.tlsFingerprintArguments(settings["AETHER_TLS_FINGERPRINT"])
 
         val log = File(workDir, "aether.log")
-        log.appendText("=== Aether connect started: protocol=$protocol scan=$scanMode ===\n")
+        log.appendText("=== Aether connect started: protocol=$protocol scan=$scanMode peer=${peer.ifEmpty { "scan" }} ===\n")
         val builder = ProcessBuilder(args).directory(workDir).redirectErrorStream(true)
         builder.environment().apply {
             // Same whitelist as the Windows host's aetherEnvironment.

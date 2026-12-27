@@ -1009,6 +1009,22 @@ class ChoicePref extends StatelessWidget {
                   ),
                 ),
               if (allowCustom)
+                for (final customValue in <String>{
+                  ...?state.device.customChoiceValues[path],
+                  if (!options.containsKey(value)) value,
+                }.where((v) => !options.containsKey(v)))
+                  HoverableDialogOption(
+                    selected: value == customValue,
+                    onTap: () => Navigator.of(dialogContext).pop(customValue),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(customValue, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12.5))),
+                        if (value == customValue)
+                          const Icon(Icons.check_rounded, color: Color(0xFF16A36A), size: 18),
+                      ],
+                    ),
+                  ),
+              if (allowCustom)
                 HoverableDialogOption(
                   selected: !options.containsKey(value),
                   onTap: () =>
@@ -1037,10 +1053,18 @@ class ChoicePref extends StatelessWidget {
           if (!context.mounted || custom == null || custom.trim().isEmpty) {
             return;
           }
-          _save(
-            state,
-            preserveCustomCase ? custom.trim() : custom.trim().toLowerCase(),
-          );
+          final normalized =
+              preserveCustomCase ? custom.trim() : custom.trim().toLowerCase();
+          final history = <String, List<String>>{
+            for (final e in state.device.customChoiceValues.entries)
+              e.key: [...e.value],
+          };
+          final list = history.putIfAbsent(path, () => []);
+          list.remove(normalized);
+          list.insert(0, normalized);
+          if (list.length > 20) list.removeRange(20, list.length);
+          state.write('device.customChoiceValues', history);
+          _save(state, normalized);
           return;
         }
         _save(state, result);

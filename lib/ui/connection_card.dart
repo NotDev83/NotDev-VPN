@@ -291,6 +291,7 @@ class ConnectionCardState extends State<ConnectionCard> {
     final scheme = theme.colorScheme;
     return TapRegion(
       groupId: kConnectionMenuTapRegionGroup,
+      consumeOutsideTaps: false,
       onTapOutside: (_) => collapse(),
       child: CompositedTransformTarget(
         link: _link,

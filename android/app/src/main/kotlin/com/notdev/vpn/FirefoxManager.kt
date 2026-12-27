@@ -343,6 +343,17 @@ object FirefoxManager {
         api("PUT", "/api/settings", JSONObject().put("config", cfg).toString())
     }
 
+    /** Kill the core process entirely; it restarts lazily on next use. */
+    fun stopCore() {
+        val proc = synchronized(lock) {
+            val p = process; process = null; token = ""; configured = false; p
+        }
+        try {
+            proc?.destroy()
+            if (proc?.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) == false) proc.destroyForcibly()
+        } catch (_: Exception) {}
+    }
+
     fun stopProxy() {
         if (!isRunning) return
         try {

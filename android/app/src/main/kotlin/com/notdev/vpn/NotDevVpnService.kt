@@ -503,6 +503,7 @@ class NotDevVpnService : VpnService() {
         ExitProcess.stop()
         AetherManager.stop()
         FirefoxManager.stopProxy()
+        FirefoxManager.stopCore()
         BrowserDialer.stop()
         try {
             if (CoreManager.controller.isRunning) CoreManager.controller.stop()

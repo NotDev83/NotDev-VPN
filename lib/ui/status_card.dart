@@ -158,7 +158,7 @@ class StatusCard extends StatelessWidget {
                       : 4,
                 ),
                 TapRegion(
-                  groupId: kConnectionMenuTapRegionGroup,
+                  groupId: 'status-card-controls',
                   child: _PowerButton(size: buttonSize),
                 ),
                 const SizedBox(height: 4),
@@ -201,7 +201,7 @@ class StatusCard extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: TapRegion(
-                    groupId: kConnectionMenuTapRegionGroup,
+                    groupId: 'status-card-controls',
                     child: _StatusBorder(
                       color: statusBorderColor,
                       // Clip segment backgrounds/hover to the stadium frame
@@ -227,7 +227,7 @@ class StatusCard extends StatelessWidget {
                             const ButtonSegment<AppMode>(
                               value: AppMode.vpn,
                               label: Text('VPN mode'),
-                              icon: Icon(Symbols.shield_rounded),
+                              icon: Icon(Symbols.shield_rounded, color: Color(0xFF22C55E)),
                             ),
                           if (defaultTargetPlatform == TargetPlatform.windows)
                             const ButtonSegment<AppMode>(
@@ -250,7 +250,7 @@ class StatusCard extends StatelessWidget {
                           // selector show through as a green fill.
                           backgroundColor: WidgetStateProperty.resolveWith(
                             (states) => states.contains(WidgetState.selected)
-                                ? scheme.surfaceContainerHighest
+                                ? Color.lerp(scheme.surfaceContainerHighest, Colors.white, 0.28)
                                 : scheme.surfaceContainerLowest.withValues(
                                     alpha: 0.85,
                                   ),
@@ -993,7 +993,7 @@ class _Metric extends StatelessWidget {
     );
     if (onTap == null) return styledContent;
     return TapRegion(
-      groupId: kConnectionMenuTapRegionGroup,
+      groupId: 'status-card-controls',
       child: Tooltip(
       message: 'Refresh IP address',
       child: InkWell(
@@ -1082,7 +1082,7 @@ class _PingButton extends StatelessWidget {
     );
 
     return TapRegion(
-      groupId: kConnectionMenuTapRegionGroup,
+      groupId: 'status-card-controls',
       child: Tooltip(
       message: 'Test ping',
       child: InkWell(

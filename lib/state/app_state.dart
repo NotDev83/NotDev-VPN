@@ -1163,7 +1163,8 @@ class AppState extends ChangeNotifier {
             !path.startsWith('device.sshProfiles') &&
             path != 'device.sshSelectedProfileId' &&
             path != 'device.fontScale' &&
-            path != 'device.connectionInfoUrl',
+            path != 'device.connectionInfoUrl' &&
+            path != 'device.customChoiceValues',
         connectionSelection:
             path == 'device.appMode' ||
             path.startsWith('device.connection.') ||

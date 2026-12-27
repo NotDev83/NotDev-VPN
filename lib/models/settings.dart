@@ -1443,6 +1443,10 @@ class DeviceSettings {
   final List<SshProfile> sshProfiles;
   final String sshSelectedProfileId;
 
+  /// Manually entered custom choice values, by setting path. Kept in the
+  /// list even after a preset is selected again.
+  final Map<String, List<String>> customChoiceValues;
+
   /// Connection type name (see ConnectionMode) and its mode choices.
   final String connectionType;
   final String v2raySubscriptionId;
@@ -1539,6 +1543,7 @@ class DeviceSettings {
     this.connectionInfoUrl = defaultConnectionInfoUrl,
     this.sshProfiles = const [],
     this.sshSelectedProfileId = '',
+    this.customChoiceValues = const {},
     this.connectionType = 'worker',
     this.v2raySubscriptionId = '',
     this.v2rayConfigId = '',
@@ -1567,7 +1572,7 @@ class DeviceSettings {
     this.aetherWgNoize = 'auto',
     this.aetherWgKeepalive = 5,
     this.aetherWgNoProfileRetry = false,
-    this.aetherMasqueEndpoints = const ['162.159.199.1:8443'],
+    this.aetherMasqueEndpoints = const [],
     this.aetherWgEndpoints = const [],
     this.aetherGoolEnabled = false,
     this.aetherGoolNat64 = 'auto',
@@ -1639,6 +1644,14 @@ class DeviceSettings {
         j['sshSelectedProfileId'],
         d.sshSelectedProfileId,
       ),
+      customChoiceValues: {
+        for (final e in _map(j['customChoiceValues']).entries)
+          if (e.value is List)
+            e.key: {
+              for (final v in (e.value as List))
+                if (v is String && v.trim().isNotEmpty) v.trim(),
+            }.take(20).toList(),
+      },
       perAppMode: PerAppMode.values.asNameMap()[perApp['mode']] ?? d.perAppMode,
       perAppApps: _strList(perApp['apps'], d.perAppApps),
       lanSharing: _bool(lan['enabled'], d.lanSharing),
@@ -1756,10 +1769,15 @@ class DeviceSettings {
         aether['wgNoProfileRetry'],
         d.aetherWgNoProfileRetry,
       ),
-      aetherMasqueEndpoints: aether['masqueEndpoints'] is List &&
-              (aether['masqueEndpoints'] as List).isEmpty
-          ? d.aetherMasqueEndpoints
-          : _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints),
+      // A list holding only the old built-in default means the user never
+      // chose an endpoint: treat as empty so connect scans instead of
+      // forcing the default and ignoring a manual endpoint below it.
+      aetherMasqueEndpoints: () {
+        final list = _strList(aether['masqueEndpoints'], d.aetherMasqueEndpoints);
+        return list.length == 1 && list.first == '162.159.199.1:8443'
+            ? const <String>[]
+            : list;
+      }(),
       aetherWgEndpoints: _strList(aether['wgEndpoints'], d.aetherWgEndpoints),
       aetherGoolEnabled: _bool(aether['goolEnabled'], d.aetherGoolEnabled),
       aetherGoolNat64: _nat64Setting(aether['goolNat64'], d.aetherGoolNat64),
@@ -1850,6 +1868,7 @@ class DeviceSettings {
     'connectionInfoUrl': connectionInfoUrl,
     'sshProfiles': sshProfiles.map((profile) => profile.toJson()).toList(),
     'sshSelectedProfileId': sshSelectedProfileId,
+    'customChoiceValues': customChoiceValues,
     'perAppProxy': {'mode': perAppMode.name, 'apps': perAppApps},
     'lanSharing': {
       'enabled': lanSharing,

@@ -169,7 +169,7 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     final state = AppScope.read(context);
     state.write('ssh', settings.toJson());
     final enteredName = _profileName.text.trim();
-    final savedName = enteredName.isEmpty ? _initialProfileName : enteredName;
+    final savedName = enteredName.isEmpty ? 'Default' : enteredName;
     var found = false;
     final updatedProfiles = state.device.sshProfiles.map((profile) {
       if (profile.id != _selectedProfileId) return profile.toJson();
@@ -326,11 +326,48 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
     widget.onSaveStateChanged?.call(_save, false);
   }
 
+  Future<void> _deleteProfile() async {
+    final state = AppScope.read(context);
+    final profiles = state.device.sshProfiles;
+    if (profiles.length <= 1) return;
+    final current = profiles.where((e) => e.id == _selectedProfileId).firstOrNull;
+    final name = current == null || current.name == 'Default' ? 'Unnamed profile' : current.name;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete profile?'),
+        content: Text('Delete SSH profile "$name"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final remaining = profiles.where((e) => e.id != _selectedProfileId).toList();
+    if (remaining.isEmpty) return;
+    final next = remaining.first;
+    state.write('device.sshProfiles', remaining.map((e) => e.toJson()).toList());
+    state.write('device.sshSelectedProfileId', next.id);
+    state.write('ssh', next.settings.toJson());
+    _selectedProfileId = next.id;
+    _initial = next.settings;
+    _initialProfileName = next.name;
+    _loadSettings(_initial);
+    _suppressDirty = true;
+    _profileName.text = next.name == 'Default' ? '' : next.name;
+    _suppressDirty = false;
+    setState(() { _dirty = false; _showPassword = false; });
+    widget.onSaveStateChanged?.call(_save, false);
+  }
+
   void _updateDirty() {
     if (_suppressDirty) return;
     final dirty =
-        (_profileName.text.trim().isNotEmpty &&
-            _profileName.text.trim() != _initialProfileName) ||
+        ((_profileName.text.trim().isEmpty
+                ? 'Default'
+                : _profileName.text.trim()) !=
+            _initialProfileName) ||
         _host.text.trim() != _initial.host ||
         _port.text != '${_initial.port}' ||
         _user.text.trim() != _initial.user ||
@@ -452,8 +489,10 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   key: ValueKey(_selectedProfileId),
                   value: _selectedProfileId,
                   values: profiles.map((profile) => profile.id).toList(),
-                  labelBuilder: (id) =>
-                      profiles.firstWhere((profile) => profile.id == id).name,
+                  labelBuilder: (id) {
+                    final n = profiles.firstWhere((profile) => profile.id == id).name;
+                    return n == 'Default' ? 'Unnamed profile' : n;
+                  },
                   onChanged: _selectProfile,
                   decoration: const InputDecoration(labelText: 'SSH profile'),
                 );
@@ -462,22 +501,29 @@ class _SshSettingsPageState extends State<SshSettingsPage> {
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Add Profile'),
                 );
-                // Phones: full-width dropdown, button stacked below it.
+                final deleteButton = profiles.length > 1
+                    ? OutlinedButton.icon(
+                        onPressed: _deleteProfile,
+                        icon: const Icon(Icons.delete_rounded, size: 18),
+                        label: const Text('Delete Profile'),
+                      )
+                    : null;
+                // Selector only appears once a second profile exists.
                 if (constraints.maxWidth < 600) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      dropdown,
-                      const SizedBox(height: 12),
+                      if (profiles.length > 1) ...[dropdown, const SizedBox(height: 12)],
                       addButton,
+                      if (deleteButton != null) ...[const SizedBox(height: 12), deleteButton],
                     ],
                   );
                 }
                 return Row(
                   children: [
-                    Expanded(child: dropdown),
-                    const SizedBox(width: 12),
+                    if (profiles.length > 1) ...[Expanded(child: dropdown), const SizedBox(width: 12)],
                     addButton,
+                    if (deleteButton != null) ...[const SizedBox(width: 12), deleteButton],
                   ],
                 );
               },

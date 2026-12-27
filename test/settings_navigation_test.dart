@@ -150,15 +150,12 @@ void main() {
       await _tapText(tester, title);
       expect(find.byTooltip('Back'), findsOneWidget, reason: '$title did not open');
       if (title == 'SSH') {
-        expect(find.text('SSH profile'), findsOneWidget);
+        // Selector stays hidden until a second profile exists.
+        expect(find.text('SSH profile'), findsNothing);
         expect(find.text('Add Profile'), findsOneWidget);
         final back = tester.getRect(find.byTooltip('Back'));
-        final selector = tester.getRect(find.text('SSH profile'));
-        expect(
-          selector.top,
-          greaterThan(back.bottom),
-          reason: 'The SSH profile selector must sit below the Back/title row.',
-        );
+        final add = tester.getRect(find.text('Add Profile'));
+        expect(add.top, greaterThan(back.bottom));
       }
       await _tapBack(tester);
       expect(find.text(title), findsOneWidget, reason: '$title did not return home');

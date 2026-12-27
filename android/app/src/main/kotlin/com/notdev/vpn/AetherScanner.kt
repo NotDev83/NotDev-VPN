@@ -118,7 +118,7 @@ object AetherScanner {
 
         val args = buildArguments(protocol, settings)
         val log = File(workDir, "aether-scan.log")
-        log.appendText("=== Aether endpoint scan started: protocol=$protocol args=${args.joinToString(" ")} ===\n")
+        log.writeText("=== Aether endpoint scan started: protocol=$protocol args=${args.joinToString(" ")} ===\n")
 
         val builder = ProcessBuilder(listOf(binary.absolutePath) + args)
             .directory(workDir)
@@ -139,6 +139,8 @@ object AetherScanner {
         process = proc
 
         val results = mutableListOf<Hit>()
+        val resultsLock = Any()
+        @Volatile var readerError: Exception? = null
         val candidateRtts = mutableMapOf<String, Double>()
         var masqueSni = settings["AETHER_MASQUE_SNI"]?.trim().orEmpty()
         var selected: Hit? = null
@@ -220,10 +222,16 @@ object AetherScanner {
             timeoutSeconds.coerceIn(10, 480).toLong()
         )
         val readerThread = Thread {
-            proc.inputStream.bufferedReader().forEachLine { line ->
-                log.appendText(line + "\n")
-                acceptLine(line)
-                if (selected != null) proc.destroy()
+            try {
+                proc.inputStream.bufferedReader().useLines { lines ->
+                    for (line in lines) {
+                        try { log.appendText(line + "\n") } catch (_: Exception) {}
+                        try { acceptLine(line) } catch (_: Exception) {}
+                        if (selected != null) proc.destroy()
+                    }
+                }
+            } catch (e: Exception) {
+                readerError = e
             }
         }
         readerThread.isDaemon = true
@@ -236,12 +244,15 @@ object AetherScanner {
         proc.waitFor(5, TimeUnit.SECONDS)
         if (proc.isAlive) proc.destroyForcibly()
         readerThread.join(3000)
-
-        sortHits(results)
-        if (results.isNotEmpty()) return results
+        if (readerThread.isAlive) {
+            try { proc.inputStream.close() } catch (_: Exception) {}
+            readerThread.join(1000)
+        }
+        val snapshot = synchronized(resultsLock) { sortHits(results); results.toList() }
+        if (snapshot.isNotEmpty()) return snapshot
         throw IllegalStateException(
             if (cancelled) "Aether scan cancelled."
-            else "Aether did not select a verified $protocol endpoint; log: ${logTail(log)}"
+            else readerError?.message ?: "Aether did not select a verified $protocol endpoint; log: ${logTail(log)}"
         )
     }
 
@@ -273,7 +284,7 @@ object AetherScanner {
             v.endsWith("s") -> v.dropLast(1) to 1000.0
             else -> return null
         }
-        return number.trim().toDoubleOrNull()?.times(multiplier)
+        return number.trim().toDoubleOrNull()?.times(multiplier)?.takeIf { it.isFinite() }
     }
 
     private fun normalizeEndpoint(value: String): String {

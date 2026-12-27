@@ -107,16 +107,12 @@ class ChipMenu<T> extends StatelessWidget {
     entry = OverlayEntry(
       builder: (overlayContext) => Stack(
         children: [
-          // Tap anywhere outside closes the menu (and only the menu).
+          // Tap anywhere outside closes the menu; tapping outside the
+          // Connections panel too also closes the panel.
           Positioned.fill(
-            // Same TapRegion group as the Connections panel: tapping outside
-            // the menu closes only the menu, not the whole panel.
-            child: TapRegion(
-              groupId: kConnectionMenuTapRegionGroup,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: close,
-              ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: close,
             ),
           ),
           Positioned(

@@ -224,7 +224,7 @@ void main() {
     // selector cannot show through as a coloured fill.
     expect(
       selector.style!.backgroundColor!.resolve({WidgetState.selected}),
-      scheme.surfaceContainerHighest,
+      Color.lerp(scheme.surfaceContainerHighest, Colors.white, 0.28),
     );
     expect(
       selector.style!.backgroundColor!.resolve({}),

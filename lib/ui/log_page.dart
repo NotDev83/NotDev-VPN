@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'app_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -174,6 +175,8 @@ class _LogPageState extends State<LogPage> {
       body: Column(
         children: [
           ListTile(
+            dense: defaultTargetPlatform == TargetPlatform.android,
+            visualDensity: defaultTargetPlatform == TargetPlatform.android ? const VisualDensity(vertical: -3) : null,
             leading: const Icon(Symbols.tune_rounded),
             title: const Text('Log level'),
             subtitle: Text(state.isConnected ? 'Reconnect after changes.' : 'Applies to the next connection.'),
@@ -187,7 +190,7 @@ class _LogPageState extends State<LogPage> {
           ),
           if (_available.length > 1)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: EdgeInsets.symmetric(vertical: defaultTargetPlatform == TargetPlatform.android ? 2 : 8),
               // Up to six log tabs (incl. 'Scan Aether Endpoint') cannot fit
               // a phone side by side: scroll them horizontally there.
               child: MediaQuery.sizeOf(context).width < 600
@@ -198,6 +201,7 @@ class _LogPageState extends State<LogPage> {
                         segments: [for (final l in _available) ButtonSegment(value: l, label: Text(_logs[l]!))],
                         selected: {_log},
                         showSelectedIcon: false,
+                        style: defaultTargetPlatform == TargetPlatform.android ? SegmentedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), textStyle: const TextStyle(fontSize: 11), visualDensity: const VisualDensity(horizontal: -3, vertical: -3), tapTargetSize: MaterialTapTargetSize.shrinkWrap) : null,
                         onSelectionChanged: (s) => _show(s.first),
                       ),
                     )
@@ -205,6 +209,7 @@ class _LogPageState extends State<LogPage> {
                       segments: [for (final l in _available) ButtonSegment(value: l, label: Text(_logs[l]!))],
                       selected: {_log},
                       showSelectedIcon: false,
+                      style: defaultTargetPlatform == TargetPlatform.android ? SegmentedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), textStyle: const TextStyle(fontSize: 11), visualDensity: const VisualDensity(horizontal: -3, vertical: -3), tapTargetSize: MaterialTapTargetSize.shrinkWrap) : null,
                       onSelectionChanged: (s) => _show(s.first),
                     ),
             ),
