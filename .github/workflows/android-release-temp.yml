@@ -1,0 +1,126 @@
+name: Android APK Release (temp)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build Android APK (arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: xray/go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          gomobile init
+
+      - name: Build Xray AAR
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/build_xray_android.sh
+
+      - name: Build Firefox core (Android arm64)
+        run: |
+          git clone --depth 1 --branch notdev-core20 https://github.com/NotDev83/Firefox-VPN-Core.git /tmp/firefox-core
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cd /tmp/firefox-core
+          CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
+            CC="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
+            go build -trimpath -ldflags="-s -w" \
+            -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so" \
+            ./cmd/arman-vpn-core
+
+      - name: Fetch Aether (Android arm64)
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          curl -sL -o /tmp/aether.tar.gz \
+            https://github.com/NotDev83/Aether-Core/releases/download/v2.5.5/aether-android-arm64.tar.gz || true
+          if [ -s /tmp/aether.tar.gz ] && tar -tzf /tmp/aether.tar.gz >/dev/null 2>&1; then
+            tar -xzf /tmp/aether.tar.gz -C /tmp
+            find /tmp -maxdepth 3 -name aether -type f -exec cp {} android/app/src/main/jniLibs/arm64-v8a/libaether.so \;
+          else
+            echo "No published Aether Android archive yet; building from source"
+            git clone --depth 1 https://github.com/NotDev83/Aether-Core.git /tmp/aether-core
+            rustup target add aarch64-linux-android
+            cargo install cargo-ndk --locked
+            cd /tmp/aether-core/aether
+            ANDROID_NDK_HOME="${{ steps.ndk.outputs.ndk-path }}" cargo ndk -t arm64-v8a --platform 29 build --release
+            cp target/aarch64-linux-android/release/aether \
+              "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libaether.so"
+          fi
+
+      - name: Bundle libc++_shared and verify core libraries
+        run: |
+          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
+            android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          for so in android/app/src/main/jniLibs/arm64-v8a/*.so; do
+            echo "== $so"
+            readelf -d "$so" | grep NEEDED || true
+            for lib in $(readelf -d "$so" | sed -n 's/.*\[\(.*\)\]/\1/p'); do
+              case "$lib" in
+                libc.so|libm.so|libdl.so|liblog.so|libandroid.so) ;;
+                *) test -f "android/app/src/main/jniLibs/arm64-v8a/$lib" || { echo "MISSING $lib needed by $so"; exit 1; } ;;
+              esac
+            done
+          done
+          ls -la android/app/src/main/jniLibs/arm64-v8a/
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Prepare assets
+        run: |
+          mkdir -p assets/tor assets/scanner
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+          touch assets/scanner/.keep
+          cp worker/vless/worker.js worker/vless/worker.min.js
+
+      - name: Build APK
+        run: |
+          flutter build apk --debug --target-platform android-arm64 -v 2>&1 | tee /tmp/apk-build.log
+          test ${PIPESTATUS[0]} -eq 0
+
+      - name: Verify APK contents
+        run: |
+          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep -E "lib/arm64-v8a/(libaether|libc\+\+_shared|libfirefoxcore)\.so"
+          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep -q "lib/arm64-v8a/libc++_shared.so" || { echo "libc++_shared.so missing from APK"; exit 1; }
+
+      - name: Publish APK to prerelease (direct download, no zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-debug.apk notdev-vpn-android-arm64.apk
+          ls -lh notdev-vpn-android-arm64.apk
+          if gh release view android-test >/dev/null 2>&1; then
+            gh release upload android-test notdev-vpn-android-arm64.apk --clobber
+          else
+            gh release create android-test notdev-vpn-android-arm64.apk --prerelease --title "Android test APK" --notes "Temporary Android test build. Direct APK download."
+          fi
+
+      - name: Show build error
+        if: failure()
+        run: tail -n 120 /tmp/apk-build.log || true
