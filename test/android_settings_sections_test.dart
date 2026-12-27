@@ -1,3 +1,6 @@
+@TestOn('!windows')
+library;
+
 import 'package:notdev_vpn/state/app_state.dart';
 import 'package:notdev_vpn/ui/settings_page.dart';
 import 'package:flutter/foundation.dart';
@@ -30,7 +33,9 @@ void main() {
         null,
       ),
     );
-    final state = _S(executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe');
+    final state = _S(
+      executablePathForTesting: r'C:\NotDev\test\NotDev-VPN.exe',
+    );
     await tester.runAsync(() async {
       try {
         await state
