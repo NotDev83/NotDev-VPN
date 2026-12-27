@@ -101,20 +101,19 @@ class UpdateChecker {
     final version = '${json['tag_name'] ?? ''}'.replaceFirst(RegExp('^v'), '');
     if (compareVersions(version, installed) <= 0) return null;
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
-    // BPB-style Android update: one APK asset per ABI in the same release,
-    // named notdev-vpn-android-<abi>.apk (arm64-v8a -> arm64 alias accepted).
+    // BPB-style Android update: one APK asset per product and ABI in the
+    // same release. Normal: notdev-vpn-android-<abi>.apk; Firefox (F):
+    // notdev-vpn-f-android-<abi>.apk (arm64-v8a -> arm64 alias accepted).
+    // Exact names only, so a product never downloads the other's APK.
     Map? apkAsset;
     for (final abi in abis) {
+      final prefix = isFirefoxProduct ? 'notdev-vpn-f-android' : 'notdev-vpn-android';
       final names = {
-        'notdev-vpn-android-$abi.apk',
-        if (abi == 'arm64-v8a') 'notdev-vpn-android-arm64.apk',
+        '$prefix-$abi.apk',
+        if (abi == 'arm64-v8a') '$prefix-arm64.apk',
       };
       apkAsset = assets
-          .where(
-            (asset) =>
-                names.contains('${asset['name']}') ||
-                '${asset['name']}'.endsWith('-$abi.apk'),
-          )
+          .where((asset) => names.contains('${asset['name']}'))
           .firstOrNull;
       if (apkAsset != null) break;
     }
