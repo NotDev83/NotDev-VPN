@@ -7,10 +7,9 @@ const String appProduct = String.fromEnvironment('NOTDEV_PRODUCT', defaultValue:
 
 const bool isFirefoxProduct = appProduct == 'firefox';
 
-/// Firefox VPN is included in every Android build; on Windows it remains
-/// exclusive to the Firefox (F) product.
-bool firefoxAvailableOn(TargetPlatform platform) =>
-    isFirefoxProduct || platform == TargetPlatform.android;
+/// Firefox VPN is exclusive to the Firefox (F) product on every platform;
+/// the Normal product neither shows it nor bundles its core.
+bool firefoxAvailableOn(TargetPlatform platform) => isFirefoxProduct;
 
 const String appProductName = 'NotDev VPN';
 
