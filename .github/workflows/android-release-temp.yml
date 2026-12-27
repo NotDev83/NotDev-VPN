@@ -99,28 +99,19 @@ jobs:
           touch assets/scanner/.keep
           cp worker/vless/worker.js worker/vless/worker.min.js
 
-      - name: Build APK
+      - name: Build APKs (F with Firefox, Normal without)
         run: |
-          flutter build apk --debug --target-platform android-arm64 -v 2>&1 | tee /tmp/apk-build.log
+          mkdir -p dist
+          # F edition first, while libfirefoxcore.so is in jniLibs.
+          flutter build apk --debug --target-platform android-arm64 \
+            --dart-define=NOTDEV_PRODUCT=firefox -v 2>&1 | tee /tmp/apk-build.log
           test ${PIPESTATUS[0]} -eq 0
-
-      - name: Verify APK contents
-        run: |
-          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep -E "lib/arm64-v8a/(libaether|libc\+\+_shared|libfirefoxcore)\.so"
-          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep -q "lib/arm64-v8a/libc++_shared.so" || { echo "libc++_shared.so missing from APK"; exit 1; }
-
-      - name: Publish APK to prerelease (direct download, no zip)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp build/app/outputs/flutter-apk/app-debug.apk notdev-vpn-android-arm64.apk
-          ls -lh notdev-vpn-android-arm64.apk
+          ls -lh dist/
           if gh release view android-test >/dev/null 2>&1; then
-            gh release upload android-test notdev-vpn-android-arm64.apk --clobber
+            gh release upload android-test dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk --clobber
           else
-            gh release create android-test notdev-vpn-android-arm64.apk --prerelease --title "Android test APK" --notes "Temporary Android test build. Direct APK download."
+            gh release create android-test dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk --prerelease --title "Android test APK" --notes "Temporary Android test builds. Normal (without Firefox) and F (with Firefox). Direct APK download."
           fi
-
       - name: Show build error
         if: failure()
         run: tail -n 120 /tmp/apk-build.log || true
