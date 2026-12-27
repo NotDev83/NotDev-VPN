@@ -8,8 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -543,21 +541,6 @@ class NotDevVpnService : VpnService() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
 
-    // Full-colour launcher icon shown inside the notification (the small
-    // status-bar icon stays the white silhouette, as Android requires).
-    // Rendered once from the app icon drawable, which is an adaptive icon
-    // on API 26+ and cannot be decoded as a plain bitmap resource.
-    private val notificationLargeIcon: Bitmap? by lazy {
-        runCatching {
-            val drawable = packageManager.getApplicationIcon(packageName)
-            val size = (64 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            drawable.setBounds(0, 0, size, size)
-            drawable.draw(Canvas(bitmap))
-            bitmap
-        }.getOrNull()
-    }
-
     private fun buildNotification(remark: String, connected: Boolean): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -601,7 +584,6 @@ class NotDevVpnService : VpnService() {
         }
 
         // No title: the header (app name · mode · timer) already says it all.
-        notificationLargeIcon?.let { builder.setLargeIcon(it) }
         return builder
             .setSmallIcon(R.drawable.ic_stat_vpn)
             .setSubText(remark)
