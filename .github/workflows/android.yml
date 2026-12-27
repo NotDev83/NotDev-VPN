@@ -107,8 +107,11 @@ jobs:
             --dart-define=NOTDEV_PRODUCT=firefox -v 2>&1 | tee /tmp/apk-build.log
           test ${PIPESTATUS[0]} -eq 0
           cp build/app/outputs/flutter-apk/app-debug.apk dist/notdev-vpn-f-android-arm64.apk
-          # Normal edition: drop the Firefox core, then rebuild.
+          # Normal edition: drop the Firefox core, then rebuild from a
+          # clean tree so incremental packaging cannot leave the deleted
+          # library's space as padding in the APK.
           rm android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so
+          flutter clean
           flutter build apk --debug --target-platform android-arm64 \
             --dart-define=NOTDEV_PRODUCT=normal -v 2>&1 | tee -a /tmp/apk-build.log
           test ${PIPESTATUS[0]} -eq 0
