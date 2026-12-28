@@ -51,12 +51,24 @@ jobs:
             nasm perl python3-pil
 
       - uses: subosito/flutter-action@v2.23.0
+        if: matrix.flutterarch == 'x64'
         with:
           flutter-version: 3.47.7
           channel: stable
-          architecture: ${{ matrix.flutterarch }}
           cache: true
           pub-cache: true
+
+      # No prebuilt Flutter archive for Linux arm64 and flutter-action fails
+      # on arm64 runners: clone the pinned tag; first run downloads the
+      # linux-arm64 Dart SDK and engine artifacts.
+      - name: Install Flutter from git (arm64 host)
+        if: matrix.flutterarch == 'arm64'
+        run: |
+          git clone --depth 1 --branch 3.47.7 \
+            https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" --version
+          "$HOME/flutter/bin/flutter" precache --linux
 
       - uses: actions/setup-go@v5
         with:
@@ -137,6 +149,14 @@ jobs:
             "Base: NotDev-adapted Firefox VPN Core 2.0.24 (owned repository branch notdev-core20)" \
             > cores/FIREFOX-VPN-CORE-SOURCE.txt
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/aether-core/aether/target
+          key: aether-${{ matrix.arch }}-fa7a66e69b83969fb85f2db54dda1db1dac76673
+
       - name: Build Aether (pinned v2.5.5 commit, Linux ${{ matrix.arch }})
         run: |
           commit=fa7a66e69b83969fb85f2db54dda1db1dac76673
@@ -188,6 +208,9 @@ jobs:
           tar -xzf /tmp/tor.tar.gz -C /tmp/tor-extract
           find /tmp/tor-extract -maxdepth 3 | head -n 40
           cp /tmp/tor-extract/tor/tor cores/tor/tor
+          cp /tmp/tor-extract/tor/libevent-2.1.so.7 \
+             /tmp/tor-extract/tor/libcrypto.so.3 \
+             /tmp/tor-extract/tor/libssl.so.3 cores/tor/
           cp /tmp/tor-extract/tor/pluggable_transports/lyrebird cores/tor/lyrebird
           cp /tmp/tor-extract/data/geoip cores/tor/geoip
           cp /tmp/tor-extract/data/geoip6 cores/tor/geoip6
