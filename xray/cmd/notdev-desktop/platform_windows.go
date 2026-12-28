@@ -32,6 +32,10 @@ func desktopDataDir(root string) string { return root }
 // prepareChildProcess is a no-op on Windows: taskkill /T walks the tree.
 func prepareChildProcess(cmd *exec.Cmd) {}
 
+// prepareTorProcess: on Windows the Tor DLLs sit beside tor.exe and the
+// loader finds them without help.
+func prepareTorProcess(cmd *exec.Cmd, torDir string) {}
+
 func killProcessTree(cmd *exec.Cmd) {
 	if cmd == nil || cmd.Process == nil {
 		return

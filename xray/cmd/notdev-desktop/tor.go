@@ -97,7 +97,7 @@ func startTor(root string, req request, cancel <-chan struct{}) error {
 		return err
 	}
 	cmd := exec.Command(filepath.Join(torDir, "tor"+exeSuffix), "-f", torrc)
-	prepareChildProcess(cmd)
+	prepareTorProcess(cmd, torDir)
 	cmd.Dir = torDir
 	// Direct file redirection prevents inherited child pipe handles from blocking Wait.
 	cmd.Stdout = logFile

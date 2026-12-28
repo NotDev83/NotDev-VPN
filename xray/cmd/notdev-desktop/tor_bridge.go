@@ -81,7 +81,7 @@ func testTorBridge(root, bridge string) (retErr error) {
 	}
 	defer log.Close()
 	cmd := exec.Command(filepath.Join(torDir, "tor"+exeSuffix), "-f", torrc)
-	prepareChildProcess(cmd)
+	prepareTorProcess(cmd, torDir)
 	cmd.Dir = torDir
 	cmd.Stdout = log
 	cmd.Stderr = log

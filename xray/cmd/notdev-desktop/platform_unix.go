@@ -47,6 +47,23 @@ func prepareChildProcess(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
+// prepareTorProcess is prepareChildProcess plus the library path: the Tor
+// expert bundle ships libevent/libssl/libcrypto beside the tor binary but
+// without an $ORIGIN rpath, so the loader only finds them via
+// LD_LIBRARY_PATH (Tor Browser sets the same variable).
+func prepareTorProcess(cmd *exec.Cmd, torDir string) {
+	prepareChildProcess(cmd)
+	env := os.Environ()
+	for _, key := range []string{"LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"} {
+		value := torDir
+		if existing := os.Getenv(key); existing != "" {
+			value = torDir + string(os.PathListSeparator) + existing
+		}
+		env = append(env, key+"="+value)
+	}
+	cmd.Env = env
+}
+
 func signalProcessGroup(pid int, signal syscall.Signal) error {
 	// Negative pid targets the process group created by prepareChildProcess.
 	if err := syscall.Kill(-pid, signal); err != nil {
