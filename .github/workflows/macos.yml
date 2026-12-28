@@ -13,7 +13,7 @@ concurrency:
 jobs:
   macos:
     name: macOS Universal DMG (Normal + F)
-    runs-on: macos-26
+    runs-on: macos-15-intel  # arm64 pools queue 15m and cancel (capacity); Intel host still builds Universal
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
