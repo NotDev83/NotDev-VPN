@@ -159,11 +159,11 @@ void main() {
       b.config['burstObservatory']['pingConfig']['interval'],
       '${const MasqueSettings().speedTestInterval}s',
     );
-    // WARP-like: the remote DNS is an IP through the tunnel, and UDP isn't blocked.
+    // WARP-like: the Global Remote DNS through the tunnel, and UDP isn't blocked.
     final remote = (b.config['dns']['servers'] as List)
         .whereType<Map>()
         .firstWhere((s) => s['tag'] == 'remote-dns');
-    expect(remote['address'], '1.1.1.1');
+    expect(remote['address'], 'https://8.8.8.8/dns-query');
     expect(
       (b.config['routing']['rules'] as List).any(
         (r) => r['network'] == 'udp' && r['outboundTag'] == 'block',
@@ -301,7 +301,7 @@ void main() {
   });
 
   test(
-    'SNI, remote DNS and speed test interval from the MASQUE settings; no ECH',
+    'SNI and speed test interval from MASQUE settings; legacy remote DNS migrates to Global; no ECH',
     () async {
       final b = await build(
         'normal',
@@ -323,7 +323,7 @@ void main() {
       final remote = (b.config['dns']['servers'] as List)
           .whereType<Map>()
           .firstWhere((s) => s['tag'] == 'remote-dns');
-      expect(remote['address'], '9.9.9.9');
+      expect(remote['address'], 'https://9.9.9.9/dns-query');
       expect(b.config['burstObservatory']['pingConfig']['interval'], '30s');
     },
   );
@@ -331,8 +331,11 @@ void main() {
   test('remote DNS by domain: its IPs in hosts, so reaching it needs no DNS; anti-sanction DoQ as quic+local', () async {
     final c = await XrayConfigBuilder(
       Profile.fromJson({
-        ...masque({'remoteDns': 'https://dns.google/dns-query'}),
-        'general': {'antiSanctionDns': 'quic://dns.adguard-dns.com'},
+        ...masque({}),
+        'general': {
+          'remoteDns': {'server': 'https://dns.google/dns-query'},
+          'antiSanctionDns': 'quic://dns.adguard-dns.com',
+        },
         'routing': {
           'sanctionBypass': {
             'presets': {'openAi': true},

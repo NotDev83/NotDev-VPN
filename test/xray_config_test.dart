@@ -129,6 +129,9 @@ void main() {
         '?type=ws&security=tls&sni=cdn.example.com&fp=chrome&host=cdn.example.com&path=%2Fedge';
     final config = (await builder(
       {
+        'general': {
+          'remoteDns': {'server': 'https://9.9.9.9/dns-query'},
+        },
         'v2raySubscriptions': [
           {
             'id': 'sub-1',
@@ -144,7 +147,6 @@ void main() {
         'connection': {
           'v2raySubscriptionId': 'sub-1',
           'v2rayConfigId': 'config-1',
-          'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
         },
       },
     ).build(ConnectionMode.v2ray)).config;
@@ -160,7 +162,7 @@ void main() {
     expect(
       (config['dns']['servers'] as List).any(
         (server) =>
-            server is Map && server['address'] == 'https://1.1.1.1/dns-query',
+            server is Map && server['address'] == 'https://9.9.9.9/dns-query',
       ),
       isTrue,
     );
@@ -770,7 +772,11 @@ void main() {
   });
 
   final everything = <String, dynamic>{
-    'general': {'enableFakeDns': true, 'enableIpv6': true},
+    'general': {
+      'enableFakeDns': true,
+      'enableIpv6': true,
+      'remoteDns': {'server': 'https://dns.google/dns-query'},
+    },
     'vless': {
       'ports': [443, 8443, 80],
       'cleanIps': ['www.speedtest.net', '188.114.97.3'],
@@ -779,7 +785,6 @@ void main() {
         'host': 'cdn-host.example.net',
         'sni': 'cdn-sni.example.net',
       },
-      'remoteDns': {'server': 'https://dns.google/dns-query'},
       'enableTcpFastOpen': true,
       'ech': {'enabled': true},
     },
@@ -2136,8 +2141,7 @@ void main() {
       bool ipv6 = false,
     }) async {
       final c = (await builder({
-        'general': {'enableIpv6': ipv6},
-        'vless': {'remoteDns': remoteDns},
+        'general': {'enableIpv6': ipv6, 'remoteDns': remoteDns},
       }).build(ConnectionMode.worker)).config;
       return c['dns'] as Map<String, dynamic>;
     }
@@ -2380,7 +2384,8 @@ void main() {
         c['dns']['servers'].firstWhere(
           (d) => d is Map && d['tag'] == 'remote-dns',
         )['address'],
-        '1.1.1.1',
+        // The Global Remote DNS from `everything`, also through WARP.
+        'https://dns.google/dns-query',
       );
       expect(
         c['dns']['queryStrategy'],

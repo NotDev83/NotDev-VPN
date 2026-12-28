@@ -83,3 +83,16 @@ String dnsHostOf(String server) {
   if (uri != null && uri.hasScheme && uri.host.isNotEmpty) return uri.host;
   return server.split(':').first;
 }
+
+/// The resolver IPs of the Global Remote DNS, for cores that take plain
+/// resolver addresses only (Aether's `--dns`): the host itself when it is an
+/// IP, a known public DoH host's IPv4 addresses, else Google's as the
+/// fallback (an unknown DoH domain cannot be turned into IPs offline).
+List<String> remoteDnsResolverIps(String server) {
+  final host = dnsHostOf(server);
+  if (RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(host) || host.contains(':')) {
+    return [host];
+  }
+  final known = publicDnsIps[host]?.where((ip) => !ip.contains(':')).toList();
+  return (known == null || known.isEmpty) ? const ['8.8.8.8'] : known;
+}

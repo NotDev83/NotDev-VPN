@@ -385,6 +385,17 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               const TextPref(
+                'general.remoteDns.server',
+                'Remote DNS',
+                icon: Symbols.outbound_rounded,
+                hint: 'https://8.8.8.8/dns-query',
+                help:
+                    'The one Remote DNS for every connection type (Worker, WARP, '
+                    'MASQUE, Aether, GOOL, V2Ray and Firefox VPN). It can be a DoH '
+                    'or TCP DNS, but not Cloudflare\'s, which a worker cannot reach.',
+                validator: validateRemoteDns,
+              ),
+              const TextPref(
                 'general.localDns',
                 'Local DNS',
                 icon: Symbols.home_rounded,
@@ -565,13 +576,6 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsCard(
             children: [
               const _DeploymentTile(),
-              const TextPref(
-                'vless.remoteDns.server',
-                'Remote DNS',
-                icon: Symbols.outbound_rounded,
-                help: 'Resolves foreign domains for routing and can be a DoH or TCP DNS.',
-                validator: validateRemoteDns,
-              ),
               const MultiIntPref(
                 'vless.ports',
                 'Ports',
@@ -724,14 +728,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('MASQUE'),
           SettingsCard(
             children: [
-              const TextPref(
-                'masque.remoteDns',
-                'Remote DNS',
-                icon: Symbols.outbound_rounded,
-                hint: '1.1.1.1',
-                help: 'It can be an UDP DNS, TCP DNS or DoH.',
-                validator: validateTunnelDns,
-              ),
               ChoicePref(
                 'masque.sni',
                 'SNI',
@@ -831,14 +827,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('WARP'),
           SettingsCard(
             children: [
-              const TextPref(
-                'warp.remoteDns',
-                'Remote DNS',
-                icon: Symbols.outbound_rounded,
-                hint: '1.1.1.1',
-                help: 'It can be a UDP DNS, TCP DNS or DoH.',
-                validator: validateTunnelDns,
-              ),
               const SwitchPref(
                 'warp.enableReservedBytes',
                 'Reserved bytes',
@@ -915,13 +903,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('MASQUE'),
           SettingsCard(
             children: [
-              const TextPref(
-                'device.aether.masqueDns',
-                'Remote DNS',
-                icon: Symbols.outbound_rounded,
-                hint: '8.8.8.8',
-                help: 'DNS resolvers used inside the Aether MASQUE tunnel. Separate multiple resolvers with commas.',
-              ),
               ChoicePref(
                 'device.aether.masqueSni',
                 'MASQUE SNI',
@@ -1033,13 +1014,6 @@ class _SettingsPageState extends State<SettingsPage> {
           const SectionHeader('WARP'),
           SettingsCard(
             children: [
-              const TextPref(
-                'device.aether.wgDns',
-                'Remote DNS',
-                icon: Symbols.outbound_rounded,
-                hint: '8.8.8.8',
-                help: 'DNS resolvers used inside the Aether WireGuard tunnel. Separate multiple resolvers with commas.',
-              ),
               const ChoicePref('device.aether.wgNoize', 'Obfuscation profile', {
                 'auto': 'Auto',
                 'off': 'Off',
@@ -4897,14 +4871,6 @@ class _V2raySettingsPage extends StatelessWidget {
               suffix: '',
               icon: Symbols.numbers_rounded,
               help: 'Local SOCKS/HTTP mixed-proxy listening port used by V2Ray. Default: 10880.',
-            ),
-            const TextPref(
-              'device.connection.v2rayRemoteDns',
-              'Remote DNS',
-              icon: Symbols.dns_rounded,
-              hint: 'https://8.8.8.8/dns-query',
-              help: 'DNS server used by Xray for this V2Ray connection. Supports IP, TCP DNS and DoH.',
-              validator: validateRemoteDns,
             ),
             const TextPref(
               'device.connection.v2rayDomesticDns',

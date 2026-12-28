@@ -112,16 +112,6 @@ void main() {
     expect(validateDomain('8.8.8.8'), isNotNull);
     expect(validateDomain('not a domain'), isNotNull);
 
-    // WARP / MASQUE (through the tunnel): an IP, TCP or DoH; no QUIC (Xray's DoQ is local only).
-    expect(validateTunnelDns('1.1.1.1'), isNull); // the default
-    expect(validateTunnelDns('2606:4700:4700::1111'), isNull);
-    expect(validateTunnelDns('https://1.1.1.1/dns-query'), isNull);
-    expect(validateTunnelDns('https://dns.google/dns-query'), isNull);
-    expect(validateTunnelDns('tcp://8.8.8.8'), isNull);
-    expect(validateTunnelDns('tcp://dns.google:53'), isNull);
-    expect(validateTunnelDns('quic://dns.adguard-dns.com'), isNotNull);
-    expect(validateTunnelDns('tls://dns.google'), isNotNull);
-    expect(validateTunnelDns('https://dns.google'), isNotNull);
   });
 
   test('local DNS: localhost, an IP or tcp://IP', () {

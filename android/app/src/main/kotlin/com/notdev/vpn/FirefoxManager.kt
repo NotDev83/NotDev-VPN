@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -22,10 +23,12 @@ import java.util.concurrent.TimeUnit
 object FirefoxManager {
     private const val TAG = "NotDevFirefox"
     const val PROXY_PORT = 10810
-    private const val DASHBOARD_PORT = 11820
+    private const val DEFAULT_DASHBOARD_PORT = 11820
+    private const val DASHBOARD_PORT_FILE = "dashboard-port"
     private const val TOKEN_FILE = "local-api.token"
 
     @Volatile private var process: Process? = null
+    @Volatile private var activeDashboardPort = DEFAULT_DASHBOARD_PORT
     @Volatile private var token: String = ""
     @Volatile private var configured = false
     private val lock = Any()
@@ -34,8 +37,19 @@ object FirefoxManager {
 
     private fun dataDir(context: Context) = File(context.filesDir, "firefox").apply { mkdirs() }
 
+    /** The dashboard port, persisted like Windows (dashboard-port file). */
+    private fun dashboardPort(context: Context): Int {
+        val saved = try {
+            File(dataDir(context), DASHBOARD_PORT_FILE).readText().trim().toInt()
+        } catch (_: Exception) {
+            DEFAULT_DASHBOARD_PORT
+        }
+        return if (saved in 1024..65535) saved else DEFAULT_DASHBOARD_PORT
+    }
+
     /** Starts the core if needed and waits for its local API. Blocking; call off-main. */
     fun ensureCore(context: Context) {
+        activeDashboardPort = dashboardPort(context)
         synchronized(lock) {
             if (isRunning) return
             if (process?.isAlive == true) {
@@ -54,7 +68,7 @@ object FirefoxManager {
             builder.environment().apply {
                 put("HOME", dir.absolutePath)
                 put("TMPDIR", context.cacheDir.absolutePath)
-                put("NOTDEV_FIREFOX_DASHBOARD_LISTEN", "127.0.0.1:$DASHBOARD_PORT")
+                put("NOTDEV_FIREFOX_DASHBOARD_LISTEN", "127.0.0.1:${dashboardPort(context)}")
                 put("LD_LIBRARY_PATH", context.applicationInfo.nativeLibraryDir)
             }
             val proc = builder.start()
@@ -124,7 +138,7 @@ object FirefoxManager {
         if (proxy.optString("country").isBlank()) proxy.put("country", "fastest")
         val dashboard = cfg.optJSONObject("dashboard") ?: JSONObject().also { cfg.put("dashboard", it) }
         dashboard.put("enabled", true)
-        dashboard.put("listen", "127.0.0.1:$DASHBOARD_PORT")
+        dashboard.put("listen", "127.0.0.1:${dashboardPort(context)}")
         val systemProxy = cfg.optJSONObject("system_proxy") ?: JSONObject().also { cfg.put("system_proxy", it) }
         systemProxy.put("mode", "clear")
         val routing = cfg.optJSONObject("routing") ?: JSONObject().also { cfg.put("routing", it) }
@@ -143,7 +157,7 @@ object FirefoxManager {
         require(path.startsWith("/api/") && !path.contains("..")) { "invalid Firefox VPN API path" }
         if (token.isEmpty()) throw IllegalStateException("Firefox VPN local API is not ready")
         val timeout = if (path == "/api/locations/ping") 150_000 else 45_000
-        val conn = URL("http://127.0.0.1:$DASHBOARD_PORT$path").openConnection() as HttpURLConnection
+        val conn = URL("http://127.0.0.1:$activeDashboardPort$path").openConnection() as HttpURLConnection
         conn.requestMethod = method
         conn.connectTimeout = 10_000
         conn.readTimeout = timeout
@@ -171,7 +185,10 @@ object FirefoxManager {
 
     /** Dart firefoxCommand actions -> dashboard API, same mapping as Windows. Blocking. */
     fun command(context: Context, action: String, payloadJson: String?): String {
-        if (action == "dashboardPort") return JSONObject().put("port", DASHBOARD_PORT).toString()
+        if (action == "dashboardPort") {
+            return JSONObject().put("port", dashboardPort(context)).toString()
+        }
+        if (action == "setDashboardPort") return setDashboardPort(context, payloadJson)
         ensureCore(context)
         val payload = if (payloadJson.isNullOrBlank()) JSONObject() else JSONObject(payloadJson)
         fun id(): String {
@@ -225,6 +242,26 @@ object FirefoxManager {
             }
             else -> throw IllegalArgumentException("unknown Firefox VPN action $action")
         }
+    }
+
+    /** Same contract as Windows: validate, check the port is free, stop the
+     * core, persist; the core restarts lazily on the new port. */
+    private fun setDashboardPort(context: Context, payloadJson: String?): String {
+        val payload = if (payloadJson.isNullOrBlank()) JSONObject() else JSONObject(payloadJson)
+        val port = payload.optInt("port", -1)
+        require(port in 1024..65535) { "dashboard port must be between 1024 and 65535" }
+        if (port == dashboardPort(context)) {
+            return JSONObject().put("port", port).toString()
+        }
+        try {
+            ServerSocket().use { it.bind(InetSocketAddress("127.0.0.1", port)) }
+        } catch (e: Exception) {
+            throw IllegalStateException("dashboard port $port is unavailable: ${e.message}")
+        }
+        stopCore()
+        File(dataDir(context), DASHBOARD_PORT_FILE).writeText(port.toString())
+        activeDashboardPort = port
+        return JSONObject().put("port", port).toString()
     }
 
     private fun moveAccount(id: String, direction: Int): String {

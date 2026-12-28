@@ -42,7 +42,7 @@ void main() {
       expect(environment, {
         'AETHER_SCAN': 'balanced',
         'AETHER_IP': 'dual',
-        'AETHER_DNS': '1.1.1.1,8.8.8.8',
+        'AETHER_DNS': '8.8.8.8',
         'AETHER_MASQUE_HTTP2': '1',
         'AETHER_MASQUE_SNI': 'masque.example',
         'AETHER_TLS_FINGERPRINT': 'firefox',
@@ -69,6 +69,107 @@ void main() {
       expect(scanEnvironment.containsKey('AETHER_PEER'), isFalse);
     },
   );
+
+  test('one Global Remote DNS: default, legacy migration, Aether IPs', () {
+    // Default everywhere.
+    expect(const Profile().general.remoteDns.server, defaultRemoteDns);
+    expect(defaultRemoteDns, 'https://8.8.8.8/dns-query');
+
+    // Legacy profile values migrate, VLESS first, then MASQUE, then WARP;
+    // a bare IP becomes DoH and a Cloudflare resolver becomes TCP.
+    expect(
+      Profile.fromJson({
+        'vless': {
+          'remoteDns': {'server': 'https://dns.google/dns-query'},
+        },
+        'warp': {'remoteDns': '9.9.9.9'},
+      }).general.remoteDns.server,
+      'https://dns.google/dns-query',
+    );
+    expect(
+      Profile.fromJson({
+        'masque': {'remoteDns': '9.9.9.9'},
+        'warp': {'remoteDns': '8.8.4.4'},
+      }).general.remoteDns.server,
+      'https://9.9.9.9/dns-query',
+    );
+    expect(
+      Profile.fromJson({
+        'warp': {'remoteDns': '1.0.0.1'},
+      }).general.remoteDns.server,
+      'tcp://1.0.0.1',
+    );
+    // Old defaults alone do not override the new default.
+    expect(
+      Profile.fromJson({
+        'warp': {'remoteDns': '1.1.1.1'},
+        'masque': {'remoteDns': '1.1.1.1'},
+      }).general.remoteDns.server,
+      defaultRemoteDns,
+    );
+    // A stored Global value wins over every legacy value.
+    expect(
+      Profile.fromJson({
+        'general': {
+          'remoteDns': {'server': 'tcp://8.8.4.4'},
+        },
+        'warp': {'remoteDns': '9.9.9.9'},
+      }).general.remoteDns.server,
+      'tcp://8.8.4.4',
+    );
+    // Legacy keys are gone from the stored form.
+    final migrated = Profile.fromJson({
+      'warp': {'remoteDns': '9.9.9.9'},
+    }).toSparseJson();
+    expect(migrated.containsKey('warp'), isFalse);
+    expect(migrated['general'], {
+      'remoteDns': {'server': 'https://9.9.9.9/dns-query'},
+    });
+
+    // Legacy device values (V2Ray, then Aether) for AppState to migrate.
+    expect(
+      legacyDeviceRemoteDns({
+        'connection': {'v2rayRemoteDns': 'https://dns.google/dns-query'},
+        'aether': {'masqueDns': '9.9.9.9'},
+      }),
+      'https://dns.google/dns-query',
+    );
+    expect(
+      legacyDeviceRemoteDns({
+        'aether': {'masqueDns': '9.9.9.9,8.8.8.8', 'wgDns': '8.8.4.4'},
+      }),
+      'https://9.9.9.9/dns-query',
+    );
+    expect(
+      legacyDeviceRemoteDns({
+        'aether': {'masqueDns': '8.8.8.8', 'wgDns': '1.1.1.1'},
+      }),
+      isNull,
+    );
+
+    // Aether receives the Global resolver's IPs.
+    const device = DeviceSettings();
+    expect(
+      buildAetherEnvironment(device, 'wg')['AETHER_DNS'],
+      '8.8.8.8',
+    );
+    expect(
+      buildAetherEnvironment(
+        device,
+        'masque',
+        remoteDns: 'https://dns.google/dns-query',
+      )['AETHER_DNS'],
+      '8.8.8.8,8.8.4.4',
+    );
+    expect(
+      buildAetherEnvironment(
+        device,
+        'gool',
+        remoteDns: 'tcp://9.9.9.9',
+      )['AETHER_DNS'],
+      '9.9.9.9',
+    );
+  });
 
   test('Aether scan result preserves GOOL inner hop and MASQUE SNI', () {
     final result = AetherScanResult.fromJson({
@@ -508,7 +609,6 @@ void main() {
         'v2raySubscriptionId': 'sub-1',
         'v2rayConfigId': 'config-1',
         'v2rayMode': 'fragment',
-        'v2rayRemoteDns': 'https://1.1.1.1/dns-query',
       },
     });
     final restoredDevice = DeviceSettings.fromJson(device.toSparseJson());
@@ -516,7 +616,6 @@ void main() {
     expect(restoredDevice.v2raySubscriptionId, 'sub-1');
     expect(restoredDevice.v2rayConfigId, 'config-1');
     expect(restoredDevice.v2rayMode, 'fragment');
-    expect(restoredDevice.v2rayRemoteDns, 'https://1.1.1.1/dns-query');
 
     const subscription = V2raySubscription(
       id: 'sub-1',
@@ -987,9 +1086,14 @@ void main() {
       'cleanIps': ['1.1.1.1'],
     });
     expect(exported.containsKey('warp'), isFalse);
-    expect(p.updated('warp.remoteDns', '9.9.9.9').toExportJson()['warp'], {
-      'remoteDns': '9.9.9.9',
-    });
+    expect(
+      p
+          .updated('general.remoteDns.server', 'https://9.9.9.9/dns-query')
+          .toExportJson()['general'],
+      {
+        'remoteDns': {'server': 'https://9.9.9.9/dns-query'},
+      },
+    );
   });
 
   test('ECH export keeps DNS but drops the removed SNI setting', () {

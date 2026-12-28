@@ -162,6 +162,7 @@ class DnsServer {
   const DnsServer(this.server, [this.bootstrapIps = const []]);
 
   static DnsServer parse(Object? v, DnsServer def) {
+    if (v is String && v.trim().isNotEmpty) return DnsServer(v.trim());
     if (v is! Map) return def;
     return DnsServer(
       _str(v['server'], def.server),
@@ -174,6 +175,121 @@ class DnsServer {
     'bootstrapIps': bootstrapIps,
   };
 }
+
+
+/// The one Remote DNS every connection type uses (Settings → Global). Stored in
+/// [GeneralSettings]; the per-type Remote DNS settings that older versions had
+/// (VLESS, WARP, MASQUE, Aether MASQUE/WireGuard, V2Ray, Firefox) are gone and
+/// their stored values migrate here (see [legacyProfileRemoteDns]).
+const defaultRemoteDns = 'https://8.8.8.8/dns-query';
+
+/// Cloudflare's own DNS hosts: a Worker cannot reach them, so a migrated
+/// Cloudflare resolver keeps working as plain TCP DNS instead of DoH.
+const _cloudflareDnsHosts = {
+  '1.1.1.1', '1.0.0.1', '1.1.1.2', '1.0.0.2', '1.1.1.3', '1.0.0.3',
+  '2606:4700:4700::1111', '2606:4700:4700::1001',
+  '2606:4700:4700::1112', '2606:4700:4700::1002',
+  '2606:4700:4700::1113', '2606:4700:4700::1003',
+  'one.one.one.one', '1dot1dot1dot1', 'cloudflare-dns.com',
+  'family.cloudflare-dns.com', 'security.cloudflare-dns.com',
+};
+
+/// An old per-type Remote DNS value in the Global form (`https://host/dns-query`
+/// or `tcp://host`): a bare IP/domain becomes DoH, a comma list (Aether) keeps
+/// its first resolver, DoT/DoQ/UDP become DoH/TCP, and a Cloudflare resolver
+/// becomes TCP (the Worker cannot reach Cloudflare DoH). Null when unusable.
+String? normalizeRemoteDns(Object? raw) {
+  final value = raw is Map ? raw['server'] : raw;
+  if (value is! String) return null;
+  var v = value.trim().split(',').first.trim();
+  if (v.isEmpty) return null;
+  final uri = Uri.tryParse(v);
+  if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+    final host = uri.host;
+    final authority = uri.hasPort ? '$host:${uri.port}' : host;
+    final bracketed = host.contains(':') && !authority.startsWith('[')
+        ? '[$authority]'
+        : authority;
+    return switch (uri.scheme) {
+      'https' => _cloudflareDnsHosts.contains(host)
+          ? 'tcp://$bracketed'
+          : 'https://$bracketed${uri.path.isEmpty || uri.path == '/' ? '/dns-query' : uri.path}',
+      'tcp' => 'tcp://$bracketed',
+      'tls' || 'quic' => _cloudflareDnsHosts.contains(host)
+          ? 'tcp://$bracketed'
+          : 'https://$bracketed/dns-query',
+      'udp' => _cloudflareDnsHosts.contains(host)
+          ? 'tcp://$bracketed'
+          : 'https://$bracketed/dns-query',
+      _ => null,
+    };
+  }
+  // A bare IP (IPv6 without brackets) or a bare domain.
+  v = v.replaceAll(RegExp(r'^\[|\]$'), '');
+  final isIp = InternetAddress.tryParse(v) != null;
+  if (!isIp && !RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(v)) return null;
+  if (_cloudflareDnsHosts.contains(v)) return 'tcp://$v';
+  return 'https://${v.contains(':') ? '[$v]' : v}/dns-query';
+}
+
+/// The first custom (non-default) legacy Remote DNS in a stored profile JSON,
+/// in priority order: VLESS, then MASQUE, then WARP. Null when every old
+/// value was still its old default.
+String? legacyProfileRemoteDns(Map<String, dynamic> j) {
+  final vless = _map(j['vless'])['remoteDns'];
+  final vlessServer = vless is Map ? vless['server'] : vless;
+  if (vlessServer is String &&
+      vlessServer.trim().isNotEmpty &&
+      vlessServer.trim() != defaultRemoteDns) {
+    return normalizeRemoteDns(vlessServer);
+  }
+  for (final section in ['masque', 'warp']) {
+    final value = _map(j[section])['remoteDns'];
+    if (value is String &&
+        value.trim().isNotEmpty &&
+        value.trim() != '1.1.1.1') {
+      return normalizeRemoteDns(value);
+    }
+  }
+  return null;
+}
+
+/// The first custom legacy Remote DNS in a stored device JSON: V2Ray, then
+/// Aether MASQUE, then Aether WireGuard.
+String? legacyDeviceRemoteDns(Map<String, dynamic> j) {
+  final v2ray = _map(j['connection'])['v2rayRemoteDns'];
+  if (v2ray is String &&
+      v2ray.trim().isNotEmpty &&
+      v2ray.trim() != defaultRemoteDns) {
+    return normalizeRemoteDns(v2ray);
+  }
+  final aether = _map(j['aether']);
+  const aetherDefaults = {
+    '8.8.8.8',
+    '1.1.1.1',
+    '1.1.1.1,8.8.8.8',
+    '1.1.1.1, 8.8.8.8',
+  };
+  for (final key in ['masqueDns', 'wgDns']) {
+    final value = aether[key];
+    if (value is String &&
+        value.trim().isNotEmpty &&
+        !aetherDefaults.contains(value.trim())) {
+      return normalizeRemoteDns(value);
+    }
+  }
+  return null;
+}
+
+/// Whether a stored profile/device JSON still carries any legacy per-type
+/// Remote DNS key (so the caller can rewrite it without them).
+bool hasLegacyRemoteDns(Map<String, dynamic> j) =>
+    _map(j['vless']).containsKey('remoteDns') ||
+    _map(j['masque']).containsKey('remoteDns') ||
+    _map(j['warp']).containsKey('remoteDns') ||
+    _map(j['connection']).containsKey('v2rayRemoteDns') ||
+    _map(j['aether']).containsKey('masqueDns') ||
+    _map(j['aether']).containsKey('wgDns');
 
 /// A custom DNS server for DNS mode with a friendly name, server address, and optional bootstrap IPs.
 class CustomDnsServer {
@@ -439,6 +555,10 @@ class RuleGroup {
 // region profile
 
 class GeneralSettings {
+  /// The one Remote DNS for every connection type: `https://host/dns-query`
+  /// or `tcp://host` (see [defaultRemoteDns]).
+  final DnsServer remoteDns;
+
   /// "localhost" (the system resolver) or an IP.
   final String localDns;
 
@@ -450,6 +570,7 @@ class GeneralSettings {
   final bool preferIpv6;
 
   const GeneralSettings({
+    this.remoteDns = const DnsServer(defaultRemoteDns),
     this.localDns = '8.8.8.8',
     this.antiSanctionDns = '178.22.122.100',
     this.enableFakeDns = false,
@@ -462,6 +583,7 @@ class GeneralSettings {
     final j = _map(v);
     const d = GeneralSettings();
     return GeneralSettings(
+      remoteDns: DnsServer.parse(j['remoteDns'], d.remoteDns),
       localDns: _str(j['localDns'], d.localDns),
       antiSanctionDns: _str(
         j['antiSanctionDns'] is Map
@@ -480,6 +602,7 @@ class GeneralSettings {
   }
 
   Map<String, dynamic> toJson() => {
+    'remoteDns': remoteDns.toJson(),
     'localDns': localDns,
     'antiSanctionDns': antiSanctionDns,
     'enableFakeDns': enableFakeDns,
@@ -666,7 +789,6 @@ class SniSpoofSettings {
 }
 
 class VlessSettings {
-  final DnsServer remoteDns;
   final List<int> ports;
   final List<String> cleanIps;
   final String tlsFingerprint;
@@ -690,7 +812,6 @@ class VlessSettings {
   final String? fallbackUrl;
 
   const VlessSettings({
-    this.remoteDns = const DnsServer('https://8.8.8.8/dns-query'),
     this.ports = const [443],
     this.cleanIps = const ['104.17.148.22', '104.17.147.22'],
     this.tlsFingerprint = 'chrome',
@@ -708,7 +829,6 @@ class VlessSettings {
     final j = _map(v);
     const d = VlessSettings();
     return VlessSettings(
-      remoteDns: DnsServer.parse(j['remoteDns'], d.remoteDns),
       ports: _intList(j['ports'], d.ports),
       cleanIps: _strList(j['cleanIps'], d.cleanIps),
       tlsFingerprint: _str(j['tlsFingerprint'], d.tlsFingerprint),
@@ -724,7 +844,6 @@ class VlessSettings {
   }
 
   Map<String, dynamic> toJson() => {
-    'remoteDns': remoteDns.toJson(),
     'ports': ports,
     'cleanIps': cleanIps,
     'tlsFingerprint': tlsFingerprint,
@@ -740,8 +859,6 @@ class VlessSettings {
 }
 
 class WarpSettings {
-  /// IP of the DNS server used through WARP.
-  final String remoteDns;
   final List<String> endpoints;
   final int keepAlive;
   final int speedTestInterval;
@@ -751,7 +868,6 @@ class WarpSettings {
   final WarpAccount? account;
 
   const WarpSettings({
-    this.remoteDns = '1.1.1.1',
     // Set from the account's registration (see AppState.renewWarpAccount).
     this.endpoints = const [],
     this.keepAlive = 10,
@@ -764,7 +880,6 @@ class WarpSettings {
     final j = _map(v);
     const d = WarpSettings();
     return WarpSettings(
-      remoteDns: _str(j['remoteDns'], d.remoteDns),
       endpoints: _strList(j['endpoints'], d.endpoints),
       keepAlive: _int(j['keepAlive'], d.keepAlive),
       speedTestInterval: _int(j['speedTestInterval'], d.speedTestInterval),
@@ -779,7 +894,6 @@ class WarpSettings {
   }
 
   Map<String, dynamic> toJson() => {
-    'remoteDns': remoteDns,
     'endpoints': endpoints,
     'keepAlive': keepAlive,
     'speedTestInterval': speedTestInterval,
@@ -935,9 +1049,6 @@ class MasqueSettings {
   /// Transport used by MASQUE: HTTP/2 over TCP or HTTP/3 over QUIC.
   final String transport;
 
-  /// IP of the DNS server used through the tunnel.
-  final String remoteDns;
-
   /// The TLS server name sent to the MASQUE endpoints.
   final String sni;
   final String tlsFingerprint;
@@ -962,7 +1073,6 @@ class MasqueSettings {
 
   const MasqueSettings({
     this.transport = 'h2',
-    this.remoteDns = '1.1.1.1',
     this.sni = defaultSni,
     this.tlsFingerprint = 'chrome',
     // Set from the account's enrollment (see AppState.renewMasqueAccount).
@@ -979,7 +1089,6 @@ class MasqueSettings {
     const d = MasqueSettings();
     return MasqueSettings(
       transport: j['transport'] == 'h3' ? 'h3' : d.transport,
-      remoteDns: _str(j['remoteDns'], d.remoteDns),
       sni:
           const {
             'chatgpt.com',
@@ -1013,7 +1122,6 @@ class MasqueSettings {
 
   Map<String, dynamic> toJson() => {
     'transport': transport,
-    'remoteDns': remoteDns,
     'sni': sni,
     'tlsFingerprint': tlsFingerprint,
     'endpoints': endpoints,
@@ -1220,8 +1328,23 @@ class Profile {
     this.routing = const RoutingSettings(),
   });
 
+  /// General settings, migrating a legacy per-type Remote DNS into Global
+  /// when Global has none stored yet (old settings files included).
+  static GeneralSettings _generalWithMigratedRemoteDns(
+    Map<String, dynamic> j,
+  ) {
+    final general = GeneralSettings.parse(j['general']);
+    if (_map(j['general']).containsKey('remoteDns')) return general;
+    final legacy = legacyProfileRemoteDns(j);
+    if (legacy == null) return general;
+    return GeneralSettings.parse({
+      ...general.toJson(),
+      'remoteDns': {'server': legacy},
+    });
+  }
+
   static Profile fromJson(Map<String, dynamic> j) => Profile(
-    general: GeneralSettings.parse(j['general']),
+    general: _generalWithMigratedRemoteDns(j),
     vless: VlessSettings.parse(j['vless']),
     warp: WarpSettings.parse(j['warp']),
     masque: MasqueSettings.parse(j['masque']),
@@ -1454,7 +1577,6 @@ class DeviceSettings {
   final String v2raySubscriptionId;
   final String v2rayConfigId;
   final String v2rayMode;
-  final String v2rayRemoteDns;
   final String v2rayDomesticDns;
   final String v2rayBootstrapDns;
   final int v2rayProxyPort;
@@ -1466,8 +1588,6 @@ class DeviceSettings {
   final String aetherScanMode;
   final String aetherTlsFingerprint;
   final String aetherIpVersion;
-  final String aetherMasqueDns;
-  final String aetherWgDns;
   final String aetherMasqueTransport;
   final String aetherOpener;
   final String aetherExitDialMode;
@@ -1550,7 +1670,6 @@ class DeviceSettings {
     this.v2raySubscriptionId = '',
     this.v2rayConfigId = '',
     this.v2rayMode = 'normal',
-    this.v2rayRemoteDns = 'https://8.8.8.8/dns-query',
     this.v2rayDomesticDns = '8.8.8.8',
     this.v2rayBootstrapDns = '8.8.8.8',
     this.v2rayProxyPort = 10880,
@@ -1558,8 +1677,6 @@ class DeviceSettings {
     this.aetherScanMode = 'balanced',
     this.aetherTlsFingerprint = 'chrome',
     this.aetherIpVersion = 'v4',
-    this.aetherMasqueDns = '8.8.8.8',
-    this.aetherWgDns = '8.8.8.8',
     this.aetherMasqueTransport = 'h3',
     this.aetherOpener = 'stun',
     this.aetherExitDialMode = 'default',
@@ -1668,7 +1785,6 @@ class DeviceSettings {
         'normal',
         'fragment',
       }, d.v2rayMode),
-      v2rayRemoteDns: _str(connection['v2rayRemoteDns'], d.v2rayRemoteDns),
       v2rayDomesticDns: _str(
         connection['v2rayDomesticDns'],
         d.v2rayDomesticDns,
@@ -1709,12 +1825,6 @@ class DeviceSettings {
         'v6',
         'both',
       }, d.aetherIpVersion),
-      aetherMasqueDns: aether['masqueDns'] == '1.1.1.1,8.8.8.8'
-          ? d.aetherMasqueDns
-          : _str(aether['masqueDns'], d.aetherMasqueDns),
-      aetherWgDns: aether['wgDns'] == '1.1.1.1'
-          ? d.aetherWgDns
-          : _str(aether['wgDns'], d.aetherWgDns),
       aetherMasqueTransport: _choice(aether['masqueTransport'], const {
         'h2',
         'h3',
@@ -1882,7 +1992,6 @@ class DeviceSettings {
       'v2raySubscriptionId': v2raySubscriptionId,
       'v2rayConfigId': v2rayConfigId,
       'v2rayMode': v2rayMode,
-      'v2rayRemoteDns': v2rayRemoteDns,
       'v2rayDomesticDns': v2rayDomesticDns,
       'v2rayBootstrapDns': v2rayBootstrapDns,
       'v2rayProxyPort': v2rayProxyPort,
@@ -1897,8 +2006,6 @@ class DeviceSettings {
       'scanMode': aetherScanMode,
       'tlsFingerprint': aetherTlsFingerprint,
       'ipVersion': aetherIpVersion,
-      'masqueDns': aetherMasqueDns,
-      'wgDns': aetherWgDns,
       'masqueTransport': aetherMasqueTransport,
       'opener': aetherOpener,
       'exitDialMode': aetherExitDialMode,

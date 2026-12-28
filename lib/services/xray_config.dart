@@ -473,14 +473,10 @@ class XrayConfigBuilder {
   MasqueSettings get _masque => profile.masque;
   ServerlessSettings get _serverless => profile.serverless;
 
-  /// WARP, MASQUE or GOOL tunnel DNS (see [ConnectionMode.isWarpLike]).
-  String get _tunnelRemoteDns =>
-      (_mode == ConnectionMode.masque || _mode == ConnectionMode.gool)
-      ? _masque.remoteDns
-      : _warp.remoteDns;
-  String get _remoteDns => _mode == ConnectionMode.v2ray
-      ? device.v2rayRemoteDns
-      : _vless.remoteDns.server;
+  /// The one Remote DNS (Settings → Global), for every connection type:
+  /// Worker VLESS, WARP, MASQUE, GOOL, V2Ray and the exit types alike.
+  String get _remoteDns => _general.remoteDns.server;
+  String get _tunnelRemoteDns => _remoteDns;
   int get _tunnelSpeedTestInterval =>
       (_mode == ConnectionMode.masque || _mode == ConnectionMode.gool)
       ? _masque.speedTestInterval

@@ -76,9 +76,9 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
           child: _FirefoxNavigationTile(
             icon: Icons.tune_rounded,
             color: const Color(0xFF8B5CF6),
-            title: 'Connection & DNS',
-            subtitle: 'Dashboard port, DNS resolvers, and TLS fragmentation',
-            onTap: () => _open(_FirefoxDnsPage(), 'Connection & DNS', Icons.tune_rounded),
+            title: 'Connection',
+            subtitle: 'Dashboard port and TLS fragmentation',
+            onTap: () => _open(_FirefoxDnsPage(), 'Connection', Icons.tune_rounded),
           ),
         ),
         _FirefoxSettingsCard(
@@ -1758,7 +1758,6 @@ class _FirefoxDnsPage extends StatefulWidget {
 }
 
 class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
-  final _remoteDns = TextEditingController(text: 'https://8.8.8.8/dns-query');
   final _port = TextEditingController(text: '11820');
   bool _loading = true;
   bool _saving = false;
@@ -1768,10 +1767,13 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
   void initState() { super.initState(); _load(); }
 
   @override
-  void dispose() { _remoteDns.dispose(); _port.dispose(); super.dispose(); }
+  void dispose() { _port.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     try {
+      // Remote DNS lives in Global now: push it into the core (migrating a
+      // legacy core value into Global first when Global was never set).
+      await AppScope.read(context).syncFirefoxRemoteDns();
       final results = await Future.wait([
         VpnChannel.firefoxCommand('settings'),
         VpnChannel.firefoxCommand('dashboardPort'),
@@ -1779,18 +1781,11 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
       final config = results[0]['config'] is Map
           ? Map<String, dynamic>.from(results[0]['config'] as Map)
           : <String, dynamic>{};
-      final dns = config['dns'] is Map
-          ? Map<String, dynamic>.from(config['dns'] as Map)
-          : <String, dynamic>{};
       final network = config['network'] is Map
           ? Map<String, dynamic>.from(config['network'] as Map)
           : <String, dynamic>{};
-      final servers = dns['servers'];
       if (!mounted) return;
       setState(() {
-        _remoteDns.text = servers is List && servers.isNotEmpty
-            ? servers.first.toString()
-            : 'https://8.8.8.8/dns-query';
         _helloSplit = network['hello_split']?.toString() ?? 'auto';
         _port.text = results[1]['port']?.toString() ?? '11820';
         _loading = false;
@@ -1803,21 +1798,18 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
   }
 
   Future<void> _save() async {
-    final dns = _remoteDns.text.trim();
     final port = int.tryParse(_port.text.trim());
-    if (dns.isEmpty) {
-      AppToast.show(context, 'Enter a Remote DNS server.');
-      return;
-    }
     if (port == null || port < 1024 || port > 65535) {
       AppToast.show(context, 'Enter a dashboard port between 1024 and 65535.');
       return;
     }
+    final remoteDns =
+        AppScope.read(context).profile.general.remoteDns.server;
     setState(() => _saving = true);
     try {
       await VpnChannel.firefoxCommand('setDashboardPort', data: {'port': port});
       await VpnChannel.firefoxCommand('saveSettings', data: {
-        'dnsServers': [dns],
+        'dnsServers': [remoteDns],
         'helloSplit': _helloSplit,
       });
       if (!mounted) return;
@@ -1934,16 +1926,6 @@ class _FirefoxDnsPageState extends State<_FirefoxDnsPage> {
             )
           : SettingsCard(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.dns_rounded),
-                  title: const Text('Remote DNS'),
-                  subtitle: Text(_remoteDns.text.isEmpty ? 'Not set' : _remoteDns.text),
-                  onTap: _saving ? null : () => _editTextValue(
-                    _remoteDns,
-                    'Remote DNS',
-                    hint: 'https://8.8.8.8/dns-query',
-                  ),
-                ),
                 ListTile(
                   leading: const Icon(Icons.settings_ethernet_rounded),
                   title: const Text('Local dashboard port'),

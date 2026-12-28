@@ -291,7 +291,7 @@ const _cloudflareDns = {
   'security.cloudflare-dns.com',
 };
 
-/// VLESS remote DNS (BPB's validateRemoteDNS, stricter, and without DoT, which Xray's DNS
+/// The Global Remote DNS (BPB's validateRemoteDNS, stricter, and without DoT, which Xray's DNS
 /// doesn't have): https://host/dns-query or tcp://host, the host a domain or IP (IPv6 in
 /// brackets), with an optional port; through the worker, so not Cloudflare's.
 String? validateRemoteDns(String v) {
@@ -327,12 +327,6 @@ String? validateSanctionDns(String v) =>
     ? null
     : 'Use an IP, tcp://host, quic://host or https://host/dns-query';
 
-/// WARP / MASQUE remote DNS (through the tunnel): an IP (UDP DNS), tcp://host or a standard DoH.
-/// No QUIC: Xray only has DoQ in local mode, which wouldn't go through the tunnel.
-String? validateTunnelDns(String v) =>
-    isIp(v) || _isDnsUrl(v, const {'https', 'tcp'})
-    ? null
-    : 'Use an IP, tcp://host or https://host/dns-query';
 
 String? validateHttpsUrl(String v) {
   final uri = Uri.tryParse(v);

@@ -29,6 +29,7 @@ import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
 import '../services/scanner_channel.dart';
 import '../services/net_errors.dart';
+import '../services/public_dns.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
@@ -43,6 +44,7 @@ import '../services/xray_config.dart';
 Map<String, String> buildAetherEnvironment(
   DeviceSettings device,
   String protocol, {
+  String remoteDns = defaultRemoteDns,
   bool includeSavedEndpoint = true,
 }) {
   final gool = protocol == 'gool';
@@ -63,8 +65,8 @@ Map<String, String> buildAetherEnvironment(
         device.aetherMasqueTransport == 'h3' &&
         device.aetherMasqueNoize != 'auto')
       'AETHER_NOIZE': device.aetherMasqueNoize,
-    'AETHER_DNS': (masque ? device.aetherMasqueDns : device.aetherWgDns)
-        .replaceAll(' ', ''),
+    // Aether takes plain resolver IPs: the Global Remote DNS host's IPs.
+    'AETHER_DNS': remoteDnsResolverIps(remoteDns).join(','),
     if (masque) ...{
       'AETHER_MASQUE_HTTP2': device.aetherMasqueTransport == 'h2' ? '1' : '0',
       if (device.aetherMasqueTransport == 'h3' && device.aetherOpener != 'auto')
@@ -102,8 +104,9 @@ Map<String, String> buildAetherEnvironment(
 ({String protocol, Map<String, String> environment})? aetherConnectionFor(
   ConnectionMode mode,
   CoreType core,
-  DeviceSettings device,
-) {
+  DeviceSettings device, {
+  String remoteDns = defaultRemoteDns,
+}) {
   if (core != CoreType.aether || !mode.isWarpLike) return null;
   final protocol = switch (mode) {
     ConnectionMode.gool => 'gool',
@@ -112,7 +115,7 @@ Map<String, String> buildAetherEnvironment(
   };
   return (
     protocol: protocol,
-    environment: buildAetherEnvironment(device, protocol),
+    environment: buildAetherEnvironment(device, protocol, remoteDns: remoteDns),
   );
 }
 
@@ -138,6 +141,7 @@ class AppState extends ChangeNotifier {
   static const _kProfile = 'profile';
   static const _kDevice = 'device';
   static const _kLastUpdateCheck = 'updates.lastCheckedAt';
+  static const _kRemoteDnsStored = 'remoteDns.stored';
   static const _kLastAutomaticUpdatePrompt = 'updates.lastAutomaticPromptAt';
   static const _kSecretAccounts = 'cloudflareAccounts';
   static const _kGeoAssetsUpdatedAt = 'geoAssetsUpdatedAt';
@@ -189,6 +193,11 @@ class AppState extends ChangeNotifier {
   /// Cloudflare accounts saved on this device, each with the deployments this install made in
   /// it (secret: tokens and UUIDs).
   List<SavedCfAccount> cfAccounts = [];
+
+  /// Global Remote DNS was stored or migrated from a legacy per-type value,
+  /// so a legacy Firefox-core DNS must not override it (see
+  /// [syncFirefoxRemoteDns]).
+  bool _remoteDnsStored = false;
 
   /// Every deployment of the accounts in use: those with both Workers and Pages deployed.
   List<({SavedCfAccount account, Deployment deployment})> get deployments => [
@@ -1047,14 +1056,20 @@ class AppState extends ChangeNotifier {
         await _prefs.remove(_kGeoAssetsUpdatedAt);
       }
     }
-    _stored = Profile.fromJson(_decodeMap(_prefs.getString(_kProfile)))
-        .updated('vless', null);
+    final rawProfile = _decodeMap(_prefs.getString(_kProfile));
+    final rawDevice = _decodeMap(_prefs.getString(_kDevice));
+    _remoteDnsStored =
+        _prefs.getBool(_kRemoteDnsStored) == true ||
+        (rawProfile['general'] is Map &&
+            (rawProfile['general'] as Map).containsKey('remoteDns')) ||
+        legacyProfileRemoteDns(rawProfile) != null;
+    _stored = Profile.fromJson(rawProfile).updated('vless', null);
     // Apply browser policy before the UI is shown and before a connection can start.
     await WebRtcLeakProtection.apply(
       _stored.general.webRtcLeakProtection,
       _prefs,
     );
-    device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
+    device = DeviceSettings.fromJson(rawDevice);
     if (Platform.isWindows) {
       // Register both Aether identities in the background on first launch; existing files are kept.
       _aetherProvisioning = VpnChannel.provisionAetherIdentities(
@@ -1073,14 +1088,62 @@ class AppState extends ChangeNotifier {
     try {
       final accounts = await _secrets.read(key: _secretAccountsKey);
       if (accounts != null) {
-        cfAccounts = (jsonDecode(accounts) as List)
+        final rawAccounts = (jsonDecode(accounts) as List)
             .whereType<Map>()
-            .map((e) => SavedCfAccount.fromJson(Map<String, dynamic>.from(e)))
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        cfAccounts = rawAccounts
+            .map(SavedCfAccount.fromJson)
             .whereType<SavedCfAccount>()
             .toList();
+        // A legacy VLESS Remote DNS lived in each deployment's settings.
+        if (!_remoteDnsStored) {
+          for (final account in rawAccounts) {
+            final deployments = account['deployments'];
+            if (deployments is! List) continue;
+            for (final deployment in deployments.whereType<Map>()) {
+              final legacy = legacyProfileRemoteDns({
+                'vless': deployment['vless'],
+              });
+              if (legacy != null) {
+                _stored = _stored.updated(
+                  'general.remoteDns.server',
+                  legacy,
+                );
+                _profile = null;
+                _remoteDnsStored = true;
+                await _prefs.setString(
+                  _kProfile,
+                  jsonEncode(_stored.toSparseJson()),
+                );
+                break;
+              }
+            }
+            if (_remoteDnsStored) break;
+          }
+        }
       }
     } catch (_) {
       // Unreadable secrets (e.g. restored from another device): set up again.
+    }
+    // One Remote DNS in Global: a legacy device value (V2Ray / Aether)
+    // migrates last, after Global, profile and deployment values, then both
+    // documents are rewritten without the legacy per-type keys.
+    var remoteDnsMigrated = false;
+    if (!_remoteDnsStored) {
+      final legacyDevice = legacyDeviceRemoteDns(rawDevice);
+      if (legacyDevice != null) {
+        _stored = _stored.updated('general.remoteDns.server', legacyDevice);
+        _profile = null;
+        _remoteDnsStored = true;
+        remoteDnsMigrated = true;
+      }
+    }
+    if (hasLegacyRemoteDns(rawProfile) || remoteDnsMigrated) {
+      await _prefs.setString(_kProfile, jsonEncode(_stored.toSparseJson()));
+    }
+    if (hasLegacyRemoteDns(rawDevice)) {
+      await _prefs.setString(_kDevice, jsonEncode(device.toSparseJson()));
     }
     _applyDeviceSideEffects();
 
@@ -1153,6 +1216,13 @@ class AppState extends ChangeNotifier {
   /// Sets a setting by path (see [read]). Empty strings mean "not set".
   void write(String path, Object? value) {
     if (value is String && value.trim().isEmpty) value = null;
+    if (path == 'general.remoteDns.server') {
+      // Even choosing the default back is a stored choice: a legacy
+      // Firefox-core DNS must not migrate over it later. The sparse profile
+      // omits the default, so remember it beside the profile.
+      _remoteDnsStored = true;
+      if (_prefsReady) unawaited(_prefs.setBool(_kRemoteDnsStored, true));
+    }
     if (path.startsWith('device.')) {
       _setDevice(
         device.updated(path.substring(7), value),
@@ -1982,6 +2052,7 @@ class AppState extends ChangeNotifier {
   }) => buildAetherEnvironment(
     device,
     protocol,
+    remoteDns: profile.general.remoteDns.server,
     includeSavedEndpoint: includeSavedEndpoint,
   );
 
@@ -2261,6 +2332,48 @@ class AppState extends ChangeNotifier {
     return endpointsChanged || metadataChanged ? selected.length : 0;
   }
 
+  /// Pushes the Global Remote DNS into the Firefox core (its own DNS setting
+  /// is gone). A custom DNS the core still holds from an older version
+  /// migrates into Global first, when Global was never stored/migrated.
+  Future<void> syncFirefoxRemoteDns() async {
+    if (!_remoteDnsStored &&
+        profile.general.remoteDns.server == defaultRemoteDns) {
+      try {
+        final settings = await VpnChannel.firefoxCommand('settings');
+        final config = settings['config'];
+        final dns = config is Map ? config['dns'] : null;
+        final servers = dns is Map ? dns['servers'] : null;
+        final first = servers is List && servers.isNotEmpty
+            ? servers.first.toString().trim()
+            : '';
+        // The core's built-in defaults are not a user choice to migrate.
+        const coreDefaults = {
+          'https://1.1.1.1/dns-query',
+          'https://8.8.8.8/dns-query',
+          'https://9.9.9.9/dns-query',
+        };
+        final legacy = coreDefaults.contains(first)
+            ? null
+            : normalizeRemoteDns(first);
+        if (legacy != null && legacy != defaultRemoteDns) {
+          write('general.remoteDns.server', legacy);
+          _remoteDnsStored = true;
+        }
+      } catch (_) {
+        // Reading the old value is best-effort; the push below still applies
+        // Global, and its error (if any) is the one worth surfacing.
+      }
+    }
+    await VpnChannel.firefoxCommand(
+      'saveSettings',
+      data: {
+        'dnsServers': [profile.general.remoteDns.server],
+      },
+    );
+    _remoteDnsStored = true;
+    await _prefs.setBool(_kRemoteDnsStored, true);
+  }
+
   Future<void> _start({
     Future<bool> Function(String fingerprint)? onSshHostKey,
   }) async {
@@ -2309,7 +2422,12 @@ class AppState extends ChangeNotifier {
         mode == ConnectionMode.serverless &&
         serverlessMode == ServerlessMode.dns;
     // The exit process: "psiphon" or "tor".
-    final aetherConnection = aetherConnectionFor(mode, core, device);
+    final aetherConnection = aetherConnectionFor(
+      mode,
+      core,
+      device,
+      remoteDns: profile.general.remoteDns.server,
+    );
     final aetherMode = aetherConnection != null;
     final selectedExit = XrayConfigBuilder.exitFor(
       mode,
@@ -2346,6 +2464,9 @@ class AppState extends ChangeNotifier {
       // Save identity metadata without marking the tunnel configuration as changed.
       await saveSshHostKey(fingerprint);
       sshConfig = profile.ssh.toJson();
+    }
+    if (mode == ConnectionMode.firefox || exit == 'firefox') {
+      await syncFirefoxRemoteDns();
     }
     // Keep the Dart proxy endpoint in sync with the listener in the config being started.
     _syncLocalProxyPort(force: true);
