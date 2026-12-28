@@ -54,6 +54,7 @@ sed -e "s|@EXEC@|NotDev-VPN|" -e "s|@ICON@|notdev-vpn|" \
 cp "$BUNDLE/notdev-vpn.png" "$APPDIR/notdev-vpn.png"
 mkdir -p "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 cp "$BUNDLE/notdev-vpn.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/notdev-vpn.png"
+chmod -R a+rX "$APPDIR"
 ARCH="$RPM_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream \
   "$APPDIR" "$OUT/$PREFIX-linux-$ARCH.AppImage"
 
@@ -64,6 +65,7 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE/opt/$APPDIR_NAME" "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/icons/hicolor/512x512/apps"
 cp -a "$BUNDLE/." "$STAGE/opt/$APPDIR_NAME/"
+chmod -R a+rX "$STAGE/opt/$APPDIR_NAME"
 sed -e "s|@EXEC@|/opt/$APPDIR_NAME/NotDev-VPN|" -e "s|@ICON@|notdev-vpn|" \
   -e "s|^Name=.*|Name=$DISPLAY|" -e "s|^StartupWMClass=.*|StartupWMClass=$WMCLASS|" \
   packaging/linux/notdev-vpn.desktop > "$STAGE/usr/share/applications/$APPDIR_NAME.desktop"
@@ -88,7 +90,6 @@ depends:
   - libglib2.0-0
 overrides:
   rpm:
-    arch: $RPM_ARCH
     depends:
       - gtk3
       - libsecret
