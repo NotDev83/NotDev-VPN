@@ -18,6 +18,14 @@ class UserFontService {
   static final Set<String> _loadedFamilies = {};
 
   static Directory get directory {
+    if (Platform.isMacOS) {
+      final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+      return Directory(
+        '$home${Platform.pathSeparator}Library${Platform.pathSeparator}'
+        'Application Support${Platform.pathSeparator}NotDev VPN'
+        '${Platform.pathSeparator}Fonts',
+      );
+    }
     if (Platform.isLinux) {
       final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
       final data = Platform.environment['XDG_DATA_HOME'];
@@ -83,10 +91,15 @@ class UserFontService {
   }
 
   static Future<void> openFolder() async {
-    if (!Platform.isWindows && !Platform.isLinux) return;
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) return;
     final folder = await ensureDirectory();
-    await Process.start(Platform.isWindows ? 'explorer.exe' : 'xdg-open', [
-      folder.path,
-    ]);
+    await Process.start(
+      Platform.isWindows
+          ? 'explorer.exe'
+          : Platform.isMacOS
+          ? 'open'
+          : 'xdg-open',
+      [folder.path],
+    );
   }
 }

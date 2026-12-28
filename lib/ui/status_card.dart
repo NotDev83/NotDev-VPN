@@ -238,7 +238,7 @@ class StatusCard extends StatelessWidget {
                             ),
                         ],
                         selected: {
-                          isLinuxDesktop &&
+                          isUnixDesktop &&
                                   state.device.appMode == AppMode.vpn
                               ? AppMode.systemProxy
                               : state.device.appMode,

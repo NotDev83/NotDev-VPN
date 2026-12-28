@@ -38,15 +38,25 @@ String desktopInstallerAssetName(String version) => isFirefoxProduct
     ? 'notdev-vpn-windows-x64-v.${version}F.exe'
     : 'notdev-vpn-windows-x64-v.$version.exe';
 
-/// Windows and Linux run the same Go desktop core host (NotDev-Core) as a
-/// child process; Android uses its MethodChannel/VpnService instead.
+/// Windows, Linux and macOS run the same Go desktop core host (NotDev-Core)
+/// as a child process; Android uses its MethodChannel/VpnService instead.
+/// On macOS the cores live beside the app executable inside
+/// Contents/MacOS, so the same resolvedExecutable-relative lookup works.
 bool get isDesktopCore =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux);
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS);
 
 bool get isLinuxDesktop =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+
+bool get isMacOSDesktop =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
+/// Linux and macOS share the Unix desktop behaviour: no TUN yet (Proxy and
+/// System Proxy only), no tray plugin, read-only install location.
+bool get isUnixDesktop => isLinuxDesktop || isMacOSDesktop;
 
 bool get isWindowsDesktop =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -57,3 +67,8 @@ bool get isWindowsDesktop =>
 String linuxUpdateAssetName(String arch) => isFirefoxProduct
     ? 'notdev-vpn-f-linux-$arch.AppImage'
     : 'notdev-vpn-linux-$arch.AppImage';
+
+/// macOS release asset for this product (one Universal DMG, arm64 + x64).
+String macosUpdateAssetName() => isFirefoxProduct
+    ? 'notdev-vpn-f-macos-universal.dmg'
+    : 'notdev-vpn-macos-universal.dmg';

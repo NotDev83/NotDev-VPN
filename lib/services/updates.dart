@@ -217,6 +217,16 @@ class UpdateChecker {
   Future<AppUpdate?> checkLinux({
     required String installed,
     required String arch,
+  }) => _checkUnixAsset(installed: installed, assetName: linuxUpdateAssetName(arch));
+
+  /// macOS products share one release; select this edition's Universal DMG
+  /// asset exactly, so Normal never downloads the F build.
+  Future<AppUpdate?> checkMacOS({required String installed}) =>
+      _checkUnixAsset(installed: installed, assetName: macosUpdateAssetName());
+
+  Future<AppUpdate?> _checkUnixAsset({
+    required String installed,
+    required String assetName,
   }) async {
     final json = await _latestRelease(_desktopLatest);
     if (json['draft'] == true || json['prerelease'] == true) return null;
@@ -228,7 +238,6 @@ class UpdateChecker {
       );
     }
     if (compareVersions(latestVersion, currentVersion) <= 0) return null;
-    final assetName = linuxUpdateAssetName(arch);
     final assets = (json['assets'] as List? ?? const []).whereType<Map>();
     final asset = assets.where((a) => a['name'] == assetName).firstOrNull;
     final url = asset == null ? null : '${asset['browser_download_url']}'.trim();

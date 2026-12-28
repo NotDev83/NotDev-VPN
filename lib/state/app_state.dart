@@ -153,7 +153,11 @@ class AppState extends ChangeNotifier {
   bool _prefsReady = false;
   late String _portableNamespace;
   String get _aetherConfigDir {
-    final base = Platform.isLinux
+    final base = Platform.isMacOS
+        ? '${Platform.environment['HOME'] ?? Directory.systemTemp.path}'
+              '${Platform.pathSeparator}Library${Platform.pathSeparator}'
+              'Application Support'
+        : Platform.isLinux
         ? (Platform.environment['XDG_DATA_HOME'] ??
               '${Platform.environment['HOME'] ?? Directory.systemTemp.path}'
                   '${Platform.pathSeparator}.local${Platform.pathSeparator}share')
@@ -533,8 +537,8 @@ class AppState extends ChangeNotifier {
   Future<void> openMitmCaCertificate() => VpnChannel.openMitmCaCertificate();
 
   void setAppMode(AppMode value) {
-    // Linux has no TUN yet; System Proxy is the full-device equivalent.
-    if (isLinuxDesktop && value == AppMode.vpn) value = AppMode.systemProxy;
+    // Linux/macOS have no TUN yet; System Proxy is the full-device equivalent.
+    if (isUnixDesktop && value == AppMode.vpn) value = AppMode.systemProxy;
     write('device.appMode', value.name);
   }
 
@@ -664,7 +668,7 @@ class AppState extends ChangeNotifier {
   void _syncV2rayAutoUpdateTimer() {
     // Background subscription refresh is a production Windows service. Avoid a
     // permanent periodic timer in debug/test runs, where fakeAsync checks pending timers.
-    if (!(Platform.isWindows || Platform.isLinux) || kDebugMode) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS) || kDebugMode) {
       _v2rayAutoUpdateTimer?.cancel();
       _v2rayAutoUpdateTimer = null;
       return;
@@ -901,7 +905,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshUserFonts({bool notify = true}) async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) return;
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) return;
     try {
       userFonts = Platform.isAndroid
           ? [
@@ -1033,7 +1037,7 @@ class AppState extends ChangeNotifier {
       }
       await _secrets.delete(key: _secretAccountsKey);
     }
-    if (Platform.isWindows || Platform.isLinux) {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       final fingerprint = await VpnChannel.geoAssetsFingerprint();
       final previousFingerprint = _prefs.getString(_kGeoAssetsFingerprint);
       if (fingerprint == null) {
@@ -1079,7 +1083,7 @@ class AppState extends ChangeNotifier {
       _prefs,
     );
     device = DeviceSettings.fromJson(rawDevice);
-    if (Platform.isWindows || Platform.isLinux) {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       // Register both Aether identities in the background on first launch; existing files are kept.
       _aetherProvisioning = VpnChannel.provisionAetherIdentities(
         _aetherConfigDir,
@@ -1160,7 +1164,7 @@ class AppState extends ChangeNotifier {
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
     notifyListeners();
     unawaited(refreshMyIps());
-    if (Platform.isWindows || Platform.isLinux || Platform.isAndroid) {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) {
       unawaited(_restoreUserFonts());
     }
     _redeployDue();
@@ -1173,7 +1177,7 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
-    if ((Platform.isWindows || Platform.isLinux || Platform.isAndroid) &&
+    if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) &&
         !kDebugMode) {
       unawaited(_checkForUpdateIfDue());
       _updateCheckTimer = Timer.periodic(
@@ -2577,8 +2581,10 @@ class AppState extends ChangeNotifier {
               installed: info.version,
               arch: info.abis.firstOrNull ?? '',
             )
+          : Platform.isMacOS
+          ? await checker.checkMacOS(installed: info.version)
           : await checker.check(installed: info.version, abis: info.abis);
-      if (Platform.isWindows || Platform.isLinux || Platform.isAndroid) {
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) {
         availableUpdate = update;
         if (manual && update != null) {
           // A manually opened update dialog also suppresses automatic prompts for 24 hours.
@@ -2599,7 +2605,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _checkForUpdateIfDue({bool force = false}) async {
-    if ((!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) ||
+    if ((!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) ||
         _checkingForUpdate ||
         _disposed) {
       return;
@@ -2687,7 +2693,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) {
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) {
       throw const UpdateException(
         'Automatic installer downloads are not supported on this platform.',
       );
@@ -2794,12 +2800,20 @@ class AppState extends ChangeNotifier {
       await VpnChannel.installApk(packagePath);
       return;
     }
-    if (Platform.isLinux) {
+    if (Platform.isLinux || Platform.isMacOS) {
       final packagePath = downloadedUpdatePath;
       if (packagePath == null || !await File(packagePath).exists()) {
         throw const UpdateException(
           'The downloaded update package is not available.',
         );
+      }
+      if (Platform.isMacOS) {
+        // DMG: mount it in Finder; the user drags the new app to
+        // Applications (unsigned build: right-click > Open first launch).
+        await Process.start('open', [
+          packagePath,
+        ], mode: ProcessStartMode.detached);
+        return;
       }
       // AppImage: make it executable and open its folder; the user runs the
       // new version (or installs the DEB/RPM from the release page).

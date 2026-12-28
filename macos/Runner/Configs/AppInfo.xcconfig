@@ -1,0 +1,10 @@
+// Application-level settings for the Runner target.
+// The macOS workflow rewrites PRODUCT_NAME / PRODUCT_BUNDLE_IDENTIFIER
+// per edition (Normal: "NotDev VPN" / com.notdev.vpn,
+// F: "NotDev VPN F" / com.notdev.vpn.f).
+
+PRODUCT_NAME = NotDev VPN
+
+PRODUCT_BUNDLE_IDENTIFIER = com.notdev.vpn
+
+PRODUCT_COPYRIGHT = Copyright © 2026 NotDev. All rights reserved.

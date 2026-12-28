@@ -20,7 +20,7 @@ const firefoxCoreName = "Firefox-VPN-Core"
 // modes work unprivileged; VPN (TUN) mode fails clearly instead of half
 // starting.
 const tunSupported = false
-const tunUnsupportedMessage = "TUN (VPN) mode is not available on Linux yet. Use System Proxy or Proxy mode."
+const tunUnsupportedMessage = "TUN (VPN) mode is not available on Linux/macOS yet. Use System Proxy or Proxy mode."
 
 func aetherExecutable(root string) string {
 	return filepath.Join(root, "aether", "aether")

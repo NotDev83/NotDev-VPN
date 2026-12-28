@@ -181,6 +181,21 @@ Future<String?> scanDesktopQr() async {
     final captureDirectory = await Directory.systemTemp.createTemp('notdev-qr-scan-');
     try {
       final capturePath = '${captureDirectory.path}${Platform.pathSeparator}desktop.png';
+      if (Platform.isMacOS) {
+        // screencapture is built in; macOS may ask for Screen Recording
+        // permission on first use.
+        final result = await Process.run('screencapture', ['-x', capturePath]);
+        if (result.exitCode != 0 ||
+            !await File(capturePath).exists() ||
+            await File(capturePath).length() == 0) {
+          throw StateError(
+            'Screen capture failed. Allow Screen Recording for NotDev VPN '
+            'in System Settings > Privacy & Security, then try again.',
+          );
+        }
+        final bytes = await File(capturePath).readAsBytes();
+        return bytes.isEmpty ? null : decodeDesktopQr(bytes);
+      }
       if (Platform.isLinux) {
         // First available screenshot tool wins (X11 and Wayland).
         const tools = [

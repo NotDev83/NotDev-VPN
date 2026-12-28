@@ -88,10 +88,16 @@ class VpnChannel {
 
   /// Where desktop cores write data/logs. Windows: beside the executable
   /// (portable/per-user install, as before). Linux: the install location is
-  /// read-only, so ~/.cache/NotDev VPN (matches the Go host).
+  /// read-only, so ~/.cache/NotDev VPN; macOS: ~/Library/Caches/NotDev VPN
+  /// (both match the Go host's os.UserCacheDir).
   static String _desktopDataDir() {
     if (Platform.isWindows) {
       return File(Platform.resolvedExecutable).parent.path;
+    }
+    if (Platform.isMacOS) {
+      final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+      return '$home${Platform.pathSeparator}Library${Platform.pathSeparator}'
+          'Caches${Platform.pathSeparator}NotDev VPN';
     }
     final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
     final cache = Platform.environment['XDG_CACHE_HOME'];
@@ -278,7 +284,7 @@ class VpnChannel {
       }
       return fingerprint;
     }
-    if (!(Platform.isWindows || Platform.isLinux)) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       throw UnsupportedError(
         'SSH host key discovery is available on desktop only.',
       );
@@ -304,7 +310,7 @@ class VpnChannel {
 
   /// Tests one Tor bridge in a temporary isolated Tor instance on Windows.
   static Future<void> testTorBridge(String bridge) async {
-    if (!(Platform.isWindows || Platform.isLinux)) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       throw UnsupportedError(
         'Tor bridge testing is available on desktop only.',
       );
@@ -342,7 +348,7 @@ class VpnChannel {
       });
       return;
     }
-    if (!(Platform.isWindows || Platform.isLinux)) return;
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) return;
     final result = await _sendWindowsCommand({
       'command': 'provisionAether',
       'aetherConfigDir': configDir,
@@ -366,7 +372,7 @@ class VpnChannel {
       });
       return;
     }
-    if (!(Platform.isWindows || Platform.isLinux)) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       throw UnsupportedError(
         'Aether MASQUE identity renewal is available on desktop only.',
       );
@@ -385,7 +391,7 @@ class VpnChannel {
 
   /// Sends cancellation out-of-band while the scan command is still awaiting its response.
   static Future<void> _sendAetherScanControl(String command) async {
-    if (!(Platform.isWindows || Platform.isLinux)) return;
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) return;
     final process = _windowsProcess;
     if (process == null) {
       throw StateError('NotDev core process is not running.');
@@ -415,7 +421,7 @@ class VpnChannel {
       await _methods.invokeMethod('aetherScanCancel');
       return;
     }
-    if (!(Platform.isWindows || Platform.isLinux)) return;
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) return;
     final process = _windowsProcess;
     if (process == null) return;
     process.stdin.writeln(jsonEncode({'command': 'cancelAetherScan'}));
@@ -433,7 +439,7 @@ class VpnChannel {
       });
       return;
     }
-    if (!(Platform.isWindows || Platform.isLinux)) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       throw UnsupportedError(
         'Aether WARP identity renewal is available on desktop only.',
       );
@@ -500,7 +506,7 @@ class VpnChannel {
         await subscription?.cancel();
       }
     }
-    if (!(Platform.isWindows || Platform.isLinux)) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       throw UnsupportedError(
         'Aether endpoint scanning is not available on this platform yet.',
       );
@@ -768,9 +774,10 @@ class VpnChannel {
         'Browser Dialer is available on Windows only. Choose another Worker mode.',
       );
     }
-    if (isLinuxDesktop && appMode == 'vpn') {
+    if (isUnixDesktop && appMode == 'vpn') {
       throw UnsupportedError(
-        'TUN (VPN) mode is not available on Linux yet. Use System Proxy or Proxy mode.',
+        'TUN (VPN) mode is not available on ${isMacOSDesktop ? 'macOS' : 'Linux'} yet. '
+        'Use System Proxy or Proxy mode.',
       );
     }
     if (!kIsWeb && isDesktopCore) {
@@ -1014,6 +1021,10 @@ class VpnChannel {
       await _saveLinuxFile(name: name, content: content);
       return;
     }
+    if (isMacOSDesktop) {
+      await _saveMacOSFile(name: name, content: content);
+      return;
+    }
     await _methods.invokeMethod('shareFile', {
       'name': name,
       'content': content,
@@ -1068,6 +1079,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     if (isLinuxDesktop) {
       return _saveLinuxFile(name: name, content: content);
     }
+    if (isMacOSDesktop) {
+      return _saveMacOSFile(name: name, content: content);
+    }
     return _methods.invokeMethod<String>('saveFile', {
       'name': name,
       'content': content,
@@ -1076,6 +1090,15 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Opens the system file picker and returns the chosen file's name and text, or null if cancelled.
   static Future<({String name, String content})?> pickFile() async {
+    if (isMacOSDesktop) {
+      final path = await _macOSFileDialog(save: false, name: '');
+      if (path == null) return null;
+      final file = File(path);
+      return (
+        name: file.uri.pathSegments.last,
+        content: await file.readAsString(),
+      );
+    }
     if (isLinuxDesktop) {
       final path = await _linuxFileDialog(save: false, name: '');
       if (path == null) return null;
@@ -1188,6 +1211,67 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     }
     return null;
   }
+
+  /// macOS Save As via the native panel (osascript); cancelling returns
+  /// null, and a failed dialog falls back to ~/Downloads/NotDev VPN.
+  static Future<String?> _saveMacOSFile({
+    required String name,
+    required String content,
+  }) async {
+    String? chosen;
+    try {
+      chosen = await _macOSFileDialog(save: true, name: name);
+    } on StateError {
+      chosen = null; // Dialog unavailable: Downloads fallback below.
+    }
+    if (chosen == _macOSDialogCancelled) return null;
+    final String path;
+    if (chosen != null) {
+      path = chosen;
+    } else {
+      final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+      final dir = Directory(
+        '$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN',
+      );
+      await dir.create(recursive: true);
+      path = '${dir.path}${Platform.pathSeparator}$name';
+    }
+    await File(path).writeAsString(content, encoding: utf8, flush: true);
+    return path;
+  }
+
+  static Future<String?> _macOSFileDialog({
+    required bool save,
+    required String name,
+  }) async {
+    // The file name travels through the environment, never into the script
+    // text, so quotes in it cannot break the AppleScript.
+    final script = save
+        ? 'set f to choose file name with prompt "Save NotDev file" '
+              'default name (system attribute "NOTDEV_DEFAULT_FILE_NAME")\n'
+              'POSIX path of f'
+        : 'set f to choose file with prompt "Import NotDev settings"\n'
+              'POSIX path of f';
+    try {
+      final result = await Process.run(
+        'osascript',
+        ['-e', script],
+        environment: {'NOTDEV_DEFAULT_FILE_NAME': name},
+      );
+      final path = (result.stdout as String).trim();
+      if (result.exitCode == 0 && path.isNotEmpty) return path;
+      // A cancelled panel exits non-zero with error -128; anything else is
+      // a real dialog failure the caller may fall back from.
+      if ('${result.stderr}'.contains('-128')) {
+        return save ? _macOSDialogCancelled : null;
+      }
+      throw StateError('macOS file dialog failed: ${result.stderr}');
+    } on ProcessException catch (error) {
+      throw StateError('macOS file dialog failed: $error');
+    }
+  }
+
+  static const _macOSDialogCancelled = '\u0000cancelled';
 
   /// Android custom-font picker: copies the chosen .ttf/.otf into the app
   /// Fonts folder and returns its name/path, or null if cancelled.
@@ -1338,9 +1422,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         return false;
       }
     }
-    if (isLinuxDesktop) {
+    if (isUnixDesktop) {
       try {
-        await Process.start('xdg-open', [
+        await Process.start(isMacOSDesktop ? 'open' : 'xdg-open', [
           uri.toString(),
         ], mode: ProcessStartMode.detached);
         return true;
@@ -1498,8 +1582,12 @@ if (\$match) { 'true' } else { 'false' }
     if (!await File(path).exists()) {
       throw StateError('Create the certificate first.');
     }
-    if (Platform.isLinux) {
-      await Process.start('xdg-open', [path], mode: ProcessStartMode.detached);
+    if (Platform.isLinux || Platform.isMacOS) {
+      await Process.start(
+        Platform.isMacOS ? 'open' : 'xdg-open',
+        [path],
+        mode: ProcessStartMode.detached,
+      );
       return;
     }
     await Process.start('rundll32.exe', [
@@ -1511,9 +1599,9 @@ if (\$match) { 'true' } else { 'false' }
   /// Opens Android's CA install; on Android 11+ after saving NotDev-Cert.crt to Downloads,
   /// whose path it returns.
   static Future<String?> installMitmCa() async {
-    if (isLinuxDesktop) {
-      // No single Linux trust store: hand the user the certificate file to
-      // import into their browser / system store.
+    if (isUnixDesktop) {
+      // Hand the user the certificate file to import into their browser /
+      // system store (Keychain Access on macOS).
       await openMitmCaCertificate();
       return '${await _ensureWindowsMitmCaPath()}.crt';
     }
@@ -1578,10 +1666,10 @@ if (\$match) { 'true' } else { 'false' }
   static Future<void> saveGeoAssets(
     Map<String, ({Uint8List data, String sha256})> files,
   ) async {
-    if (isLinuxDesktop) {
+    if (isUnixDesktop) {
       throw StateError(
-        'Geo files are bundled with the Linux package and update with the app; '
-        'the install location is read-only.',
+        'Geo files are bundled with the ${isMacOSDesktop ? 'macOS app' : 'Linux package'} '
+        'and update with the app; the install location is read-only.',
       );
     }
     if (isWindowsDesktop) {
@@ -1664,8 +1752,8 @@ if (\$match) { 'true' } else { 'false' }
       // Keep this in sync with the version field in pubspec.yaml until a desktop
       // release channel supplies package metadata.
       final arch = switch (Abi.current()) {
-        Abi.linuxArm64 => 'arm64',
-        Abi.linuxX64 => 'x86_64',
+        Abi.linuxArm64 || Abi.macosArm64 => 'arm64',
+        Abi.linuxX64 || Abi.macosX64 => 'x86_64',
         _ => '',
       };
       return (

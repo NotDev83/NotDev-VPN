@@ -15,9 +15,10 @@ import 'vpn_channel.dart';
 import 'xray_config.dart';
 
 /// Desktop close/minimize lifecycle. On Windows the tray remains available
-/// while the main window is hidden; on Linux there is no tray plugin yet, so
-/// minimize is a normal window minimize. Exit always shuts down the Go/Xray
-/// child first (restoring the system proxy).
+/// while the main window is hidden; on Linux/macOS there is no tray plugin
+/// yet (the local tray_manager fork is Windows-only), so minimize is a
+/// normal window minimize. Exit always shuts down the Go/Xray child first
+/// (restoring the system proxy).
 class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   WindowsLifecycle._(this.navigatorKey, this.appState);
 
@@ -120,9 +121,10 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
     screenRetriever.addListener(lifecycle);
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
-    if (isLinuxDesktop) {
-      // No tray on Linux yet (the local tray_manager fork is Windows-only):
-      // window close/minimize handling above is the whole lifecycle.
+    if (isUnixDesktop) {
+      // No tray on Linux/macOS yet (the local tray_manager fork is
+      // Windows-only): window close/minimize handling above is the whole
+      // lifecycle.
       return;
     }
     trayManager.addListener(lifecycle);
@@ -200,7 +202,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isLinuxDesktop
+                  isUnixDesktop
                       ? 'Minimize $appProductName or close it completely?'
                       : 'Minimize $appProductName to the system tray or close it completely?',
                 ),
@@ -252,7 +254,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   }
 
   Future<void> _minimize() async {
-    if (isLinuxDesktop) {
+    if (isUnixDesktop) {
       await windowManager.minimize();
       return;
     }
