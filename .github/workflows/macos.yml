@@ -13,7 +13,7 @@ concurrency:
 jobs:
   macos:
     name: macOS Universal DMG (Normal + F)
-    runs-on: macos-latest
+    runs-on: macos-15  # macos-latest queued 15m with no runner (run 52259992133)
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
