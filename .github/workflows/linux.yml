@@ -217,7 +217,7 @@ jobs:
           cp /tmp/tor-extract/tor/pluggable_transports/pt_config.json cores/tor/pt_config.json
           chmod +x cores/tor/tor cores/tor/lyrebird
           file cores/tor/tor cores/tor/lyrebird
-          ./cores/tor/tor --version
+          LD_LIBRARY_PATH="$PWD/cores/tor" ./cores/tor/tor --version
 
       - name: Install packaging tools (appimagetool, nfpm)
         env:
