@@ -8,8 +8,11 @@ permissions:
 
 jobs:
   apk:
-    name: Build Android APK (arm64)
+    name: Build Android APKs (Universal, ARMv8, ARMv7, x64, TV)
     runs-on: ubuntu-latest
+    # Three ABIs x five cores + four Flutter builds (split + universal,
+    # Normal + F) is a long job; keep it well inside the 6 h limit.
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,57 +39,94 @@ jobs:
           echo "$HOME/go/bin" >> "$GITHUB_PATH"
           gomobile init
 
-      - name: Build Xray AAR
+      # One AAR carrying libgojni.so for arm64-v8a, armeabi-v7a, x86_64.
+      - name: Build Xray AAR (all ABIs)
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: bash scripts/build_xray_android.sh
+        run: |
+          bash scripts/build_xray_android.sh
+          unzip -l android/app/libs/xray.aar | grep -E 'jni/.*/libgojni\.so'
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l android/app/libs/xray.aar | grep -q "jni/$abi/libgojni.so" \
+              || { echo "libgojni.so missing for $abi in xray.aar"; exit 1; }
+          done
 
-      - name: Build Firefox core (Android arm64)
+      - name: Build Firefox core (all ABIs)
         run: |
           git clone --depth 1 --branch notdev-core20 https://github.com/NotDev83/Firefox-VPN-Core.git /tmp/firefox-core
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          BIN="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
           cd /tmp/firefox-core
-          CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
-            CC="${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" \
-            go build -trimpath -ldflags="-s -w" \
-            -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so" \
-            ./cmd/arman-vpn-core
+          build() { # abi goarch clang [goarm]
+            mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1"
+            echo "== firefox $1"
+            CGO_ENABLED=1 GOOS=android GOARCH="$2" GOARM="${4:-}" CC="$BIN/$3" \
+              go build -trimpath -ldflags="-s -w" \
+              -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1/libfirefoxcore.so" \
+              ./cmd/arman-vpn-core
+            file "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1/libfirefoxcore.so"
+          }
+          build arm64-v8a   arm64 aarch64-linux-android24-clang
+          build armeabi-v7a arm   armv7a-linux-androideabi24-clang 7
+          build x86_64      amd64 x86_64-linux-android24-clang
 
-      - name: Fetch Aether (Android arm64)
+      - name: Build Aether (all ABIs)
         run: |
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
-          curl -sL -o /tmp/aether.tar.gz \
-            https://github.com/NotDev83/Aether-Core/releases/download/v2.5.5/aether-android-arm64.tar.gz || true
-          if [ -s /tmp/aether.tar.gz ] && tar -tzf /tmp/aether.tar.gz >/dev/null 2>&1; then
-            tar -xzf /tmp/aether.tar.gz -C /tmp
-            find /tmp -maxdepth 3 -name aether -type f -exec cp {} android/app/src/main/jniLibs/arm64-v8a/libaether.so \;
-          else
-            echo "No published Aether Android archive yet; building from source"
-            git clone --depth 1 https://github.com/NotDev83/Aether-Core.git /tmp/aether-core
-            rustup target add aarch64-linux-android
-            cargo install cargo-ndk --locked
-            cd /tmp/aether-core/aether
-            ANDROID_NDK_HOME="${{ steps.ndk.outputs.ndk-path }}" cargo ndk -t arm64-v8a --platform 29 build --release
-            cp target/aarch64-linux-android/release/aether \
-              "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libaether.so"
-          fi
+          git clone --depth 1 https://github.com/NotDev83/Aether-Core.git /tmp/aether-core
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --locked
+          cd /tmp/aether-core/aether
+          ANDROID_NDK_HOME="${{ steps.ndk.outputs.ndk-path }}" \
+            cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 24 build --release
+          for pair in "arm64-v8a aarch64-linux-android" \
+                      "armeabi-v7a armv7-linux-androideabi" \
+                      "x86_64 x86_64-linux-android"; do
+            set -- $pair
+            mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1"
+            cp "target/$2/release/aether" \
+              "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1/libaether.so"
+            file "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$1/libaether.so"
+          done
 
-      - name: Bundle libc++_shared and verify core libraries
+      - name: Build Psiphon (all ABIs)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash scripts/build_psiphon.sh
+
+      - name: Fetch Tor (all ABIs)
+        run: bash scripts/fetch_tor.sh
+
+      - name: Bundle libc++_shared per ABI and verify core libraries
         run: |
           NDK="${{ steps.ndk.outputs.ndk-path }}"
-          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib"
+          cp "$SYSROOT/aarch64-linux-android/libc++_shared.so" \
             android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
-          for so in android/app/src/main/jniLibs/arm64-v8a/*.so; do
-            echo "== $so"
-            readelf -d "$so" | grep NEEDED || true
-            for lib in $(readelf -d "$so" | sed -n 's/.*\[\(.*\)\]/\1/p'); do
-              case "$lib" in
-                libc.so|libm.so|libdl.so|liblog.so|libandroid.so) ;;
-                *) test -f "android/app/src/main/jniLibs/arm64-v8a/$lib" || { echo "MISSING $lib needed by $so"; exit 1; } ;;
-              esac
+          cp "$SYSROOT/arm-linux-androideabi/libc++_shared.so" \
+            android/app/src/main/jniLibs/armeabi-v7a/libc++_shared.so
+          cp "$SYSROOT/x86_64-linux-android/libc++_shared.so" \
+            android/app/src/main/jniLibs/x86_64/libc++_shared.so
+          # Every core must exist for every ABI, be the right ELF machine,
+          # and have all its non-system dependencies bundled next to it.
+          declare -A MACHINE=([arm64-v8a]=AArch64 [armeabi-v7a]=ARM [x86_64]="Advanced Micro Devices X86-64")
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            dir="android/app/src/main/jniLibs/$abi"
+            for so in libaether.so libfirefoxcore.so libpsiphon.so libtor.so liblyrebird.so libc++_shared.so; do
+              test -f "$dir/$so" || { echo "MISSING $dir/$so"; exit 1; }
+              machine=$(readelf -h "$dir/$so" | sed -n 's/.*Machine:[[:space:]]*//p')
+              echo "$abi/$so: $machine"
+              [ "$machine" = "${MACHINE[$abi]}" ] \
+                || { echo "WRONG ABI: $dir/$so is $machine, expected ${MACHINE[$abi]}"; exit 1; }
             done
+            for so in "$dir"/*.so; do
+              for lib in $(readelf -d "$so" | sed -n 's/.*\[\(.*\)\]/\1/p'); do
+                case "$lib" in
+                  libc.so|libm.so|libdl.so|liblog.so|libandroid.so) ;;
+                  *) test -f "$dir/$lib" || { echo "MISSING $lib needed by $so"; exit 1; } ;;
+                esac
+              done
+            done
+            ls -la "$dir"
           done
-          ls -la android/app/src/main/jniLibs/arm64-v8a/
 
       - uses: subosito/flutter-action@v2
         with:
@@ -99,46 +139,79 @@ jobs:
           touch assets/scanner/.keep
           cp worker/vless/worker.js worker/vless/worker.min.js
 
+      # Per edition: split-per-abi (ARMv8 / ARMv7 / x64) + one universal
+      # APK with all three ABIs. The TV APK is the universal build: the
+      # manifest carries the leanback launcher + banner, so the same APK
+      # installs on phones and Android TV; it is published under a TV name
+      # too so TV users can find it.
       - name: Build APKs (F with Firefox, Normal without)
         run: |
           mkdir -p dist
+          build_edition() { # product prefix
+            flutter build apk --debug --split-per-abi \
+              --target-platform android-arm,android-arm64,android-x64 \
+              --dart-define=NOTDEV_PRODUCT="$1" -v 2>&1 | tee -a /tmp/apk-build.log
+            test ${PIPESTATUS[0]} -eq 0
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk   "dist/$2-android-arm64-v8a.apk"
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-debug.apk "dist/$2-android-armeabi-v7a.apk"
+            cp build/app/outputs/flutter-apk/app-x86_64-debug.apk      "dist/$2-android-x86_64.apk"
+            flutter build apk --debug \
+              --target-platform android-arm,android-arm64,android-x64 \
+              --dart-define=NOTDEV_PRODUCT="$1" -v 2>&1 | tee -a /tmp/apk-build.log
+            test ${PIPESTATUS[0]} -eq 0
+            cp build/app/outputs/flutter-apk/app-debug.apk "dist/$2-android-universal.apk"
+            cp build/app/outputs/flutter-apk/app-debug.apk "dist/$2-android-tv-universal.apk"
+          }
           # F edition first, while libfirefoxcore.so is in jniLibs.
-          flutter build apk --debug --target-platform android-arm64 \
-            --dart-define=NOTDEV_PRODUCT=firefox -v 2>&1 | tee /tmp/apk-build.log
-          test ${PIPESTATUS[0]} -eq 0
-          cp build/app/outputs/flutter-apk/app-debug.apk dist/notdev-vpn-f-android-arm64.apk
-          # Normal edition: drop the Firefox core, then rebuild from a
-          # clean tree so incremental packaging cannot leave the deleted
-          # library's space as padding in the APK.
-          rm android/app/src/main/jniLibs/arm64-v8a/libfirefoxcore.so
+          build_edition firefox notdev-vpn-f
+          # Normal edition: drop the Firefox core from every ABI, then
+          # rebuild from a clean tree so incremental packaging cannot
+          # leave the deleted libraries' space as padding in the APKs.
+          rm android/app/src/main/jniLibs/*/libfirefoxcore.so
           flutter clean
-          flutter build apk --debug --target-platform android-arm64 \
-            --dart-define=NOTDEV_PRODUCT=normal -v 2>&1 | tee -a /tmp/apk-build.log
-          test ${PIPESTATUS[0]} -eq 0
-          cp build/app/outputs/flutter-apk/app-debug.apk dist/notdev-vpn-android-arm64.apk
+          build_edition normal notdev-vpn
           ls -lh dist/
 
       - name: Verify APK contents
         run: |
-          for apk in dist/notdev-vpn-android-arm64.apk dist/notdev-vpn-f-android-arm64.apk; do
-            echo "== $apk"
-            unzip -l "$apk" | grep -E 'lib/arm64-v8a/(libaether|libfirefoxcore)\.so' || true
-            unzip -l "$apk" | grep -q 'lib/arm64-v8a/libc++_shared.so' || { echo "libc++_shared.so missing from $apk"; exit 1; }
+          check_apk() { # apk edition abi...
+            apk="$1"; edition="$2"; shift 2
+            echo "== $apk ($edition: $*)"
+            listing=$(unzip -l "$apk")
+            for abi in "$@"; do
+              for so in libflutter.so libgojni.so libaether.so libpsiphon.so \
+                        libtor.so liblyrebird.so libc++_shared.so; do
+                echo "$listing" | grep -q "lib/$abi/$so" \
+                  || { echo "MISSING lib/$abi/$so in $apk"; exit 1; }
+              done
+              if [ "$edition" = f ]; then
+                echo "$listing" | grep -q "lib/$abi/libfirefoxcore.so" \
+                  || { echo "MISSING lib/$abi/libfirefoxcore.so in F APK $apk"; exit 1; }
+              fi
+            done
+            if [ "$edition" = normal ] && echo "$listing" | grep -q 'libfirefoxcore'; then
+              echo "libfirefoxcore.so must not be in Normal APK $apk"; exit 1
+            fi
+            # A split APK must contain only its own ABI.
+            if [ "$#" -eq 1 ]; then
+              others=$(echo "$listing" | grep -oE 'lib/(arm64-v8a|armeabi-v7a|x86_64)/' | sort -u | grep -v "lib/$1/" || true)
+              [ -z "$others" ] || { echo "split APK $apk also contains: $others"; exit 1; }
+            fi
+          }
+          for edition in normal f; do
+            if [ "$edition" = f ]; then p=notdev-vpn-f; else p=notdev-vpn; fi
+            check_apk "dist/$p-android-arm64-v8a.apk"   "$edition" arm64-v8a
+            check_apk "dist/$p-android-armeabi-v7a.apk" "$edition" armeabi-v7a
+            check_apk "dist/$p-android-x86_64.apk"      "$edition" x86_64
+            check_apk "dist/$p-android-universal.apk"   "$edition" arm64-v8a armeabi-v7a x86_64
+            check_apk "dist/$p-android-tv-universal.apk" "$edition" arm64-v8a armeabi-v7a x86_64
           done
-          unzip -l dist/notdev-vpn-f-android-arm64.apk | grep -q 'lib/arm64-v8a/libfirefoxcore.so' || { echo 'libfirefoxcore.so missing from F APK'; exit 1; }
-          if unzip -l dist/notdev-vpn-android-arm64.apk | grep -q 'libfirefoxcore'; then
-            echo 'libfirefoxcore.so must not be in Normal APK'; exit 1
-          fi
+          ls -lh dist/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: notdev-vpn-android-arm64-apk
-          path: dist/notdev-vpn-android-arm64.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: notdev-vpn-f-android-arm64-apk
-          path: dist/notdev-vpn-f-android-arm64.apk
+          name: notdev-vpn-android-apks
+          path: dist/*.apk
 
       - name: Show build error
         if: failure()
