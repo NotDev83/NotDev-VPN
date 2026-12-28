@@ -1,0 +1,417 @@
+name: macOS DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-dmg
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS Universal DMG (Normal + F)
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Resolve version (same revision as the Windows build)
+        id: version
+        run: |
+          base=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
+          revision=$(sed -nE 's/^[[:space:]]*NOTDEV_DEV_REVISION:[[:space:]]*([0-9]+).*/\1/p' .github/workflows/desktop-smoke.yml)
+          test -n "$base" && test -n "$revision"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "version=$base-ND$revision" >> "$GITHUB_OUTPUT"
+          echo "Building macOS $base-ND$revision (Universal arm64 + x64)"
+          uname -m; sw_vers; xcodebuild -version
+
+      # Pinned to the Flutter that generated macos/ (Swift Package Manager
+      # template); other workflows stay on their own pin.
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: xray/go.mod
+          cache-dependency-path: xray/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build worker asset, geo assets and scanner CIDRs
+        run: |
+          (cd worker && npm install --no-audit --no-fund && npm run minify)
+          bash scripts/fetch_geo.sh
+          dart run tool/generate_vless_cidrs.dart assets/geo/geoip.dat assets/scanner/vless-cidrs.txt
+          mkdir -p assets/tor
+          printf '%s\n' '{"country":"ir","bridges":[]}' > assets/tor/bridges.json
+
+      - name: Analyze and test
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test --no-pub --dart-define=NOTDEV_PRODUCT=normal \
+            "--dart-define=NOTDEV_APP_VERSION=${{ steps.version.outputs.version }}"
+
+      - name: Build Go cores (Universal arm64 + amd64)
+        run: |
+          mkdir -p cores
+          universal() { # output arm64 amd64
+            lipo -create "$2" "$3" -output "$1"
+            chmod +x "$1"
+            echo "$1: $(lipo -archs "$1")"
+            lipo -archs "$1" | grep -q arm64
+            lipo -archs "$1" | grep -q x86_64
+          }
+          cd xray
+          go vet ./cmd/notdev-desktop/
+          go test ./cmd/notdev-desktop/
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch \
+              go build -trimpath -ldflags="-s -w" -o "/tmp/NotDev-Core-$arch" ./cmd/notdev-desktop
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch \
+              go build -trimpath -ldflags="-s -w" -o "/tmp/NotDev-Scanner-$arch" ./cmd/bpb-scanner
+          done
+          # Windows/Linux hosts must still compile after the macOS changes.
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -trimpath -ldflags="-s -w" -o /tmp/NotDev-Core.exe ./cmd/notdev-desktop
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build -trimpath -ldflags="-s -w" -o /tmp/NotDev-Core-linux ./cmd/notdev-desktop
+          cd ..
+          universal cores/NotDev-Core /tmp/NotDev-Core-arm64 /tmp/NotDev-Core-amd64
+          universal cores/NotDev-Scanner /tmp/NotDev-Scanner-arm64 /tmp/NotDev-Scanner-amd64
+          file cores/NotDev-Core cores/NotDev-Scanner
+          ./cores/NotDev-Core </dev/null || true
+          # System Proxy read path on this runner (no changes made).
+          /usr/sbin/networksetup -listallnetworkservices
+
+      - name: Build Psiphon (Universal)
+        run: |
+          toolchain=$(sed -nE 's/^toolchain[[:space:]]+(go[0-9.]+).*/\1/p' psiphon/go.mod)
+          test -n "$toolchain"
+          cd psiphon
+          for arch in arm64 amd64; do
+            GOTOOLCHAIN="$toolchain" CGO_ENABLED=0 GOOS=darwin GOARCH=$arch \
+              go build -trimpath -buildvcs=false -ldflags="-s -w -checklinkname=0" \
+              -o "/tmp/NotDev-Psiphon-$arch" .
+          done
+          cd ..
+          lipo -create /tmp/NotDev-Psiphon-arm64 /tmp/NotDev-Psiphon-amd64 \
+            -output cores/NotDev-Psiphon
+          chmod +x cores/NotDev-Psiphon
+          echo "cores/NotDev-Psiphon: $(lipo -archs cores/NotDev-Psiphon)"
+          ./cores/NotDev-Psiphon -version || true
+          cp android/app/src/main/assets/psiphon_config.json cores/
+
+      - name: Build Firefox core (F edition only, pinned commit, Universal)
+        run: |
+          commit=825d62c53f24cf750b18fd5a7d9322b198dd2e90
+          git clone --filter=blob:none --no-checkout \
+            https://github.com/NotDev83/Firefox-VPN-Core.git /tmp/firefox-core
+          git -C /tmp/firefox-core fetch --depth 1 origin "$commit"
+          git -C /tmp/firefox-core checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/firefox-core rev-parse HEAD)" = "$commit"
+          cd /tmp/firefox-core
+          go test -mod=readonly ./internal/securefile ./internal/accounts \
+            ./internal/config ./internal/resolver ./internal/guardian ./internal/service
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch \
+              go build -mod=readonly -trimpath -buildvcs=false \
+              -ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=2.0.24" \
+              -o "/tmp/Firefox-VPN-Core-$arch" ./cmd/arman-vpn-core
+          done
+          cd "$GITHUB_WORKSPACE"
+          lipo -create /tmp/Firefox-VPN-Core-arm64 /tmp/Firefox-VPN-Core-amd64 \
+            -output cores/Firefox-VPN-Core
+          chmod +x cores/Firefox-VPN-Core
+          echo "cores/Firefox-VPN-Core: $(lipo -archs cores/Firefox-VPN-Core)"
+          ./cores/Firefox-VPN-Core -version
+          cp /tmp/firefox-core/LICENSE cores/LICENSE-Firefox-VPN-Core.txt
+          printf '%s\n' \
+            "Firefox VPN core source: https://github.com/NotDev83/Firefox-VPN-Core" \
+            "Pinned NotDev core commit: $commit" \
+            "Base: NotDev-adapted Firefox VPN Core 2.0.24 (owned repository branch notdev-core20)" \
+            > cores/FIREFOX-VPN-CORE-SOURCE.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/aether-core/aether/target
+          key: aether-macos-universal-fa7a66e69b83969fb85f2db54dda1db1dac76673
+
+      - name: Build Aether (pinned v2.5.5 commit, Universal)
+        run: |
+          commit=fa7a66e69b83969fb85f2db54dda1db1dac76673
+          git clone --filter=blob:none --no-checkout \
+            https://github.com/NotDev83/Aether-Core.git /tmp/aether-core
+          git -C /tmp/aether-core fetch --depth 1 origin "$commit"
+          git -C /tmp/aether-core checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/aether-core rev-parse HEAD)" = "$commit"
+          # BoringSSL (quiche) needs cmake/ninja and nasm for x86_64 asm.
+          command -v cmake >/dev/null || brew install cmake
+          command -v ninja >/dev/null || brew install ninja
+          command -v nasm >/dev/null || brew install nasm
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cd /tmp/aether-core/aether
+          # Pluggable transports + Psiphon helper, per arch, then lipo.
+          for pair in "arm64 aarch64" "amd64 x86_64"; do
+            set -- $pair; goarch=$1; dir=$2
+            mkdir -p "pt-$dir" "LICENSES-$dir"
+            bash ../pt-build.sh darwin "$goarch" "$PWD/pt-$dir" "" "$PWD/LICENSES-$dir"
+            bash ../psiphon-build.sh darwin "$goarch" "$PWD/pt-$dir" "" "$PWD/LICENSES-$dir"
+            ls -la "pt-$dir"
+          done
+          export CC_x86_64_apple_darwin="clang -arch x86_64"
+          export CXX_x86_64_apple_darwin="clang++ -arch x86_64"
+          export CC_aarch64_apple_darwin="clang -arch arm64"
+          export CXX_aarch64_apple_darwin="clang++ -arch arm64"
+          cargo build --release --features tor --target aarch64-apple-darwin
+          cargo build --release --features tor --target x86_64-apple-darwin
+          mkdir -p LICENSES pt
+          cp -a LICENSES-aarch64/. LICENSES/
+          cp ../LICENSE LICENSES/aether-LICENSE.txt
+          python3 ../third-party-notices.py --features tor \
+            --output LICENSES/THIRD-PARTY-NOTICES.txt || true
+          mkdir -p "$GITHUB_WORKSPACE/cores/aether/pt" \
+                   "$GITHUB_WORKSPACE/cores/aether/LICENSES"
+          lipo -create target/aarch64-apple-darwin/release/aether \
+                       target/x86_64-apple-darwin/release/aether \
+            -output "$GITHUB_WORKSPACE/cores/aether/aether"
+          for helper in pt-aarch64/*; do
+            name=$(basename "$helper")
+            if [ -f "pt-x86_64/$name" ]; then
+              lipo -create "$helper" "pt-x86_64/$name" \
+                -output "$GITHUB_WORKSPACE/cores/aether/pt/$name" 2>/dev/null \
+                || cp "$helper" "$GITHUB_WORKSPACE/cores/aether/pt/$name"
+            else
+              cp "$helper" "$GITHUB_WORKSPACE/cores/aether/pt/$name"
+            fi
+          done
+          cp -a LICENSES/. "$GITHUB_WORKSPACE/cores/aether/LICENSES/"
+          printf '%s\n' \
+            "Aether v2.5.5" \
+            "Source: https://github.com/NotDev83/Aether-Core" \
+            "License: AGPL-3.0-only" \
+            "Third-party license texts and notices are in the LICENSES directory." \
+            > "$GITHUB_WORKSPACE/cores/aether/NOTICE.txt"
+          cd "$GITHUB_WORKSPACE"
+          chmod +x cores/aether/aether cores/aether/pt/*
+          echo "aether: $(lipo -archs cores/aether/aether)"
+          for f in cores/aether/pt/*; do echo "$f: $(lipo -archs "$f" 2>/dev/null || echo data)"; done
+          help=$(./cores/aether/aether --help 2>&1)
+          for flag in --masque --wg --gool --nat64 --gool-peer --register \
+                      --scan --bind --upstream --stats --opener --ech \
+                      --ech-dns --ech-domain; do
+            echo "$help" | grep -q -- "$flag" || { echo "Aether flag missing: $flag"; exit 1; }
+          done
+          ls -la cores/aether cores/aether/pt
+
+      - name: Fetch Tor expert bundles (macOS arm64 + x86_64, Universal)
+        run: |
+          version=16.0.3
+          base="https://archive.torproject.org/tor-package-archive/torbrowser/$version"
+          curl -fsSL -o /tmp/sha256sums.txt "$base/sha256sums-signed-build.txt"
+          mkdir -p cores/tor
+          for arch in aarch64 x86_64; do
+            name="tor-expert-bundle-macos-$arch-$version.tar.gz"
+            curl -fsSL -o "/tmp/tor-$arch.tar.gz" "$base/$name"
+            expected=$(awk -v n="$name" '$2 == n || $2 == "./" n {print $1}' /tmp/sha256sums.txt | head -1)
+            test -n "$expected"
+            echo "$expected  /tmp/tor-$arch.tar.gz" | shasum -a 256 -c -
+            mkdir -p "/tmp/tor-$arch"
+            tar -xzf "/tmp/tor-$arch.tar.gz" -C "/tmp/tor-$arch"
+            find "/tmp/tor-$arch" -maxdepth 3 | sort
+          done
+          lipo -create /tmp/tor-aarch64/tor/tor /tmp/tor-x86_64/tor/tor \
+            -output cores/tor/tor
+          lipo -create /tmp/tor-aarch64/tor/pluggable_transports/lyrebird \
+                       /tmp/tor-x86_64/tor/pluggable_transports/lyrebird \
+            -output cores/tor/lyrebird
+          for dylib in /tmp/tor-aarch64/tor/*.dylib; do
+            name=$(basename "$dylib")
+            lipo -create "$dylib" "/tmp/tor-x86_64/tor/$name" \
+              -output "cores/tor/$name"
+            echo "cores/tor/$name: $(lipo -archs "cores/tor/$name")"
+          done
+          cp /tmp/tor-aarch64/data/geoip cores/tor/geoip
+          cp /tmp/tor-aarch64/data/geoip6 cores/tor/geoip6
+          cp /tmp/tor-aarch64/tor/pluggable_transports/pt_config.json cores/tor/pt_config.json
+          chmod +x cores/tor/tor cores/tor/lyrebird
+          echo "tor: $(lipo -archs cores/tor/tor)"
+          echo "lyrebird: $(lipo -archs cores/tor/lyrebird)"
+          DYLD_LIBRARY_PATH="$PWD/cores/tor" ./cores/tor/tor --version
+
+      - name: Build Flutter macOS app and package both editions as DMG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE: ${{ steps.version.outputs.base }}
+        run: |
+          mkdir -p dist
+          # App icons from the app icon source (sips is built into macOS).
+          iconset=macos/Runner/Assets.xcassets/AppIcon.appiconset
+          for size in 16 32 64 128 256 512 1024; do
+            sips -z $size $size images/icon/NotDev-Icon-all.png \
+              --out "$iconset/app_icon_$size.png" >/dev/null
+          done
+
+          assemble() { # product app-name bundle-id dmg-name
+            product=$1; appname=$2; bundleid=$3; dmg=$4
+            sed -i '' -E "s/^PRODUCT_NAME = .*/PRODUCT_NAME = $appname/" \
+              macos/Runner/Configs/AppInfo.xcconfig
+            sed -i '' -E "s/^PRODUCT_BUNDLE_IDENTIFIER = .*/PRODUCT_BUNDLE_IDENTIFIER = $bundleid/" \
+              macos/Runner/Configs/AppInfo.xcconfig
+            cat macos/Runner/Configs/AppInfo.xcconfig
+            if [ "$product" = firefox ]; then label="$VERSION F"; else label="$VERSION"; fi
+            flutter build macos --release --no-pub \
+              --build-name="$BASE" \
+              --build-number=${{ github.run_number }} \
+              --dart-define=NOTDEV_PRODUCT="$product" \
+              "--dart-define=NOTDEV_APP_VERSION=$label" \
+              --dart-define=NOTDEV_BUILD_NUMBER=${{ github.run_number }}
+            app="build/macos/Build/Products/Release/$appname.app"
+            test -d "$app"
+            echo "app binary archs: $(lipo -archs "$app/Contents/MacOS/$appname")"
+            lipo -archs "$app/Contents/MacOS/$appname" | grep -q arm64
+            lipo -archs "$app/Contents/MacOS/$appname" | grep -q x86_64
+            # Cores beside the executable (Contents/MacOS): the Dart and Go
+            # core lookup is resolvedExecutable-relative, same as Linux.
+            macos_dir="$app/Contents/MacOS"
+            cp -a cores/NotDev-Core cores/NotDev-Scanner cores/NotDev-Psiphon \
+                  cores/psiphon_config.json cores/aether cores/tor "$macos_dir/"
+            mkdir -p "$macos_dir/assets"
+            cp assets/geo/geoip.dat assets/geo/geosite.dat assets/geo/geo-country.txt \
+              "$macos_dir/assets/"
+            cp LICENSE "$macos_dir/"
+            cp third_party/licenses/LICENSE-Sing-box.txt \
+               third_party/licenses/NOTICE-Sing-box.txt "$macos_dir/"
+            if [ "$product" = firefox ]; then
+              cp -a cores/Firefox-VPN-Core cores/LICENSE-Firefox-VPN-Core.txt \
+                    cores/FIREFOX-VPN-CORE-SOURCE.txt "$macos_dir/"
+            fi
+            chmod +x "$macos_dir/NotDev-Core" "$macos_dir/NotDev-Scanner" \
+              "$macos_dir/NotDev-Psiphon" "$macos_dir/aether/aether" \
+              "$macos_dir/tor/tor" "$macos_dir/tor/lyrebird"
+            [ "$product" = firefox ] && chmod +x "$macos_dir/Firefox-VPN-Core"
+            # Ad-hoc sign nested code, then the app with its entitlements.
+            # Unsigned for Gatekeeper (no Developer ID / notarization):
+            # first launch needs right-click > Open or removing quarantine.
+            find "$macos_dir" -type f \( -perm -111 -o -name '*.dylib' \) \
+              ! -path "$macos_dir/$appname" -print0 |
+              while IFS= read -r -d '' f; do
+                codesign --force --sign - "$f" 2>/dev/null || true
+              done
+            codesign --force --sign - \
+              --entitlements macos/Runner/Release.entitlements "$app"
+            codesign -dv "$app" 2>&1 | head -n 12
+            ls -la "$macos_dir"
+            rm -rf dmg-stage && mkdir dmg-stage
+            cp -a "$app" dmg-stage/
+            ln -s /Applications dmg-stage/Applications
+            hdiutil create -volname "$appname" -srcfolder dmg-stage \
+              -ov -format UDZO "dist/$dmg"
+            ls -lh "dist/$dmg"
+          }
+
+          assemble normal "NotDev VPN" com.notdev.vpn notdev-vpn-macos-universal.dmg
+          assemble firefox "NotDev VPN F" com.notdev.vpn.f notdev-vpn-f-macos-universal.dmg
+          ls -lh dist/
+
+      - name: Verify DMG contents (Universal, Firefox only in F)
+        run: |
+          check() { # dmg app-name firefox|normal
+            dmg=$1; appname=$2; edition=$3
+            mount=$(mktemp -d)
+            hdiutil attach "dist/$dmg" -mountpoint "$mount" -nobrowse -quiet
+            app="$mount/$appname.app"
+            test -d "$app"
+            test -L "$mount/Applications"
+            macos_dir="$app/Contents/MacOS"
+            for bin in "$appname" NotDev-Core NotDev-Scanner NotDev-Psiphon \
+                       aether/aether tor/tor tor/lyrebird; do
+              archs=$(lipo -archs "$macos_dir/$bin")
+              echo "$dmg $bin: $archs"
+              echo "$archs" | grep -q arm64
+              echo "$archs" | grep -q x86_64
+            done
+            for f in psiphon_config.json assets/geoip.dat assets/geosite.dat \
+                     tor/geoip aether/pt/lyrebird; do
+              test -e "$macos_dir/$f" || { echo "missing $f in $dmg"; exit 1; }
+            done
+            if [ "$edition" = firefox ]; then
+              test -x "$macos_dir/Firefox-VPN-Core"
+              echo "Firefox core: $(lipo -archs "$macos_dir/Firefox-VPN-Core")"
+            else
+              test ! -e "$macos_dir/Firefox-VPN-Core"
+              if find "$app" -iname '*firefox*' | grep -q .; then
+                echo "Firefox leaked into Normal DMG:"; find "$app" -iname '*firefox*'
+                exit 1
+              fi
+            fi
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+              "$app/Contents/Info.plist"
+            codesign -dv "$app" 2>&1 | grep -E 'Identifier|Signature|TeamIdentifier' || true
+            hdiutil detach "$mount" -quiet
+          }
+          check notdev-vpn-macos-universal.dmg "NotDev VPN" normal
+          check notdev-vpn-f-macos-universal.dmg "NotDev VPN F" firefox
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish macos-test prerelease
+    needs: macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish DMGs to prerelease (direct download, no zip)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -lh dist/
+          (cd dist && sha256sum * > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt)
+          NOTES="Temporary macOS test packages, direct download (no zip).
+
+          Universal DMG (Apple Silicon arm64 + Intel x64), Normal (without
+          Firefox) and F (with Firefox). Drag the app to Applications.
+
+          UNSIGNED build (no Developer ID / notarization): on first launch
+          macOS Gatekeeper will block it. Right-click the app > Open, or run:
+          xattr -dr com.apple.quarantine \"/Applications/NotDev VPN.app\"
+
+          Modes: Proxy and System Proxy (networksetup, per network service;
+          macOS may ask for an administrator password when System Proxy is
+          applied/restored). TUN (VPN) mode is not available on macOS yet
+          and reports a clear error. No menu-bar tray yet."
+          if gh release view macos-test >/dev/null 2>&1; then
+            gh release upload macos-test dist/* --clobber
+            gh release edit macos-test --notes "$NOTES" --prerelease
+          else
+            gh release create macos-test dist/* --prerelease \
+              --title "macOS test packages" --notes "$NOTES"
+          fi
+          gh release view macos-test --json assets \
+            --jq '.assets[] | "\(.name) \(.size)"'
