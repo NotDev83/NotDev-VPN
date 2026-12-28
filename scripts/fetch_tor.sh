@@ -5,13 +5,15 @@
 # plus, once: Tor's IPv4 and IPv6 GeoIP files (for ExitNodes by country) and pt_config.json
 # (the built-in bridges) as app assets. Both binaries are executables despite the .so names:
 # Android only installs native libraries, and runs them from nativeLibraryDir.
-# Hashes are from https://dist.torproject.org/torbrowser/$VERSION/sha256sums-signed-build.txt
+# Hashes are from sha256sums-signed-build.txt in the same directory.
+# The archive host is used because dist.torproject.org only keeps the
+# latest release, so a pinned VERSION 404s there once superseded.
 # Paths are relative to this script (scripts/), so it runs from anywhere.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION=16.0.2
-BASE="https://dist.torproject.org/torbrowser/$VERSION"
+BASE="https://archive.torproject.org/tor-package-archive/torbrowser/$VERSION"
 JNI=../android/app/src/main/jniLibs
 ASSETS=../android/app/src/main/assets
 
