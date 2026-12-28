@@ -43,12 +43,27 @@ NotDev VPN brings multiple connection technologies together in one native Window
 
 ## ⬇️ Download
 
-Get the latest version from the **[NotDev VPN Releases](https://github.com/NotDev83/NotDev-VPN/releases/latest)** page.
+<table>
+<tr><th>System</th><th>Download</th></tr>
+<tr><td><strong>Android</strong></td><td><a href="https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-android-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-2ea44f?style=flat-square&logo=android&logoColor=white&labelColor=555555" alt="APK Universal" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-2ea44f?style=flat-square&logo=android&logoColor=white&labelColor=555555" alt="APK ARMv8" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-android-armeabi-v7a.apk"><img src="https://img.shields.io/badge/APK-ARMv7-2ea44f?style=flat-square&logo=android&logoColor=white&labelColor=555555" alt="APK ARMv7" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-android-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-3fb950?style=flat-square&logo=android&logoColor=white&labelColor=555555" alt="APK x64" /></a></td></tr>
+<tr><td><strong>Android TV</strong></td><td><a href="https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-android-tv-universal.apk"><img src="https://img.shields.io/badge/APK-Universal-2ea44f?style=flat-square&logo=androidtv&logoColor=white&labelColor=555555" alt="APK Universal" /></a></td></tr>
+<tr><td><strong>Windows</strong></td><td><a href="https://github.com/NotDev83/NotDev-VPN/releases/latest"><img src="https://img.shields.io/badge/Setup-x64-2563eb?style=flat-square&logo=windows&logoColor=white&labelColor=555555" alt="Setup x64" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases/latest"><img src="https://img.shields.io/badge/Portable-x64-2563eb?style=flat-square&logo=windows&logoColor=white&labelColor=555555" alt="Portable x64" /></a></td></tr>
+<tr><td><strong>macOS</strong></td><td><a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/DMG-Universal-555555?style=flat-square&logo=apple&logoColor=white&labelColor=555555" alt="DMG Universal" /></a></td></tr>
+<tr><td rowspan="4"><strong>Linux</strong></td><td><a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/AppImage-x86_64-e67e22?style=flat-square&logo=linux&logoColor=white&labelColor=555555" alt="AppImage x86_64" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/AppImage-ARM64-e67e22?style=flat-square&logo=linux&logoColor=white&labelColor=555555" alt="AppImage ARM64" /></a></td></tr>
+<tr><td><a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/DEB-amd64-c0392b?style=flat-square&logo=debian&logoColor=white&labelColor=555555" alt="DEB amd64" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/DEB-ARM64-c0392b?style=flat-square&logo=debian&logoColor=white&labelColor=555555" alt="DEB ARM64" /></a></td></tr>
+<tr><td><a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/RPM-x86_64-8e44ad?style=flat-square&logo=redhat&logoColor=white&labelColor=555555" alt="RPM x86_64" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/RPM-ARM64-8e44ad?style=flat-square&logo=redhat&logoColor=white&labelColor=555555" alt="RPM ARM64" /></a></td></tr>
+<tr><td><a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/Core-amd64-e67e22?style=flat-square&logo=linux&logoColor=white&labelColor=555555" alt="Core amd64" /></a><br>
+<a href="https://github.com/NotDev83/NotDev-VPN/releases"><img src="https://img.shields.io/badge/Core-ARM64-e67e22?style=flat-square&logo=linux&logoColor=white&labelColor=555555" alt="Core ARM64" /></a></td></tr>
+</table>
 
-| Package | Description |
-| --- | --- |
-| **Installer** | Standard Windows setup experience. |
-| **Portable** | Run the application from a folder without a conventional installation. |
+> **Editions:** Android badges above are the **Normal** edition (without Firefox VPN). The **F** edition (with Firefox VPN) is available in the same [android-test prerelease](https://github.com/NotDev83/NotDev-VPN/releases/tag/android-test): [Universal](https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-f-android-universal.apk) · [ARMv8](https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-f-android-arm64-v8a.apk) · [ARMv7](https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-f-android-armeabi-v7a.apk) · [x64](https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-f-android-x86_64.apk) · [TV Universal](https://github.com/NotDev83/NotDev-VPN/releases/download/android-test/notdev-vpn-f-android-tv-universal.apk). Windows also ships Normal and F editions from the [latest release](https://github.com/NotDev83/NotDev-VPN/releases/latest). macOS and Linux packages are coming soon; their badges link to the releases page until published.
 
 ## 🪟 Windows Editions
 
