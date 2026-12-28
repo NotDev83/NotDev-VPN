@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatf
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
+import '../product.dart';
 import '../services/my_ip.dart';
 import '../services/xray_config.dart';
 import '../services/vpn_channel.dart';
@@ -112,7 +113,7 @@ class StatusCard extends StatelessWidget {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final compact = defaultTargetPlatform == TargetPlatform.windows;
+    final compact = isDesktopCore;
     final buttonSize = compact ? 104.0 : 132.0; // Android: slightly bigger
     final (title, subtitle) = switch (state.status) {
       VpnStatus.connected => ('CONNECTED', 'Tap to disconnect'),
@@ -217,7 +218,7 @@ class StatusCard extends StatelessWidget {
                             label: const Text('Proxy'),
                             icon: const Icon(Symbols.swap_horiz_rounded, color: Color(0xFF3B82F6)),
                           ),
-                          if (defaultTargetPlatform == TargetPlatform.windows)
+                          if (isDesktopCore)
                             const ButtonSegment<AppMode>(
                               value: AppMode.systemProxy,
                               label: Text('System Proxy'),
@@ -229,14 +230,19 @@ class StatusCard extends StatelessWidget {
                               label: Text('VPN mode'),
                               icon: Icon(Symbols.shield_rounded, color: Color(0xFF22C55E)),
                             ),
-                          if (defaultTargetPlatform == TargetPlatform.windows)
+                          if (isWindowsDesktop)
                             const ButtonSegment<AppMode>(
                               value: AppMode.vpn,
                               label: Text('TUN'),
                               icon: Icon(Symbols.language_rounded, color: Color(0xFFF59E0B)),
                             ),
                         ],
-                        selected: {state.device.appMode},
+                        selected: {
+                          isLinuxDesktop &&
+                                  state.device.appMode == AppMode.vpn
+                              ? AppMode.systemProxy
+                              : state.device.appMode,
+                        },
                         onSelectionChanged: state.isBusy
                             ? null
                             : (selection) => state.setAppMode(selection.first),

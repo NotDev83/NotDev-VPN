@@ -147,9 +147,9 @@ class ScannerChannel {
     final executableDir = File(Platform.resolvedExecutable).parent.path;
     final executable = Platform.isWindows
         ? '$executableDir\\NotDev-Scanner.exe'
-        : '$executableDir/bpb_scanner';
+        : '$executableDir/NotDev-Scanner';
     if (!await File(executable).exists()) {
-      throw StateError('BPB scanner helper was not found: $executable');
+      throw StateError('NotDev scanner helper was not found: $executable');
     }
     final process = await Process.start(executable, const []);
     _desktopProcess = process;

@@ -212,6 +212,51 @@ class UpdateChecker {
     );
   }
 
+  /// Linux products share one release; select this edition/architecture's
+  /// AppImage asset exactly, so Normal never downloads the F build.
+  Future<AppUpdate?> checkLinux({
+    required String installed,
+    required String arch,
+  }) async {
+    final json = await _latestRelease(_desktopLatest);
+    if (json['draft'] == true || json['prerelease'] == true) return null;
+    final latestVersion = parseDesktopVersion('${json['tag_name'] ?? ''}');
+    final currentVersion = parseDesktopVersion(installed);
+    if (latestVersion == null || currentVersion == null) {
+      throw const UpdateException(
+        'The installed or published version has an unsupported format.',
+      );
+    }
+    if (compareVersions(latestVersion, currentVersion) <= 0) return null;
+    final assetName = linuxUpdateAssetName(arch);
+    final assets = (json['assets'] as List? ?? const []).whereType<Map>();
+    final asset = assets.where((a) => a['name'] == assetName).firstOrNull;
+    final url = asset == null ? null : '${asset['browser_download_url']}'.trim();
+    final available = url != null && url.isNotEmpty && url != 'null';
+    var digest = '${asset?['digest'] ?? ''}'.trim().toLowerCase();
+    if (digest.startsWith('sha256:')) digest = digest.substring(7);
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(digest)) {
+      digest = asset == null
+          ? ''
+          : await _readManifestDigest(json, assetName) ?? '';
+    }
+    return AppUpdate(
+      version: latestVersion,
+      notes: () {
+        final short = _shortReleaseNotes('${json['body'] ?? ''}');
+        return short.isEmpty ? '${json['body'] ?? ''}'.trim() : short;
+      }(),
+      pageUrl:
+          '${json['html_url'] ?? 'https://github.com/$desktopRepository/releases'}',
+      apkUrl: available ? url : null,
+      sha256: RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) ? digest : null,
+      size: (asset?['size'] as num?)?.toInt(),
+      fullSize: (asset?['size'] as num?)?.toInt(),
+      assetName: asset == null ? null : assetName,
+      fullAvailable: available,
+    );
+  }
+
   Future<String?> _readManifestDigest(
     Map<String, dynamic> release,
     String installerName,
@@ -370,7 +415,8 @@ class UpdateDownloader {
         !RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
       return null;
     }
-    final home = Platform.environment['USERPROFILE'];
+    final home =
+        Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
     if (home == null || home.isEmpty) return null;
     final downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
     final target = File(
@@ -417,9 +463,12 @@ class UpdateDownloader {
         '${Directory.systemTemp.path}${Platform.pathSeparator}shared',
       );
     } else {
-      final home = Platform.environment['USERPROFILE'];
+      final home =
+          Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
       if (home == null || home.isEmpty) {
-        throw const UpdateException('Could not resolve the current Windows user profile.');
+        throw const UpdateException(
+          'Could not resolve the current user profile.',
+        );
       }
       downloads = Directory('$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN');
     }

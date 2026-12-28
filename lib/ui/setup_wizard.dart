@@ -1253,7 +1253,7 @@ class _InstallStepState extends State<_InstallStep> {
         ) &&
         failed.any((i) => _rows[i]!.network);
     final offerTor =
-        defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform == TargetPlatform.android &&
         _bridges != null &&
         failed.any((i) => _rows[i]!.network);
     final List<Widget> buttons;

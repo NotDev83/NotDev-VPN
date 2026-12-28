@@ -84,7 +84,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     _maybeShowUpdate(state);
-    final gap = defaultTargetPlatform == TargetPlatform.windows ? 6.0 : 16.0;
+    final gap = isDesktopCore ? 6.0 : 16.0;
 
     Future<void> applyPendingChanges() async {
       _connectionCardKey.currentState?.collapse();
@@ -185,7 +185,7 @@ class _HomePageState extends State<HomePage> {
                   // No overlayHeaderBuilder: the banner above is the single
                   // copy (the overlay copy stacked a duplicate on Android).
                   ConnectionCard(key: _connectionCardKey),
-                  SizedBox(height: defaultTargetPlatform == TargetPlatform.windows ? 10 : 28),
+                  SizedBox(height: isDesktopCore ? 10 : 28),
                   const StatusCard(),
                   const SizedBox(height: 12),
                 ],

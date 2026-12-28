@@ -136,9 +136,9 @@ class ConnectionCardState extends State<ConnectionCard> {
                 width: media.size.width - 24,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    defaultTargetPlatform == TargetPlatform.windows ? 16 : 20,
+                    isDesktopCore ? 16 : 20,
                     10,
-                    defaultTargetPlatform == TargetPlatform.windows ? 16 : 20,
+                    isDesktopCore ? 16 : 20,
                     12,
                   ),
                   child: Column(
@@ -382,7 +382,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: defaultTargetPlatform == TargetPlatform.windows ? 42 : 48,
+      height: isDesktopCore ? 42 : 48,
       child: Row(children: [
         leading ?? Icon(icon, size: 20, color: color),
         const SizedBox(width: 8),
@@ -497,8 +497,9 @@ class _ModeSelector extends StatelessWidget {
       values: ConnectionVariant.of(state.mode)
           .where(
             (v) =>
-                defaultTargetPlatform != TargetPlatform.android ||
-                v != ConnectionVariant.spoof,
+                isWindowsDesktop ||
+                (v != ConnectionVariant.spoof &&
+                    v != ConnectionVariant.browserDialer),
           )
           .toList(),
       selected: state.variant,

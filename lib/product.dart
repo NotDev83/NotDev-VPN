@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 /// Compile-time product selection shared by UI, storage and update handling.
 ///
@@ -36,3 +37,23 @@ String productVersionLabel(String version) {
 String desktopInstallerAssetName(String version) => isFirefoxProduct
     ? 'notdev-vpn-windows-x64-v.${version}F.exe'
     : 'notdev-vpn-windows-x64-v.$version.exe';
+
+/// Windows and Linux run the same Go desktop core host (NotDev-Core) as a
+/// child process; Android uses its MethodChannel/VpnService instead.
+bool get isDesktopCore =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux);
+
+bool get isLinuxDesktop =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+
+bool get isWindowsDesktop =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+/// Linux release asset for this product/architecture (AppImage is the
+/// in-app update format; DEB/RPM/Core carry the same payload).
+/// [arch] is 'x86_64' or 'arm64'.
+String linuxUpdateAssetName(String arch) => isFirefoxProduct
+    ? 'notdev-vpn-f-linux-$arch.AppImage'
+    : 'notdev-vpn-linux-$arch.AppImage';

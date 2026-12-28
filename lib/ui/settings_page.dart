@@ -491,7 +491,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       )
                     : const SizedBox.shrink(),
               ),
-              if (defaultTargetPlatform != TargetPlatform.windows)
+              if (defaultTargetPlatform == TargetPlatform.android)
                 ListTile(
                   leading: const Icon(Symbols.apps_rounded),
                   title: const Text('Per-app proxy'),
@@ -619,8 +619,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   validator: validateHost,
                 ),
               ],
-              if (defaultTargetPlatform != TargetPlatform.android)
-                const _SpoofSniSettingsTile(),
+              if (isWindowsDesktop) const _SpoofSniSettingsTile(),
               const SwitchPref(
                 'vless.ech.enabled',
                 'TLS ECH',
@@ -1291,7 +1290,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 16),
           SettingsCard(
             children: [
-              if (defaultTargetPlatform == TargetPlatform.windows)
+              if (isDesktopCore)
                 const _WindowsMitmCaTile()
               else
                 const _MitmCaTile(),
@@ -1300,7 +1299,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
           const ConnectionGroupEnd(),
           const SectionHeader('Browser Security'),
-          if (defaultTargetPlatform != TargetPlatform.android)
+          if (isWindowsDesktop)
             const SettingsCard(children: [_WebRtcProtectionPref()]),
           const SizedBox(height: 16),
           const SettingsCard(children: [_BrowserPrivacyTile()]),

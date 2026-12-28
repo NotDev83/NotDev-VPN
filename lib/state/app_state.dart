@@ -153,8 +153,11 @@ class AppState extends ChangeNotifier {
   bool _prefsReady = false;
   late String _portableNamespace;
   String get _aetherConfigDir {
-    final base =
-        Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+    final base = Platform.isLinux
+        ? (Platform.environment['XDG_DATA_HOME'] ??
+              '${Platform.environment['HOME'] ?? Directory.systemTemp.path}'
+                  '${Platform.pathSeparator}.local${Platform.pathSeparator}share')
+        : Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
     return '$base${Platform.pathSeparator}$appDataDirectoryName${Platform.pathSeparator}aether-$_portableNamespace';
   }
 
@@ -398,18 +401,18 @@ class AppState extends ChangeNotifier {
               profile.v2raySubscriptions.isNotEmpty,
         ConnectionMode.warp =>
           profile.warp.account != null ||
-              defaultTargetPlatform == TargetPlatform.windows ||
+              isDesktopCore ||
               defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.masque =>
           profile.masque.account != null ||
-              defaultTargetPlatform == TargetPlatform.windows ||
+              isDesktopCore ||
               defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.gool =>
-          defaultTargetPlatform == TargetPlatform.windows ||
+          isDesktopCore ||
               defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.firefox =>
           firefoxAvailableOn(defaultTargetPlatform) &&
-              (defaultTargetPlatform == TargetPlatform.windows ||
+              (isDesktopCore ||
                   defaultTargetPlatform == TargetPlatform.android),
         _ => true,
       })
@@ -419,7 +422,7 @@ class AppState extends ChangeNotifier {
   /// The chosen type, or the first available one when it can't be used (yet).
   CoreType get core {
     if (mode == ConnectionMode.gool) return CoreType.aether;
-    return (defaultTargetPlatform == TargetPlatform.windows ||
+    return (isDesktopCore ||
                 defaultTargetPlatform == TargetPlatform.android) &&
             (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
         ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
@@ -427,7 +430,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool get showCoreSelector =>
-      (defaultTargetPlatform == TargetPlatform.windows ||
+      (isDesktopCore ||
           defaultTargetPlatform == TargetPlatform.android) &&
       (mode == ConnectionMode.masque || mode == ConnectionMode.warp);
 
@@ -464,9 +467,11 @@ class AppState extends ChangeNotifier {
     };
     final selected =
         ConnectionVariant.values.asNameMap()[name] ?? ConnectionVariant.normal;
-    // Spoof SNI forwarder is Windows-only; never select it on Android.
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        selected == ConnectionVariant.spoof) {
+    // Spoof SNI forwarder and Browser Dialer are Windows-only; never
+    // select them on Android or Linux.
+    if (defaultTargetPlatform != TargetPlatform.windows &&
+        (selected == ConnectionVariant.spoof ||
+            selected == ConnectionVariant.browserDialer)) {
       return ConnectionVariant.normal;
     }
     return selected;
@@ -527,7 +532,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> openMitmCaCertificate() => VpnChannel.openMitmCaCertificate();
 
-  void setAppMode(AppMode value) => write('device.appMode', value.name);
+  void setAppMode(AppMode value) {
+    // Linux has no TUN yet; System Proxy is the full-device equivalent.
+    if (isLinuxDesktop && value == AppMode.vpn) value = AppMode.systemProxy;
+    write('device.appMode', value.name);
+  }
 
   /// The exit node in use with the current type (chosen per type; Serverless has no chain proxy).
   ExitNode get exitNode =>
@@ -655,7 +664,7 @@ class AppState extends ChangeNotifier {
   void _syncV2rayAutoUpdateTimer() {
     // Background subscription refresh is a production Windows service. Avoid a
     // permanent periodic timer in debug/test runs, where fakeAsync checks pending timers.
-    if (!Platform.isWindows || kDebugMode) {
+    if (!(Platform.isWindows || Platform.isLinux) || kDebugMode) {
       _v2rayAutoUpdateTimer?.cancel();
       _v2rayAutoUpdateTimer = null;
       return;
@@ -892,7 +901,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshUserFonts({bool notify = true}) async {
-    if (!Platform.isWindows && !Platform.isAndroid) return;
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) return;
     try {
       userFonts = Platform.isAndroid
           ? [
@@ -1024,7 +1033,7 @@ class AppState extends ChangeNotifier {
       }
       await _secrets.delete(key: _secretAccountsKey);
     }
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isLinux) {
       final fingerprint = await VpnChannel.geoAssetsFingerprint();
       final previousFingerprint = _prefs.getString(_kGeoAssetsFingerprint);
       if (fingerprint == null) {
@@ -1070,7 +1079,7 @@ class AppState extends ChangeNotifier {
       _prefs,
     );
     device = DeviceSettings.fromJson(rawDevice);
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isLinux) {
       // Register both Aether identities in the background on first launch; existing files are kept.
       _aetherProvisioning = VpnChannel.provisionAetherIdentities(
         _aetherConfigDir,
@@ -1151,7 +1160,9 @@ class AppState extends ChangeNotifier {
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
     notifyListeners();
     unawaited(refreshMyIps());
-    if (Platform.isWindows || Platform.isAndroid) unawaited(_restoreUserFonts());
+    if (Platform.isWindows || Platform.isLinux || Platform.isAndroid) {
+      unawaited(_restoreUserFonts());
+    }
     _redeployDue();
     _syncV2rayAutoUpdateTimer();
     unawaited(refreshUsage());
@@ -1162,7 +1173,8 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
-    if ((Platform.isWindows || Platform.isAndroid) && !kDebugMode) {
+    if ((Platform.isWindows || Platform.isLinux || Platform.isAndroid) &&
+        !kDebugMode) {
       unawaited(_checkForUpdateIfDue());
       _updateCheckTimer = Timer.periodic(
         const Duration(hours: 24),
@@ -1485,7 +1497,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.windows &&
+    if (isDesktopCore &&
         event.status == VpnStatus.connected &&
         event.connectedAt != connectedAt) {
       // Windows Xray can start before its outbound is usable. Keep the UI in CONNECTING
@@ -1727,7 +1739,7 @@ class AppState extends ChangeNotifier {
         if (!isConnected) return;
         upSpeed = t.up;
         downSpeed = t.down;
-        if (defaultTargetPlatform == TargetPlatform.windows ||
+        if (isDesktopCore ||
             defaultTargetPlatform == TargetPlatform.android) {
           // Both hosts read and reset Xray's counters each second, so
           // these values are deltas; accumulate them for the session and history.
@@ -1991,8 +2003,7 @@ class AppState extends ChangeNotifier {
             'Create the MITM certificate first: Settings → Serverless.',
           );
         }
-        if (defaultTargetPlatform == TargetPlatform.windows &&
-            !await VpnChannel.mitmCaInstalled()) {
+        if (isWindowsDesktop && !await VpnChannel.mitmCaInstalled()) {
           throw StateError(
             'Install the MITM certificate in Windows Trusted Root: Settings → Serverless.',
           );
@@ -2075,7 +2086,7 @@ class AppState extends ChangeNotifier {
       _syncAetherEndpointsFromXray();
       return;
     }
-    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    if (!isDesktopCore) return;
     var identitiesReady = false;
     final pending = _aetherProvisioning;
     if (pending != null) {
@@ -2136,7 +2147,7 @@ class AppState extends ChangeNotifier {
       return _aetherMasqueIdentityCheck ??=
           VpnChannel.aetherIdentityExists('masque');
     }
-    if (defaultTargetPlatform != TargetPlatform.windows) {
+    if (!isDesktopCore) {
       return Future.value(false);
     }
     return _aetherMasqueIdentityCheck ??= _readAetherIdentity(
@@ -2182,7 +2193,7 @@ class AppState extends ChangeNotifier {
     if (defaultTargetPlatform == TargetPlatform.android) {
       return _aetherWgIdentityCheck ??= VpnChannel.aetherIdentityExists('wg');
     }
-    if (defaultTargetPlatform != TargetPlatform.windows) {
+    if (!isDesktopCore) {
       return Future.value(false);
     }
     return _aetherWgIdentityCheck ??= _readAetherIdentity('aether-wg.toml');
@@ -2260,7 +2271,7 @@ class AppState extends ChangeNotifier {
     int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
-    if (defaultTargetPlatform != TargetPlatform.windows &&
+    if (!isDesktopCore &&
         defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError(
         'Aether endpoint scanning is not available on this platform yet.',
@@ -2377,7 +2388,7 @@ class AppState extends ChangeNotifier {
   Future<void> _start({
     Future<bool> Function(String fingerprint)? onSshHostKey,
   }) async {
-    if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (isDesktopCore) {
       // A background first-run Aether scan must not hold up a user-initiated connection.
       try {
         await VpnChannel.cancelAetherEndpointScan();
@@ -2448,7 +2459,7 @@ class AppState extends ChangeNotifier {
     Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh
         ? profile.ssh.toJson()
         : null;
-    if ((defaultTargetPlatform == TargetPlatform.windows ||
+    if ((isDesktopCore ||
             defaultTargetPlatform == TargetPlatform.android) &&
         mode == ConnectionMode.ssh &&
         profile.ssh.hostKey.trim().isEmpty) {
@@ -2561,8 +2572,13 @@ class AppState extends ChangeNotifier {
       final checker = UpdateChecker(client);
       final update = Platform.isWindows
           ? await checker.checkDesktop(installed: info.version)
+          : Platform.isLinux
+          ? await checker.checkLinux(
+              installed: info.version,
+              arch: info.abis.firstOrNull ?? '',
+            )
           : await checker.check(installed: info.version, abis: info.abis);
-      if (Platform.isWindows || Platform.isAndroid) {
+      if (Platform.isWindows || Platform.isLinux || Platform.isAndroid) {
         availableUpdate = update;
         if (manual && update != null) {
           // A manually opened update dialog also suppresses automatic prompts for 24 hours.
@@ -2583,7 +2599,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _checkForUpdateIfDue({bool force = false}) async {
-    if ((!Platform.isWindows && !Platform.isAndroid) || _checkingForUpdate || _disposed) return;
+    if ((!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) ||
+        _checkingForUpdate ||
+        _disposed) {
+      return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final last = _prefs.getInt(_kLastUpdateCheck) ?? 0;
     if (!force &&
@@ -2667,7 +2687,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
-    if (!Platform.isWindows && !Platform.isAndroid) {
+    if (!Platform.isWindows && !Platform.isLinux && !Platform.isAndroid) {
       throw const UpdateException(
         'Automatic installer downloads are not supported on this platform.',
       );
@@ -2772,6 +2792,21 @@ class AppState extends ChangeNotifier {
         throw const UpdateException('The downloaded APK is not available.');
       }
       await VpnChannel.installApk(packagePath);
+      return;
+    }
+    if (Platform.isLinux) {
+      final packagePath = downloadedUpdatePath;
+      if (packagePath == null || !await File(packagePath).exists()) {
+        throw const UpdateException(
+          'The downloaded update package is not available.',
+        );
+      }
+      // AppImage: make it executable and open its folder; the user runs the
+      // new version (or installs the DEB/RPM from the release page).
+      await Process.run('chmod', ['+x', packagePath]);
+      await Process.start('xdg-open', [
+        File(packagePath).parent.path,
+      ], mode: ProcessStartMode.detached);
       return;
     }
     if (!Platform.isWindows) {

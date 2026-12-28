@@ -109,7 +109,7 @@ Future<void> showUpdateAvailableDialog(
                     ),
                   ],
                   const SizedBox(height: 24),
-                  if (Platform.isAndroid)
+                  if (Platform.isAndroid || Platform.isLinux)
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
@@ -308,7 +308,7 @@ class _UpdateDownloadPanelState extends State<_UpdateDownloadPanel> {
                   : _formatBytes(progress!.totalBytes!);
               final speed = _formatBytes((progress?.bytesPerSecond ?? 0).round());
               final error = state.updateDownloadError;
-              final title = Platform.isAndroid
+              final title = Platform.isAndroid || Platform.isLinux
                   ? 'Downloading Update'
                   : widget.useDelta
                   ? 'Downloading Delta Update'

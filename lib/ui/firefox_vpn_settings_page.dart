@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 
+import '../product.dart';
 import '../services/vpn_channel.dart';
 import '../services/cloudflare_client.dart';
 import '../models/settings.dart';
@@ -1205,7 +1206,7 @@ class _FirefoxRelayPageState extends State<_FirefoxRelayPage> {
 
   Future<void> _createToken() async {
     try {
-      if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (isWindowsDesktop) {
         await Process.start(
           'rundll32.exe',
           ['url.dll,FileProtocolHandler', _tokenTemplate().toString()],

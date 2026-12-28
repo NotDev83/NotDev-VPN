@@ -3,7 +3,6 @@ import 'dart:io';
 import '../product.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -15,8 +14,10 @@ import 'scanner_channel.dart';
 import 'vpn_channel.dart';
 import 'xray_config.dart';
 
-/// Windows close/minimize-to-tray lifecycle. The tray remains available while the
-/// main window is hidden, and Exit always shuts down the Go/Xray child first.
+/// Desktop close/minimize lifecycle. On Windows the tray remains available
+/// while the main window is hidden; on Linux there is no tray plugin yet, so
+/// minimize is a normal window minimize. Exit always shuts down the Go/Xray
+/// child first (restoring the system proxy).
 class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   WindowsLifecycle._(this.navigatorKey, this.appState);
 
@@ -100,7 +101,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   }
 
   static Future<void> initialize(GlobalKey<NavigatorState> navigatorKey, AppState appState) async {
-    if (defaultTargetPlatform != TargetPlatform.windows || _instance != null) {
+    if (!isDesktopCore || _instance != null) {
       return;
     }
     final lifecycle = WindowsLifecycle._(navigatorKey, appState);
@@ -111,13 +112,19 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
-    final elevated = await VpnChannel.isWindowsElevated();
+    final elevated =
+        isWindowsDesktop && await VpnChannel.isWindowsElevated();
     final titleVersion = productVersionLabel(appVersion);
     await windowManager.setTitle('$appProductName v$titleVersion${elevated ? ' - ADMIN' : ''}');
     await lifecycle._fitWindowToWorkArea();
     screenRetriever.addListener(lifecycle);
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
+    if (isLinuxDesktop) {
+      // No tray on Linux yet (the local tray_manager fork is Windows-only):
+      // window close/minimize handling above is the whole lifecycle.
+      return;
+    }
     trayManager.addListener(lifecycle);
     final trayIcon = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Tray.ico');
     if (await trayIcon.exists()) await trayManager.setIcon(trayIcon.path);
@@ -192,7 +199,11 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Minimize $appProductName to the system tray or close it completely?'),
+                Text(
+                  isLinuxDesktop
+                      ? 'Minimize $appProductName or close it completely?'
+                      : 'Minimize $appProductName to the system tray or close it completely?',
+                ),
                 const SizedBox(height: 6),
                 ListTileTheme(
                   data: const ListTileThemeData(horizontalTitleGap: 4, minLeadingWidth: 0),
@@ -241,6 +252,10 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   }
 
   Future<void> _minimize() async {
+    if (isLinuxDesktop) {
+      await windowManager.minimize();
+      return;
+    }
     await windowManager.hide();
   }
 
@@ -275,7 +290,7 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
       ]);
     } finally {
       try {
-        await trayManager.destroy();
+        if (isWindowsDesktop) await trayManager.destroy();
       } finally {
         await windowManager.setPreventClose(false);
         await windowManager.destroy();

@@ -500,15 +500,15 @@ class SettingsCard extends StatelessWidget {
                     ? 0
                     : narrow
                     ? 4
-                    : (Platform.isWindows ? 8 : 10),
-                vertical: firefoxMetrics ? 14 : (Platform.isWindows ? 4 : 10),
+                    : ((Platform.isWindows || Platform.isLinux) ? 8 : 10),
+                vertical: firefoxMetrics ? 14 : ((Platform.isWindows || Platform.isLinux) ? 4 : 10),
               ),
               minTileHeight: firefoxMetrics
                   ? 68
-                  : (Platform.isWindows ? 44 : 0),
+                  : ((Platform.isWindows || Platform.isLinux) ? 44 : 0),
               minVerticalPadding: firefoxMetrics
                   ? 14
-                  : (Platform.isWindows ? 4 : 10),
+                  : ((Platform.isWindows || Platform.isLinux) ? 4 : 10),
               child: IconTheme.merge(
                 data: IconThemeData(size: firefoxMetrics ? 22 : null),
                 child: Column(

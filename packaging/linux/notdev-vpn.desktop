@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NotDev VPN
+Comment=NotDev VPN client
+Exec=@EXEC@
+Icon=@ICON@
+Terminal=false
+Categories=Network;Security;
+StartupWMClass=com.notdev.vpn

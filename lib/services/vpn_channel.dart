@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:io' as io;
@@ -78,16 +79,31 @@ class VpnChannel {
   static const int _windowsMaxLogLines = 2000;
 
   static void configureAetherLogPath(String directory) {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       _windowsAetherLogPath = '$directory${Platform.pathSeparator}aether.log';
       _windowsAetherScanLogPath =
           '$directory${Platform.pathSeparator}aether-scan.log';
     }
   }
 
-  /// App-side diagnostics are added to the Windows core log stream.
+  /// Where desktop cores write data/logs. Windows: beside the executable
+  /// (portable/per-user install, as before). Linux: the install location is
+  /// read-only, so ~/.cache/NotDev VPN (matches the Go host).
+  static String _desktopDataDir() {
+    if (Platform.isWindows) {
+      return File(Platform.resolvedExecutable).parent.path;
+    }
+    final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+    final cache = Platform.environment['XDG_CACHE_HOME'];
+    final base = (cache != null && cache.isNotEmpty)
+        ? cache
+        : '$home${Platform.pathSeparator}.cache';
+    return '$base${Platform.pathSeparator}NotDev VPN';
+  }
+
+  /// App-side diagnostics are added to the desktop core log stream.
   static void appendLog(String line) {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       _appendWindowsLog(line);
     } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       _methods.invokeMethod('appendLog', {'message': line}).catchError((_) {});
@@ -129,7 +145,7 @@ class VpnChannel {
   static Future<void> _ensureWindowsProcess() async {
     if (_windowsProcess != null) return;
     final executable = File(Platform.resolvedExecutable).parent.uri
-        .resolve('NotDev-Core.exe')
+        .resolve(Platform.isWindows ? 'NotDev-Core.exe' : 'NotDev-Core')
         .toFilePath();
     if (!await File(executable).exists()) {
       throw StateError('NotDev core executable was not found: $executable');
@@ -221,13 +237,17 @@ class VpnChannel {
           return await completer.future.timeout(timeout);
         } on TimeoutException {
           // Do not let a late response be consumed as the next command's response.
-          await Process.run('taskkill.exe', [
-            '/T',
-            '/F',
-            '/PID',
-            process.pid.toString(),
-          ]);
-          process.kill();
+          if (Platform.isWindows) {
+            await Process.run('taskkill.exe', [
+              '/T',
+              '/F',
+              '/PID',
+              process.pid.toString(),
+            ]);
+          }
+          process.kill(
+            Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
+          );
           try {
             await process.exitCode.timeout(const Duration(seconds: 3));
           } catch (_) {}
@@ -258,9 +278,9 @@ class VpnChannel {
       }
       return fingerprint;
     }
-    if (!Platform.isWindows) {
+    if (!(Platform.isWindows || Platform.isLinux)) {
       throw UnsupportedError(
-        'SSH host key discovery is available on Windows only.',
+        'SSH host key discovery is available on desktop only.',
       );
     }
     final result = await _sendWindowsCommand({
@@ -284,9 +304,9 @@ class VpnChannel {
 
   /// Tests one Tor bridge in a temporary isolated Tor instance on Windows.
   static Future<void> testTorBridge(String bridge) async {
-    if (!Platform.isWindows) {
+    if (!(Platform.isWindows || Platform.isLinux)) {
       throw UnsupportedError(
-        'Tor bridge testing is available on Windows only.',
+        'Tor bridge testing is available on desktop only.',
       );
     }
     final result = await _sendWindowsCommand({
@@ -322,7 +342,7 @@ class VpnChannel {
       });
       return;
     }
-    if (!Platform.isWindows) return;
+    if (!(Platform.isWindows || Platform.isLinux)) return;
     final result = await _sendWindowsCommand({
       'command': 'provisionAether',
       'aetherConfigDir': configDir,
@@ -346,9 +366,9 @@ class VpnChannel {
       });
       return;
     }
-    if (!Platform.isWindows) {
+    if (!(Platform.isWindows || Platform.isLinux)) {
       throw UnsupportedError(
-        'Aether MASQUE identity renewal is available on Windows only.',
+        'Aether MASQUE identity renewal is available on desktop only.',
       );
     }
     final result = await _sendWindowsCommand({
@@ -365,7 +385,7 @@ class VpnChannel {
 
   /// Sends cancellation out-of-band while the scan command is still awaiting its response.
   static Future<void> _sendAetherScanControl(String command) async {
-    if (!Platform.isWindows) return;
+    if (!(Platform.isWindows || Platform.isLinux)) return;
     final process = _windowsProcess;
     if (process == null) {
       throw StateError('NotDev core process is not running.');
@@ -395,7 +415,7 @@ class VpnChannel {
       await _methods.invokeMethod('aetherScanCancel');
       return;
     }
-    if (!Platform.isWindows) return;
+    if (!(Platform.isWindows || Platform.isLinux)) return;
     final process = _windowsProcess;
     if (process == null) return;
     process.stdin.writeln(jsonEncode({'command': 'cancelAetherScan'}));
@@ -413,9 +433,9 @@ class VpnChannel {
       });
       return;
     }
-    if (!Platform.isWindows) {
+    if (!(Platform.isWindows || Platform.isLinux)) {
       throw UnsupportedError(
-        'Aether WARP identity renewal is available on Windows only.',
+        'Aether WARP identity renewal is available on desktop only.',
       );
     }
     final result = await _sendWindowsCommand({
@@ -480,7 +500,7 @@ class VpnChannel {
         await subscription?.cancel();
       }
     }
-    if (!Platform.isWindows) {
+    if (!(Platform.isWindows || Platform.isLinux)) {
       throw UnsupportedError(
         'Aether endpoint scanning is not available on this platform yet.',
       );
@@ -627,9 +647,9 @@ class VpnChannel {
       if (raw == null || raw.isEmpty) return <String, dynamic>{};
       return Map<String, dynamic>.from(jsonDecode(raw) as Map);
     }
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
+    if (kIsWeb || !isDesktopCore) {
       throw UnsupportedError(
-        'Firefox VPN is available only in the Windows desktop app.',
+        'Firefox VPN is available only in the desktop app.',
       );
     }
     final result = await _sendWindowsCommand({
@@ -694,7 +714,7 @@ class VpnChannel {
   }
 
   static Stream<VpnStateEvent> get states {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       return _windowsStates.stream;
     }
     return _events.receiveBroadcastStream().map((e) {
@@ -712,7 +732,7 @@ class VpnChannel {
   /// Asks for VPN permission if needed; true when granted.
   /// Asks for notification permission and, when [vpn], the VPN permission.
   static Future<bool> prepare({bool vpn = true}) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) return true;
+    if (!kIsWeb && isDesktopCore) return true;
     return await _methods.invokeMethod<bool>('prepare', {'vpn': vpn}) ?? false;
   }
 
@@ -740,11 +760,20 @@ class VpnChannel {
     bool verifyConnection = false,
     bool firefoxVpn = false,
   }) async {
-    if (sniSpoof != null &&
-        (kIsWeb || defaultTargetPlatform != TargetPlatform.windows)) {
+    if (sniSpoof != null && !isWindowsDesktop) {
       throw UnsupportedError('Worker SNI Spoof is available on Windows only.');
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (browserDialer && !isWindowsDesktop) {
+      throw UnsupportedError(
+        'Browser Dialer is available on Windows only. Choose another Worker mode.',
+      );
+    }
+    if (isLinuxDesktop && appMode == 'vpn') {
+      throw UnsupportedError(
+        'TUN (VPN) mode is not available on Linux yet. Use System Proxy or Proxy mode.',
+      );
+    }
+    if (!kIsWeb && isDesktopCore) {
       if (browserDialer && appMode == 'vpn') {
         throw UnsupportedError(
           'Windows Browser Dialer currently supports Proxy and System Proxy modes. TUN support is planned for the TUN stage.',
@@ -752,16 +781,21 @@ class VpnChannel {
       }
       if (perAppMode != 'off') {
         throw UnsupportedError(
-          'Per-app routing is not available on Windows yet.',
+          'Per-app routing is not available on desktop yet.',
         );
       }
-      if (sniSpoof != null && appMode != 'vpn' && !await isWindowsElevated()) {
+      if (isWindowsDesktop &&
+          sniSpoof != null &&
+          appMode != 'vpn' &&
+          !await isWindowsElevated()) {
         throw StateError(
           'Worker SNI Spoof requires running NotDev VPN as Administrator.',
         );
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
-      if (appMode == 'vpn' && !await isWindowsElevated()) {
+      if (isWindowsDesktop &&
+          appMode == 'vpn' &&
+          !await isWindowsElevated()) {
         final executable = Platform.resolvedExecutable.replaceAll("'", "''");
         final script =
             "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--notdev-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
@@ -841,7 +875,7 @@ class VpnChannel {
     Map<String, dynamic> request,
   ) async {
     final String? raw;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({
         'command': 'checkDns',
         'dns': jsonEncode(request),
@@ -868,7 +902,7 @@ class VpnChannel {
 
   /// The end of Xray's log for the current/last connection.
   static Future<String> readLog({String log = 'xray'}) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       if (log == 'xray') return _windowsLogLines.join('\n');
       if (log == 'ssh') {
         return _windowsLogLines
@@ -888,7 +922,7 @@ class VpnChannel {
       }
       if (log != 'tor' && log != 'psiphon') return '';
       final file = File(
-        '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}${log == 'tor' ? 'tor.log' : 'psiphon.log'}',
+        '${_desktopDataDir()}${Platform.pathSeparator}${log == 'tor' ? 'tor.log' : 'psiphon.log'}',
       );
       try {
         return await file.readAsString(encoding: utf8);
@@ -901,8 +935,8 @@ class VpnChannel {
 
   /// Bytes in each log ("xray", "tor", "psiphon") since the last connect.
   static Future<Map<String, int>> logSizes() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-      final root = File(Platform.resolvedExecutable).parent.path;
+    if (!kIsWeb && isDesktopCore) {
+      final root = _desktopDataDir();
       Future<int> sizeOf(String name) async {
         try {
           return await File('$root${Platform.pathSeparator}$name').length();
@@ -943,9 +977,9 @@ class VpnChannel {
   }
 
   static Future<void> clearLog() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       _windowsLogLines.clear();
-      final root = File(Platform.resolvedExecutable).parent.path;
+      final root = _desktopDataDir();
       for (final name in ['tor.log', 'psiphon.log']) {
         try {
           await File('$root${Platform.pathSeparator}$name').writeAsString('');
@@ -972,8 +1006,12 @@ class VpnChannel {
     required String content,
     String title = 'Share',
   }) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (isWindowsDesktop) {
       await _saveWindowsFile(name: name, content: content, title: title);
+      return;
+    }
+    if (isLinuxDesktop) {
+      await _saveLinuxFile(name: name, content: content);
       return;
     }
     await _methods.invokeMethod('shareFile', {
@@ -1024,8 +1062,11 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     required String name,
     required String content,
   }) {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (isWindowsDesktop) {
       return _saveWindowsFile(name: name, content: content);
+    }
+    if (isLinuxDesktop) {
+      return _saveLinuxFile(name: name, content: content);
     }
     return _methods.invokeMethod<String>('saveFile', {
       'name': name,
@@ -1035,7 +1076,16 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Opens the system file picker and returns the chosen file's name and text, or null if cancelled.
   static Future<({String name, String content})?> pickFile() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (isLinuxDesktop) {
+      final path = await _linuxFileDialog(save: false, name: '');
+      if (path == null) return null;
+      final file = File(path);
+      return (
+        name: file.uri.pathSegments.last,
+        content: await file.readAsString(),
+      );
+    }
+    if (isWindowsDesktop) {
       const script = r'''
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.OpenFileDialog
@@ -1068,6 +1118,77 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     return (name: file['name'] ?? '', content: file['content'] ?? '');
   }
 
+  /// Linux Save As via zenity/kdialog when present; otherwise the file is
+  /// written to ~/Downloads/NotDev VPN and that path is returned.
+  static Future<String?> _saveLinuxFile({
+    required String name,
+    required String content,
+  }) async {
+    final chosen = await _linuxFileDialog(save: true, name: name);
+    final String path;
+    if (chosen != null) {
+      path = chosen;
+    } else {
+      final home = Platform.environment['HOME'] ?? Directory.systemTemp.path;
+      final dir = Directory(
+        '$home${Platform.pathSeparator}Downloads${Platform.pathSeparator}NotDev VPN',
+      );
+      await dir.create(recursive: true);
+      path = '${dir.path}${Platform.pathSeparator}$name';
+    }
+    await File(path).writeAsString(content, encoding: utf8, flush: true);
+    return path;
+  }
+
+  static Future<String?> _linuxFileDialog({
+    required bool save,
+    required String name,
+  }) async {
+    Future<bool> has(String tool) async {
+      try {
+        return (await Process.run('which', [tool])).exitCode == 0;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    try {
+      if (await has('zenity')) {
+        final result = await Process.run('zenity', [
+          '--file-selection',
+          if (save) '--save',
+          if (save) '--confirm-overwrite',
+          '--title=${save ? 'Save NotDev file' : 'Import NotDev settings'}',
+          if (save && name.isNotEmpty) '--filename=$name',
+          '--file-filter=NotDev settings (*.json) | *.json',
+          '--file-filter=All files | *',
+        ]);
+        final path = (result.stdout as String).trim();
+        return result.exitCode == 0 && path.isNotEmpty ? path : null;
+      }
+      if (await has('kdialog')) {
+        final home = Platform.environment['HOME'] ?? '.';
+        final result = await Process.run('kdialog', [
+          save ? '--getsavefilename' : '--getopenfilename',
+          save && name.isNotEmpty
+              ? '$home${Platform.pathSeparator}$name'
+              : home,
+          'NotDev settings (*.json)',
+        ]);
+        final path = (result.stdout as String).trim();
+        return result.exitCode == 0 && path.isNotEmpty ? path : null;
+      }
+    } catch (_) {
+      // Fall through to the Downloads default / no selection.
+    }
+    if (!save) {
+      throw StateError(
+        'No file picker was found. Install zenity (GNOME) or kdialog (KDE) to import settings.',
+      );
+    }
+    return null;
+  }
+
   /// Android custom-font picker: copies the chosen .ttf/.otf into the app
   /// Fonts folder and returns its name/path, or null if cancelled.
   static Future<({String name, String path})?> pickFont() async {
@@ -1091,7 +1212,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Gracefully asks the Windows Go host to stop Xray and restore system proxy,
   /// then force-terminates the child if it does not exit promptly.
   static Future<void> shutdownWindows() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    if (kIsWeb || !isDesktopCore) return;
     _windowsShuttingDown = true;
     final process = _windowsProcess;
     if (process == null) {
@@ -1115,12 +1236,14 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
       await process.exitCode.timeout(const Duration(seconds: 4));
     } catch (_) {
       try {
-        await Process.run('taskkill.exe', [
-          '/T',
-          '/F',
-          '/PID',
-          process.pid.toString(),
-        ]).timeout(const Duration(seconds: 1));
+        if (Platform.isWindows) {
+          await Process.run('taskkill.exe', [
+            '/T',
+            '/F',
+            '/PID',
+            process.pid.toString(),
+          ]).timeout(const Duration(seconds: 1));
+        }
       } catch (_) {}
       process.kill();
       try {
@@ -1139,7 +1262,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   }
 
   static Future<void> stop() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       await _stopWindows();
       return;
     }
@@ -1148,9 +1271,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Starts the setup wizard's Tor with [bridges]; returns its HTTP proxy port (SetupTor.kt).
   static Future<int> startSetupTor(List<String> bridges) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       throw UnsupportedError(
-        'Tor setup retry is not available on Windows yet.',
+        'Tor setup retry is not available on desktop yet.',
       );
     }
     return await _methods.invokeMethod<int>('startSetupTor', {
@@ -1162,11 +1285,11 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// The setup wizard's Tor: bootstrap progress (0-100), whether it runs, and why it stopped.
   static Future<({int progress, bool running, String? error})>
   setupTorStatus() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       return (
         progress: 0,
         running: false,
-        error: 'Tor setup retry is not available on Windows yet.',
+        error: 'Tor setup retry is not available on desktop yet.',
       );
     }
     final m =
@@ -1180,7 +1303,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   }
 
   static Future<void> stopSetupTor() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       return Future.value();
     }
     return _methods.invokeMethod('stopSetupTor');
@@ -1188,9 +1311,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Starts the local ECH gateway (networking/), used when Cloudflare can't be reached directly.
   static Future<void> startEchGateway() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       throw UnsupportedError(
-        'The ECH gateway is not available on Windows yet.',
+        'The ECH gateway is not available on desktop yet.',
       );
     }
     return _methods.invokeMethod('startEchGateway');
@@ -1204,10 +1327,20 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         uri.host.isEmpty) {
       return false;
     }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (isWindowsDesktop) {
       try {
         await Process.start('rundll32.exe', [
           'url.dll,FileProtocolHandler',
+          uri.toString(),
+        ], mode: ProcessStartMode.detached);
+        return true;
+      } on ProcessException {
+        return false;
+      }
+    }
+    if (isLinuxDesktop) {
+      try {
+        await Process.start('xdg-open', [
           uri.toString(),
         ], mode: ProcessStartMode.detached);
         return true;
@@ -1227,8 +1360,9 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Windows Domain Fronting CA files use NotDev names. On the first launch
   /// after the executable rename, migrate the old BPB files without losing trust.
-  static String get _windowsMitmCaPath =>
-      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Cert';
+  static String get _windowsMitmCaPath => Platform.isWindows
+      ? '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Cert'
+      : '${_desktopDataDir()}${Platform.pathSeparator}NotDev-Cert';
 
   static String get _legacyWindowsMitmCaPath =>
       '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}bpb-cert';
@@ -1296,12 +1430,12 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   /// Run once during Windows startup so old certificate filenames disappear
   /// from the installation folder even before the user opens Browser Security.
   static Future<void> migrateWindowsMitmCaFiles() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    if (kIsWeb || !isDesktopCore) return;
     await _ensureWindowsMitmCaPath();
   }
 
   static Future<bool> mitmCaExists() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final path = await _ensureWindowsMitmCaPath();
       return await File('$path.crt').exists() &&
           await File('$path.key').exists();
@@ -1311,7 +1445,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   /// Whether this exact generated CA is trusted by the current Windows user.
   static Future<bool> mitmCaInstalled() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return false;
+    if (!isWindowsDesktop) return false;
     final caPath = await _ensureWindowsMitmCaPath();
     final certPath = '$caPath.crt';
     if (!await File(certPath).exists()) return false;
@@ -1337,8 +1471,9 @@ if (\$match) { 'true' } else { 'false' }
   }
 
   static Future<void> saveMitmCa(MitmCa ca) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final path = await _ensureWindowsMitmCaPath();
+      await File(path).parent.create(recursive: true);
       final cert = File('$path.crt');
       final key = File('$path.key');
       await cert.writeAsString(ca.cert, flush: true);
@@ -1355,13 +1490,17 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Opens the generated public CA certificate in the Windows certificate viewer.
   static Future<void> openMitmCaCertificate() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
-      throw StateError('Opening the certificate is supported on Windows only.');
+    if (!isDesktopCore) {
+      throw StateError('Opening the certificate is supported on desktop only.');
     }
     final caPath = await _ensureWindowsMitmCaPath();
     final path = '$caPath.crt';
     if (!await File(path).exists()) {
       throw StateError('Create the certificate first.');
+    }
+    if (Platform.isLinux) {
+      await Process.start('xdg-open', [path], mode: ProcessStartMode.detached);
+      return;
     }
     await Process.start('rundll32.exe', [
       'url.dll,FileProtocolHandler',
@@ -1371,16 +1510,23 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Opens Android's CA install; on Android 11+ after saving NotDev-Cert.crt to Downloads,
   /// whose path it returns.
-  static Future<String?> installMitmCa() =>
-      _methods.invokeMethod<String>('installMitmCa');
+  static Future<String?> installMitmCa() async {
+    if (isLinuxDesktop) {
+      // No single Linux trust store: hand the user the certificate file to
+      // import into their browser / system store.
+      await openMitmCaCertificate();
+      return '${await _ensureWindowsMitmCaPath()}.crt';
+    }
+    return _methods.invokeMethod<String>('installMitmCa');
+  }
 
   static const _geoCountryMarkerName = 'geo-country.txt';
 
   /// Read the country marker bundled beside the Geo files (also travels with portable copies).
   static Future<String?> geoAssetsCountryMarker() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return null;
+    if (kIsWeb || !isDesktopCore) return null;
     final file = File(
-      '${File(Platform.resolvedExecutable).parent.path}\\assets\\$_geoCountryMarkerName',
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}assets${Platform.pathSeparator}$_geoCountryMarkerName',
     );
     if (!await file.exists()) return null;
     final value = (await file.readAsString()).trim().toLowerCase();
@@ -1391,12 +1537,12 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Update the marker only after the Geo pair has been saved and verified.
   static Future<void> saveGeoAssetsCountryMarker(String country) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    if (!isWindowsDesktop) return;
     if (!const {'iran', 'china', 'russia', 'unknown'}.contains(country)) {
       throw ArgumentError.value(country, 'country');
     }
     final file = File(
-      '${File(Platform.resolvedExecutable).parent.path}\\assets\\$_geoCountryMarkerName',
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}assets${Platform.pathSeparator}$_geoCountryMarkerName',
     );
     await file.parent.create(recursive: true);
     await file.writeAsString('$country\n', flush: true);
@@ -1405,13 +1551,13 @@ if (\$match) { 'true' } else { 'false' }
   /// Fingerprint the installed pair so an app/portable update that replaces the assets
   /// cannot silently leave the stored country marker pointing at the wrong data.
   static Future<String?> geoAssetsFingerprint() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return null;
+    if (kIsWeb || !isDesktopCore) return null;
     final directory = Directory(
-      '${File(Platform.resolvedExecutable).parent.path}\\assets',
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}assets',
     );
     final hashes = <String>[];
     for (final name in const ['geoip.dat', 'geosite.dat']) {
-      final file = File('${directory.path}\\$name');
+      final file = File('${directory.path}${Platform.pathSeparator}$name');
       if (!await file.exists()) return null;
       final digest = SHA256Digest().process(await file.readAsBytes());
       hashes.add(
@@ -1432,7 +1578,13 @@ if (\$match) { 'true' } else { 'false' }
   static Future<void> saveGeoAssets(
     Map<String, ({Uint8List data, String sha256})> files,
   ) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (isLinuxDesktop) {
+      throw StateError(
+        'Geo files are bundled with the Linux package and update with the app; '
+        'the install location is read-only.',
+      );
+    }
+    if (isWindowsDesktop) {
       const allowed = {'geoip.dat', 'geosite.dat'};
       if (files.isEmpty || files.keys.any((name) => !allowed.contains(name))) {
         throw ArgumentError('Only geoip.dat and geosite.dat can be replaced.');
@@ -1449,11 +1601,11 @@ if (\$match) { 'true' } else { 'false' }
         }
       }
       final directory = Directory(
-        '${File(Platform.resolvedExecutable).parent.path}\\assets',
+        '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}assets',
       );
       await directory.create(recursive: true);
       for (final entry in files.entries) {
-        final target = File('${directory.path}\\${entry.key}');
+        final target = File('${directory.path}${Platform.pathSeparator}${entry.key}');
         final temporary = File('${target.path}.tmp');
         final backup = File('${target.path}.bpb-backup');
         await temporary.writeAsBytes(entry.value.data, flush: true);
@@ -1480,7 +1632,7 @@ if (\$match) { 'true' } else { 'false' }
   /// The cores' versions, from their own reports: Xray (e.g. 26.10.21) and
   /// the Psiphon (its core's module version) and Tor ("Tor version …") binaries; empty if unknown.
   static Future<({String xray, String psiphon, String tor, String aether, String firefox})> versions() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({'command': 'versions'});
       return (
         xray: result['xray'] as String? ?? '',
@@ -1508,10 +1660,18 @@ if (\$match) { 'true' } else { 'false' }
   }
 
   static Future<({String version, List<String> abis})> appInfo() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       // Keep this in sync with the version field in pubspec.yaml until a desktop
       // release channel supplies package metadata.
-      return (version: appVersionLabel, abis: const <String>[]);
+      final arch = switch (Abi.current()) {
+        Abi.linuxArm64 => 'arm64',
+        Abi.linuxX64 => 'x86_64',
+        _ => '',
+      };
+      return (
+        version: appVersionLabel,
+        abis: arch.isEmpty ? const <String>[] : [arch],
+      );
     }
     final m =
         await _methods.invokeMapMethod<String, dynamic>('appInfo') ?? const {};
@@ -1525,7 +1685,7 @@ if (\$match) { 'true' } else { 'false' }
   /// the existing lightweight status command; other platforms keep their native
   /// state-event lifecycle and do not use this Windows-only poll.
   static Future<bool> isCoreRunning() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({
         'command': 'status',
       }, timeout: const Duration(seconds: 5));
@@ -1536,7 +1696,7 @@ if (\$match) { 'true' } else { 'false' }
 
   /// Delay in ms through the running tunnel.
   static Future<int> measureDelay({String? url}) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({
         'command': 'delay',
         'url': url,
@@ -1553,7 +1713,7 @@ if (\$match) { 'true' } else { 'false' }
     List<Map<String, dynamic>> outbounds, {
     String? probeUrl,
   }) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       return _sendWindowsCommand({
         'command': 'probeV2ray',
         'outbounds': outbounds,
@@ -1591,7 +1751,7 @@ if (\$match) { 'true' } else { 'false' }
     })
   >
   traffic() async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({'command': 'traffic'});
       var vpnUp = 0;
       var vpnDown = 0;

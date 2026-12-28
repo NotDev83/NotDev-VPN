@@ -181,6 +181,39 @@ Future<String?> scanDesktopQr() async {
     final captureDirectory = await Directory.systemTemp.createTemp('notdev-qr-scan-');
     try {
       final capturePath = '${captureDirectory.path}${Platform.pathSeparator}desktop.png';
+      if (Platform.isLinux) {
+        // First available screenshot tool wins (X11 and Wayland).
+        const tools = [
+          ['gnome-screenshot', '-f'],
+          ['scrot'],
+          ['grim'],
+          ['import', '-window', 'root'],
+        ];
+        var captured = false;
+        for (final tool in tools) {
+          try {
+            final result = await Process.run(tool.first, [
+              ...tool.skip(1),
+              capturePath,
+            ]);
+            if (result.exitCode == 0 &&
+                await File(capturePath).exists() &&
+                await File(capturePath).length() > 0) {
+              captured = true;
+              break;
+            }
+          } on ProcessException {
+            continue;
+          }
+        }
+        if (!captured) {
+          throw StateError(
+            'No screenshot tool was found. Install gnome-screenshot, scrot or grim to scan a QR code.',
+          );
+        }
+        final bytes = await File(capturePath).readAsBytes();
+        return bytes.isEmpty ? null : decodeDesktopQr(bytes);
+      }
       const script = r'''
 Add-Type -TypeDefinition @"
 using System;
