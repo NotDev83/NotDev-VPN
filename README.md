@@ -122,7 +122,7 @@ NotDev VPN incorporates Aether as a dedicated core alongside its other connectio
 
 We are sincerely grateful to **CluvexStudio and all Aether contributors** for creating, maintaining, and sharing this sophisticated networking project with the open-source community.
 
-### <img src="https://raw.githubusercontent.com/armanlife/arman-vpn-client/main/docs/images/logo.png" width="24" height="24" alt="Arman VPN icon"> Arman VPN — Firefox VPN Core
+### <img src="images/icon/Firefox-Icon.png" width="24" height="24" alt="Firefox VPN icon"> Arman VPN — Firefox VPN Core
 
 The Firefox VPN edition incorporates a fork of the core from **[Arman VPN](https://github.com/armanlife/arman-vpn-client)**.
 
