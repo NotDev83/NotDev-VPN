@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +10,11 @@ void main() {
   testWidgets(
     'Connections menu stays open for actionable controls and closes on a true outside tap',
     (tester) async {
+      // Desktop panel behavior: on Android a translucent full-screen
+      // listener closes the panel on any outside tap, safe controls
+      // included. The test host reports Android, so pin Linux.
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.physicalSize = const Size(1000, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -83,6 +89,7 @@ void main() {
       await tester.tap(find.text('Connections'));
       await tester.pumpAndSettle();
       expect(find.text('Type'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
     },
   );
 }

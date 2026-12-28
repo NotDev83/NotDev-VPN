@@ -71,8 +71,8 @@ void main() {
       ];
       expect(invalid.isEmpty, isTrue, reason: 'invalid bridge lines: ${invalid.join(', ')}');
     },
-    skip: Platform.isWindows
-        ? 'Windows setup does not offer Retry with Tor'
+    skip: Platform.isWindows || Platform.isLinux
+        ? 'Desktop setup does not offer Retry with Tor'
         : embedded.existsSync()
             ? false
             : 'no assets/tor/bridges.json (scripts/fetch_tor_bridges.sh)',

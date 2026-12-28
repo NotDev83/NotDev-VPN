@@ -85,5 +85,6 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     }
+    debugDefaultTargetPlatformOverride = null;
   });
 }
