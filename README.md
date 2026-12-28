@@ -100,7 +100,7 @@ git submodule update --init --recursive
 
 NotDev VPN stands on the work of upstream projects and their contributors. We are grateful for the foundations they have provided.
 
-### 🔹 BPB VPN
+### <img src="https://raw.githubusercontent.com/bia-pain-bache/BPB-VPN/main/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="24" height="24" alt="BPB VPN icon"> BPB VPN
 
 The foundation of NotDev VPN comes from **[BPB VPN](https://github.com/bia-pain-bache/BPB-VPN)**, an open-source project whose work made it possible to build on an established collection of VPN technologies and bring them together in one application. We want to express our sincere appreciation to the original author and everyone who has contributed to the BPB VPN project.
 
@@ -108,13 +108,13 @@ NotDev VPN takes that foundation in a different direction: a dedicated **Windows
 
 **Thank you to the BPB VPN author and contributors** for sharing your work with the open-source community. Your effort has helped make this project possible, and we deeply appreciate the time, knowledge, and engineering behind it.
 
-### 🧩 Patt-Xray-core — Patterniha
+### <img src="https://github.com/patterniha.png?size=64" width="24" height="24" alt="Patterniha icon"> Patt-Xray-core — Patterniha
 
 NotDev VPN uses **[Patt-Xray-core](https://github.com/NotDev83/Patt-Xray-core)** as its Xray-core dependency. This fork carries the upstream Xray engine together with the additional networking work maintained by **[Patterniha](https://github.com/patterniha)** that we build upon and integrate into NotDev VPN.
 
 We sincerely thank Patterniha and the contributors to Patt-Xray-core for their engineering, testing, and for sharing this work with the open-source community. Their work is an important part of the networking foundation used by NotDev VPN.
 
-### ⚡ Aether Core — CluvexStudio
+### <img src="https://github.com/CluvexStudio.png?size=64" width="24" height="24" alt="CluvexStudio Aether icon"> Aether Core — CluvexStudio
 
 The Aether connection engine integrated into NotDev VPN is based on **[Aether](https://github.com/CluvexStudio/Aether)**, an open-source, Rust-based user-space core developed and maintained by **[CluvexStudio](https://github.com/CluvexStudio)**. 
 
@@ -122,7 +122,7 @@ NotDev VPN incorporates Aether as a dedicated core alongside its other connectio
 
 We are sincerely grateful to **CluvexStudio and all Aether contributors** for creating, maintaining, and sharing this sophisticated networking project with the open-source community.
 
-### 🦊 Arman VPN — Firefox VPN Core
+### <img src="https://raw.githubusercontent.com/armanlife/arman-vpn-client/main/docs/images/logo.png" width="24" height="24" alt="Arman VPN icon"> Arman VPN — Firefox VPN Core
 
 The Firefox VPN edition incorporates a fork of the core from **[Arman VPN](https://github.com/armanlife/arman-vpn-client)**.
 
