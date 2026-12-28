@@ -2,6 +2,11 @@ name: macOS DMG
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label (capacity varies per pool)
+        default: macos-15-intel
+        type: string
 
 permissions:
   contents: write
@@ -13,7 +18,7 @@ permissions:
 jobs:
   macos:
     name: macOS Universal DMG (Normal + F)
-    runs-on: macos-15-intel  # arm64 pools queue 15m and cancel (capacity); Intel host still builds Universal
+    runs-on: ${{ inputs.runner }}  # pools queue 15m and cancel unassigned (capacity); any host builds Universal
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
