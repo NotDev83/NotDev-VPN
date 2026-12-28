@@ -21,10 +21,12 @@ jobs:
         include:
           - os: ubuntu-latest
             arch: x86_64
+            flutterarch: x64
             goarch: amd64
             torarch: x86_64
           - os: ubuntu-24.04-arm
             arch: arm64
+            flutterarch: arm64
             goarch: arm64
             torarch: aarch64
     steps:
@@ -52,6 +54,7 @@ jobs:
         with:
           flutter-version: 3.47.7
           channel: stable
+          architecture: ${{ matrix.flutterarch }}
           cache: true
           pub-cache: true
 
