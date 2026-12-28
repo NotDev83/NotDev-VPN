@@ -6,9 +6,9 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: macos-dmg
-  cancel-in-progress: false
+# No concurrency group: GitHub macOS runner capacity is scarce (jobs queue
+# 15m then cancel unassigned), so parallel attempts may race for a runner;
+# cancel the extras once one starts.
 
 jobs:
   macos:
