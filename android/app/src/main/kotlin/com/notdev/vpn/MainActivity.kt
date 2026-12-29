@@ -18,7 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import io.flutter.embedding.android.FlutterActivity
@@ -64,6 +63,33 @@ class MainActivity : FlutterActivity() {
     /** Android 7-9: waiting for the Save-as screen, with the content to write. */
     private var pendingSave: Pair<MethodChannel.Result, String>? = null
     private var stateListener: CoreManager.Listener? = null
+    private var tvMethodChannel: MethodChannel? = null
+
+    /**
+     * Remote Back on a TV: let Flutter close an open menu/panel first, then
+     * step back one page/section. Only at the root (Flutter says not
+     * handled) does Android's standard Back apply: the app goes to the
+     * background, it is not killed. Phones keep Flutter's normal Back.
+     */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val channel = tvMethodChannel
+        if (channel == null || !isTv()) {
+            super.onBackPressed()
+            return
+        }
+        channel.invokeMethod("tvBack", null, object : MethodChannel.Result {
+            override fun success(result: Any?) {
+                if (result != true) moveTaskToBack(true)
+            }
+            override fun error(code: String, message: String?, details: Any?) {
+                moveTaskToBack(true)
+            }
+            override fun notImplemented() {
+                moveTaskToBack(true)
+            }
+        })
+    }
 
     /** Whether this device is an Android TV / Google TV (remote, no touch). */
     private fun isTv(): Boolean =
@@ -80,25 +106,7 @@ class MainActivity : FlutterActivity() {
         if (isTv()) {
             // A TV is landscape and cannot turn; never portrait-lock it.
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            // Remote Back: let Flutter close an open menu/panel first, then
-            // step back one page/section. Only at the root (Flutter says
-            // not handled) does Android's standard Back apply: the app
-            // goes to the background, it is not killed.
-            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    methodChannel.invokeMethod("tvBack", null, object : MethodChannel.Result {
-                        override fun success(result: Any?) {
-                            if (result != true) moveTaskToBack(true)
-                        }
-                        override fun error(code: String, message: String?, details: Any?) {
-                            moveTaskToBack(true)
-                        }
-                        override fun notImplemented() {
-                            moveTaskToBack(true)
-                        }
-                    })
-                }
-            })
+            tvMethodChannel = methodChannel
         }
 
         EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
