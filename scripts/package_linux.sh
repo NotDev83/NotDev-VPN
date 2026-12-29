@@ -71,7 +71,7 @@ sed -e "s|@EXEC@|/opt/$APPDIR_NAME/NotDev-VPN|" -e "s|@ICON@|notdev-vpn|" \
   packaging/linux/notdev-vpn.desktop > "$STAGE/usr/share/applications/$APPDIR_NAME.desktop"
 cp "$BUNDLE/notdev-vpn.png" "$STAGE/usr/share/icons/hicolor/512x512/apps/notdev-vpn.png"
 
-# nfpm version must be a plain semver-ish version; 2.4.1-ND14 -> 2.4.1.14
+# nfpm version must be a plain semver-ish version; 2.4.1-ND15 -> 2.4.1.15
 PKG_VERSION=$(echo "$VERSION" | sed -E 's/-ND([0-9]+)$/.\1/')
 cat > "$WORK/nfpm.yaml" <<EOF
 name: $APPDIR_NAME

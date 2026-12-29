@@ -1,7 +1,12 @@
-name: Android APK Release (temp)
+name: Android APK Release
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to publish APKs to (existing release, or a test prerelease tag)
+        required: false
+        default: android-test
 
 permissions:
   contents: write
@@ -208,30 +213,36 @@ jobs:
           done
           ls -lh dist/
 
-      - name: Publish APKs to prerelease (direct download, no zip)
+      - name: Publish APKs to release (direct download, no zip)
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           ls -lh dist/
-          NOTES="Temporary Android test builds, direct APK download (no zip).
+          NOTES="Android APKs, direct download (no zip).
 
           Normal (without Firefox) and F (with Firefox), each in:
           - universal: all ABIs in one APK (ARMv8 + ARMv7 + x64)
           - arm64-v8a: 64-bit ARM phones (most modern phones)
           - armeabi-v7a: 32-bit ARM phones
           - x86_64: Intel/AMD (emulators, some tablets)
-          - tv-universal: Android TV (same universal build, TV launcher included)"
-          if gh release view android-test >/dev/null 2>&1; then
-            gh release upload android-test dist/*.apk --clobber
-            gh release edit android-test --notes "$NOTES"
-            # Drop the old single-ABI names so nobody downloads a stale build.
-            for old in notdev-vpn-android-arm64.apk notdev-vpn-f-android-arm64.apk; do
-              gh release delete-asset android-test "$old" --yes || true
-            done
+          - tv-universal: Android TV (same universal build, TV launcher and remote support included)"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/*.apk --clobber
+            # Only the test prerelease gets its notes rewritten; a real
+            # release keeps the shared release notes.
+            if [ "$RELEASE_TAG" = "android-test" ]; then
+              gh release edit "$RELEASE_TAG" --notes "$NOTES" --prerelease
+              for old in notdev-vpn-android-arm64.apk notdev-vpn-f-android-arm64.apk; do
+                gh release delete-asset "$RELEASE_TAG" "$old" --yes || true
+              done
+            fi
           else
-            gh release create android-test dist/*.apk --prerelease \
+            gh release create "$RELEASE_TAG" dist/*.apk --prerelease \
               --title "Android test APK" --notes "$NOTES"
           fi
+          gh release view "$RELEASE_TAG" --json assets \
+            --jq '.assets[] | "\(.name) \(.size)"'
 
       - name: Show build error
         if: failure()

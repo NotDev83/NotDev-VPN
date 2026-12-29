@@ -2,6 +2,11 @@ name: Linux packages
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to publish packages to (existing release, or a test prerelease tag)
+        required: false
+        default: linux-test
 
 permissions:
   contents: write
@@ -318,7 +323,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish linux-test prerelease
+    name: Publish Linux packages to release
     needs: linux
     runs-on: ubuntu-latest
     steps:
@@ -326,14 +331,15 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Publish packages to prerelease (direct download, no zip)
+      - name: Publish packages to release (direct download, no zip)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           ls -lh dist/
           (cd dist && sha256sum * > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt)
-          NOTES="Temporary Linux test packages, direct download (no zip).
+          NOTES="Linux packages, direct download (no zip).
 
           Normal (without Firefox) and F (with Firefox), each for x86_64 and ARM64:
           - AppImage: portable, chmod +x and run
@@ -343,12 +349,16 @@ jobs:
 
           Modes: Proxy and System Proxy (GNOME gsettings). TUN (VPN) mode is
           not available on Linux yet and reports a clear error."
-          if gh release view linux-test >/dev/null 2>&1; then
-            gh release upload linux-test dist/* --clobber
-            gh release edit linux-test --notes "$NOTES" --prerelease
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+            # Only the test prerelease gets its notes rewritten; a real
+            # release keeps the shared release notes.
+            if [ "$RELEASE_TAG" = "linux-test" ]; then
+              gh release edit "$RELEASE_TAG" --notes "$NOTES" --prerelease
+            fi
           else
-            gh release create linux-test dist/* --prerelease \
+            gh release create "$RELEASE_TAG" dist/* --prerelease \
               --title "Linux test packages" --notes "$NOTES"
           fi
-          gh release view linux-test --json assets \
+          gh release view "$RELEASE_TAG" --json assets \
             --jq '.assets[] | "\(.name) \(.size)"'

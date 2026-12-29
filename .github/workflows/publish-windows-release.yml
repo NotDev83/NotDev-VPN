@@ -194,6 +194,9 @@ jobs:
           $fPortableZip = Get-ChildItem target/portable-f -Recurse -File -Filter '*.zip' | Select-Object -First 1
           if ($null -eq $normalPortableZip -or $normalPortableZip.Length -le 0) { throw "Normal portable payload artifact is missing or empty." }
           if ($null -eq $fPortableZip -or $fPortableZip.Length -le 0) { throw "F portable payload artifact is missing or empty." }
+          # Publish the Portable packages next to the Setup installers.
+          Copy-Item $normalPortableZip.FullName "release-assets/notdev-vpn-windows-x64-v.$version-portable.zip"
+          Copy-Item $fPortableZip.FullName "release-assets/notdev-vpn-windows-x64-v.${version}F-portable.zip"
           $currentNormal = Join-Path (Get-Location) 'current/normal'
           $currentF = Join-Path (Get-Location) 'current/f'
           Expand-Archive -LiteralPath $normalPortableZip.FullName -DestinationPath $currentNormal -Force
