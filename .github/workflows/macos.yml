@@ -154,7 +154,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            /tmp/aether-core/aether/target
+            ~/aether-target
           key: aether-macos-universal-fa7a66e69b83969fb85f2db54dda1db1dac76673
 
       - name: Build Aether (pinned v2.5.5 commit, Universal)
@@ -173,6 +173,7 @@ jobs:
           rustup default stable
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           cd /tmp/aether-core/aether
+          mkdir -p ~/aether-target && ln -sfn ~/aether-target target
           # Pluggable transports + Psiphon helper, per arch, then lipo.
           for pair in "arm64 aarch64" "amd64 x86_64"; do
             set -- $pair; goarch=$1; dir=$2

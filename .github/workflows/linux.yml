@@ -159,7 +159,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            /tmp/aether-core/aether/target
+            ~/aether-target
           key: aether-${{ matrix.arch }}-fa7a66e69b83969fb85f2db54dda1db1dac76673
 
       - name: Build Aether (pinned v2.5.5 commit, Linux ${{ matrix.arch }})
@@ -173,6 +173,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
           cd /tmp/aether-core/aether
+          mkdir -p ~/aether-target && ln -sfn ~/aether-target target
           bash ../pt-build.sh linux ${{ matrix.goarch }} "$PWD/pt" "" "$PWD/LICENSES"
           bash ../psiphon-build.sh linux ${{ matrix.goarch }} "$PWD/pt" "" "$PWD/LICENSES"
           cargo build --release --features tor
