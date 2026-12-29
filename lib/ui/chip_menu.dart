@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'theme.dart';
+import 'tv.dart';
 import 'flag_text.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
@@ -100,9 +101,20 @@ class ChipMenu<T> extends StatelessWidget {
     );
 
     late OverlayEntry entry;
-    void close() {
-      if (entry.mounted) entry.remove();
+    // Remote Back closes the dropdown first (it is an overlay, not a
+    // route), and focus returns to the chip it came from.
+    final previousFocus = FocusManager.instance.primaryFocus;
+    late void Function() close;
+    bool backClose() {
+      close();
+      return true;
     }
+    close = () {
+      TvBackHandlers.unregister(backClose);
+      if (entry.mounted) entry.remove();
+      if (TvMode.enabled) previousFocus?.requestFocus();
+    };
+    if (TvMode.enabled) TvBackHandlers.register(backClose);
 
     entry = OverlayEntry(
       builder: (overlayContext) => Stack(
@@ -149,6 +161,10 @@ class ChipMenu<T> extends StatelessWidget {
                                   ? scheme.outlineVariant.withValues(alpha: 0.55)
                                   : menuBorderColor.withValues(alpha: 0.28)),
                         InkWell(
+                          // On a TV the remote starts on the current value.
+                          autofocus: TvMode.enabled &&
+                              (v == selected ||
+                                  (selected == null && index == 0)),
                           mouseCursor: WidgetStateMouseCursor.clickable,
                           onTap: () {
                             close();

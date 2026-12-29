@@ -33,6 +33,7 @@ import 'noises_page.dart';
 import 'per_app_page.dart';
 import 'prefs.dart';
 import 'theme.dart';
+import 'tv.dart';
 import 'routing_page.dart';
 import 'app_toast.dart';
 import 'tor_bridges_page.dart';
@@ -2744,19 +2745,21 @@ class _SettingsSectionsState extends State<_SettingsSections> {
         ? theme.colorScheme.primary
         : _sectionColor(contentSectionTitle);
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    // Nested pages step back first; at a section root, back to the list.
+    // A TV is wide (two panes), so its remote Back needs the nested check
+    // too, otherwise it would jump straight home from a subpage.
+    final nested = _spoofSniOpen ||
+        _versionsOpen ||
+        _v2raySettingsOpen ||
+        _routingPage != null ||
+        _appearanceSubsection != null ||
+        _connectionSection != null ||
+        _connectionGroup != null ||
+        _firefoxSubpageBack != null;
     return PopScope(
-      canPop: !(narrow && !_showList),
+      canPop: !((narrow && !_showList) || (TvMode.enabled && nested)),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        // Nested pages step back first; at a section root, back to the list.
-        final nested = _spoofSniOpen ||
-            _versionsOpen ||
-            _v2raySettingsOpen ||
-            _routingPage != null ||
-            _appearanceSubsection != null ||
-            _connectionSection != null ||
-            _connectionGroup != null ||
-            _firefoxSubpageBack != null;
         if (nested) {
           _back();
         } else {

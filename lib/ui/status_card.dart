@@ -11,6 +11,7 @@ import '../services/xray_config.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'theme.dart';
+import 'tv.dart';
 import 'flag_text.dart';
 
 /// First-use SSH trust prompt. The card drops in from above and is centered over the app.
@@ -1162,6 +1163,8 @@ class _PowerButton extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
+                  // On a TV the remote starts on the connect button.
+                  autofocus: TvMode.enabled,
                   mouseCursor: WidgetStateMouseCursor.clickable,
                   hoverColor: Colors.transparent,
                   focusColor: Colors.transparent,

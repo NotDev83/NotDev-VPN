@@ -6,6 +6,7 @@ import 'state/app_state.dart';
 import 'ui/home_page.dart';
 import 'ui/setup_wizard.dart';
 import 'ui/theme.dart';
+import 'ui/tv.dart';
 import 'services/windows_lifecycle.dart';
 import 'product.dart';
 
@@ -13,6 +14,10 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Android TV detection before the first frame, so remote focus/back
+  // behaviour is right from the start. No-op off Android.
+  await TvMode.load();
+  TvMode.installBackHandler(_navigatorKey);
   final state = AppState();
   await state.init(cleanStart: args.contains('--notdev-clean-start'));
   await WindowsLifecycle.initialize(_navigatorKey, state);
@@ -48,7 +53,12 @@ class NotDevApp extends StatelessWidget {
             ),
             child: SafeArea(
               top: false,
-              child: child ?? const SizedBox.shrink(),
+              // On a TV: D-pad shortcuts, visible focus ring, dialogs
+              // above the TV keyboard. Inert on phone/Windows.
+              child: TvRemoteShell(
+                onBack: () => TvMode.handleBack(_navigatorKey),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
           theme: buildTheme(Brightness.light, state.themeColor.value, fontFamily: state.fontFamily.value),

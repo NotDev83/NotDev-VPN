@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../services/vpn_channel.dart';
 import '../models/settings.dart';
 import '../state/app_state.dart';
+import 'tv.dart';
 
 class PerAppPage extends StatefulWidget {
   const PerAppPage({super.key});
@@ -15,6 +16,15 @@ class PerAppPage extends StatefulWidget {
 class _PerAppPageState extends State<PerAppPage> {
   late final Future<List<InstalledApp>> _apps = VpnChannel.installedApps();
   String _query = '';
+  // On a TV the search field is skipped by the remote (focusing it would
+  // open the TV keyboard and trap the D-pad); its search button opens it.
+  final _searchFocus = FocusNode(skipTraversal: TvMode.enabled);
+
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    super.dispose();
+  }
   // Default view: normal (user) apps only; system apps via the toggle.
   bool _showSystem = false;
 
@@ -73,8 +83,15 @@ class _PerAppPageState extends State<PerAppPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Symbols.search_rounded),
+              focusNode: _searchFocus,
+              decoration: InputDecoration(
+                prefixIcon: TvMode.enabled
+                    ? IconButton(
+                        tooltip: 'Search apps',
+                        icon: const Icon(Symbols.search_rounded),
+                        onPressed: () => _searchFocus.requestFocus(),
+                      )
+                    : const Icon(Symbols.search_rounded),
                 hintText: 'Search apps',
                 isDense: true,
               ),

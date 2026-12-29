@@ -12,6 +12,7 @@ import '../services/xray_config.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'theme.dart';
+import 'tv.dart';
 
 /// The connection's settings, above the status card: its type and mode, and where traffic
 /// leaves for the internet (the connection itself, the chain proxy, or Psiphon / Tor in a
@@ -28,12 +29,22 @@ class ConnectionCard extends StatefulWidget {
 class ConnectionCardState extends State<ConnectionCard> {
   final LayerLink _link = LayerLink();
   OverlayEntry? _panelEntry;
+  FocusNode? _focusBeforePanel;
+
+  bool _backClose() {
+    if (_panelEntry == null) return false;
+    collapse();
+    return true;
+  }
 
   void collapse() {
     final entry = _panelEntry;
     if (entry == null) return;
     _panelEntry = null;
+    TvBackHandlers.unregister(_backClose);
     entry.remove();
+    // Remote Back/tap-outside: focus returns to the Connections card.
+    if (TvMode.enabled) _focusBeforePanel?.requestFocus();
     if (mounted) setState(() {});
   }
 
@@ -42,6 +53,8 @@ class ConnectionCardState extends State<ConnectionCard> {
       collapse();
       return;
     }
+    _focusBeforePanel = FocusManager.instance.primaryFocus;
+    if (TvMode.enabled) TvBackHandlers.register(_backClose);
     _panelEntry = OverlayEntry(builder: (overlayContext) {
       final media = MediaQuery.of(overlayContext);
       final state = AppScope.of(overlayContext);
@@ -109,7 +122,10 @@ class ConnectionCardState extends State<ConnectionCard> {
             link: _link,
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
-            child: TapRegion(
+            child: FocusScope(
+              // On a TV, opening the panel moves the remote into it.
+              autofocus: TvMode.enabled,
+              child: TapRegion(
               groupId: kConnectionMenuTapRegionGroup,
               child: CardBorderStyleOverlay(
                 style: state.device.sidePanelBorderStyle,
@@ -256,6 +272,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                     ),
                   ),
                 ),
+            ),
             ),
           ),
         ],

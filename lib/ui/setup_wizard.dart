@@ -18,6 +18,7 @@ import '../services/net_errors.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
+import 'tv.dart';
 
 bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
 
@@ -494,6 +495,8 @@ class _GradientActionButton extends StatelessWidget {
       ],
     ),
     child: FilledButton(
+      // Wizard primary action: the remote starts here on a TV.
+      autofocus: TvMode.enabled,
       onPressed: onPressed,
       style: FilledButton.styleFrom(
         backgroundColor: Colors.transparent,
@@ -566,6 +569,7 @@ class _AccountStep extends StatelessWidget {
           // Takes the rest of the row, so the label stays on one line (and can't overflow).
           Expanded(
             child: FilledButton(
+              autofocus: TvMode.enabled,
               onPressed: onYes,
               child: const Text("I've verified it"),
             ),
@@ -1262,6 +1266,7 @@ class _InstallStepState extends State<_InstallStep> {
         TextButton(onPressed: widget.onBack, child: const Text('Back')),
         const Spacer(),
         FilledButton.icon(
+          autofocus: TvMode.enabled,
           onPressed: () => _run(_rows.keys),
           icon: const Icon(Symbols.cloud_upload_rounded),
           label: const Text('Install'),
@@ -1305,6 +1310,7 @@ class _InstallStepState extends State<_InstallStep> {
                     const Spacer(),
                   Expanded(
                     child: FilledButton(
+                      autofocus: TvMode.enabled,
                       onPressed: () => _run(failed),
                       child: const Text('Retry'),
                     ),

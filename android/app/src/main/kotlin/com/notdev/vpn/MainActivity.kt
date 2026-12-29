@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -16,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import io.flutter.embedding.android.FlutterActivity
@@ -62,11 +65,41 @@ class MainActivity : FlutterActivity() {
     private var pendingSave: Pair<MethodChannel.Result, String>? = null
     private var stateListener: CoreManager.Listener? = null
 
+    /** Whether this device is an Android TV / Google TV (remote, no touch). */
+    private fun isTv(): Boolean =
+        resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK ==
+            Configuration.UI_MODE_TYPE_TELEVISION
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler(::onMethodCall)
+        val methodChannel = MethodChannel(messenger, METHOD_CHANNEL)
+        methodChannel.setMethodCallHandler(::onMethodCall)
+
+        if (isTv()) {
+            // A TV is landscape and cannot turn; never portrait-lock it.
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            // Remote Back: let Flutter close an open menu/panel first, then
+            // step back one page/section. Only at the root (Flutter says
+            // not handled) does Android's standard Back apply: the app
+            // goes to the background, it is not killed.
+            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    methodChannel.invokeMethod("tvBack", null, object : MethodChannel.Result {
+                        override fun success(result: Any?) {
+                            if (result != true) moveTaskToBack(true)
+                        }
+                        override fun error(code: String, message: String?, details: Any?) {
+                            moveTaskToBack(true)
+                        }
+                        override fun notImplemented() {
+                            moveTaskToBack(true)
+                        }
+                    })
+                }
+            })
+        }
 
         EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -158,6 +191,7 @@ class MainActivity : FlutterActivity() {
 
     private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "isTv" -> result.success(isTv())
             "prepare" -> prepare(result, vpn = call.argument<Boolean>("vpn") ?: true)
             "supportsAppendHttpProxy" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             "start" -> {
