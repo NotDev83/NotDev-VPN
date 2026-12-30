@@ -348,8 +348,9 @@ jobs:
           - RPM: Fedora/RHEL (x86_64/aarch64)
           - Core tar.gz: cores only, no Flutter app
 
-          Modes: Proxy and System Proxy (GNOME gsettings). TUN (VPN) mode is
-          not available on Linux yet and reports a clear error."
+          Modes: Proxy, System Proxy (GNOME gsettings) and TUN. DEB/RPM grant
+          the core CAP_NET_ADMIN at install so TUN needs no password; the
+          AppImage asks for the admin password (pkexec) per TUN session."
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/* --clobber
             # Only the test prerelease gets its notes rewritten; a real
