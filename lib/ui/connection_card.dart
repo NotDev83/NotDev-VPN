@@ -1,4 +1,6 @@
 import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerEvent;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -28,8 +30,26 @@ class ConnectionCard extends StatefulWidget {
 
 class ConnectionCardState extends State<ConnectionCard> {
   final LayerLink _link = LayerLink();
+  final _cardKey = GlobalKey();
+  final _panelKey = GlobalKey();
   OverlayEntry? _panelEntry;
   FocusNode? _focusBeforePanel;
+
+  @override
+  void initState() {
+    super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onGlobalPointerDown);
+  }
+
+  void _onGlobalPointerDown(PointerEvent event) {
+    if (event is! PointerDownEvent || _panelEntry == null) return;
+    bool inside(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return false;
+      return (box.localToGlobal(Offset.zero) & box.size).contains(event.position);
+    }
+    if (!inside(_cardKey) && !inside(_panelKey)) collapse();
+  }
 
   bool _backClose() {
     if (_panelEntry == null) return false;
@@ -95,15 +115,6 @@ class ConnectionCardState extends State<ConnectionCard> {
       final chain = state.exitChain;
       return Stack(
         children: [
-          // Android: tap anywhere outside the panel closes it
-          // (translucent: the tap still reaches the control underneath).
-          if (defaultTargetPlatform == TargetPlatform.android)
-            Positioned.fill(
-              child: Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) => collapse(),
-              ),
-            ),
           if (widget.overlayHeaderBuilder != null)
             CompositedTransformFollower(
               link: _link,
@@ -122,7 +133,9 @@ class ConnectionCardState extends State<ConnectionCard> {
             link: _link,
             showWhenUnlinked: false,
             offset: const Offset(12, 68),
-            child: FocusScope(
+            child: KeyedSubtree(
+              key: _panelKey,
+              child: FocusScope(
               // On a TV, opening the panel moves the remote into it.
               autofocus: TvMode.enabled,
               child: TapRegion(
@@ -274,6 +287,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                 ),
             ),
             ),
+              ),
           ),
         ],
       );
@@ -284,6 +298,7 @@ class ConnectionCardState extends State<ConnectionCard> {
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onGlobalPointerDown);
     _panelEntry?.remove();
     _panelEntry = null;
     super.dispose();
@@ -321,6 +336,8 @@ class ConnectionCardState extends State<ConnectionCard> {
       onTapOutside: (_) => collapse(),
       child: CompositedTransformTarget(
         link: _link,
+        child: KeyedSubtree(
+          key: _cardKey,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: CardBorderStyleOverlay(
@@ -375,6 +392,7 @@ class ConnectionCardState extends State<ConnectionCard> {
                 ),
               ),
             ),
+          ),
           ),
         ),
       ),

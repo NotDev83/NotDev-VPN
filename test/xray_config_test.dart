@@ -1560,7 +1560,9 @@ void main() {
     final finalMask =
         outboundsOf(c, 'proxy').single['streamSettings']['finalmask'] as Map;
     expect(finalMask['tcp'], isNotEmpty);
-    expect(finalMask['udp'], isNotEmpty);
+    expect(tags, containsAll(['http-fragment', 'udp-noise']));
+    expect(rules.any((r) => r['outboundTag'] == 'udp-noise'), isTrue);
+    expect(rules.any((r) => r['outboundTag'] == 'http-fragment'), isTrue);
     expect(rules.last['outboundTag'], 'proxy');
     dump('serverless_fragment', c);
   });
@@ -1591,9 +1593,11 @@ void main() {
   );
 
   test(
-    'Serverless defaults to DNS and uses private deployment DoH servers',
+    'Serverless DNS mode uses private deployment DoH servers',
     () async {
-      final c = (await builder({}, const {}, [
+      final c = (await builder({}, {
+        'connection': {'serverlessMode': 'dns'},
+      }, [
         'https://workers.example/worker-uuid',
         'https://pages.example/pages-uuid',
         'https://custom.example/custom-uuid',
@@ -1601,7 +1605,7 @@ void main() {
 
       expect(
         XrayConfigBuilder.serverlessModeOf(const DeviceSettings()),
-        ServerlessMode.dns,
+        ServerlessMode.packet,
       );
       expect(c['outbounds'].map((o) => o['tag']), contains('proxy'));
       expect(
@@ -1615,6 +1619,16 @@ void main() {
       ]);
     },
   );
+
+  test('Serverless DNS without a worker falls back to public DoH', () async {
+    final c = (await builder({}, {
+      'connection': {'serverlessMode': 'dns'},
+    }).build(ConnectionMode.serverless)).config;
+    expect((c['dns']['servers'] as List).whereType<String>().toList(), [
+      'https+local://8.8.8.8/dns-query',
+      'https+local://1.1.1.1/dns-query',
+    ]);
+  });
 
   group('Domain Fronting', () {
     const fronting = {
@@ -2767,7 +2781,7 @@ void main() {
         outboundsOf(c, 'proxy').single['streamSettings']['finalmask'] as Map;
     expect((mask['tcp'] as List).single['settings']['lengths'], ['7-9']);
     final noise =
-        (outboundsOf(c, 'proxy').single['streamSettings']['finalmask']['udp']
+        (outboundsOf(c, 'udp-noise').single['streamSettings']['finalmask']['udp']
                     as List)
                 .single['settings']
             as Map;

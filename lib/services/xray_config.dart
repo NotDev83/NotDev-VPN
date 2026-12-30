@@ -2,8 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 
 import '../models/settings.dart';
 import '../product.dart';
@@ -433,7 +432,7 @@ class XrayConfigBuilder {
 
   static ServerlessMode serverlessModeOf(DeviceSettings device) =>
       ServerlessMode.values.asNameMap()[device.serverlessMode] ??
-      ServerlessMode.values.first;
+      ServerlessMode.packet;
 
   /// The Psiphon / Tor type: the exit process connects by itself (the app is outside the VPN),
   /// and the socks outbound to it is the "proxy".
@@ -979,7 +978,9 @@ class XrayConfigBuilder {
   Future<XrayBuild> _buildServerlessPacket() async {
     final config = await _buildConfig(
       outbounds: [
-        _freedomOutbound('proxy', isFragment: true, isUdpNoise: true),
+        _freedomOutbound('proxy', isFragment: true),
+        _freedomOutbound('http-fragment', isFragment: true, packets: '1-1'),
+        _freedomOutbound('udp-noise', isUdpNoise: true),
       ],
       isBalancer: false,
       isServerlessPacket: true,
@@ -1515,8 +1516,15 @@ class XrayConfigBuilder {
     final unknownHosts = [];
     if (isServerlessDns) {
       final dnsSettings = _serverless.dnsSettings;
+      // Without a deployed worker there are no private DoH endpoints; fall back to
+      // public DoH so DNS mode still resolves instead of connecting with no DNS server.
       final selectedServers = dnsSettings.servers.isEmpty
-          ? defaultPrivateDnsServers
+          ? (defaultPrivateDnsServers.isEmpty
+                    ? const [
+                        'https://8.8.8.8/dns-query',
+                        'https://1.1.1.1/dns-query',
+                      ]
+                    : defaultPrivateDnsServers)
                 .map((address) => SelectedDnsServer(addresses: [address]))
                 .toList()
           : dnsSettings.servers;
@@ -1870,6 +1878,17 @@ class XrayConfigBuilder {
     ];
     add(ip: bypassIps, outbound: 'direct');
 
+    if (isServerlessPacket) {
+      // BPB Serverless: plain HTTP gets first-packet fragmentation, QUIC/UDP-443
+      // gets UDP noise; TLS goes through the fragment outbound below.
+      add(network: 'tcp', protocol: ['http'], outbound: 'http-fragment');
+      add(network: 'udp', protocol: ['quic'], outbound: 'udp-noise');
+      add(
+        network: 'udp',
+        port: '443,2053,2083,2087,2096,8443',
+        outbound: 'udp-noise',
+      );
+    }
     if (_hasExit) rules.insertAll(0, exitWorkerlessRules);
     // Tor only carries TCP, including when selected as the Firefox VPN exit. Refuse UDP in
     // that case; Firefox's default SOCKS exit and Psiphon / UDP-capable chains can carry UDP.

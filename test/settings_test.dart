@@ -699,12 +699,12 @@ void main() {
     link: 'wireguard://cHJpdmF0ZQ%3D%3D@192.0.2.2:51820?publickey=cHVibGlj&address=10.0.0.2%2F32#WG',
   );
 
-  test('Serverless defaults to its first mode, DNS', () {
-    expect(const DeviceSettings().serverlessMode, 'dns');
+  test('Serverless defaults to Packet like BPB', () {
+    expect(const DeviceSettings().serverlessMode, 'packet');
     final unknownMode = DeviceSettings.fromJson({
       'connection': {'serverlessMode': 'unknown'},
     });
-    expect(XrayConfigBuilder.serverlessModeOf(unknownMode), ServerlessMode.dns);
+    expect(XrayConfigBuilder.serverlessModeOf(unknownMode), ServerlessMode.packet);
     expect(
       XrayConfigBuilder.serverlessModeOf(
         DeviceSettings.fromJson({
@@ -715,7 +715,7 @@ void main() {
     );
     expect(
       XrayConfigBuilder.serverlessModeOf(const DeviceSettings()),
-      ServerlessMode.dns,
+      ServerlessMode.packet,
     );
   });
 

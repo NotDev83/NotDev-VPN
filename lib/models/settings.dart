@@ -1714,7 +1714,7 @@ class DeviceSettings {
     this.workerVariant = 'normal',
     this.warpVariant = 'normal',
     this.masqueVariant = 'normal',
-    this.serverlessMode = 'dns',
+    this.serverlessMode = 'packet',
     this.torBridge = 'snowflake-amp',
     this.exitNode = ExitNode.worker,
     this.exitNodes = const {},

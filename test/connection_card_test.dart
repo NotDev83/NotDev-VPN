@@ -8,11 +8,10 @@ import 'package:notdev_vpn/ui/theme.dart';
 
 void main() {
   testWidgets(
-    'Connections menu stays open for actionable controls and closes on a true outside tap',
+    'Connections menu closes on any outside tap on desktop too',
     (tester) async {
-      // Desktop panel behavior: on Android a translucent full-screen
-      // listener closes the panel on any outside tap, safe controls
-      // included. The test host reports Android, so pin Linux.
+      // All platforms: a translucent full-screen listener closes the panel
+      // on any outside tap. Pin Linux to prove desktop behaves like Android.
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.physicalSize = const Size(1000, 1000);
@@ -69,14 +68,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Type'), findsOneWidget);
 
-      // A real, actionable control outside the card must receive the tap and
-      // keep the selector open.
+      // A real, actionable control outside the card receives the tap and
+      // the panel closes.
       await tester.tap(find.text('Outside control'));
       await tester.pumpAndSettle();
       expect(controlTaps, 1);
-      expect(find.text('Type'), findsOneWidget);
+      expect(find.text('Type'), findsNothing);
 
-      // An otherwise empty area is a genuine outside tap and dismisses it.
+      // Reopen; an empty area also dismisses it.
+      await tester.tap(find.text('Connections'));
+      await tester.pumpAndSettle();
+      expect(find.text('Type'), findsOneWidget);
       await tester.tapAt(const Offset(850, 900));
       await tester.pumpAndSettle();
       expect(blankTaps, 1);

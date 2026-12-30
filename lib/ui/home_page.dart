@@ -154,7 +154,9 @@ class _HomePageState extends State<HomePage> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: IgnorePointer(
+            // Cached layer: full-screen blur must not repaint on 1s traffic ticks.
+            child: RepaintBoundary(
+              child: IgnorePointer(
               child: ClipRect(
                 child: ImageFiltered(
                   imageFilter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
@@ -166,6 +168,7 @@ class _HomePageState extends State<HomePage> {
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
+              ),
               ),
             ),
           ),

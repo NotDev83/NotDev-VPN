@@ -674,7 +674,8 @@ class _SpeedMetric extends StatelessWidget {
                       speedUnit,
                       maxLines: 1,
                       softWrap: false,
-                      style: valueStyle?.copyWith(fontSize: (valueStyle.fontSize ?? 13) / 2),
+                      // Desktop (Windows/Linux) unit larger; Android uses _CombinedSpeedMetric.
+                      style: valueStyle?.copyWith(fontSize: 10),
                     ),
                   ),
                 ),

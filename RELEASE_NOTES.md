@@ -13,6 +13,12 @@
 - App icon installed at all standard sizes with a refreshed icon cache, so it shows correctly in the app list/menu.
 - More spacing above the Add button in the empty V2Ray subscriptions card.
 
+### Fixes
+- **Serverless now opens sites:** it defaults to Packet mode like BPB (fragment for TLS, first-packet fragment for HTTP, UDP noise for QUIC) instead of DNS-only mode, and DNS mode without a deployed worker falls back to public DoH instead of connecting with no DNS server at all. Connection verification now also runs for Serverless DNS.
+- Connections panel on Windows/Linux closes on a click anywhere outside it, like Android.
+- Lower GPU use while connected on desktop: the blurred home background is a cached layer and idle traffic ticks no longer rebuild the home page.
+- Larger download/upload speed unit (KB/s, MB/s) on Windows/Linux; Android unchanged.
+
 ### All platforms
 - **Dark theme is now the default** on every OS for new installs; a theme you already chose is kept.
 - **Appearance → UI Scale:** scale the whole interface from 100% to 175% in 25% steps, applied live and saved. Default 150% on Linux (where the OS scale is usually 100%), 100% elsewhere.

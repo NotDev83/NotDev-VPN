@@ -1770,6 +1770,7 @@ class AppState extends ChangeNotifier {
       try {
         final t = await VpnChannel.traffic();
         if (!isConnected) return;
+        final changed = t.up != upSpeed || t.down != downSpeed;
         upSpeed = t.up;
         downSpeed = t.down;
         if (isDesktopCore || defaultTargetPlatform == TargetPlatform.android) {
@@ -1808,7 +1809,8 @@ class AppState extends ChangeNotifier {
             ),
           );
         }
-        notifyListeners();
+        // Idle connected: no rebuild (and no glass/blur repaint) every second.
+        if (changed || t.up != 0 || t.down != 0) notifyListeners();
       } catch (_) {
         // Core stopping; ignore.
       } finally {
@@ -2567,8 +2569,7 @@ class AppState extends ChangeNotifier {
       verifyConnection:
           mode.verifiesConnection ||
           aetherMode ||
-          (mode == ConnectionMode.serverless &&
-              serverlessMode != ServerlessMode.dns),
+          mode == ConnectionMode.serverless,
     );
   }
 
