@@ -231,7 +231,7 @@ class StatusCard extends StatelessWidget {
                               label: Text('VPN mode'),
                               icon: Icon(Symbols.shield_rounded, color: Color(0xFF22C55E)),
                             ),
-                          if (isWindowsDesktop)
+                          if (isWindowsDesktop || isLinuxDesktop)
                             const ButtonSegment<AppMode>(
                               value: AppMode.vpn,
                               label: Text('TUN'),
@@ -239,7 +239,7 @@ class StatusCard extends StatelessWidget {
                             ),
                         ],
                         selected: {
-                          isUnixDesktop &&
+                          isMacOSDesktop &&
                                   state.device.appMode == AppMode.vpn
                               ? AppMode.systemProxy
                               : state.device.appMode,

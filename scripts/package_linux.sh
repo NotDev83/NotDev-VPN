@@ -32,6 +32,23 @@ trap 'rm -rf "$WORK"' EXIT
 test -x "$BUNDLE/NotDev-VPN"
 test -x "$BUNDLE/NotDev-Core"
 test -f "$BUNDLE/notdev-vpn.png"
+ICON_NAME=$APPDIR_NAME
+# Install the icon at every standard hicolor size; a lone 512px icon is
+# downscaled badly (or missed) by some menus, e.g. Cinnamon's app list.
+install_icons() { # dest-root
+  local root=$1 size
+  for size in 16 24 32 48 64 128 256 512; do
+    mkdir -p "$root/usr/share/icons/hicolor/${size}x${size}/apps"
+    python3 - "$BUNDLE/notdev-vpn.png" \
+      "$root/usr/share/icons/hicolor/${size}x${size}/apps/$ICON_NAME.png" "$size" <<'PYEOF' || \
+      cp "$BUNDLE/notdev-vpn.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/$ICON_NAME.png"
+import sys
+from PIL import Image
+src, dst, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+Image.open(src).convert("RGBA").resize((size, size), Image.LANCZOS).save(dst)
+PYEOF
+  done
+}
 if [ "$PRODUCT" = firefox ]; then
   test -x "$BUNDLE/Firefox-VPN-Core"
 else
@@ -48,12 +65,12 @@ HERE=$(dirname "$(readlink -f "$0")")
 exec "$HERE/NotDev-VPN" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
-sed -e "s|@EXEC@|NotDev-VPN|" -e "s|@ICON@|notdev-vpn|" \
+sed -e "s|@EXEC@|NotDev-VPN|" -e "s|@ICON@|$ICON_NAME|" \
   -e "s|^Name=.*|Name=$DISPLAY|" -e "s|^StartupWMClass=.*|StartupWMClass=$WMCLASS|" \
-  packaging/linux/notdev-vpn.desktop > "$APPDIR/$APPDIR_NAME.desktop"
-cp "$BUNDLE/notdev-vpn.png" "$APPDIR/notdev-vpn.png"
-mkdir -p "$APPDIR/usr/share/icons/hicolor/512x512/apps"
-cp "$BUNDLE/notdev-vpn.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/notdev-vpn.png"
+  packaging/linux/notdev-vpn.desktop > "$APPDIR/$WMCLASS.desktop"
+cp "$BUNDLE/notdev-vpn.png" "$APPDIR/$ICON_NAME.png"
+cp "$BUNDLE/notdev-vpn.png" "$APPDIR/.DirIcon"
+install_icons "$APPDIR"
 chmod -R a+rX "$APPDIR"
 ARCH="$RPM_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream \
   "$APPDIR" "$OUT/$PREFIX-linux-$ARCH.AppImage"
@@ -62,16 +79,25 @@ ARCH="$RPM_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream \
 # Payload lives in /opt/<app> (Flutter bundle + cores must stay together);
 # a /usr/bin symlink, desktop entry and icon make it a normal installed app.
 STAGE="$WORK/stage"
-mkdir -p "$STAGE/opt/$APPDIR_NAME" "$STAGE/usr/share/applications" \
-  "$STAGE/usr/share/icons/hicolor/512x512/apps"
+mkdir -p "$STAGE/opt/$APPDIR_NAME" "$STAGE/usr/share/applications"
 cp -a "$BUNDLE/." "$STAGE/opt/$APPDIR_NAME/"
 chmod -R a+rX "$STAGE/opt/$APPDIR_NAME"
-sed -e "s|@EXEC@|/opt/$APPDIR_NAME/NotDev-VPN|" -e "s|@ICON@|notdev-vpn|" \
+sed -e "s|@EXEC@|/opt/$APPDIR_NAME/NotDev-VPN|" -e "s|@ICON@|$ICON_NAME|" \
   -e "s|^Name=.*|Name=$DISPLAY|" -e "s|^StartupWMClass=.*|StartupWMClass=$WMCLASS|" \
-  packaging/linux/notdev-vpn.desktop > "$STAGE/usr/share/applications/$APPDIR_NAME.desktop"
-cp "$BUNDLE/notdev-vpn.png" "$STAGE/usr/share/icons/hicolor/512x512/apps/notdev-vpn.png"
+  packaging/linux/notdev-vpn.desktop > "$STAGE/usr/share/applications/$WMCLASS.desktop"
+install_icons "$STAGE"
+# Post-install: CAP_NET_ADMIN on the core so TUN works without a password
+# prompt, plus icon/desktop cache refresh so the menu icon shows at once.
+cat > "$WORK/postinstall.sh" <<POSTEOF
+#!/bin/sh
+setcap cap_net_admin,cap_net_raw+ep /opt/$APPDIR_NAME/NotDev-Core 2>/dev/null || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q /usr/share/applications 2>/dev/null || true
+exit 0
+POSTEOF
+chmod +x "$WORK/postinstall.sh"
 
-# nfpm version must be a plain semver-ish version; 2.4.1-ND15 -> 2.4.1.15
+# nfpm version must be a plain semver-ish version; 2.4.1-ND16 -> 2.4.1.16
 PKG_VERSION=$(echo "$VERSION" | sed -E 's/-ND([0-9]+)$/.\1/')
 cat > "$WORK/nfpm.yaml" <<EOF
 name: $APPDIR_NAME
@@ -81,27 +107,34 @@ version: $PKG_VERSION
 section: net
 priority: optional
 maintainer: NotDev
-description: $DISPLAY client (Proxy and System Proxy modes)
+description: $DISPLAY client (Proxy, System Proxy and TUN modes)
 homepage: https://github.com/NotDev83/NotDev-VPN
 license: GPL-3.0
 depends:
   - libgtk-3-0
   - libsecret-1-0
   - libglib2.0-0
+  - libcap2-bin
+  - policykit-1
+scripts:
+  postinstall: $WORK/postinstall.sh
 overrides:
   rpm:
     depends:
       - gtk3
       - libsecret
       - glib2
+      - libcap
+      - polkit
 contents:
   - src: $STAGE/opt/$APPDIR_NAME
     dst: /opt/$APPDIR_NAME
     type: tree
-  - src: $STAGE/usr/share/applications/$APPDIR_NAME.desktop
-    dst: /usr/share/applications/$APPDIR_NAME.desktop
-  - src: $STAGE/usr/share/icons/hicolor/512x512/apps/notdev-vpn.png
-    dst: /usr/share/icons/hicolor/512x512/apps/notdev-vpn.png
+  - src: $STAGE/usr/share/applications/$WMCLASS.desktop
+    dst: /usr/share/applications/$WMCLASS.desktop
+  - src: $STAGE/usr/share/icons
+    dst: /usr/share/icons
+    type: tree
   - src: /opt/$APPDIR_NAME/NotDev-VPN
     dst: /usr/bin/$APPDIR_NAME
     type: symlink

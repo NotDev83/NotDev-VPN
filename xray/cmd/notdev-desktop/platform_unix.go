@@ -15,12 +15,6 @@ const exeSuffix = ""
 
 const firefoxCoreName = "Firefox-VPN-Core"
 
-// TUN needs a privileged helper (root-owned TUN device, routes and DNS
-// restore) that does not exist yet on Linux/macOS. Proxy and System Proxy
-// modes work unprivileged; VPN (TUN) mode fails clearly instead of half
-// starting.
-const tunSupported = false
-const tunUnsupportedMessage = "TUN (VPN) mode is not available on Linux/macOS yet. Use System Proxy or Proxy mode."
 
 func aetherExecutable(root string) string {
 	return filepath.Join(root, "aether", "aether")

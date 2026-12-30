@@ -25,7 +25,9 @@ Future<void> main(List<String> args) async {
   if (args.contains('--notdev-elevated-tun')) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Let the unelevated copy and its core process exit before binding port 10880 again.
-      unawaited(Future<void>.delayed(const Duration(seconds: 2), state.connect));
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 2), state.connect),
+      );
     });
   }
 }
@@ -40,29 +42,74 @@ class NotDevApp extends StatelessWidget {
       state: state,
       // Rebuilds when the theme or global text scale changes in Settings.
       child: ListenableBuilder(
-        listenable: Listenable.merge([state.themeColor, state.themeMode, state.fontScale, state.fontFamily]),
+        listenable: Listenable.merge([
+          state.themeColor,
+          state.themeMode,
+          state.fontScale,
+          state.fontFamily,
+          state.uiScalePercent,
+        ]),
         builder: (context, _) => MaterialApp(
           navigatorKey: _navigatorKey,
           title: appProductName,
           debugShowCheckedModeBanner: false,
           // Android can draw the app into the navigation bar area (notably with
           // gesture navigation). Keep every route's content above that inset.
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(state.fontScale.value),
-            ),
-            child: SafeArea(
-              top: false,
-              // On a TV: D-pad shortcuts, visible focus ring, dialogs
-              // above the TV keyboard. Inert on phone/Windows.
-              child: TvRemoteShell(
-                onBack: () => TvMode.handleBack(_navigatorKey),
-                child: child ?? const SizedBox.shrink(),
+          builder: (context, child) {
+            // UI Scale (Appearance): lay the whole app out at 1/scale of
+            // the window and paint it scaled up, so every element grows,
+            // not only text. 100% is the unscaled layout.
+            final scale = state.uiScalePercent.value / 100;
+            final mq = MediaQuery.of(context);
+            final scaledSize = Size(
+              mq.size.width / scale,
+              mq.size.height / scale,
+            );
+            EdgeInsets divide(EdgeInsets e) => EdgeInsets.fromLTRB(
+              e.left / scale,
+              e.top / scale,
+              e.right / scale,
+              e.bottom / scale,
+            );
+            return MediaQuery(
+              data: mq.copyWith(
+                size: scaledSize,
+                devicePixelRatio: mq.devicePixelRatio * scale,
+                padding: divide(mq.padding),
+                viewPadding: divide(mq.viewPadding),
+                viewInsets: divide(mq.viewInsets),
+                systemGestureInsets: divide(mq.systemGestureInsets),
+                textScaler: TextScaler.linear(state.fontScale.value),
               ),
-            ),
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: scaledSize.width,
+                  height: scaledSize.height,
+                  child: SafeArea(
+                    top: false,
+                    // On a TV: D-pad shortcuts, visible focus ring, dialogs
+                    // above the TV keyboard. Inert on phone/Windows.
+                    child: TvRemoteShell(
+                      onBack: () => TvMode.handleBack(_navigatorKey),
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+          theme: buildTheme(
+            Brightness.light,
+            state.themeColor.value,
+            fontFamily: state.fontFamily.value,
           ),
-          theme: buildTheme(Brightness.light, state.themeColor.value, fontFamily: state.fontFamily.value),
-          darkTheme: buildTheme(Brightness.dark, state.themeColor.value, fontFamily: state.fontFamily.value),
+          darkTheme: buildTheme(
+            Brightness.dark,
+            state.themeColor.value,
+            fontFamily: state.fontFamily.value,
+          ),
           scrollBehavior: const ConnectionMenuScrollBehavior(),
           themeMode: state.themeMode.value,
           home: const _Root(),
@@ -81,7 +128,9 @@ class _Root extends StatelessWidget {
     final needsSetup = AppScope.of(context).needsSetup;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
-      child: needsSetup ? const SetupWizard(key: ValueKey('setup')) : const HomePage(key: ValueKey('home')),
+      child: needsSetup
+          ? const SetupWizard(key: ValueKey('setup'))
+          : const HomePage(key: ValueKey('home')),
     );
   }
 }

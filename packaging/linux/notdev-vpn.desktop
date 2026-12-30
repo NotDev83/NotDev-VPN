@@ -2,6 +2,7 @@
 Type=Application
 Name=NotDev VPN
 Comment=NotDev VPN client
+GenericName=VPN Client
 Exec=@EXEC@
 Icon=@ICON@
 Terminal=false

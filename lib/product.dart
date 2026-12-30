@@ -54,8 +54,8 @@ bool get isLinuxDesktop =>
 bool get isMacOSDesktop =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
-/// Linux and macOS share the Unix desktop behaviour: no TUN yet (Proxy and
-/// System Proxy only), no tray plugin, read-only install location.
+/// Linux and macOS share most Unix desktop behaviour (read-only install
+/// location); TUN is Linux-only here, macOS has Proxy/System Proxy only.
 bool get isUnixDesktop => isLinuxDesktop || isMacOSDesktop;
 
 bool get isWindowsDesktop =>

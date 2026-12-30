@@ -144,6 +144,7 @@ class AppState extends ChangeNotifier {
   static const _kRemoteDnsStored = 'remoteDns.stored';
   static const _kLastAutomaticUpdatePrompt = 'updates.lastAutomaticPromptAt';
   static const _kSecretAccounts = 'cloudflareAccounts';
+  static const _kSecretAccountsStored = 'cloudflareAccounts.stored';
   static const _kGeoAssetsUpdatedAt = 'geoAssetsUpdatedAt';
   static const _kGeoAssetsCountry = 'geoAssetsCountry';
   static const _kGeoAssetsFingerprint = 'geoAssetsFingerprint';
@@ -277,7 +278,8 @@ class AppState extends ChangeNotifier {
 
   /// App theme colour and light/dark mode. Separate notifiers so only the theme rebuilds.
   final themeColor = ValueNotifier(ThemeColor.blue);
-  final themeMode = ValueNotifier(ThemeMode.system);
+  final themeMode = ValueNotifier(ThemeMode.dark);
+  final uiScalePercent = ValueNotifier(100);
   final fontScale = ValueNotifier(1.0);
   final fontFamily = ValueNotifier<String>('Tahoma');
   List<UserFont> userFonts = [];
@@ -412,8 +414,7 @@ class AppState extends ChangeNotifier {
               isDesktopCore ||
               defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.gool =>
-          isDesktopCore ||
-              defaultTargetPlatform == TargetPlatform.android,
+          isDesktopCore || defaultTargetPlatform == TargetPlatform.android,
         ConnectionMode.firefox =>
           firefoxAvailableOn(defaultTargetPlatform) &&
               (isDesktopCore ||
@@ -426,16 +427,14 @@ class AppState extends ChangeNotifier {
   /// The chosen type, or the first available one when it can't be used (yet).
   CoreType get core {
     if (mode == ConnectionMode.gool) return CoreType.aether;
-    return (isDesktopCore ||
-                defaultTargetPlatform == TargetPlatform.android) &&
+    return (isDesktopCore || defaultTargetPlatform == TargetPlatform.android) &&
             (mode == ConnectionMode.masque || mode == ConnectionMode.warp)
         ? CoreType.values.asNameMap()[device.connectionCore] ?? CoreType.bpb
         : CoreType.bpb;
   }
 
   bool get showCoreSelector =>
-      (isDesktopCore ||
-          defaultTargetPlatform == TargetPlatform.android) &&
+      (isDesktopCore || defaultTargetPlatform == TargetPlatform.android) &&
       (mode == ConnectionMode.masque || mode == ConnectionMode.warp);
 
   void setCore(CoreType value) => write('device.connection.core', value.name);
@@ -537,8 +536,9 @@ class AppState extends ChangeNotifier {
   Future<void> openMitmCaCertificate() => VpnChannel.openMitmCaCertificate();
 
   void setAppMode(AppMode value) {
-    // Linux/macOS have no TUN yet; System Proxy is the full-device equivalent.
-    if (isUnixDesktop && value == AppMode.vpn) value = AppMode.systemProxy;
+    // macOS has no TUN yet; System Proxy is the full-device equivalent.
+    // Linux TUN runs through the privileged core (setcap/pkexec).
+    if (isMacOSDesktop && value == AppMode.vpn) value = AppMode.systemProxy;
     write('device.appMode', value.name);
   }
 
@@ -668,7 +668,8 @@ class AppState extends ChangeNotifier {
   void _syncV2rayAutoUpdateTimer() {
     // Background subscription refresh is a production Windows service. Avoid a
     // permanent periodic timer in debug/test runs, where fakeAsync checks pending timers.
-    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS) || kDebugMode) {
+    if (!(Platform.isWindows || Platform.isLinux || Platform.isMacOS) ||
+        kDebugMode) {
       _v2rayAutoUpdateTimer?.cancel();
       _v2rayAutoUpdateTimer = null;
       return;
@@ -868,6 +869,9 @@ class AppState extends ChangeNotifier {
   void setFontScale(double value) =>
       write('device.fontScale', value.clamp(0.8, 1.3));
 
+  void setUiScalePercent(int value) =>
+      write('device.uiScale', ((value / 25).round() * 25).clamp(100, 175));
+
   Future<void> applyFontFamily(String family) async {
     final custom = userFonts.where((font) => font.family == family).firstOrNull;
     if (custom != null) {
@@ -905,7 +909,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refreshUserFonts({bool notify = true}) async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) return;
+    if (!Platform.isWindows &&
+        !Platform.isLinux &&
+        !Platform.isMacOS &&
+        !Platform.isAndroid)
+      return;
     try {
       userFonts = Platform.isAndroid
           ? [
@@ -1000,6 +1008,10 @@ class AppState extends ChangeNotifier {
     SharedPreferences.setPrefix('bpb_$_portableNamespace.');
     _prefs = await SharedPreferences.getInstance();
     _prefsReady = true;
+    // A truly fresh install has no preferences yet. On Linux, reading the
+    // secret store then would pop the OS keyring password prompt before
+    // anything was ever saved, so the read below is skipped in that case.
+    final hadPriorPrefs = _prefs.getKeys().isNotEmpty;
     _profile = null; // rebuild with the stored geo-assets country
     allTimeUp = _prefs.getInt('traffic.allTimeUp') ?? 0;
     allTimeDown = _prefs.getInt('traffic.allTimeDown') ?? 0;
@@ -1099,7 +1111,16 @@ class AppState extends ChangeNotifier {
     }
 
     try {
-      final accounts = await _secrets.read(key: _secretAccountsKey);
+      final mayHaveSecrets =
+          !Platform.isLinux ||
+          hadPriorPrefs ||
+          _prefs.getBool(_kSecretAccountsStored) == true;
+      final accounts = mayHaveSecrets
+          ? await _secrets.read(key: _secretAccountsKey)
+          : null;
+      if (accounts != null) {
+        await _prefs.setBool(_kSecretAccountsStored, true);
+      }
       if (accounts != null) {
         final rawAccounts = (jsonDecode(accounts) as List)
             .whereType<Map>()
@@ -1119,10 +1140,7 @@ class AppState extends ChangeNotifier {
                 'vless': deployment['vless'],
               });
               if (legacy != null) {
-                _stored = _stored.updated(
-                  'general.remoteDns.server',
-                  legacy,
-                );
+                _stored = _stored.updated('general.remoteDns.server', legacy);
                 _profile = null;
                 _remoteDnsStored = true;
                 await _prefs.setString(
@@ -1164,7 +1182,10 @@ class AppState extends ChangeNotifier {
     CloudflareClient.tunnelPort = () => isConnected ? LocalProxy.port : null;
     notifyListeners();
     unawaited(refreshMyIps());
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) {
+    if (Platform.isWindows ||
+        Platform.isLinux ||
+        Platform.isMacOS ||
+        Platform.isAndroid) {
       unawaited(_restoreUserFonts());
     }
     _redeployDue();
@@ -1177,7 +1198,10 @@ class AppState extends ChangeNotifier {
         (_) => refreshLanIp(),
       );
     }
-    if ((Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) &&
+    if ((Platform.isWindows ||
+            Platform.isLinux ||
+            Platform.isMacOS ||
+            Platform.isAndroid) &&
         !kDebugMode) {
       unawaited(_checkForUpdateIfDue());
       _updateCheckTimer = Timer.periodic(
@@ -1249,6 +1273,7 @@ class AppState extends ChangeNotifier {
             !path.startsWith('device.sshProfiles') &&
             path != 'device.sshSelectedProfileId' &&
             path != 'device.fontScale' &&
+            path != 'device.uiScale' &&
             path != 'device.connectionInfoUrl' &&
             path != 'device.customChoiceValues',
         connectionSelection:
@@ -1366,8 +1391,11 @@ class AppState extends ChangeNotifier {
     themeColor.value =
         ThemeColor.values.asNameMap()[device.themeColor] ?? ThemeColor.blue;
     themeMode.value =
-        ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.system;
+        ThemeMode.values.asNameMap()[device.themeMode] ?? ThemeMode.dark;
     fontScale.value = device.fontScale;
+    uiScalePercent.value = device.effectiveUiScalePercent(
+      isLinux: defaultTargetPlatform == TargetPlatform.linux,
+    );
     fontFamily.value = device.fontFamily;
   }
 
@@ -1743,8 +1771,7 @@ class AppState extends ChangeNotifier {
         if (!isConnected) return;
         upSpeed = t.up;
         downSpeed = t.down;
-        if (isDesktopCore ||
-            defaultTargetPlatform == TargetPlatform.android) {
+        if (isDesktopCore || defaultTargetPlatform == TargetPlatform.android) {
           // Both hosts read and reset Xray's counters each second, so
           // these values are deltas; accumulate them for the session and history.
           totalUp += t.up;
@@ -2148,8 +2175,9 @@ class AppState extends ChangeNotifier {
 
   Future<bool> get hasAetherMasqueIdentity {
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return _aetherMasqueIdentityCheck ??=
-          VpnChannel.aetherIdentityExists('masque');
+      return _aetherMasqueIdentityCheck ??= VpnChannel.aetherIdentityExists(
+        'masque',
+      );
     }
     if (!isDesktopCore) {
       return Future.value(false);
@@ -2275,8 +2303,7 @@ class AppState extends ChangeNotifier {
     int timeoutSeconds = 480,
     void Function(AetherScanResult result)? onResult,
   }) async {
-    if (!isDesktopCore &&
-        defaultTargetPlatform != TargetPlatform.android) {
+    if (!isDesktopCore && defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError(
         'Aether endpoint scanning is not available on this platform yet.',
       );
@@ -2409,6 +2436,25 @@ class AppState extends ChangeNotifier {
       _ => null,
     };
     final inbounds = (build.config['inbounds'] as List?) ?? const [];
+    if (defaultTargetPlatform == TargetPlatform.linux && tunMode) {
+      // Xray-core owns the TUN device and system routes on Linux too; it
+      // needs CAP_NET_ADMIN (DEB/RPM setcap) or a pkexec-elevated core.
+      final tunInbound = inbounds
+          .where((item) => item is Map && item['tag'] == 'tun')
+          .firstOrNull;
+      if (tunInbound is Map) {
+        final settings = Map<String, dynamic>.from(
+          (tunInbound['settings'] as Map?) ?? const {},
+        );
+        settings.addAll({
+          'name': 'xray0',
+          'gateway': ['198.18.0.1/30', 'fd00:198:18::1/126'],
+          'autoSystemRoutingTable': ['0.0.0.0/0', '::/0'],
+          'autoOutboundsInterface': 'auto',
+        });
+        tunInbound['settings'] = settings;
+      }
+    }
     if (defaultTargetPlatform == TargetPlatform.windows && tunMode) {
       // Xray-core owns the Wintun adapter, routes and DNS lifecycle on Windows.
       final tunInbound = inbounds
@@ -2463,8 +2509,7 @@ class AppState extends ChangeNotifier {
     Map<String, dynamic>? sshConfig = mode == ConnectionMode.ssh
         ? profile.ssh.toJson()
         : null;
-    if ((isDesktopCore ||
-            defaultTargetPlatform == TargetPlatform.android) &&
+    if ((isDesktopCore || defaultTargetPlatform == TargetPlatform.android) &&
         mode == ConnectionMode.ssh &&
         profile.ssh.hostKey.trim().isEmpty) {
       if (onSshHostKey == null) {
@@ -2584,7 +2629,10 @@ class AppState extends ChangeNotifier {
           : Platform.isMacOS
           ? await checker.checkMacOS(installed: info.version)
           : await checker.check(installed: info.version, abis: info.abis);
-      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS || Platform.isAndroid) {
+      if (Platform.isWindows ||
+          Platform.isLinux ||
+          Platform.isMacOS ||
+          Platform.isAndroid) {
         availableUpdate = update;
         if (manual && update != null) {
           // A manually opened update dialog also suppresses automatic prompts for 24 hours.
@@ -2605,7 +2653,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _checkForUpdateIfDue({bool force = false}) async {
-    if ((!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) ||
+    if ((!Platform.isWindows &&
+            !Platform.isLinux &&
+            !Platform.isMacOS &&
+            !Platform.isAndroid) ||
         _checkingForUpdate ||
         _disposed) {
       return;
@@ -2693,7 +2744,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<File> downloadUpdate(AppUpdate update, {bool useDelta = true}) async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS && !Platform.isAndroid) {
+    if (!Platform.isWindows &&
+        !Platform.isLinux &&
+        !Platform.isMacOS &&
+        !Platform.isAndroid) {
       throw const UpdateException(
         'Automatic installer downloads are not supported on this platform.',
       );
@@ -3388,6 +3442,9 @@ class AppState extends ChangeNotifier {
       key: _secretAccountsKey,
       value: jsonEncode(cfAccounts.map((a) => a.toJson()).toList()),
     );
+    if (_prefsReady) {
+      await _prefs.setBool(_kSecretAccountsStored, cfAccounts.isNotEmpty);
+    }
   }
 
   /// Checks [token]; returns it cleaned up, its user's email and the accounts it can access.

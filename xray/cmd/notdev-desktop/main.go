@@ -259,6 +259,11 @@ func runStart(controller *xray.Controller, root string, req request, cancel <-ch
 		if req.FirefoxVPN && !firefoxAsExit {
 			_ = stopFirefoxProxy()
 		}
+		if mode == "vpn" && (strings.Contains(err.Error(), "operation not permitted") ||
+			strings.Contains(err.Error(), "permission denied")) {
+			return response{Error: "TUN mode needs administrator permission on Linux " +
+				"(CAP_NET_ADMIN on the core, or approve the pkexec password prompt): " + err.Error()}
+		}
 		return response{Error: err.Error()}
 	}
 	cleanup := func() {

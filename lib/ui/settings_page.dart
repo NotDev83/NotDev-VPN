@@ -2610,6 +2610,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
             theme,
           ),
         );
+        children.add(const SettingsCard(children: [_UiScaleTile()]));
         children.add(
           _choiceCard(context, 'Card Border Style', defaultTargetPlatform == TargetPlatform.android ? 'Borders for home/settings cards' : 'Choose the border appearance of home, settings and side-panel cards', () {
             setState(() => _appearanceSubsection = 'cardBorders');
@@ -3143,6 +3144,86 @@ IconData _sectionIcon(String title) => switch (title) {
   'About' => Icons.info_outline_rounded,
   _ => Icons.settings_rounded,
 };
+
+
+/// Whole-UI scale (100-175% in 25% steps), like the font-size slider.
+/// Default 150% on Linux (OS scale usually 100 there), 100% elsewhere.
+class _UiScaleTile extends StatelessWidget {
+  const _UiScaleTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: state.uiScalePercent,
+      builder: (context, percent, _) {
+        final theme = Theme.of(context);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Symbols.zoom_in_rounded,
+                    color: theme.colorScheme.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'UI Scale',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$percent%',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Scale everything in the app, not only text.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Slider(
+                value: percent.toDouble(),
+                min: 100,
+                max: 175,
+                divisions: 3,
+                label: '$percent%',
+                onChanged: (v) => state.setUiScalePercent(v.round()),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final step in const [100, 125, 150, 175])
+                    Text(
+                      '$step%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: step == percent
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// App-wide text size, independent of the Windows display scaling.
 class _FontScaleTile extends StatelessWidget {

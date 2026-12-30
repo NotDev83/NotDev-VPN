@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <limits.h>
+#include <unistd.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -10,6 +12,85 @@ struct _MyApplication {
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+
+// --- Linux system tray (GtkStatusIcon; works on Cinnamon/X11) ---
+// The Dart lifecycle hides the window on minimize/close-to-tray; this
+// icon is how the user brings it back or quits (quit goes through Dart
+// so the core/system proxy shut down cleanly).
+static GtkWindow* tray_window = nullptr;
+static FlMethodChannel* tray_channel = nullptr;
+
+static gchar* tray_icon_path() {
+  char exe[PATH_MAX];
+  ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+  if (len <= 0) return nullptr;
+  exe[len] = '\0';
+  g_autofree gchar* dir = g_path_get_dirname(exe);
+  return g_build_filename(dir, "notdev-vpn.png", nullptr);
+}
+
+static void tray_show_window() {
+  if (tray_window == nullptr) return;
+  gtk_window_present(tray_window);
+}
+
+static void tray_activate_cb(GtkStatusIcon* icon, gpointer data) {
+  if (tray_window != nullptr && gtk_widget_get_visible(GTK_WIDGET(tray_window))) {
+    gtk_widget_hide(GTK_WIDGET(tray_window));
+  } else {
+    tray_show_window();
+  }
+}
+
+static void tray_menu_open_cb(GtkMenuItem* item, gpointer data) {
+  tray_show_window();
+}
+
+static void tray_menu_quit_cb(GtkMenuItem* item, gpointer data) {
+  if (tray_channel != nullptr) {
+    fl_method_channel_invoke_method(tray_channel, "exit", nullptr, nullptr,
+                                    nullptr, nullptr);
+  }
+}
+
+static void tray_popup_menu_cb(GtkStatusIcon* icon, guint button,
+                               guint activate_time, gpointer data) {
+  GtkWidget* menu = gtk_menu_new();
+  GtkWidget* open_item = gtk_menu_item_new_with_label("Open NotDev VPN");
+  g_signal_connect(open_item, "activate", G_CALLBACK(tray_menu_open_cb), nullptr);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), open_item);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+  GtkWidget* quit_item = gtk_menu_item_new_with_label("Quit");
+  g_signal_connect(quit_item, "activate", G_CALLBACK(tray_menu_quit_cb), nullptr);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), quit_item);
+  gtk_widget_show_all(menu);
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  gtk_menu_popup(GTK_MENU(menu), nullptr, nullptr,
+                 gtk_status_icon_position_menu, icon, button, activate_time);
+  G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+static void setup_linux_tray(GtkWindow* window, FlView* view) {
+  tray_window = window;
+  g_autofree gchar* icon_path = tray_icon_path();
+  if (icon_path != nullptr) {
+    gtk_window_set_icon_from_file(window, icon_path, nullptr);
+  }
+  tray_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "notdev/linux_tray",
+      FL_METHOD_CODEC(fl_standard_method_codec_new()));
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  GtkStatusIcon* icon = icon_path != nullptr
+      ? gtk_status_icon_new_from_file(icon_path)
+      : gtk_status_icon_new_from_icon_name("notdev-vpn");
+  gtk_status_icon_set_tooltip_text(icon, "NotDev VPN");
+  gtk_status_icon_set_visible(icon, TRUE);
+  g_signal_connect(icon, "activate", G_CALLBACK(tray_activate_cb), nullptr);
+  g_signal_connect(icon, "popup-menu", G_CALLBACK(tray_popup_menu_cb), nullptr);
+  G_GNUC_END_IGNORE_DEPRECATIONS
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -55,6 +136,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  setup_linux_tray(window, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

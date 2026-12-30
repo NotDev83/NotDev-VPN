@@ -845,7 +845,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                   child: Align(
                     alignment: Alignment.center,
                     child: FilledButton.icon(

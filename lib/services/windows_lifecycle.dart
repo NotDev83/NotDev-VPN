@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+
 import '../product.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -46,7 +48,9 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
 
     if (workAreaSize.isEmpty) return;
     final currentBounds = await windowManager.getBounds();
-    final targetHeight = (workAreaSize.height - 5).clamp(1.0, double.infinity).toDouble();
+    final targetHeight = (workAreaSize.height - 5)
+        .clamp(1.0, double.infinity)
+        .toDouble();
     await windowManager.setBounds(
       Rect.fromLTWH(
         currentBounds.left,
@@ -67,8 +71,8 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
     final iconState = !appState.isConnected
         ? 'disconnected'
         : appState.mode == ConnectionMode.firefox
-            ? 'firefox-connected'
-            : 'connected';
+        ? 'firefox-connected'
+        : 'connected';
     if (_exiting || _lastIconState == iconState) return;
     _lastIconState = iconState;
     unawaited(_applyConnectionIcons(iconState));
@@ -101,7 +105,10 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
     _tunMenuItem.checked = mode == AppMode.vpn;
   }
 
-  static Future<void> initialize(GlobalKey<NavigatorState> navigatorKey, AppState appState) async {
+  static Future<void> initialize(
+    GlobalKey<NavigatorState> navigatorKey,
+    AppState appState,
+  ) async {
     if (!isDesktopCore || _instance != null) {
       return;
     }
@@ -113,22 +120,32 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
       // Certificate migration is best-effort; legacy files remain usable on failure.
     }
     await windowManager.ensureInitialized();
-    final elevated =
-        isWindowsDesktop && await VpnChannel.isWindowsElevated();
+    final elevated = isWindowsDesktop && await VpnChannel.isWindowsElevated();
     final titleVersion = productVersionLabel(appVersion);
-    await windowManager.setTitle('$appProductName v$titleVersion${elevated ? ' - ADMIN' : ''}');
+    await windowManager.setTitle(
+      '$appProductName v$titleVersion${elevated ? ' - ADMIN' : ''}',
+    );
     await lifecycle._fitWindowToWorkArea();
     screenRetriever.addListener(lifecycle);
     await windowManager.setPreventClose(true);
     windowManager.addListener(lifecycle);
-    if (isUnixDesktop) {
-      // No tray on Linux/macOS yet (the local tray_manager fork is
-      // Windows-only): window close/minimize handling above is the whole
-      // lifecycle.
+    if (isLinuxDesktop) {
+      // Native GtkStatusIcon tray in the Linux runner; Quit comes back
+      // here so the core/system proxy shut down cleanly.
+      const MethodChannel('notdev/linux_tray')
+          .setMethodCallHandler((call) async {
+            if (call.method == 'exit') await lifecycle._exit();
+            return null;
+          });
+      return;
+    }
+    if (isMacOSDesktop) {
       return;
     }
     trayManager.addListener(lifecycle);
-    final trayIcon = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Tray.ico');
+    final trayIcon = File(
+      '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}NotDev-Tray.ico',
+    );
     if (await trayIcon.exists()) await trayManager.setIcon(trayIcon.path);
     await trayManager.setToolTip(appProductName);
     appState.addListener(lifecycle._updateConnectionIcons);
@@ -202,21 +219,28 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isUnixDesktop
+                  isMacOSDesktop
                       ? 'Minimize $appProductName or close it completely?'
                       : 'Minimize $appProductName to the system tray or close it completely?',
                 ),
                 const SizedBox(height: 6),
                 ListTileTheme(
-                  data: const ListTileThemeData(horizontalTitleGap: 4, minLeadingWidth: 0),
+                  data: const ListTileThemeData(
+                    horizontalTitleGap: 4,
+                    minLeadingWidth: 0,
+                  ),
                   child: CheckboxListTile(
                     dense: true,
                     visualDensity: VisualDensity.compact,
                     contentPadding: EdgeInsets.zero,
                     value: alwaysUse,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Always use this choice', style: TextStyle(fontSize: 12)),
-                    onChanged: (value) => setDialogState(() => alwaysUse = value ?? false),
+                    title: const Text(
+                      'Always use this choice',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    onChanged: (value) =>
+                        setDialogState(() => alwaysUse = value ?? false),
                   ),
                 ),
               ],
@@ -254,15 +278,25 @@ class WindowsLifecycle with WindowListener, TrayListener, ScreenListener {
   }
 
   Future<void> _minimize() async {
-    if (isUnixDesktop) {
+    if (isMacOSDesktop) {
       await windowManager.minimize();
       return;
     }
+    // Windows and Linux (native tray icon): hide to the system tray.
     await windowManager.hide();
+  }
+
+  @override
+  void onWindowMinimize() {
+    // Linux: the minimize button goes to the tray, like Windows.
+    if (isLinuxDesktop && !_exiting) {
+      unawaited(windowManager.hide());
+    }
   }
 
   Future<void> _showWindow() async {
     await windowManager.show();
+    if (isLinuxDesktop) await windowManager.restore();
     await windowManager.focus();
   }
 

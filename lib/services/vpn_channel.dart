@@ -65,6 +65,10 @@ class VpnChannel {
   // Windows runs NotDev's Go/Xray host as a child process. NOTDEV: marks protocol replies,
   // leaving ordinary Xray log lines separate from the command channel.
   static Process? _windowsProcess;
+  // Linux TUN: the core runs elevated (pkexec) only for the TUN session,
+  // unless the installed core already carries CAP_NET_ADMIN (setcap).
+  static bool _coreElevated = false;
+  static bool _linuxTunSession = false;
   static bool _windowsShuttingDown = false;
   static Completer<Map<String, dynamic>>? _windowsPending;
   static Future<void> _windowsCommandTail = Future<void>.value();
@@ -156,7 +160,19 @@ class VpnChannel {
     if (!await File(executable).exists()) {
       throw StateError('NotDev core executable was not found: $executable');
     }
-    final process = await Process.start(executable, const []);
+    final Process process;
+    try {
+      process = _coreElevated && Platform.isLinux
+          ? await Process.start('pkexec', [executable])
+          : await Process.start(executable, const []);
+    } on ProcessException catch (error) {
+      throw StateError(
+        _coreElevated
+            ? 'Linux TUN needs administrator permission, but pkexec could '
+                  'not be started: ${error.message}'
+            : 'NotDev core could not be started: ${error.message}',
+      );
+    }
     _windowsProcess = process;
     process.stdout
         .transform(utf8.decoder)
@@ -206,9 +222,18 @@ class VpnChannel {
       process.exitCode.then((code) {
         if (!identical(_windowsProcess, process)) return;
         _windowsProcess = null;
+        final wasElevated = _coreElevated;
+        _coreElevated = false;
         final pending = _windowsPending;
         if (pending != null && !pending.isCompleted) {
-          pending.completeError(StateError('NotDev core exited (code $code).'));
+          pending.completeError(
+            StateError(
+              wasElevated && (code == 126 || code == 127)
+                  ? 'Linux TUN needs administrator permission; the password '
+                        'prompt was cancelled or denied.'
+                  : 'NotDev core exited (code $code).',
+            ),
+          );
         }
         _windowsPending = null;
         _emitWindowsState(
@@ -217,6 +242,50 @@ class VpnChannel {
         );
       }),
     );
+  }
+
+  static String get _coreExecutable =>
+      File(Platform.resolvedExecutable).parent.uri
+          .resolve(Platform.isWindows ? 'NotDev-Core.exe' : 'NotDev-Core')
+          .toFilePath();
+
+  /// True when the Linux core can create the TUN device without a password:
+  /// running as root, or the DEB/RPM install set CAP_NET_ADMIN on it.
+  static Future<bool> _linuxCoreHasTunCapability() async {
+    try {
+      final id = await Process.run('id', ['-u']);
+      if ('${id.stdout}'.trim() == '0') return true;
+      final getcap = await Process.run('getcap', [_coreExecutable]);
+      return '${getcap.stdout}'.contains('cap_net_admin');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Restarts the desktop core elevated (pkexec) or back to normal, so a
+  /// Linux TUN session gets root while System Proxy keeps using the
+  /// user's own gsettings/keyring session.
+  static Future<void> _restartCore({required bool elevated}) async {
+    final process = _windowsProcess;
+    if (process == null) {
+      _coreElevated = elevated;
+      return;
+    }
+    if (_coreElevated == elevated) return;
+    try {
+      process.stdin.writeln(jsonEncode({'command': 'shutdown'}));
+      await process.stdin.flush().timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    try {
+      await process.exitCode.timeout(const Duration(seconds: 4));
+    } catch (_) {
+      process.kill(ProcessSignal.sigkill);
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    if (identical(_windowsProcess, process)) _windowsProcess = null;
+    _coreElevated = elevated;
   }
 
   static Future<Map<String, dynamic>> _sendWindowsCommand(
@@ -477,9 +546,7 @@ class VpnChannel {
           : events.receiveBroadcastStream().listen((event) {
               if (event is Map) {
                 onResult(
-                  AetherScanResult.fromJson(
-                    Map<String, dynamic>.from(event),
-                  ),
+                  AetherScanResult.fromJson(Map<String, dynamic>.from(event)),
                 );
               }
             });
@@ -618,7 +685,7 @@ class VpnChannel {
         timeout: firefoxVpn
             ? const Duration(seconds: 65)
             : exit == null && aetherProtocol == null
-            ? const Duration(seconds: 30)
+            ? Duration(seconds: _linuxTunSession ? 180 : 30)
             : const Duration(minutes: 16),
       );
       if (result['ok'] != true) {
@@ -774,9 +841,9 @@ class VpnChannel {
         'Browser Dialer is available on Windows only. Choose another Worker mode.',
       );
     }
-    if (isUnixDesktop && appMode == 'vpn') {
+    if (isMacOSDesktop && appMode == 'vpn') {
       throw UnsupportedError(
-        'TUN (VPN) mode is not available on ${isMacOSDesktop ? 'macOS' : 'Linux'} yet. '
+        'TUN (VPN) mode is not available on macOS yet. '
         'Use System Proxy or Proxy mode.',
       );
     }
@@ -800,9 +867,7 @@ class VpnChannel {
         );
       }
       if (browserDialer) await WindowsBrowserDialer.prepare();
-      if (isWindowsDesktop &&
-          appMode == 'vpn' &&
-          !await isWindowsElevated()) {
+      if (isWindowsDesktop && appMode == 'vpn' && !await isWindowsElevated()) {
         final executable = Platform.resolvedExecutable.replaceAll("'", "''");
         final script =
             "try { Start-Process -FilePath '$executable' -Verb RunAs -ArgumentList '--notdev-elevated-tun' -ErrorAction Stop; exit 0 } catch { [Console]::Error.WriteLine(\$_.Exception.Message); exit 1 }";
@@ -821,24 +886,42 @@ class VpnChannel {
         // The elevated copy restores the saved settings and starts the TUN session.
         io.exit(0);
       }
-      await _startWindows(
-        config: config,
-        appMode: appMode,
-        verifyConnection: verifyConnection,
-        browserDialer: browserDialer,
-        sniSpoof: sniSpoof,
-        exit: exit,
-        exitDirect: exitDirect,
-        exitRegion: exitRegion,
-        psiphonConfig: psiphonConfig,
-        torBridge: torBridge,
-        torCustomBridges: torCustomBridges,
-        aetherConfigDir: aetherConfigDir,
-        aetherProtocol: aetherProtocol,
-        aetherEnvironment: aetherEnvironment,
-        sshConfig: sshConfig,
-        firefoxVpn: firefoxVpn,
-      );
+      final linuxTun = isLinuxDesktop && appMode == 'vpn';
+      if (linuxTun) {
+        _linuxTunSession = true;
+        if (!await _linuxCoreHasTunCapability()) {
+          // AppImage/portable: ask for the admin password via pkexec.
+          // The prompt is the system's; cancelling it fails the connect
+          // with a clear message instead of a half-started TUN.
+          await _restartCore(elevated: true);
+        }
+      }
+      try {
+        await _startWindows(
+          config: config,
+          appMode: appMode,
+          verifyConnection: verifyConnection,
+          browserDialer: browserDialer,
+          sniSpoof: sniSpoof,
+          exit: exit,
+          exitDirect: exitDirect,
+          exitRegion: exitRegion,
+          psiphonConfig: psiphonConfig,
+          torBridge: torBridge,
+          torCustomBridges: torCustomBridges,
+          aetherConfigDir: aetherConfigDir,
+          aetherProtocol: aetherProtocol,
+          aetherEnvironment: aetherEnvironment,
+          sshConfig: sshConfig,
+          firefoxVpn: firefoxVpn,
+        );
+      } catch (_) {
+        if (linuxTun) {
+          _linuxTunSession = false;
+          await _restartCore(elevated: false);
+        }
+        rethrow;
+      }
       return;
     }
     await _methods.invokeMethod('start', {
@@ -867,8 +950,9 @@ class VpnChannel {
       'verifyConnection': verifyConnection,
       // Aether connection: Kotlin spawns libaether.so (AetherManager).
       'aetherProtocol': aetherProtocol,
-      'aetherEnvironment':
-          aetherEnvironment == null ? null : jsonEncode(aetherEnvironment),
+      'aetherEnvironment': aetherEnvironment == null
+          ? null
+          : jsonEncode(aetherEnvironment),
       // Firefox VPN core: Kotlin spawns libfirefoxcore.so (FirefoxManager).
       'firefoxVpn': firefoxVpn,
       // SSH SOCKS server runs inside the Go core (Controller.configureSSH).
@@ -1347,7 +1431,14 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
 
   static Future<void> stop() async {
     if (!kIsWeb && isDesktopCore) {
-      await _stopWindows();
+      try {
+        await _stopWindows();
+      } finally {
+        if (_linuxTunSession) {
+          _linuxTunSession = false;
+          await _restartCore(elevated: false);
+        }
+      }
       return;
     }
     await _methods.invokeMethod('stop');
@@ -1583,11 +1674,9 @@ if (\$match) { 'true' } else { 'false' }
       throw StateError('Create the certificate first.');
     }
     if (Platform.isLinux || Platform.isMacOS) {
-      await Process.start(
-        Platform.isMacOS ? 'open' : 'xdg-open',
-        [path],
-        mode: ProcessStartMode.detached,
-      );
+      await Process.start(Platform.isMacOS ? 'open' : 'xdg-open', [
+        path,
+      ], mode: ProcessStartMode.detached);
       return;
     }
     await Process.start('rundll32.exe', [
@@ -1693,7 +1782,9 @@ if (\$match) { 'true' } else { 'false' }
       );
       await directory.create(recursive: true);
       for (final entry in files.entries) {
-        final target = File('${directory.path}${Platform.pathSeparator}${entry.key}');
+        final target = File(
+          '${directory.path}${Platform.pathSeparator}${entry.key}',
+        );
         final temporary = File('${target.path}.tmp');
         final backup = File('${target.path}.bpb-backup');
         await temporary.writeAsBytes(entry.value.data, flush: true);
@@ -1719,7 +1810,10 @@ if (\$match) { 'true' } else { 'false' }
 
   /// The cores' versions, from their own reports: Xray (e.g. 26.10.21) and
   /// the Psiphon (its core's module version) and Tor ("Tor version …") binaries; empty if unknown.
-  static Future<({String xray, String psiphon, String tor, String aether, String firefox})> versions() async {
+  static Future<
+    ({String xray, String psiphon, String tor, String aether, String firefox})
+  >
+  versions() async {
     if (!kIsWeb && isDesktopCore) {
       final result = await _sendWindowsCommand({'command': 'versions'});
       return (

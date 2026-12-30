@@ -176,7 +176,6 @@ class DnsServer {
   };
 }
 
-
 /// The one Remote DNS every connection type uses (Settings → Global). Stored in
 /// [GeneralSettings]; the per-type Remote DNS settings that older versions had
 /// (VLESS, WARP, MASQUE, Aether MASQUE/WireGuard, V2Ray, Firefox) are gone and
@@ -186,12 +185,23 @@ const defaultRemoteDns = 'https://8.8.8.8/dns-query';
 /// Cloudflare's own DNS hosts: a Worker cannot reach them, so a migrated
 /// Cloudflare resolver keeps working as plain TCP DNS instead of DoH.
 const _cloudflareDnsHosts = {
-  '1.1.1.1', '1.0.0.1', '1.1.1.2', '1.0.0.2', '1.1.1.3', '1.0.0.3',
-  '2606:4700:4700::1111', '2606:4700:4700::1001',
-  '2606:4700:4700::1112', '2606:4700:4700::1002',
-  '2606:4700:4700::1113', '2606:4700:4700::1003',
-  'one.one.one.one', '1dot1dot1dot1', 'cloudflare-dns.com',
-  'family.cloudflare-dns.com', 'security.cloudflare-dns.com',
+  '1.1.1.1',
+  '1.0.0.1',
+  '1.1.1.2',
+  '1.0.0.2',
+  '1.1.1.3',
+  '1.0.0.3',
+  '2606:4700:4700::1111',
+  '2606:4700:4700::1001',
+  '2606:4700:4700::1112',
+  '2606:4700:4700::1002',
+  '2606:4700:4700::1113',
+  '2606:4700:4700::1003',
+  'one.one.one.one',
+  '1dot1dot1dot1',
+  'cloudflare-dns.com',
+  'family.cloudflare-dns.com',
+  'security.cloudflare-dns.com',
 };
 
 /// An old per-type Remote DNS value in the Global form (`https://host/dns-query`
@@ -211,16 +221,19 @@ String? normalizeRemoteDns(Object? raw) {
         ? '[$authority]'
         : authority;
     return switch (uri.scheme) {
-      'https' => _cloudflareDnsHosts.contains(host)
-          ? 'tcp://$bracketed'
-          : 'https://$bracketed${uri.path.isEmpty || uri.path == '/' ? '/dns-query' : uri.path}',
+      'https' =>
+        _cloudflareDnsHosts.contains(host)
+            ? 'tcp://$bracketed'
+            : 'https://$bracketed${uri.path.isEmpty || uri.path == '/' ? '/dns-query' : uri.path}',
       'tcp' => 'tcp://$bracketed',
-      'tls' || 'quic' => _cloudflareDnsHosts.contains(host)
-          ? 'tcp://$bracketed'
-          : 'https://$bracketed/dns-query',
-      'udp' => _cloudflareDnsHosts.contains(host)
-          ? 'tcp://$bracketed'
-          : 'https://$bracketed/dns-query',
+      'tls' || 'quic' =>
+        _cloudflareDnsHosts.contains(host)
+            ? 'tcp://$bracketed'
+            : 'https://$bracketed/dns-query',
+      'udp' =>
+        _cloudflareDnsHosts.contains(host)
+            ? 'tcp://$bracketed'
+            : 'https://$bracketed/dns-query',
       _ => null,
     };
   }
@@ -1330,9 +1343,7 @@ class Profile {
 
   /// General settings, migrating a legacy per-type Remote DNS into Global
   /// when Global has none stored yet (old settings files included).
-  static GeneralSettings _generalWithMigratedRemoteDns(
-    Map<String, dynamic> j,
-  ) {
+  static GeneralSettings _generalWithMigratedRemoteDns(Map<String, dynamic> j) {
     final general = GeneralSettings.parse(j['general']);
     if (_map(j['general']).containsKey('remoteDns')) return general;
     final legacy = legacyProfileRemoteDns(j);
@@ -1635,6 +1646,10 @@ class DeviceSettings {
   final String themeMode;
   final String fontFamily;
   final double fontScale;
+
+  /// UI scale percent (100-175, steps of 25); null = platform default
+  /// (150 on Linux, where the OS scale is usually 100, else 100).
+  final int? uiScalePercent;
   final String homeCardBorderStyle;
   final String settingsCardBorderStyle;
   final String sidePanelBorderStyle;
@@ -1706,9 +1721,10 @@ class DeviceSettings {
     this.exitChains = const {},
     this.exitRegion = '',
     this.themeColor = 'blue',
-    this.themeMode = 'system',
+    this.themeMode = 'dark',
     this.fontFamily = 'Tahoma',
     this.fontScale = 1.0,
+    this.uiScalePercent,
     this.homeCardBorderStyle = 'glow',
     this.settingsCardBorderStyle = 'gradient',
     this.sidePanelBorderStyle = 'gradient',
@@ -1932,6 +1948,11 @@ class DeviceSettings {
                       : d.fontScale)
                   .clamp(0.8, 1.3))
               .toDouble(),
+      uiScalePercent: j['uiScale'] is num
+          ? (((j['uiScale'] as num).toDouble() / 25).round() * 25)
+                .clamp(100, 175)
+                .toInt()
+          : null,
       homeCardBorderStyle: schema < 2 && savedHomeBorder == 'gradient'
           ? d.homeCardBorderStyle
           : savedHomeBorder,
@@ -2047,6 +2068,7 @@ class DeviceSettings {
       'showSettingsBackground': showSettingsBackground,
     },
     'fontScale': fontScale,
+    'uiScale': uiScalePercent,
     'deployment': deployment,
     'setupDone': setupDone,
   };
@@ -2059,6 +2081,10 @@ class DeviceSettings {
 
   /// The exit node chosen for a connection type ([mode]: a ConnectionMode name).
   ExitNode exitNodeFor(String mode) => exitNodes[mode] ?? exitNode;
+
+  /// Effective UI scale percent for [isLinux] when no explicit choice saved.
+  int effectiveUiScalePercent({required bool isLinux}) =>
+      uiScalePercent ?? (isLinux ? 150 : 100);
 
   DeviceSettings updated(String path, Object? value) =>
       DeviceSettings.fromJson(writePath(toJson(), path, value));
