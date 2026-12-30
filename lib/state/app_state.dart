@@ -912,8 +912,9 @@ class AppState extends ChangeNotifier {
     if (!Platform.isWindows &&
         !Platform.isLinux &&
         !Platform.isMacOS &&
-        !Platform.isAndroid)
+        !Platform.isAndroid) {
       return;
+    }
     try {
       userFonts = Platform.isAndroid
           ? [
