@@ -82,3 +82,9 @@
 !/macos/Runner.xcodeproj/**
 !/macos/Runner.xcworkspace/**
 !/macos/RunnerTests/**
+
+# Android release signing (never commit)
+android/key.properties
+android/keystore/
+*.jks
+*.keystore
