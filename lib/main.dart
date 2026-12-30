@@ -7,6 +7,7 @@ import 'ui/home_page.dart';
 import 'ui/setup_wizard.dart';
 import 'ui/theme.dart';
 import 'ui/tv.dart';
+import 'ui/ui_scale.dart';
 import 'services/windows_lifecycle.dart';
 import 'product.dart';
 
@@ -59,43 +60,16 @@ class NotDevApp extends StatelessWidget {
             // UI Scale (Appearance): lay the whole app out at 1/scale of
             // the window and paint it scaled up, so every element grows,
             // not only text. 100% is the unscaled layout.
-            final scale = state.uiScalePercent.value / 100;
-            final mq = MediaQuery.of(context);
-            final scaledSize = Size(
-              mq.size.width / scale,
-              mq.size.height / scale,
-            );
-            EdgeInsets divide(EdgeInsets e) => EdgeInsets.fromLTRB(
-              e.left / scale,
-              e.top / scale,
-              e.right / scale,
-              e.bottom / scale,
-            );
-            return MediaQuery(
-              data: mq.copyWith(
-                size: scaledSize,
-                devicePixelRatio: mq.devicePixelRatio * scale,
-                padding: divide(mq.padding),
-                viewPadding: divide(mq.viewPadding),
-                viewInsets: divide(mq.viewInsets),
-                systemGestureInsets: divide(mq.systemGestureInsets),
-                textScaler: TextScaler.linear(state.fontScale.value),
-              ),
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.topLeft,
-                child: SizedBox(
-                  width: scaledSize.width,
-                  height: scaledSize.height,
-                  child: SafeArea(
-                    top: false,
-                    // On a TV: D-pad shortcuts, visible focus ring, dialogs
-                    // above the TV keyboard. Inert on phone/Windows.
-                    child: TvRemoteShell(
-                      onBack: () => TvMode.handleBack(_navigatorKey),
-                      child: child ?? const SizedBox.shrink(),
-                    ),
-                  ),
+            return UiScaleShell(
+              scale: state.uiScalePercent.value / 100,
+              fontScale: state.fontScale.value,
+              child: SafeArea(
+                top: false,
+                // On a TV: D-pad shortcuts, visible focus ring, dialogs
+                // above the TV keyboard. Inert on phone/Windows.
+                child: TvRemoteShell(
+                  onBack: () => TvMode.handleBack(_navigatorKey),
+                  child: child ?? const SizedBox.shrink(),
                 ),
               ),
             );
