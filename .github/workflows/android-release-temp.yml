@@ -149,23 +149,50 @@ jobs:
       # manifest carries the leanback launcher + banner, so the same APK
       # installs on phones and Android TV; it is published under a TV name
       # too so TV users can find it.
+      # Release signing with the fixed key. Published APKs must never
+      # silently fall back to a temporary debug key: fail loudly when
+      # the secrets are missing.
+      - name: Set up release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing GitHub Actions secret $v - release APKs require the fixed signing key (see signing backup README)"
+              exit 1
+            fi
+          done
+          mkdir -p android/keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/keystore/release.jks
+          {
+            echo "storeFile=../keystore/release.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          chmod 600 android/key.properties android/keystore/release.jks
+          echo "Release signing key installed (alias: $ANDROID_KEY_ALIAS)"
+
       - name: Build APKs (F with Firefox, Normal without)
         run: |
           mkdir -p dist
           build_edition() { # product prefix
-            flutter build apk --debug --split-per-abi \
+            flutter build apk --release --split-per-abi \
               --target-platform android-arm,android-arm64,android-x64 \
               --dart-define=NOTDEV_PRODUCT="$1" -v 2>&1 | tee -a /tmp/apk-build.log
             test ${PIPESTATUS[0]} -eq 0
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk   "dist/$2-android-arm64-v8a.apk"
-            cp build/app/outputs/flutter-apk/app-armeabi-v7a-debug.apk "dist/$2-android-armeabi-v7a.apk"
-            cp build/app/outputs/flutter-apk/app-x86_64-debug.apk      "dist/$2-android-x86_64.apk"
-            flutter build apk --debug \
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk   "dist/$2-android-arm64-v8a.apk"
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/$2-android-armeabi-v7a.apk"
+            cp build/app/outputs/flutter-apk/app-x86_64-release.apk      "dist/$2-android-x86_64.apk"
+            flutter build apk --release \
               --target-platform android-arm,android-arm64,android-x64 \
               --dart-define=NOTDEV_PRODUCT="$1" -v 2>&1 | tee -a /tmp/apk-build.log
             test ${PIPESTATUS[0]} -eq 0
-            cp build/app/outputs/flutter-apk/app-debug.apk "dist/$2-android-universal.apk"
-            cp build/app/outputs/flutter-apk/app-debug.apk "dist/$2-android-tv-universal.apk"
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/$2-android-universal.apk"
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/$2-android-tv-universal.apk"
           }
           # F edition first, while libfirefoxcore.so is in jniLibs.
           build_edition firefox notdev-vpn-f
@@ -212,6 +239,25 @@ jobs:
             check_apk "dist/$p-android-tv-universal.apk" "$edition" arm64-v8a armeabi-v7a x86_64
           done
           ls -lh dist/
+
+      - name: Verify release signing (fixed cert, not debuggable)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          AAPT=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
+          expected=""
+          for apk in dist/*.apk; do
+            cert=$("$APKSIGNER" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+            echo "$apk cert SHA-256: $cert"
+            [ -n "$cert" ] || { echo "NO CERT in $apk"; exit 1; }
+            if [ -z "$expected" ]; then expected="$cert";
+            elif [ "$cert" != "$expected" ]; then echo "CERT MISMATCH in $apk"; exit 1; fi
+            if "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -qi 'debuggable.*true'; then
+              echo "DEBUGGABLE build in $apk"; exit 1
+            fi
+            "$AAPT" dump badging "$apk" | grep -E "^package:" || true
+          done
+          echo "All APKs share cert SHA-256: $expected"
 
       - name: Publish APKs to release (direct download, no zip)
         env:
