@@ -32,13 +32,6 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
   bool _pinging = false;
   String? _pingingSubscriptionId;
   String? _hoveredConfigId;
-  final ScrollController _subscriptionTabsController = ScrollController();
-
-  @override
-  void dispose() {
-    _subscriptionTabsController.dispose();
-    super.dispose();
-  }
 
   Future<void> _add(BuildContext context) async {
     final source = await showModalBottomSheet<String>(
@@ -505,39 +498,19 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
           ),
           if (subscriptions.isNotEmpty) ...[
             const SizedBox(height: 18),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragUpdate: (details) {
-                if (!_subscriptionTabsController.hasClients) return;
-                final position = _subscriptionTabsController.position;
-                final next =
-                    (_subscriptionTabsController.offset - details.delta.dx)
-                        .clamp(0.0, position.maxScrollExtent);
-                _subscriptionTabsController.jumpTo(next);
-              },
-              child: ScrollConfiguration(
-                behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                child: SingleChildScrollView(
-                  controller: _subscriptionTabsController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: Row(
-                    children: [
-                      for (final item in subscriptions)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            showCheckmark: false,
-                            label: Text(item.name),
-                            selected: item.id == selected?.id,
-                            onSelected: (_) =>
-                                setState(() => _selectedId = item.id),
-                          ),
-                        ),
-                    ],
+            // Tabs wrap onto the next row when they exceed the page width.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in subscriptions)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(item.name),
+                    selected: item.id == selected?.id,
+                    onSelected: (_) => setState(() => _selectedId = item.id),
                   ),
-                ),
-              ),
+              ],
             ),
             if (selected != null) ...[
               const SizedBox(height: 12),
@@ -789,7 +762,7 @@ class _V2raySubscriptionsPageState extends State<V2raySubscriptionsPage> {
                             child: SettingsCard(
                               backgroundColor: isSelected
                                   ? const Color(0xFF16A36A)
-                                        .withValues(alpha: 0.14)
+                                        .withValues(alpha: 0.26)
                                   : isHovered
                                   ? theme.colorScheme.primary.withValues(
                                       alpha: 0.10,
@@ -1010,12 +983,6 @@ class _V2rayConfigTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (selected)
-                      const Icon(
-                        Symbols.check_circle_rounded,
-                        color: Color(0xFF16A36A),
-                        size: 18,
-                      ),
                   ],
                 ),
                 if (info != null) ...[

@@ -544,12 +544,18 @@ func applyDelta(o options) error {
 		}
 	}
 	for _, item := range manifest.Files {
+		// geo-country.txt is runtime state rewritten by the app (region
+		// marker); its content legitimately differs from the shipped hash.
+		if strings.EqualFold(filepath.ToSlash(item.Path), "assets/geo-country.txt") {
+			continue
+		}
 		_, dest, _ := safeInstallPath(installRoot, item.Path)
 		data, err := os.ReadFile(dest)
 		if err != nil || !digestMatches(data, item.SHA256) {
 			return rollback(fmt.Errorf("post-update verification failed: %s", item.Path))
 		}
 	}
+	ensureGeoCountryMarker(installRoot)
 	for _, rel := range deleted {
 		_, dest, _ := safeInstallPath(installRoot, rel)
 		if _, err := os.Stat(dest); err == nil || !os.IsNotExist(err) {
@@ -568,6 +574,26 @@ func applyDelta(o options) error {
 	return nil
 }
 
+
+// ensureGeoCountryMarker records a valid geo region after a delta update:
+// keep an existing valid marker, otherwise default to Iran. A missing or
+// "unknown" marker must never fail the update.
+func ensureGeoCountryMarker(installRoot string) {
+	path := filepath.Join(installRoot, "assets", "geo-country.txt")
+	if data, err := os.ReadFile(path); err == nil {
+		switch strings.ToLower(strings.TrimSpace(string(data))) {
+		case "iran", "china", "russia":
+			return
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		logf("WARNING: creating assets directory for geo-country.txt failed: %v", err)
+		return
+	}
+	if err := os.WriteFile(path, []byte("iran\n"), 0o644); err != nil {
+		logf("WARNING: writing geo-country.txt failed: %v", err)
+	}
+}
 
 func refreshWindowsShortcuts(installRoot, appExe string) error {
 	const script = `param(

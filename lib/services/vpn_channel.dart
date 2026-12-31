@@ -1707,15 +1707,15 @@ if (\$match) { 'true' } else { 'false' }
     );
     if (!await file.exists()) return null;
     final value = (await file.readAsString()).trim().toLowerCase();
-    return const {'iran', 'china', 'russia', 'unknown'}.contains(value)
-        ? value
-        : null;
+    return const {'iran', 'china', 'russia'}.contains(value) ? value : null;
   }
 
   /// Update the marker only after the Geo pair has been saved and verified.
   static Future<void> saveGeoAssetsCountryMarker(String country) async {
     if (!isWindowsDesktop) return;
-    if (!const {'iran', 'china', 'russia', 'unknown'}.contains(country)) {
+    // The marker always holds a valid country (Iran is the default); writing
+    // 'unknown' broke delta-update verification against the shipped file.
+    if (!const {'iran', 'china', 'russia'}.contains(country)) {
       throw ArgumentError.value(country, 'country');
     }
     final file = File(

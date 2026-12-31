@@ -44,6 +44,9 @@ foreach ($file in Get-ChildItem -LiteralPath $current -Recurse -File -Force) {
   }
 
   $currentSet[$relative] = $true
+  # geo-country.txt is runtime state rewritten by the app (region marker,
+  # Iran by default); never ship it in the delta or verify it by hash.
+  if ($relative -match '(^|[\\/])assets[\\/]geo-country\.txt$') { continue }
   $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
   $target.Add([pscustomobject]@{ path = $relative; sha256 = $hash })
 

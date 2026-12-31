@@ -845,6 +845,12 @@ class AppState extends ChangeNotifier {
       for (final item in profile.v2raySubscriptions)
         (item.id == id ? refreshed : item).toJson(),
     ]);
+    // A successful update invalidates earlier ping results for this
+    // subscription: clear them so stale values are not shown as current.
+    for (final config in [...current.configs, ...refreshed.configs]) {
+      _v2rayPings.remove(config.id);
+    }
+    notifyListeners();
   }
 
   /// [region]: an exitRegions code, or empty for the fastest (any region).
@@ -1044,7 +1050,7 @@ class AppState extends ChangeNotifier {
       // Clean start leaves the on-disk Geo files untouched, so do not assume they are Iran.
       await _prefs.setString(_kGeoAssetsCountry, 'unknown');
       try {
-        await VpnChannel.saveGeoAssetsCountryMarker('unknown');
+        await VpnChannel.saveGeoAssetsCountryMarker('iran');
       } catch (_) {
         // Preferences still block Geo use if the install directory is not writable.
       }
@@ -1056,7 +1062,7 @@ class AppState extends ChangeNotifier {
       if (fingerprint == null) {
         await _prefs.setString(_kGeoAssetsCountry, 'unknown');
         try {
-          await VpnChannel.saveGeoAssetsCountryMarker('unknown');
+          await VpnChannel.saveGeoAssetsCountryMarker('iran');
         } catch (_) {
           // The device-local preference remains authoritative if the marker cannot be written.
         }
@@ -1067,14 +1073,20 @@ class AppState extends ChangeNotifier {
         if (!_prefs.containsKey(_kGeoAssetsCountry)) {
           final marker = await VpnChannel.geoAssetsCountryMarker();
           await _prefs.setString(_kGeoAssetsCountry, marker ?? 'iran');
+          try {
+            // Record the region in the marker file (Iran by default).
+            await VpnChannel.saveGeoAssetsCountryMarker(marker ?? 'iran');
+          } catch (_) {}
         }
         await _prefs.setString(_kGeoAssetsFingerprint, fingerprint);
       } else if (previousFingerprint != fingerprint) {
-        // The installer or a portable-folder replacement changed the files. Their country
-        // is unknown until the user runs Update Geo again.
-        await _prefs.setString(_kGeoAssetsCountry, 'unknown');
+        // The installer or a portable-folder replacement changed the files.
+        // The shipped marker records their country (Iran by default); trust a
+        // valid marker, otherwise the country is unknown until Update Geo.
+        final marker = await VpnChannel.geoAssetsCountryMarker();
+        await _prefs.setString(_kGeoAssetsCountry, marker ?? 'unknown');
         try {
-          await VpnChannel.saveGeoAssetsCountryMarker('unknown');
+          await VpnChannel.saveGeoAssetsCountryMarker(marker ?? 'iran');
         } catch (_) {
           // The device-local preference remains authoritative if the marker cannot be written.
         }

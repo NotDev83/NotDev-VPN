@@ -1074,8 +1074,10 @@ class _PingButton extends StatelessWidget {
               ),
               const SizedBox(width: 5),
             ],
-            const Text('⚡', style: TextStyle(fontSize: 14)),
-            const SizedBox(width: 6),
+            if (!noPing) ...[
+              const Text('⚡', style: TextStyle(fontSize: 14)),
+              const SizedBox(width: 6),
+            ],
             Text(
               noPing ? 'Timeout' : '$ping ms',
               textDirection: TextDirection.ltr,
