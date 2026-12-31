@@ -21,3 +21,4 @@ Windows, Android, Android TV and Linux in one release, each in Normal (without F
 - Linux and Android TV packages have not yet been verified on real devices.
 
 </details>
+
