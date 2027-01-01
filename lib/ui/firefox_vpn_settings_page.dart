@@ -115,8 +115,8 @@ class _FirefoxVpnSettingsPageState extends State<FirefoxVpnSettingsPage> {
             onTap: () => _open(_FirefoxRelayPage(), 'Cloudflare Relay', Icons.cloud_outlined),
           ),
         ),
-        const SizedBox(height: 12),
         _FirefoxSettingsCard(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -251,10 +251,12 @@ class _FirefoxNavigationTile extends StatelessWidget {
 class _FirefoxSubPage extends StatelessWidget {
   const _FirefoxSubPage({
     required this.child,
+    this.footer,
     this.wrapChildInCard = true,
   });
 
   final Widget child;
+  final Widget? footer;
   final bool wrapChildInCard;
 
   @override
@@ -313,6 +315,9 @@ class _FirefoxSubPage extends StatelessWidget {
       ),
       child: child,
     );
+    final themedFooter = footer == null
+        ? null
+        : Theme(data: themedChild.data, child: footer!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -320,7 +325,10 @@ class _FirefoxSubPage extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
-            child: wrapChildInCard
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                wrapChildInCard
                 ? _FirefoxSettingsCard(
                     margin: EdgeInsets.fromLTRB(
                       isNarrowSettings(context) ? 8 : 12,
@@ -337,10 +345,13 @@ class _FirefoxSubPage extends StatelessWidget {
                       child: themedChild,
                     ),
                   )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: themedChild,
-                  ),
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: themedChild,
+                      ),
+                ?themedFooter,
+              ],
+            ),
           ),
         ),
       ],
@@ -476,6 +487,38 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return _FirefoxSubPage(
+      footer: _FirefoxSettingsCard(
+          margin: EdgeInsets.fromLTRB(
+            isNarrowSettings(context) ? 8 : 12,
+            0,
+            isNarrowSettings(context) ? 8 : 12,
+            12,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Need a New Account?',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text('To use Firefox VPN, you need a Firefox account.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 10),
+                Center(
+                  child: SizedBox(
+                    width: isNarrowSettings(context) ? double.infinity : 220,
+                    child: FilledButton.icon(
+                      onPressed: () => VpnChannel.openUrl('https://accounts.firefox.com'),
+                      icon: const Icon(Icons.open_in_browser_rounded),
+                      label: const Text('Create Account'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -522,34 +565,6 @@ class _FirefoxAccountPageState extends State<_FirefoxAccountPage> {
             'Enter your email and password in the secure in-app sign-in window. Verification stays in that window too.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 14),
-          _FirefoxSettingsCard(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Need a New Account?',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Text('To use Firefox VPN, you need a Firefox account.',
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 10),
-                  Center(
-                    child: SizedBox(
-                      width: isNarrowSettings(context) ? double.infinity : 220,
-                      child: FilledButton.icon(
-                        onPressed: () => VpnChannel.openUrl('https://accounts.firefox.com'),
-                        icon: const Icon(Icons.open_in_browser_rounded),
-                        label: const Text('Create Account'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),

@@ -545,7 +545,6 @@ class _DnsPageState extends State<DnsPage> {
             ),
           ),
           if (privateServers.isNotEmpty) ...[
-            const SizedBox(height: 16),
             const SectionHeader('Private Servers'),
             SettingsCard(
               children: [
