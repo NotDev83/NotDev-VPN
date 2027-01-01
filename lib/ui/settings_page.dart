@@ -2611,6 +2611,7 @@ class _SettingsSectionsState extends State<_SettingsSections> {
           ),
         );
         children.add(const SettingsCard(children: [_UiScaleTile()]));
+        children.add(SizedBox(height: MediaQuery.sizeOf(context).width < 600 ? 14 : 10));
         children.add(
           _choiceCard(context, 'Card Border Style', defaultTargetPlatform == TargetPlatform.android ? 'Borders for home/settings cards' : 'Choose the border appearance of home, settings and side-panel cards', () {
             setState(() => _appearanceSubsection = 'cardBorders');
