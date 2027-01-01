@@ -545,7 +545,7 @@ class _DnsPageState extends State<DnsPage> {
             ),
           ),
           if (privateServers.isNotEmpty) ...[
-            const SectionHeader('Private Servers'),
+            const SectionHeader('Private Servers', topPadding: 8),
             SettingsCard(
               children: [
                 for (final server in privateServers)
@@ -576,7 +576,7 @@ class _DnsPageState extends State<DnsPage> {
               ],
             ),
           ],
-          const SectionHeader('Public Servers'),
+          const SectionHeader('Public Servers', topPadding: 8),
           SettingsCard(
             children: [
               for (final server in _dnsServers.where(
