@@ -402,15 +402,14 @@ class StackedFieldPair extends StatelessWidget {
 class SectionHeader extends StatelessWidget {
   final String title;
   final Widget? leading;
-  final double topPadding;
-  const SectionHeader(this.title, {this.leading, this.topPadding = 20, super.key});
+  const SectionHeader(this.title, {this.leading, super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final narrow = isNarrowSettings(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(narrow ? 20 : 28, topPadding, 20, 8),
+      padding: EdgeInsets.fromLTRB(narrow ? 20 : 28, 20, 20, 8),
       child: Row(
         mainAxisSize: narrow ? MainAxisSize.max : MainAxisSize.min,
         children: [

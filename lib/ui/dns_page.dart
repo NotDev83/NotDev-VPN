@@ -498,7 +498,7 @@ class _DnsPageState extends State<DnsPage> {
         child: const Icon(Symbols.add_rounded),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        padding: const EdgeInsets.only(bottom: 96),
         children: [
           const SectionHeader('Settings'),
           Card(
@@ -545,7 +545,7 @@ class _DnsPageState extends State<DnsPage> {
             ),
           ),
           if (privateServers.isNotEmpty) ...[
-            const SectionHeader('Private Servers', topPadding: 8),
+            const SectionHeader('Private Servers'),
             SettingsCard(
               children: [
                 for (final server in privateServers)
@@ -576,7 +576,7 @@ class _DnsPageState extends State<DnsPage> {
               ],
             ),
           ],
-          const SectionHeader('Public Servers', topPadding: 8),
+          const SectionHeader('Public Servers'),
           SettingsCard(
             children: [
               for (final server in _dnsServers.where(
@@ -615,7 +615,6 @@ class _DnsPageState extends State<DnsPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
           if (visibleCustomServers.isNotEmpty) ...[
             const SectionHeader('Custom Servers'),
             SettingsCard(
